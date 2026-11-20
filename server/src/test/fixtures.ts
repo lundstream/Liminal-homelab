@@ -3,7 +3,8 @@
 import { eq } from 'drizzle-orm';
 import { users } from '../db/schema';
 import { createCredential } from '../services/credentials';
-import { createTarget, testTarget, trustIdentity, type TargetRow } from '../services/targets';
+import { createTarget, testTarget, type TargetRow } from '../services/targets';
+import { trustIdentity } from '../services/trust';
 import { getTargetRow } from '../services/targets';
 import type { TargetKind } from '../providers/types';
 import type { TestContext } from './helpers';
@@ -30,7 +31,7 @@ async function creds(ctx: TestContext, userId: string) {
 export async function addFakeTarget(ctx: TestContext, userId: string, kind: TargetKind, host: string, name = host): Promise<TargetRow> {
   const c = await creds(ctx, userId);
   const fake = ctx.world.host(host, kind);
-  const row = await createTarget(ctx, userId, {
+  const { target: row } = await createTarget(ctx, userId, {
     name,
     kind,
     address: `fake:${host}`,

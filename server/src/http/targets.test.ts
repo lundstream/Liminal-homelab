@@ -5,7 +5,7 @@ import { createTestContext, type TestContext } from '../test/helpers';
 import { buildApp } from './app';
 import { ensureSetupToken } from '../auth/sessions';
 import { credentials } from '../db/schema';
-import { generateKeyPair } from '../transport/ssh';
+import { generateKeyPair } from '../lib/sshkeys';
 
 let ctx: TestContext;
 let app: FastifyInstance;
@@ -35,8 +35,9 @@ test('generated SSH key: public key shown, private key sealed', async () => {
   assert.equal(JSON.stringify(res.json()).includes('PRIVATE KEY'), false);
 
   const [row] = await ctx.db.select().from(credentials);
-  assert.ok(row.secret.startsWith('v1.'));
-  assert.equal(row.secret.includes('PRIVATE'), false);
+  assert.ok(row.secret?.startsWith('v1.'));
+  assert.equal(row.secret?.includes('PRIVATE'), false);
+  assert.equal(row.secretHolder, 'core');
 });
 
 test('pasted keys are validated; public keys and junk are refused', async () => {
@@ -108,6 +109,14 @@ test('a Proxmox target needs a token credential; an SSH key alone is refused', a
   assert.equal(ok.statusCode, 200, ok.body);
   const t = (await call('POST', `/api/targets/${ok.json().target.id}/test`)).json();
   assert.equal(t.result.needsTrust.kind, 'tls');
+});
+
+test('the credential list counts the targets that use each credential', async () => {
+  const list = (await call('GET', '/api/credentials')).json().credentials as Array<{ name: string; usedBy: number }>;
+  // homelab key: web01, down, badauth, and the SSH key of pve.
+  assert.equal(list.find((c) => c.name === 'homelab key')!.usedBy, 4);
+  assert.equal(list.find((c) => c.name === 'pve token')!.usedBy, 1);
+  assert.equal(list.find((c) => c.name === 'pasted')!.usedBy, 0);
 });
 
 test('a credential in use cannot be deleted', async () => {

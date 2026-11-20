@@ -25,7 +25,8 @@ server/            Fastify + TypeScript API, job runner, scheduler, providers
   src/auth/        password hashing, sessions, setup token
   src/providers/   provider contract (types.ts), linux/windows/docker/proxmox, fake/
   src/transport/   ssh, proxmox-api (pinned TLS), docker-api (over SSH), powershell
-  src/services/    core logic per area (credentials, targets, ...)
+  src/executors/   executor interface, core executor, registry by zone (item 17)
+  src/services/    core logic per area (credentials, targets, zones, inventory, ...)
   src/lib/         small shared helpers (secretbox, audit, log, semaphore)
   src/test/        test helpers (DB reset, fake clock)
 web/               React 18 + Vite UI (no router or UI library; see decisions)
@@ -78,7 +79,14 @@ machines. Put it in a repo-root `.env` file or the environment.
 - Secrets are sealed with `ctx.box.seal(value, context)`; the context string binds
   the ciphertext to its row (for example `credential:<id>`).
 - Mutating API calls need the `X-Liminal: 1` header (the web client sets it).
-- Core logic never talks to a target directly; it goes through a provider.
+- Core logic never talks to a target directly: it calls the zone's executor
+  (`ctx.executors.forZone(zoneId)`, or `executorFor(ctx, targetRow)` in
+  `services/targets.ts`) with a `TargetRef`. Only `executors/core.ts` touches
+  providers and decrypts credentials (`credentialForUse`, which enforces the zone
+  rule). An import test fails if anything else imports providers or transports.
+- Every target and credential has a zone; a credential is only used inside its
+  zone (docs/trust-model.md). The UI hides zones while only one exists.
+- Correlated subqueries in `sql` templates must qualify columns by hand (D-045).
 - Tests use `node:test` + `tsx`; DB tests call `createTestContext()`.
 
 ## Rules from the brief

@@ -9,6 +9,8 @@ import { startBackground } from './background';
 import { createProviderRegistry } from './providers/registry';
 import { seedDemoWorld } from './providers/fake/world';
 import { BRAND } from './brand';
+import { CoreExecutor } from './executors/core';
+import { createExecutorRegistry } from './executors/registry';
 
 async function main() {
   const cfg = loadConfig();
@@ -26,7 +28,10 @@ async function main() {
     seedDemoWorld(providers.world);
     log.warn('development fakes enabled: fake:<name> addresses use the demo homelab (pve, pbs, docker01, dc01, app01)');
   }
-  const ctx: AppContext = { cfg, db, box: new SecretBox(key), log, clock: systemClock, providers };
+  const base = { cfg, db, box: new SecretBox(key), log, clock: systemClock };
+  // The core is the only executor today; the provider registry lives inside it.
+  const executors = createExecutorRegistry(db, [new CoreExecutor(base, providers)]);
+  const ctx: AppContext = { ...base, executors };
 
   if ((await userCount(db)) === 0) {
     const token = ensureSetupToken(cfg.dataDir);

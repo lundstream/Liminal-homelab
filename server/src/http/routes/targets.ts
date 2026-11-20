@@ -3,13 +3,17 @@ import { desc } from 'drizzle-orm';
 import type { AppContext } from '../../context';
 import { targets, trustedIdentities } from '../../db/schema';
 import {
-  createCredential, deleteCredential, listCredentials, updateCredential, type CredentialInput,
+  createCredential, deleteCredential, listCredentials, moveCredential, updateCredential, type CredentialInput,
 } from '../../services/credentials';
 import {
-  createTarget, deleteTarget, getTargetRow, testTarget, trustIdentity, updateTarget, type TargetInput,
+  createTarget, deleteTarget, getTargetRow, testTarget, updateTarget, type TargetInput,
 } from '../../services/targets';
+import { trustIdentity } from '../../services/trust';
+import { createZone, deleteZone, listZones, moveTarget, updateZone, type ZoneInput } from '../../services/zones';
 import { badRequest } from '../errors';
 import { matchTargets } from '../../services/inventory';
+
+const uuidOrNull = { anyOf: [{ type: 'string', format: 'uuid' }, { type: 'null' }] } as const;
 
 const idParam = { type: 'object', required: ['id'], properties: { id: { type: 'string', format: 'uuid' } } } as const;
 
@@ -26,6 +30,47 @@ const targetSettingsSchema = {
 } as const;
 
 export async function targetRoutes(app: FastifyInstance, ctx: AppContext) {
+  // ---- zones (item 17) ----------------------------------------------------
+  const zoneBody = {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      name: { type: 'string', minLength: 1, maxLength: 60 },
+      description: { type: 'string', maxLength: 500 },
+      tier: { anyOf: [{ type: 'string', maxLength: 20 }, { type: 'null' }] },
+    },
+  } as const;
+
+  app.get('/api/zones', async () => ({ zones: await listZones(ctx) }));
+
+  app.post<{ Body: ZoneInput }>('/api/zones', { schema: { body: { ...zoneBody, required: ['name'] } } },
+    async (req) => ({ zone: await createZone(ctx, req.user!.id, req.body) }));
+
+  app.patch<{ Params: { id: string }; Body: Partial<ZoneInput> }>('/api/zones/:id', { schema: { params: idParam, body: zoneBody } },
+    async (req) => ({ zone: await updateZone(ctx, req.user!.id, req.params.id, req.body) }));
+
+  app.delete<{ Params: { id: string } }>('/api/zones/:id', { schema: { params: idParam } }, async (req) => {
+    await deleteZone(ctx, req.user!.id, req.params.id);
+    return { ok: true };
+  });
+
+  app.post<{ Params: { id: string }; Body: { zoneId: string; credentialId?: string | null; sshCredentialId?: string | null } }>('/api/targets/:id/move', {
+    schema: {
+      params: idParam,
+      body: {
+        type: 'object', required: ['zoneId'], additionalProperties: false,
+        properties: { zoneId: { type: 'string', format: 'uuid' }, credentialId: uuidOrNull, sshCredentialId: uuidOrNull },
+      },
+    },
+  }, async (req) => ({ target: await moveTarget(ctx, req.user!.id, req.params.id, req.body) }));
+
+  app.post<{ Params: { id: string }; Body: { zoneId: string } }>('/api/credentials/:id/move', {
+    schema: {
+      params: idParam,
+      body: { type: 'object', required: ['zoneId'], additionalProperties: false, properties: { zoneId: { type: 'string', format: 'uuid' } } },
+    },
+  }, async (req) => ({ credential: await moveCredential(ctx, req.user!.id, req.params.id, req.body.zoneId) }));
+
   // ---- credentials --------------------------------------------------------
   app.get('/api/credentials', async () => ({ credentials: await listCredentials(ctx) }));
 
@@ -39,6 +84,7 @@ export async function targetRoutes(app: FastifyInstance, ctx: AppContext) {
           name: { type: 'string', minLength: 1, maxLength: 80 },
           kind: { type: 'string', enum: ['ssh_key', 'proxmox_token'] },
           username: { type: 'string', minLength: 1, maxLength: 128 },
+          zoneId: { type: 'string', format: 'uuid' },
           privateKey: { type: 'string', maxLength: 20000 },
           passphrase: { type: 'string', maxLength: 1000 },
           generate: { type: 'boolean' },
@@ -84,20 +130,25 @@ export async function targetRoutes(app: FastifyInstance, ctx: AppContext) {
     schema: {
       body: {
         type: 'object',
-        required: ['name', 'kind', 'address', 'credentialId'],
+        required: ['name', 'kind', 'address'],
         additionalProperties: false,
         properties: {
           name: { type: 'string', minLength: 1, maxLength: 80 },
           kind: { type: 'string', enum: ['proxmox', 'linux', 'windows', 'docker'] },
           address: { type: 'string', minLength: 1, maxLength: 253 },
           port: { type: 'integer', minimum: 1, maximum: 65535 },
-          credentialId: { type: 'string', format: 'uuid' },
-          sshCredentialId: { anyOf: [{ type: 'string', format: 'uuid' }, { type: 'null' }] },
+          zoneId: { type: 'string', format: 'uuid' },
+          credentialId: uuidOrNull,
+          sshCredentialId: uuidOrNull,
+          newKey: {
+            type: 'object', required: ['username'], additionalProperties: false,
+            properties: { username: { type: 'string', minLength: 1, maxLength: 128 } },
+          },
           settings: targetSettingsSchema,
         },
       },
     },
-  }, async (req) => ({ target: await createTarget(ctx, req.user!.id, req.body) }));
+  }, async (req) => createTarget(ctx, req.user!.id, req.body));
 
   app.patch<{ Params: { id: string }; Body: Partial<TargetInput> }>('/api/targets/:id', {
     schema: {
@@ -109,8 +160,8 @@ export async function targetRoutes(app: FastifyInstance, ctx: AppContext) {
           name: { type: 'string', minLength: 1, maxLength: 80 },
           address: { type: 'string', minLength: 1, maxLength: 253 },
           port: { type: 'integer', minimum: 1, maximum: 65535 },
-          credentialId: { type: 'string', format: 'uuid' },
-          sshCredentialId: { anyOf: [{ type: 'string', format: 'uuid' }, { type: 'null' }] },
+          credentialId: uuidOrNull,
+          sshCredentialId: uuidOrNull,
           settings: targetSettingsSchema,
         },
       },

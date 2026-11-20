@@ -15,7 +15,7 @@ anything consciously left for later.
 | 2 | 2 | Provider contract, credentials store, connection test | done |
 | 3 | 3 | Inventory | done |
 | 4 | 14 | Working name: one brand source, rebrand doc | done |
-| 5 | 17 | Zones, executors and the trust model | not started |
+| 5 | 17 | Zones, executors and the trust model | done |
 | 6 | 4 | State collection | not started |
 | 7 | 5 | Vulnerability findings | not started |
 | 8 | 6 | Rings and policy (general job engine groundwork) | not started |
@@ -94,25 +94,31 @@ anything consciously left for later.
 Short scope summaries so this plan reads on its own. The full text is in
 docs/brief.md and docs/brief-amendment.md; where they differ, the amendment wins.
 
-### 17. Zones, executors and the trust model: not started
-Every target and credential belongs to exactly one zone; a new installation has
-one automatic zone and shows nothing about zones until a second exists (then zone
-selection appears on targets, credentials, rings and job history). Zone: name,
-description, optional tier label. A credential is only ever used against targets
-in its own zone, enforced in one place in core on every use, with no switch to
-turn it off; moving a target or credential between zones is explicit, audited,
-breaks bindings and requires a new connection test. Each zone has an executor
-that opens connections and runs job steps; today the only implementation is the
-core itself, behind an interface that all provider and transport calls go
-through, proven by a fake executor in tests. The credential store records which
-executor holds the secret (today always the core), ready for credentials whose
-private part lives only on a remote executor. Jobs spanning zones are split per
-zone; audit and job history record zone and executor per step. Generated SSH keys
-are per target by default. Principle: managed machines never connect to the core;
-inbound is only the admin UI (and later mTLS relays). docs/trust-model.md: zones,
-the no-crossing rule, executors, what the core holds, blast radius of a core or
-zone compromise, recommended network layout, the multi-VLAN warning, and how a
-future relay must be placed. No relays now.
+### 17. Zones, executors and the trust model: done
+- `zones` table; migration creates `Default` and moves existing targets and
+  credentials into it (verified on the dev database). Zone: name, description,
+  tier label, executor id.
+- No-crossing rule enforced in `credentialForUse`, the only function that returns
+  secrets, on every use; blocked uses are audited; crossed bindings are refused
+  when saving a target (D-039).
+- Executor interface (`executors/types.ts`), core executor, registry by zone.
+  `AppContext` has no provider handle; services call `ctx.executors.forZone()`.
+  Recording executor and import-boundary tests prove nothing bypasses it (D-040).
+- Credentials record `secretHolder`; key generation goes through the executor;
+  `secret` is nullable for executor-held keys (D-041).
+- Per-target keys are the default when adding a target, with an "install the key"
+  step before the first test.
+- Move target / move credential between zones: audited, breaks bindings, needs a
+  new test (D-042). Zone and executor recorded in the audit log (D-046).
+- UI: zones invisible with one zone; Settings > Segmentation creates the second;
+  then zone columns, selects and Move appear on targets and credentials. Settings
+  also got the account section (password change).
+- `docs/trust-model.md`: principles, zones, executors, what the core holds,
+  compromise analysis, network layout, multi-VLAN warning, relay placement.
+- Fixed: Drizzle subquery qualification bug (D-045) that zeroed "Used by" counts.
+- Deferred to item 7: splitting jobs per zone and recording zone and executor on
+  every job step (the engine does not exist yet); to items 6 and 7: zone selection
+  on rings and job history.
 
 ### 14. Working name: done
 - `brand.json` (name, short name, vendor "PostLiminal Systems", URL) feeds

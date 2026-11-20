@@ -2,7 +2,7 @@ import type { Config } from './config';
 import type { Db } from './db';
 import type { SecretBox } from './lib/secretbox';
 import type { Logger } from './lib/log';
-import type { ProviderRegistry } from './providers/registry';
+import type { ExecutorRegistry } from './executors/types';
 
 /** Source of time. Injected so scheduling and job tests can control the clock. */
 export interface Clock {
@@ -11,12 +11,16 @@ export interface Clock {
 
 export const systemClock: Clock = { now: () => new Date() };
 
-/** Shared services handed to routes, the job runner and the scheduler. */
+/**
+ * Shared services handed to routes, the job runner and the scheduler. There is
+ * deliberately no handle to providers or transports here: everything that
+ * touches a target goes through the zone's executor (decisions D-040).
+ */
 export interface AppContext {
   cfg: Config;
   db: Db;
   box: SecretBox;
   log: Logger;
   clock: Clock;
-  providers: ProviderRegistry;
+  executors: ExecutorRegistry;
 }

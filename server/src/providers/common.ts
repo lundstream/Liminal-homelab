@@ -3,7 +3,8 @@ import { ProxmoxApiError } from '../transport/proxmox-api';
 import type { Access, CheckLine, ConnectionTest, Credential, KnownIdentities } from './types';
 import { BRAND } from '../brand';
 
-export const idKey = (host: string, port: number) => `${host.trim().toLowerCase()}:${port}`;
+import { idKey } from '../lib/idkey';
+export { idKey };
 
 export function knownSsh(known: KnownIdentities, host: string, port: number): string | null {
   return known.ssh[idKey(host, port)] ?? null;

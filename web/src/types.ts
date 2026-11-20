@@ -17,7 +17,8 @@ export interface Target {
   kind: TargetKind;
   address: string;
   port: number;
-  credentialId: string;
+  zoneId: string;
+  credentialId: string | null;
   sshCredentialId: string | null;
   settings: TargetSettings;
   status: string;
@@ -38,6 +39,8 @@ export interface Credential {
   name: string;
   kind: 'ssh_key' | 'proxmox_token';
   username: string;
+  zoneId: string;
+  secretHolder: string;
   publicInfo: { keyType?: string; publicKey?: string; fingerprint?: string; generated?: boolean };
   usedBy: number;
   createdAt: string;

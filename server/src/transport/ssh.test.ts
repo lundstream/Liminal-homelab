@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { classifySshError, generateKeyPair, parsePrivateKey, shq } from './ssh';
+import { classifySshError, shq } from './ssh';
+import { generateKeyPair, parsePrivateKey } from '../lib/sshkeys';
 
 test('SSH errors are classified into stages with plain messages', () => {
   const e = (code: string, message = code) => Object.assign(new Error(message), { code });

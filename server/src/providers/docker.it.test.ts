@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { generateKeyPair } from '../transport/ssh';
+import { generateKeyPair } from '../lib/sshkeys';
 import { DockerProvider } from './docker';
 import type { Access } from './types';
 

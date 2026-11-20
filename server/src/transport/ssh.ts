@@ -1,12 +1,12 @@
 // SSH transport for every target type. Agentless: Liminal connects out with a key.
 // Host keys are pinned on first trust (TOFU); a changed key is an error, never
 // silently accepted.
-import crypto from 'node:crypto';
 import type { Duplex } from 'node:stream';
 import ssh2 from 'ssh2';
 import { BRAND } from '../brand';
+import { fingerprintOf } from '../lib/sshkeys';
 
-const { Client, utils } = ssh2;
+const { Client } = ssh2;
 
 export interface SshOptions {
   host: string;
@@ -47,10 +47,6 @@ export class SshError extends Error {
   }
 }
 
-export function fingerprintOf(keyBlob: Buffer): string {
-  return 'SHA256:' + crypto.createHash('sha256').update(keyBlob).digest('base64').replace(/=+$/, '');
-}
-
 export interface SshSession {
   hostKey: string;
   exec(command: string, opts?: ExecOptions): Promise<ExecResult>;
@@ -76,26 +72,6 @@ export function classifySshError(err: unknown): SshError {
     return new SshError('auth', 'Authentication failed: the key is not authorized for that user (check authorized_keys and the username)');
   }
   return new SshError('protocol', msg);
-}
-
-export function parsePrivateKey(privateKey: string, passphrase?: string) {
-  const parsed = utils.parseKey(privateKey, passphrase);
-  if (parsed instanceof Error) throw new Error(`Private key could not be read: ${parsed.message}`);
-  const key = Array.isArray(parsed) ? parsed[0] : parsed;
-  if (!key) throw new Error('No key found in the supplied text');
-  if (!key.isPrivateKey()) throw new Error('That is a public key; paste the private key');
-  const pub = key.getPublicSSH();
-  return {
-    type: key.type,
-    publicKey: `${key.type} ${pub.toString('base64')}`,
-    fingerprint: fingerprintOf(pub),
-  };
-}
-
-export function generateKeyPair(comment: string) {
-  const pair = utils.generateKeyPairSync('ed25519', { comment });
-  const info = parsePrivateKey(pair.private);
-  return { privateKey: pair.private, publicKey: `${info.publicKey} ${comment}`, fingerprint: info.fingerprint };
 }
 
 export function sshConnect(opts: SshOptions): Promise<SshSession> {

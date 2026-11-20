@@ -4,7 +4,7 @@ import { and, eq, inArray, isNull } from 'drizzle-orm';
 import type { AppContext } from '../context';
 import { inventoryItems, targets } from '../db/schema';
 import type { DiscoveredItem } from '../providers/types';
-import { loadAccess, type TargetRow } from './targets';
+import { executorFor, type TargetRow } from './targets';
 import { matchGuest, type GuestCandidate, type MatchResult } from './matching';
 import { audit } from '../lib/audit';
 import { errorMessage } from '../lib/log';
@@ -27,9 +27,11 @@ export interface DiscoverySummary {
 export async function discoverTarget(ctx: AppContext, row: TargetRow): Promise<DiscoverySummary> {
   const now = ctx.clock.now();
   let found: DiscoveredItem[];
+  let executorId: string | null = null;
   try {
-    const access = await loadAccess(ctx, row);
-    found = (await ctx.providers.get(row).discover(access)).items;
+    const { executor, ref } = await executorFor(ctx, row);
+    executorId = executor.id;
+    found = (await executor.discover(ref)).items;
   } catch (err) {
     const error = errorMessage(err);
     await ctx.db.update(targets).set({ lastDiscoveryError: error }).where(eq(targets.id, row.id));
@@ -77,7 +79,7 @@ export async function discoverTarget(ctx: AppContext, row: TargetRow): Promise<D
 
   if (summary.added.length || summary.vanished.length || summary.returned.length) {
     await audit(ctx, {
-      userId: null, action: 'inventory.changed', subjectType: 'target', subjectId: row.id,
+      userId: null, action: 'inventory.changed', subjectType: 'target', subjectId: row.id, zoneId: row.zoneId, executor: executorId,
       details: { added: summary.added, vanished: summary.vanished, returned: summary.returned },
     });
   }

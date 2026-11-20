@@ -1,0 +1,162 @@
+import { useState, type FormEvent } from 'react';
+import { api } from '../api';
+import { useAction } from '../hooks';
+import { ErrorNote, Modal } from '../components/ui';
+import { useZones, type Zone } from '../zones';
+import type { PageProps } from '../components/Shell';
+
+export function SettingsPage({ me }: PageProps) {
+  return (
+    <>
+      <h1>Settings</h1>
+      <div className="grid2">
+        <AccountSection username={me.username} />
+        <ZonesSection />
+      </div>
+    </>
+  );
+}
+
+function AccountSection({ username }: { username: string }) {
+  const [current, setCurrent] = useState('');
+  const [next, setNext] = useState('');
+  const [repeat, setRepeat] = useState('');
+  const [done, setDone] = useState(false);
+  const { busy, error, setError, run } = useAction();
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setDone(false);
+    if (next !== repeat) {
+      setError('The two new passwords differ');
+      return;
+    }
+    const ok = await run(() => api.post('/api/auth/password', { currentPassword: current, newPassword: next }));
+    if (ok) {
+      setDone(true);
+      setCurrent('');
+      setNext('');
+      setRepeat('');
+    }
+  };
+
+  return (
+    <form className="card pad" onSubmit={submit}>
+      <h2 style={{ marginTop: 0 }}>Account</h2>
+      <p className="muted small">Signed in as {username}. Changing the password signs out every other session.</p>
+      <ErrorNote error={error} />
+      {done && <div className="alert ok">Password changed.</div>}
+      <div className="field">
+        <label>Current password</label>
+        <input type="password" value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" />
+      </div>
+      <div className="field">
+        <label>New password</label>
+        <input type="password" value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" />
+      </div>
+      <div className="field">
+        <label>Repeat new password</label>
+        <input type="password" value={repeat} onChange={(e) => setRepeat(e.target.value)} autoComplete="new-password" />
+      </div>
+      <button className="primary" type="submit" disabled={busy || !current || !next}>Change password</button>
+    </form>
+  );
+}
+
+/**
+ * Zones stay out of sight while there is one. This section is the only place
+ * that mentions them until a second zone exists.
+ */
+function ZonesSection() {
+  const { zones, multi, reload } = useZones();
+  const [editing, setEditing] = useState<Zone | 'new' | null>(null);
+  const { error, run } = useAction();
+
+  const remove = async (z: Zone) => {
+    if (!confirm(`Delete zone ${z.name}?`)) return;
+    if (await run(() => api.del(`/api/zones/${z.id}`))) reload();
+  };
+
+  return (
+    <div className="card pad">
+      <h2 style={{ marginTop: 0 }}>Segmentation</h2>
+      {!multi ? (
+        <>
+          <p className="muted small">
+            Everything is in one zone. Zones separate targets and their credentials, for example by tier (T0, T1, T2): a credential is
+            never used outside its zone. Most homelabs do not need more than one. See docs/trust-model.md.
+          </p>
+          <button onClick={() => setEditing('new')}>Create a second zone</button>
+        </>
+      ) : (
+        <>
+          <p className="muted small">A credential is only ever used against targets in its own zone.</p>
+          <ErrorNote error={error} />
+          <table className="small">
+            <thead>
+              <tr><th>Zone</th><th>Tier</th><th>Targets</th><th>Credentials</th><th>Executor</th><th /></tr>
+            </thead>
+            <tbody>
+              {zones.map((z) => (
+                <tr key={z.id}>
+                  <td>
+                    <strong>{z.name}</strong>
+                    {z.description && <div className="faint">{z.description}</div>}
+                  </td>
+                  <td>{z.tier ?? '–'}</td>
+                  <td>{z.targets}</td>
+                  <td>{z.credentials}</td>
+                  <td>{z.executor}</td>
+                  <td className="right nowrap">
+                    <button className="small" onClick={() => setEditing(z)}>Edit</button>{' '}
+                    {!z.isDefault && <button className="small danger" onClick={() => remove(z)} disabled={z.targets + z.credentials > 0}>Delete</button>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div style={{ marginTop: 10 }}>
+            <button onClick={() => setEditing('new')}>Add zone</button>
+          </div>
+        </>
+      )}
+      {editing && <ZoneForm zone={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />}
+    </div>
+  );
+}
+
+function ZoneForm({ zone, onClose, onSaved }: { zone: Zone | null; onClose: () => void; onSaved: () => void }) {
+  const [name, setName] = useState(zone?.name ?? '');
+  const [description, setDescription] = useState(zone?.description ?? '');
+  const [tier, setTier] = useState(zone?.tier ?? '');
+  const { busy, error, run } = useAction();
+  const save = async () => {
+    const body = { name, description, tier: tier || null };
+    if (await run(() => (zone ? api.patch(`/api/zones/${zone.id}`, body) : api.post('/api/zones', body)))) onSaved();
+  };
+  return (
+    <Modal title={zone ? `Edit zone ${zone.name}` : 'New zone'} onClose={onClose} footer={
+      <>
+        <button onClick={onClose}>Cancel</button>
+        <button className="primary" onClick={save} disabled={busy || !name}>Save</button>
+      </>
+    }>
+      <ErrorNote error={error} />
+      <div className="form-grid">
+        <div className="field">
+          <label>Name</label>
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Servers" />
+        </div>
+        <div className="field">
+          <label>Tier label (optional)</label>
+          <input value={tier} onChange={(e) => setTier(e.target.value)} placeholder="T1" />
+        </div>
+      </div>
+      <div className="field">
+        <label>Description</label>
+        <input value={description} onChange={(e) => setDescription(e.target.value)} />
+      </div>
+      {!zone && <p className="small muted">New zones are served by the core. Move targets and credentials into it from the Targets page.</p>}
+    </Modal>
+  );
+}

@@ -10,6 +10,9 @@ export interface AuditEntry {
   subjectId?: string | null;
   details?: Record<string, unknown>;
   ip?: string | null;
+  /** Zone and executor, when the action touched a target (item 17). */
+  zoneId?: string | null;
+  executor?: string | null;
 }
 
 export async function audit(ctx: Pick<AppContext, 'db' | 'log'>, e: AuditEntry): Promise<void> {
@@ -21,6 +24,8 @@ export async function audit(ctx: Pick<AppContext, 'db' | 'log'>, e: AuditEntry):
       subjectId: e.subjectId ?? null,
       details: e.details ?? null,
       ip: e.ip ?? null,
+      zoneId: e.zoneId ?? null,
+      executor: e.executor ?? null,
     });
   } catch (err) {
     // The audit log must never break the action itself, but a failure is loud.

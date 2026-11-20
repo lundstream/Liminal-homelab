@@ -11,6 +11,9 @@ import type { AppContext, Clock } from '../context';
 import type { Config } from '../config';
 import { FakeWorld } from '../providers/fake/world';
 import { createProviderRegistry } from '../providers/registry';
+import { CoreExecutor } from '../executors/core';
+import { createExecutorRegistry } from '../executors/registry';
+import type { Executor } from '../executors/types';
 
 export const TEST_DATABASE_URL =
   process.env.LIMINAL_TEST_DATABASE_URL ?? 'postgres://liminal:liminal@localhost:5435/liminal_test';
@@ -40,7 +43,7 @@ export async function resetDatabase(db: Db) {
   await runMigrations(db);
 }
 
-export async function createTestContext(overrides: Partial<Config> = {}): Promise<TestContext> {
+export async function createTestContext(overrides: Partial<Config> = {}, extraExecutors: Executor[] = []): Promise<TestContext> {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'liminal-test-'));
   const cfg: Config = {
     env: 'test',
@@ -62,14 +65,12 @@ export async function createTestContext(overrides: Partial<Config> = {}): Promis
   const log = createMemoryLogger();
   const clock = new FakeClock();
   const world = new FakeWorld();
+  const base = { cfg, db, box: new SecretBox(crypto.randomBytes(32)), log, clock };
+  const core = new CoreExecutor(base, createProviderRegistry({ fakes: 'always', world }));
   return {
-    cfg,
-    db,
-    box: new SecretBox(crypto.randomBytes(32)),
-    log,
-    clock,
+    ...base,
     world,
-    providers: createProviderRegistry({ fakes: 'always', world }),
+    executors: createExecutorRegistry(db, [core, ...extraExecutors]),
     async close() {
       await closeDb(db);
       fs.rmSync(dataDir, { recursive: true, force: true });

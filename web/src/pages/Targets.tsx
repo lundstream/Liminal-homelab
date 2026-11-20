@@ -5,8 +5,10 @@ import { Badge, CheckList, CopyButton, ErrorNote, Modal, StatusBadge, TimeAgo, f
 import { KIND_LABEL, type ConnectionTest, type Credential, type Target, type TargetKind, type TrustedIdentity } from '../types';
 import type { PageProps } from '../components/Shell';
 import { BRAND } from '../brand';
+import { useZones, ZoneSelect } from '../zones';
 
 type Tab = 'targets' | 'credentials' | 'trust';
+const NEW_KEY = '__new__';
 
 export function TargetsPage(_props: PageProps) {
   const [tab, setTab] = useState<Tab>('targets');
@@ -25,12 +27,37 @@ export function TargetsPage(_props: PageProps) {
   );
 }
 
+function PublicKeyBlock({ cred, targetUser }: { cred: Credential; targetUser?: string }) {
+  return (
+    <>
+      <p className="small muted">
+        Add this line to <code>~/.ssh/authorized_keys</code> of <code>{targetUser ?? cred.username}</code> (Linux, Proxmox node), or to{' '}
+        <code>C:\ProgramData\ssh\administrators_authorized_keys</code> on Windows. Setup guides: docs/least-privilege.md.
+      </p>
+      <pre className="log">{cred.publicInfo.publicKey}</pre>
+      <div className="row" style={{ marginTop: 8 }}>
+        <CopyButton text={cred.publicInfo.publicKey ?? ''} label="Copy public key" />
+        <span className="small faint mono">{cred.publicInfo.fingerprint}</span>
+      </div>
+    </>
+  );
+}
+
 // ---------------------------------------------------------------------------
 function TargetsTab() {
   const targets = useApi<{ targets: Target[] }>('/api/targets');
   const creds = useApi<{ credentials: Credential[] }>('/api/credentials');
+  const zones = useZones();
   const [editing, setEditing] = useState<Target | 'new' | null>(null);
   const [testing, setTesting] = useState<Target | null>(null);
+  const [installKey, setInstallKey] = useState<{ target: Target; key: Credential } | null>(null);
+  const [moving, setMoving] = useState<Target | null>(null);
+
+  const reloadAll = () => {
+    targets.reload();
+    creds.reload();
+    zones.reload();
+  };
 
   return (
     <>
@@ -38,13 +65,8 @@ function TargetsTab() {
         <p className="muted small" style={{ margin: 0 }}>
           {BRAND.shortName} connects out to each target; nothing is installed on them. Add the Proxmox node first, then the guests.
         </p>
-        <button className="primary" onClick={() => setEditing('new')} disabled={!creds.data?.credentials.length}>
-          Add target
-        </button>
+        <button className="primary" onClick={() => setEditing('new')}>Add target</button>
       </div>
-      {!creds.loading && !creds.data?.credentials.length && (
-        <div className="alert info">Create a credential first (Credentials tab): an SSH key, and an API token for Proxmox.</div>
-      )}
       <ErrorNote error={targets.error} />
       <div className="card table-wrap">
         <table>
@@ -52,6 +74,7 @@ function TargetsTab() {
             <tr>
               <th>Name</th>
               <th>Type</th>
+              {zones.multi && <th>Zone</th>}
               <th>Address</th>
               <th>Connection</th>
               <th>Last checked</th>
@@ -63,6 +86,7 @@ function TargetsTab() {
               <tr key={t.id}>
                 <td style={{ fontWeight: 550 }}>{t.name}</td>
                 <td>{KIND_LABEL[t.kind]}</td>
+                {zones.multi && <td>{zones.name(t.zoneId)}</td>}
                 <td className="mono">
                   {t.address}
                   {t.kind !== 'proxmox' && t.port !== 22 ? `:${t.port}` : ''}
@@ -75,12 +99,13 @@ function TargetsTab() {
                 <td className="right nowrap">
                   <button className="small" onClick={() => setTesting(t)}>Test</button>{' '}
                   <button className="small" onClick={() => setEditing(t)}>Edit</button>
+                  {zones.multi && <>{' '}<button className="small" onClick={() => setMoving(t)}>Move</button></>}
                 </td>
               </tr>
             ))}
             {targets.data && !targets.data.targets.length && (
               <tr>
-                <td colSpan={6} className="empty">No targets yet.</td>
+                <td colSpan={7} className="empty">No targets yet.</td>
               </tr>
             )}
           </tbody>
@@ -91,35 +116,68 @@ function TargetsTab() {
           target={editing === 'new' ? null : editing}
           credentials={creds.data?.credentials ?? []}
           onClose={() => setEditing(null)}
-          onSaved={(t, isNew) => {
+          onSaved={(t, isNew, key) => {
             setEditing(null);
-            targets.reload();
-            if (isNew) setTesting(t);
+            reloadAll();
+            if (isNew && key) setInstallKey({ target: t, key });
+            else if (isNew) setTesting(t);
           }}
         />
       )}
+      {installKey && (
+        <Modal title={`Install the key for ${installKey.target.name}`} onClose={() => setInstallKey(null)} wide footer={
+          <>
+            <button onClick={() => setInstallKey(null)}>Later</button>
+            <button className="primary" onClick={() => { setTesting(installKey.target); setInstallKey(null); }}>I installed it: test the connection</button>
+          </>
+        }>
+          <p>A new key was generated for this target alone. Install its public half on the machine, then test.</p>
+          <PublicKeyBlock cred={installKey.key} />
+        </Modal>
+      )}
+      {moving && <MoveTargetDialog target={moving} credentials={creds.data?.credentials ?? []} onClose={() => setMoving(null)} onMoved={() => { setMoving(null); reloadAll(); }} />}
       {testing && <TestDialog target={testing} onClose={() => { setTesting(null); targets.reload(); }} />}
     </>
   );
 }
 
-function TargetForm(props: { target: Target | null; credentials: Credential[]; onClose: () => void; onSaved: (t: Target, isNew: boolean) => void }) {
+function CredentialOptions({ list }: { list: Credential[] }) {
+  return (
+    <>
+      {list.map((c) => (
+        <option key={c.id} value={c.id}>{c.name} ({c.username})</option>
+      ))}
+    </>
+  );
+}
+
+function TargetForm(props: {
+  target: Target | null;
+  credentials: Credential[];
+  onClose: () => void;
+  onSaved: (t: Target, isNew: boolean, generatedKey: Credential | null) => void;
+}) {
   const t = props.target;
+  const zones = useZones();
+  const [zoneId, setZoneId] = useState(t?.zoneId ?? zones.defaultId ?? '');
   const [kind, setKind] = useState<TargetKind>(t?.kind ?? 'linux');
   const [name, setName] = useState(t?.name ?? '');
   const [address, setAddress] = useState(t?.address ?? '');
   const [port, setPort] = useState(String(t?.port ?? 22));
-  const [credentialId, setCredentialId] = useState(t?.credentialId ?? '');
-  const [sshCredentialId, setSshCredentialId] = useState(t?.sshCredentialId ?? '');
+  // Per-target keys are the default for new targets (decisions D-041).
+  const [credentialId, setCredentialId] = useState(t ? (t.credentialId ?? '') : NEW_KEY);
+  const [sshCredentialId, setSshCredentialId] = useState(t ? (t.sshCredentialId ?? '') : NEW_KEY);
+  const [newKeyUser, setNewKeyUser] = useState('liminal');
   const [apiPort, setApiPort] = useState(String(t?.settings.apiPort ?? 8006));
   const [dockerSocket, setDockerSocket] = useState(t?.settings.dockerSocket ?? '');
   const [guestLink, setGuestLink] = useState<string>(t?.guestLinkManual ? String(t.guestItemId ?? '') : 'auto');
   const guests = useApi<{ guests: Array<{ id: string; name: string; kind: string; data: Record<string, unknown> }> }>(t && t.kind !== 'proxmox' ? '/api/inventory/guests' : null);
   const { busy, error, run } = useAction();
 
-  const tokenCreds = props.credentials.filter((c) => c.kind === 'proxmox_token');
-  const keyCreds = props.credentials.filter((c) => c.kind === 'ssh_key');
-  const mainCreds = kind === 'proxmox' ? tokenCreds : keyCreds;
+  const inZone = props.credentials.filter((c) => c.zoneId === zoneId);
+  const tokenCreds = inZone.filter((c) => c.kind === 'proxmox_token');
+  const keyCreds = inZone.filter((c) => c.kind === 'ssh_key');
+  const wantsNewKey = !t && (kind === 'proxmox' ? sshCredentialId === NEW_KEY : credentialId === NEW_KEY);
 
   const save = async () => {
     const settings: Record<string, unknown> = {};
@@ -128,28 +186,38 @@ function TargetForm(props: { target: Target | null; credentials: Credential[]; o
       settings.sshPort = Number(port) || 22;
     }
     if (kind === 'docker' && dockerSocket) settings.dockerSocket = dockerSocket;
-    const body = {
-      name, address, port: Number(port) || 22, credentialId,
-      sshCredentialId: kind === 'proxmox' ? sshCredentialId || null : undefined, settings,
-    };
     const res = await run(async () => {
-      if (!t) return api.post<{ target: Target }>('/api/targets', { ...body, kind });
+      if (!t) {
+        const body = {
+          kind, name, address, port: Number(port) || 22, zoneId, settings,
+          credentialId: kind === 'proxmox' ? credentialId : (credentialId === NEW_KEY ? null : credentialId),
+          sshCredentialId: kind === 'proxmox' ? (sshCredentialId === NEW_KEY || !sshCredentialId ? null : sshCredentialId) : null,
+          ...(wantsNewKey ? { newKey: { username: newKeyUser } } : {}),
+        };
+        return api.post<{ target: Target; generatedKey: Credential | null }>('/api/targets', body);
+      }
+      const body = {
+        name, address, port: Number(port) || 22, settings,
+        credentialId: credentialId || null,
+        sshCredentialId: kind === 'proxmox' ? sshCredentialId || null : undefined,
+      };
       const saved = await api.patch<{ target: Target }>(`/api/targets/${t.id}`, body);
       const wanted = guestLink === 'auto' ? null : guestLink;
-      if (t.kind !== 'proxmox' && (wanted !== (t.guestLinkManual ? t.guestItemId : null))) {
-        return api.put<{ target: Target }>(`/api/targets/${t.id}/guest`, { guestItemId: wanted });
+      if (t.kind !== 'proxmox' && wanted !== (t.guestLinkManual ? t.guestItemId : null)) {
+        return { ...(await api.put<{ target: Target }>(`/api/targets/${t.id}/guest`, { guestItemId: wanted })), generatedKey: null };
       }
-      return saved;
+      return { ...saved, generatedKey: null };
     });
-    if (res) props.onSaved(res.target, !t);
+    if (res) props.onSaved(res.target, !t, res.generatedKey);
   };
 
   const remove = async () => {
     if (!t || !confirm(`Delete target ${t.name}? Its history stays in the audit log.`)) return;
     const res = await run(() => api.del(`/api/targets/${t.id}`));
-    if (res) props.onSaved(t, false);
+    if (res) props.onSaved(t, false, null);
   };
 
+  const credReady = kind === 'proxmox' ? !!credentialId && credentialId !== NEW_KEY : !!credentialId;
   return (
     <Modal
       title={t ? `Edit ${t.name}` : 'Add target'}
@@ -158,8 +226,8 @@ function TargetForm(props: { target: Target | null; credentials: Credential[]; o
         <>
           {t && <button className="danger" onClick={remove} disabled={busy} style={{ marginRight: 'auto' }}>Delete</button>}
           <button onClick={props.onClose}>Cancel</button>
-          <button className="primary" onClick={save} disabled={busy || !name || !address || !credentialId}>
-            {t ? 'Save' : 'Add and test'}
+          <button className="primary" onClick={save} disabled={busy || !name || !address || (!t && !credReady) || (wantsNewKey && !newKeyUser)}>
+            {t ? 'Save' : 'Add target'}
           </button>
         </>
       }
@@ -168,12 +236,17 @@ function TargetForm(props: { target: Target | null; credentials: Credential[]; o
       <div className="form-grid">
         <div className="field">
           <label>Type</label>
-          <select value={kind} disabled={!!t} onChange={(e) => { setKind(e.target.value as TargetKind); setCredentialId(''); }}>
+          <select value={kind} disabled={!!t} onChange={(e) => {
+            const k = e.target.value as TargetKind;
+            setKind(k);
+            setCredentialId(k === 'proxmox' ? '' : NEW_KEY);
+          }}>
             {(Object.keys(KIND_LABEL) as TargetKind[]).map((k) => (
               <option key={k} value={k}>{KIND_LABEL[k]}</option>
             ))}
           </select>
         </div>
+        {!t && <ZoneSelect value={zoneId} onChange={(z) => { setZoneId(z); if (kind === 'proxmox') setCredentialId(''); }} />}
         <div className="field">
           <label>Name</label>
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder={kind === 'proxmox' ? 'pve' : 'docker01'} />
@@ -192,24 +265,39 @@ function TargetForm(props: { target: Target | null; credentials: Credential[]; o
             <input value={apiPort} onChange={(e) => setApiPort(e.target.value)} inputMode="numeric" />
           </div>
         )}
-        <div className="field">
-          <label>{kind === 'proxmox' ? 'API token' : 'SSH key'}</label>
-          <select value={credentialId} onChange={(e) => setCredentialId(e.target.value)}>
-            <option value="">Choose…</option>
-            {mainCreds.map((c) => (
-              <option key={c.id} value={c.id}>{c.name} ({c.username})</option>
-            ))}
-          </select>
-        </div>
-        {kind === 'proxmox' && (
+        {kind === 'proxmox' ? (
+          <>
+            <div className="field">
+              <label>API token</label>
+              <select value={credentialId} onChange={(e) => setCredentialId(e.target.value)}>
+                <option value="">Choose…</option>
+                <CredentialOptions list={tokenCreds} />
+              </select>
+              {!tokenCreds.length && <div className="hint">Create the token first (Credentials tab, docs/least-privilege.md).</div>}
+            </div>
+            <div className="field">
+              <label>SSH key for the node</label>
+              <select value={sshCredentialId} onChange={(e) => setSshCredentialId(e.target.value)}>
+                {!t && <option value={NEW_KEY}>New key for this node (recommended)</option>}
+                <option value="">None (inventory only, no host patching)</option>
+                <CredentialOptions list={keyCreds} />
+              </select>
+            </div>
+          </>
+        ) : (
           <div className="field">
-            <label>SSH key for the node</label>
-            <select value={sshCredentialId} onChange={(e) => setSshCredentialId(e.target.value)}>
-              <option value="">None (inventory only, no host patching)</option>
-              {keyCreds.map((c) => (
-                <option key={c.id} value={c.id}>{c.name} ({c.username})</option>
-              ))}
+            <label>SSH key</label>
+            <select value={credentialId} onChange={(e) => setCredentialId(e.target.value)}>
+              {!t && <option value={NEW_KEY}>New key for this target (recommended)</option>}
+              {t && <option value="">Choose…</option>}
+              <CredentialOptions list={keyCreds} />
             </select>
+          </div>
+        )}
+        {wantsNewKey && (
+          <div className="field">
+            <label>SSH user on the target</label>
+            <input value={newKeyUser} onChange={(e) => setNewKeyUser(e.target.value)} placeholder="liminal, root or Administrator" />
           </div>
         )}
         {kind === 'docker' && (
@@ -219,6 +307,7 @@ function TargetForm(props: { target: Target | null; credentials: Credential[]; o
           </div>
         )}
       </div>
+      {wantsNewKey && <p className="small muted">A key is generated for this target alone. You will see its public half to install before the first test.</p>}
       {t && kind !== 'proxmox' && (
         <div className="field">
           <label>Runs in Proxmox guest</label>
@@ -233,6 +322,60 @@ function TargetForm(props: { target: Target | null; credentials: Credential[]; o
       )}
       {kind === 'windows' && <p className="small muted">Windows needs OpenSSH Server and the key in administrators_authorized_keys. See docs/setup-windows.md.</p>}
       {kind === 'docker' && <p className="small muted">The SSH user must be allowed to use the Docker socket (docker group). Portainer is not needed.</p>}
+    </Modal>
+  );
+}
+
+function MoveTargetDialog({ target, credentials, onClose, onMoved }: { target: Target; credentials: Credential[]; onClose: () => void; onMoved: () => void }) {
+  const zones = useZones();
+  const others = zones.zones.filter((z) => z.id !== target.zoneId);
+  const [zoneId, setZoneId] = useState(others[0]?.id ?? '');
+  const [credentialId, setCredentialId] = useState('');
+  const [sshCredentialId, setSshCredentialId] = useState('');
+  const { busy, error, run } = useAction();
+  const inZone = credentials.filter((c) => c.zoneId === zoneId);
+  const main = inZone.filter((c) => c.kind === (target.kind === 'proxmox' ? 'proxmox_token' : 'ssh_key'));
+  const keys = inZone.filter((c) => c.kind === 'ssh_key');
+
+  const move = async () => {
+    const body = { zoneId, credentialId: credentialId || null, sshCredentialId: target.kind === 'proxmox' ? sshCredentialId || null : null };
+    if (await run(() => api.post(`/api/targets/${target.id}/move`, body))) onMoved();
+  };
+
+  return (
+    <Modal title={`Move ${target.name} to another zone`} onClose={onClose} footer={
+      <>
+        <button onClick={onClose}>Cancel</button>
+        <button className="primary" onClick={move} disabled={busy || !zoneId}>Move</button>
+      </>
+    }>
+      <ErrorNote error={error} />
+      <div className="alert warn">
+        Credentials never cross zones. The target loses its current credential binding and must pass a new connection test before
+        anything runs against it.
+      </div>
+      <div className="field">
+        <label>New zone</label>
+        <select value={zoneId} onChange={(e) => { setZoneId(e.target.value); setCredentialId(''); setSshCredentialId(''); }}>
+          {others.map((z) => <option key={z.id} value={z.id}>{zones.name(z.id)}</option>)}
+        </select>
+      </div>
+      <div className="field">
+        <label>{target.kind === 'proxmox' ? 'API token in the new zone' : 'SSH key in the new zone'}</label>
+        <select value={credentialId} onChange={(e) => setCredentialId(e.target.value)}>
+          <option value="">None for now</option>
+          <CredentialOptions list={main} />
+        </select>
+      </div>
+      {target.kind === 'proxmox' && (
+        <div className="field">
+          <label>SSH key for the node in the new zone</label>
+          <select value={sshCredentialId} onChange={(e) => setSshCredentialId(e.target.value)}>
+            <option value="">None for now</option>
+            <CredentialOptions list={keys} />
+          </select>
+        </div>
+      )}
     </Modal>
   );
 }
@@ -307,8 +450,10 @@ function TestDialog({ target, onClose }: { target: Target; onClose: () => void }
 // ---------------------------------------------------------------------------
 function CredentialsTab() {
   const creds = useApi<{ credentials: Credential[] }>('/api/credentials');
+  const zones = useZones();
   const [adding, setAdding] = useState(false);
   const [shown, setShown] = useState<Credential | null>(null);
+  const [moving, setMoving] = useState<Credential | null>(null);
   const { error, run } = useAction();
 
   const remove = async (c: Credential) => {
@@ -331,6 +476,7 @@ function CredentialsTab() {
             <tr>
               <th>Name</th>
               <th>Type</th>
+              {zones.multi && <th>Zone</th>}
               <th>User / token id</th>
               <th>Fingerprint</th>
               <th>Used by</th>
@@ -342,18 +488,20 @@ function CredentialsTab() {
               <tr key={c.id}>
                 <td style={{ fontWeight: 550 }}>{c.name}</td>
                 <td>{c.kind === 'ssh_key' ? 'SSH key' : 'Proxmox API token'}</td>
+                {zones.multi && <td>{zones.name(c.zoneId)}</td>}
                 <td className="mono">{c.username}</td>
                 <td className="mono small">{c.publicInfo.fingerprint ?? '–'}</td>
                 <td>{c.usedBy}</td>
                 <td className="right nowrap">
                   {c.publicInfo.publicKey && <button className="small" onClick={() => setShown(c)}>Public key</button>}{' '}
+                  {zones.multi && <><button className="small" onClick={() => setMoving(c)}>Move</button>{' '}</>}
                   <button className="small danger" onClick={() => remove(c)} disabled={c.usedBy > 0}>Delete</button>
                 </td>
               </tr>
             ))}
             {creds.data && !creds.data.credentials.length && (
               <tr>
-                <td colSpan={6} className="empty">No credentials yet.</td>
+                <td colSpan={7} className="empty">No credentials yet. Keys for SSH targets are generated per target when you add them.</td>
               </tr>
             )}
           </tbody>
@@ -365,29 +513,57 @@ function CredentialsTab() {
           onSaved={(c) => {
             setAdding(false);
             creds.reload();
+            zones.reload();
             if (c.publicInfo.generated) setShown(c);
           }}
         />
       )}
       {shown && (
         <Modal title={`Public key: ${shown.name}`} onClose={() => setShown(null)} wide>
-          <p className="small muted">
-            Add this line to <code>~/.ssh/authorized_keys</code> of <code>{shown.username}</code> on each Linux machine and the Proxmox node,
-            or to <code>C:\ProgramData\ssh\administrators_authorized_keys</code> on Windows.
-          </p>
-          <pre className="log">{shown.publicInfo.publicKey}</pre>
-          <div className="row" style={{ marginTop: 8 }}>
-            <CopyButton text={shown.publicInfo.publicKey ?? ''} label="Copy public key" />
-            <span className="small faint mono">{shown.publicInfo.fingerprint}</span>
-          </div>
+          <PublicKeyBlock cred={shown} />
         </Modal>
       )}
+      {moving && <MoveCredentialDialog cred={moving} onClose={() => setMoving(null)} onMoved={() => { setMoving(null); creds.reload(); zones.reload(); }} />}
     </>
   );
 }
 
+function MoveCredentialDialog({ cred, onClose, onMoved }: { cred: Credential; onClose: () => void; onMoved: () => void }) {
+  const zones = useZones();
+  const others = zones.zones.filter((z) => z.id !== cred.zoneId);
+  const [zoneId, setZoneId] = useState(others[0]?.id ?? '');
+  const { busy, error, run } = useAction();
+  const move = async () => {
+    if (await run(() => api.post(`/api/credentials/${cred.id}/move`, { zoneId }))) onMoved();
+  };
+  return (
+    <Modal title={`Move ${cred.name} to another zone`} onClose={onClose} footer={
+      <>
+        <button onClick={onClose}>Cancel</button>
+        <button className="primary" onClick={move} disabled={busy || !zoneId}>Move</button>
+      </>
+    }>
+      <ErrorNote error={error} />
+      {cred.usedBy > 0 && (
+        <div className="alert warn">
+          {cred.usedBy} target{cred.usedBy > 1 ? 's use' : ' uses'} this credential. Credentials never cross zones, so they lose it and need a
+          new credential and a new connection test.
+        </div>
+      )}
+      <div className="field">
+        <label>New zone</label>
+        <select value={zoneId} onChange={(e) => setZoneId(e.target.value)}>
+          {others.map((z) => <option key={z.id} value={z.id}>{zones.name(z.id)}</option>)}
+        </select>
+      </div>
+    </Modal>
+  );
+}
+
 function CredentialForm({ onClose, onSaved }: { onClose: () => void; onSaved: (c: Credential) => void }) {
-  const [kind, setKind] = useState<'ssh_key' | 'proxmox_token'>('ssh_key');
+  const zones = useZones();
+  const [zoneId, setZoneId] = useState(zones.defaultId ?? '');
+  const [kind, setKind] = useState<'ssh_key' | 'proxmox_token'>('proxmox_token');
   const [name, setName] = useState('');
   const [username, setUsername] = useState('');
   const [mode, setMode] = useState<'generate' | 'paste'>('generate');
@@ -397,9 +573,10 @@ function CredentialForm({ onClose, onSaved }: { onClose: () => void; onSaved: (c
   const { busy, error, run } = useAction();
 
   const save = async () => {
+    const common = { name, kind, username, ...(zoneId ? { zoneId } : {}) };
     const body = kind === 'ssh_key'
-      ? { name, kind, username, ...(mode === 'generate' ? { generate: true } : { privateKey, passphrase: passphrase || undefined }) }
-      : { name, kind, username, tokenSecret };
+      ? { ...common, ...(mode === 'generate' ? { generate: true } : { privateKey, passphrase: passphrase || undefined }) }
+      : { ...common, tokenSecret };
     const res = await run(() => api.post<{ credential: Credential }>('/api/credentials', body));
     if (res) onSaved(res.credential);
   };
@@ -416,21 +593,22 @@ function CredentialForm({ onClose, onSaved }: { onClose: () => void; onSaved: (c
         <div className="field">
           <label>Type</label>
           <select value={kind} onChange={(e) => setKind(e.target.value as 'ssh_key' | 'proxmox_token')}>
-            <option value="ssh_key">SSH key</option>
             <option value="proxmox_token">Proxmox API token</option>
+            <option value="ssh_key">SSH key (shared by several targets)</option>
           </select>
         </div>
+        <ZoneSelect value={zoneId} onChange={setZoneId} />
         <div className="field">
           <label>Name</label>
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder={kind === 'ssh_key' ? 'homelab key' : 'pve token'} />
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder={kind === 'ssh_key' ? 'shared key' : 'pve token'} />
         </div>
       </div>
       {kind === 'ssh_key' ? (
         <>
+          <p className="small muted">Adding a target generates a key for it alone, which is the safer default. Use a shared key only on purpose.</p>
           <div className="field">
             <label>SSH user</label>
             <input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="liminal, root or Administrator" />
-            <div className="hint">One credential is one user and key. Create several if machines use different users.</div>
           </div>
           <div className="field row">
             <label className="check"><input type="radio" checked={mode === 'generate'} onChange={() => setMode('generate')} /> Generate a new ed25519 key</label>

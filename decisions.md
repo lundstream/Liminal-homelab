@@ -245,3 +245,72 @@ renaming them would break existing installations (env files, paths, database,
 browser sessions, labels on running containers) for no gain. The complete list is
 in docs/rebrand.md, and the brand test allows exactly `X-Liminal` and `LIMINAL_*`
 in user-facing source.
+
+## Zones, executors and the trust model (item 17)
+
+**D-038 Zones exist from the start and stay invisible until there are two.** Every
+target and credential has a zone. The zones migration creates `Default` (fixed id
+`00000000-0000-4000-8000-000000000001`) and moves existing rows into it; the
+temporary column defaults are dropped so code always names a zone. With one zone
+the UI shows nothing about zones except one short "Segmentation" section in
+Settings, which is where a second zone is created (it has to live somewhere).
+After that, zone columns, selects and "Move" actions appear on targets and
+credentials (rings and job history follow in items 6 and 7).
+
+**D-039 One enforcement point for "credentials never cross zones".**
+`credentialForUse` in `services/credentials.ts` is the only function that returns
+secret material. It compares the credential's zone with the target's on every
+call and throws `ZoneViolation` (and writes `zone.violation_blocked` to the audit
+log) on a mismatch. There is no setting to disable it. Saving a target with a
+credential from another zone is also refused, but that is convenience; the
+use-time check is the guarantee, and a test forces a crossed binding into the
+database to prove it.
+
+**D-040 All target access goes through the zone's executor.** `ExecutorRegistry`
+maps a zone to its executor by the executor id stored on the zone. The core
+executor (`executors/core.ts`) is the only code that resolves credentials and
+calls providers. `AppContext` has no provider or transport handle at all;
+`index.ts`, the composition root, builds the core executor from the provider
+registry. Executors receive a `TargetRef` (target, zone, credential ids), never
+secrets. Two tests keep it that way: a recording executor serves a zone and must
+see every test and discovery while the core providers see nothing, and an import
+test fails if any module outside `executors/`, `providers/` and `transport/`
+imports providers, transports or `credentialForUse`.
+
+**D-041 Generated SSH keys are per target by default, and generation belongs to
+the executor.** Adding a target offers "New key for this target" first; a shared
+key is a deliberate choice. Key generation is an executor method, which returns
+the private half only when that executor wants the core to store it. The
+credential row records `secretHolder` and its `secret` column is nullable, so a
+later relay can generate keys whose private half never reaches the core.
+
+**D-042 Moving between zones breaks bindings and needs a new test.** Moving a
+target clears its credentials (unless replacements from the new zone are given),
+sets status `unknown` and clears `lastOkAt`, so discovery and jobs skip it until a
+connection test passes again. Moving a credential clears it from every target that
+used it. `targets.credential_id` became nullable for this; a target without a
+credential fails its test with a plain message. Both moves are audited with user,
+old and new zone.
+
+**D-043 Managed machines never initiate connections to the core.** The only
+inbound connections the core accepts are the admin web UI and, in a later version,
+enrolled relays over mutual TLS. No feature may require a target to reach the
+core: the Windows helper (item 7) has no network access of its own, results are
+pulled by the core, and nothing listens for targets.
+
+**D-044 Pinned host identities stay global, not per zone.** A host key or TLS
+fingerprint is a property of the machine at that address, not of a zone, and
+moving a target between zones does not change it. They stay keyed by host and
+port (D-021).
+
+**D-045 Correlated subqueries are written with explicit table qualifiers.** Drizzle
+renders column references inside a `sql` subquery without their table, so
+`${targets.zoneId} = ${zones.id}` became `"zone_id" = "id"` and compared against
+the subquery's own table. Zone counts and the credentials' "Used by" count (since
+item 2) were always 0. Found by the item 17 tests; fixed with qualified SQL, and a
+test now checks the counts.
+
+**D-046 The audit log records zone and executor.** `audit_log` has `zone_id` and
+`executor` columns; target tests, discovery and zone moves fill them. Job steps
+(item 7) record both per step, and a job that selects targets in several zones is
+split into one part per zone, each run by that zone's executor.

@@ -42,7 +42,29 @@ export const auditLog = pgTable('audit_log', {
   subjectId: text(),
   details: jsonb().$type<Record<string, unknown>>(),
   ip: text(),
+  /** Zone and executor of the action, when it touched a target (item 17). */
+  zoneId: uuid(),
+  executor: text(),
 }, (t) => [index('audit_ts_idx').on(t.ts), index('audit_subject_idx').on(t.subjectType, t.subjectId)]);
+
+// ---------------------------------------------------------------------------
+// Zones (item 17): every target and credential belongs to exactly one zone.
+// Credentials never cross zones. Each zone names the executor that opens its
+// connections; today that is always the core itself ("core").
+// ---------------------------------------------------------------------------
+export const DEFAULT_ZONE_ID = '00000000-0000-4000-8000-000000000001';
+
+export const zones = pgTable('zones', {
+  id: uuid().primaryKey().defaultRandom(),
+  name: text().notNull(),
+  description: text().notNull().default(''),
+  /** Optional tier label such as T0, T1, T2. */
+  tier: text(),
+  executor: text().notNull().default('core'),
+  isDefault: boolean().notNull().default(false),
+  createdBy: uuid().references(() => users.id, { onDelete: 'set null' }),
+  createdAt: tz().notNull().defaultNow(),
+}, (t) => [uniqueIndex('zones_name_uq').on(sql`lower(${t.name})`)]);
 
 // ---------------------------------------------------------------------------
 // Settings: key/value. Secret values inside are encrypted by the settings module.
@@ -72,7 +94,11 @@ export const credentials = pgTable('credentials', {
   kind: text().$type<CredentialKind>().notNull(),
   /** SSH user name, or the Proxmox token id (user@realm!name). */
   username: text().notNull(),
-  secret: text().notNull(),
+  zoneId: uuid().notNull().references(() => zones.id, { onDelete: 'restrict' }),
+  /** Which executor holds the secret material. Today always "core". */
+  secretHolder: text().notNull().default('core'),
+  /** Sealed secret; null when the secret lives only on a remote executor. */
+  secret: text(),
   publicInfo: jsonb().$type<CredentialPublicInfo>().notNull().default({}),
   createdBy: uuid().references(() => users.id, { onDelete: 'set null' }),
   createdAt: tz().notNull().defaultNow(),
@@ -91,7 +117,9 @@ export const targets = pgTable('targets', {
   kind: text().$type<TargetKind>().notNull(),
   address: text().notNull(),
   port: integer().notNull().default(22),
-  credentialId: uuid().notNull().references(() => credentials.id, { onDelete: 'restrict' }),
+  zoneId: uuid().notNull().references(() => zones.id, { onDelete: 'restrict' }),
+  /** Null after a zone move broke the binding; the owner picks a new one. */
+  credentialId: uuid().references(() => credentials.id, { onDelete: 'restrict' }),
   sshCredentialId: uuid().references(() => credentials.id, { onDelete: 'restrict' }),
   settings: jsonb().$type<TargetSettings>().notNull().default({}),
   status: text().$type<TargetStatus>().notNull().default('unknown'),

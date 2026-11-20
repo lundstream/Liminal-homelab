@@ -7,6 +7,8 @@ import { Placeholder } from '../pages/Placeholder';
 import { TargetsPage } from '../pages/Targets';
 import { OverviewPage } from '../pages/Overview';
 import { BRAND } from '../brand';
+import { SettingsPage } from '../pages/Settings';
+import { ZonesProvider } from '../zones';
 
 export interface PageProps {
   me: Me;
@@ -33,7 +35,7 @@ const ROUTES: RouteDef[] = [
   { path: '/findings', component: () => <Placeholder title="Findings" /> },
   { path: '/rings', component: () => <Placeholder title="Rings" /> },
   { path: '/targets', component: TargetsPage },
-  { path: '/settings', component: () => <Placeholder title="Settings" /> },
+  { path: '/settings', component: SettingsPage },
 ];
 
 export function Shell({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) {
@@ -61,7 +63,7 @@ export function Shell({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) 
   };
 
   return (
-    <>
+    <ZonesProvider>
       <header className="topbar">
         <Link to="/" className="brand">
           {BRAND.shortName}
@@ -87,6 +89,6 @@ export function Shell({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) 
       <main>
         {page ? <page.def.component me={me} params={page.params} /> : <Placeholder title="Page not found" />}
       </main>
-    </>
+    </ZonesProvider>
   );
 }

@@ -1,10 +1,11 @@
-import { eq, and } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import type { AppContext } from '../context';
-import { credentials, targets, trustedIdentities, type TargetStatus } from '../db/schema';
-import type { Access, ConnectionTest, KnownIdentities, TargetInfo, TargetKind, TargetSettings } from '../providers/types';
+import { credentials, targets, type TargetStatus } from '../db/schema';
+import type { ConnectionTest, TargetInfo, TargetKind, TargetSettings } from '../providers/types';
 import { TARGET_KINDS } from '../providers/types';
-import { idKey } from '../providers/common';
-import { loadCredential } from './credentials';
+import type { Executor, TargetRef, ZoneInfo } from '../executors/types';
+import { assertCredentialZone, createCredential, type CredentialView } from './credentials';
+import { defaultZoneId } from './zones';
 import { audit } from '../lib/audit';
 import { badRequest, conflict, notFound } from '../http/errors';
 
@@ -15,8 +16,12 @@ export interface TargetInput {
   kind: TargetKind;
   address: string;
   port?: number;
-  credentialId: string;
+  zoneId?: string;
+  /** An existing credential, or `newKey` to generate a key for this target. */
+  credentialId?: string | null;
   sshCredentialId?: string | null;
+  /** Generate a key for this target alone (the default in the UI, decisions D-041). */
+  newKey?: { username: string };
   settings?: TargetSettings;
 }
 
@@ -26,11 +31,15 @@ export function toTargetInfo(row: TargetRow): TargetInfo {
   return { id: row.id, name: row.name, kind: row.kind, address: row.address, port: row.port, settings: row.settings ?? {} };
 }
 
-export async function loadKnown(ctx: AppContext): Promise<KnownIdentities> {
-  const rows = await ctx.db.select().from(trustedIdentities);
-  const known: KnownIdentities = { ssh: {}, tls: {} };
-  for (const r of rows) known[r.kind][idKey(r.host, r.port)] = r.fingerprint;
-  return known;
+/** What an executor is told about a target: references only, never secrets. */
+export function refFor(row: TargetRow): TargetRef {
+  return { target: toTargetInfo(row), zoneId: row.zoneId, credentialId: row.credentialId, sshCredentialId: row.sshCredentialId };
+}
+
+/** The executor of the target's zone. All target operations go through it. */
+export async function executorFor(ctx: AppContext, row: TargetRow): Promise<{ executor: Executor; zone: ZoneInfo; ref: TargetRef }> {
+  const { executor, zone } = await ctx.executors.forZone(row.zoneId);
+  return { executor, zone, ref: refFor(row) };
 }
 
 export async function getTargetRow(ctx: AppContext, id: string): Promise<TargetRow> {
@@ -39,18 +48,7 @@ export async function getTargetRow(ctx: AppContext, id: string): Promise<TargetR
   return row;
 }
 
-/** Builds everything a provider needs to reach a target. Core-only. */
-export async function loadAccess(ctx: AppContext, row: TargetRow, extra: Partial<Access> = {}): Promise<Access> {
-  return {
-    target: toTargetInfo(row),
-    credential: await loadCredential(ctx, row.credentialId),
-    sshCredential: row.sshCredentialId ? await loadCredential(ctx, row.sshCredentialId) : undefined,
-    known: await loadKnown(ctx),
-    ...extra,
-  };
-}
-
-async function validate(ctx: AppContext, input: Partial<TargetInput>, kind: TargetKind) {
+async function validate(ctx: AppContext, input: Partial<TargetInput>, kind: TargetKind, zoneId: string) {
   if (input.name !== undefined && !input.name.trim()) throw badRequest('Name is required');
   if (input.address !== undefined) {
     const a = input.address.trim();
@@ -63,29 +61,46 @@ async function validate(ctx: AppContext, input: Partial<TargetInput>, kind: Targ
     const [c] = await ctx.db.select({ kind: credentials.kind }).from(credentials).where(eq(credentials.id, id));
     if (!c) throw badRequest(`${label} not found`);
     if (c.kind !== expected) throw badRequest(`${label} must be ${expected === 'ssh_key' ? 'an SSH key' : 'a Proxmox API token'}`);
+    await assertCredentialZone(ctx, id, zoneId, label);
   };
   await checkCred(input.credentialId, kind === 'proxmox' ? 'proxmox_token' : 'ssh_key', 'Credential');
   if (kind === 'proxmox') await checkCred(input.sshCredentialId, 'ssh_key', 'SSH key');
   else if (input.sshCredentialId) throw badRequest('Only Proxmox targets take a separate SSH key');
 }
 
-export async function createTarget(ctx: AppContext, userId: string, input: TargetInput): Promise<TargetRow> {
+export async function createTarget(ctx: AppContext, userId: string, input: TargetInput): Promise<{ target: TargetRow; generatedKey: CredentialView | null }> {
   if (!TARGET_KINDS.includes(input.kind)) throw badRequest('Unknown target kind');
-  await validate(ctx, input, input.kind);
-  if (!input.credentialId) throw badRequest('Credential is required');
+  const zoneId = input.zoneId ?? (await defaultZoneId(ctx));
+  await validate(ctx, input, input.kind, zoneId);
+  if (input.kind === 'proxmox' && !input.credentialId) throw badRequest('A Proxmox target needs an API token');
+  if (input.kind !== 'proxmox' && !input.credentialId && !input.newKey) throw badRequest('Choose a credential or generate a key for this target');
+
+  // Checked before generating a key so a name clash leaves no orphaned credential.
+  const [dup] = await ctx.db.select({ id: targets.id }).from(targets).where(sql`lower(${targets.name}) = lower(${input.name.trim()})`);
+  if (dup) throw conflict(`A target named "${input.name}" already exists`);
+
+  // Per-target key: a new key used by this target alone, in its zone.
+  let generatedKey: CredentialView | null = null;
+  if (input.newKey) {
+    generatedKey = await createCredential(ctx, userId, {
+      name: `${input.name.trim()} key`, kind: 'ssh_key', username: input.newKey.username, zoneId, generate: true,
+    });
+  }
+  const keyId = generatedKey?.id;
   try {
     const [row] = await ctx.db.insert(targets).values({
       name: input.name.trim(),
       kind: input.kind,
       address: input.address.trim(),
       port: input.port ?? 22,
-      credentialId: input.credentialId,
-      sshCredentialId: input.sshCredentialId ?? null,
+      zoneId,
+      credentialId: input.kind === 'proxmox' ? input.credentialId! : (keyId ?? input.credentialId!),
+      sshCredentialId: input.kind === 'proxmox' ? (keyId ?? input.sshCredentialId ?? null) : null,
       settings: input.settings ?? {},
       createdBy: userId,
     }).returning();
-    await audit(ctx, { userId, action: 'target.create', subjectType: 'target', subjectId: row.id, details: { name: row.name, kind: row.kind, address: row.address } });
-    return row;
+    await audit(ctx, { userId, action: 'target.create', subjectType: 'target', subjectId: row.id, zoneId, details: { name: row.name, kind: row.kind, address: row.address, perTargetKey: !!keyId } });
+    return { target: row, generatedKey };
   } catch (err) {
     if ((err as { code?: string }).code === '23505') throw conflict(`A target named "${input.name}" already exists`);
     throw err;
@@ -94,7 +109,8 @@ export async function createTarget(ctx: AppContext, userId: string, input: Targe
 
 export async function updateTarget(ctx: AppContext, userId: string, id: string, patch: Partial<TargetInput>): Promise<TargetRow> {
   const row = await getTargetRow(ctx, id);
-  await validate(ctx, patch, row.kind);
+  if (patch.zoneId !== undefined && patch.zoneId !== row.zoneId) throw badRequest('Use "Move to zone" to change the zone');
+  await validate(ctx, patch, row.kind, row.zoneId);
   const set: Partial<typeof targets.$inferInsert> = { updatedAt: ctx.clock.now() };
   if (patch.name !== undefined) set.name = patch.name.trim();
   if (patch.address !== undefined) set.address = patch.address.trim();
@@ -108,14 +124,14 @@ export async function updateTarget(ctx: AppContext, userId: string, id: string, 
     set.statusMessage = 'Changed since the last connection test';
   }
   const [updated] = await ctx.db.update(targets).set(set).where(eq(targets.id, id)).returning();
-  await audit(ctx, { userId, action: 'target.update', subjectType: 'target', subjectId: id, details: { fields: Object.keys(patch) } });
+  await audit(ctx, { userId, action: 'target.update', subjectType: 'target', subjectId: id, zoneId: row.zoneId, details: { fields: Object.keys(patch) } });
   return updated;
 }
 
 export async function deleteTarget(ctx: AppContext, userId: string, id: string) {
   const row = await getTargetRow(ctx, id);
   await ctx.db.delete(targets).where(eq(targets.id, id));
-  await audit(ctx, { userId, action: 'target.delete', subjectType: 'target', subjectId: id, details: { name: row.name } });
+  await audit(ctx, { userId, action: 'target.delete', subjectType: 'target', subjectId: id, zoneId: row.zoneId, details: { name: row.name } });
 }
 
 export function statusFromTest(t: ConnectionTest): TargetStatus {
@@ -126,13 +142,15 @@ export function statusFromTest(t: ConnectionTest): TargetStatus {
   return 'error';
 }
 
-/** Runs the provider's connection test and records the outcome on the target. */
+/** Runs the connection test through the zone's executor and records the outcome. */
 export async function testTarget(ctx: AppContext, userId: string | null, id: string): Promise<ConnectionTest> {
   const row = await getTargetRow(ctx, id);
   let result: ConnectionTest;
+  let executorId: string | null = null;
   try {
-    const access = await loadAccess(ctx, row);
-    result = await ctx.providers.get(row).testConnection(access);
+    const { executor, ref } = await executorFor(ctx, row);
+    executorId = executor.id;
+    result = await executor.testConnection(ref);
   } catch (err) {
     result = { ok: false, stage: 'error', message: (err as Error).message, checks: [], facts: {} };
   }
@@ -143,30 +161,6 @@ export async function testTarget(ctx: AppContext, userId: string | null, id: str
     lastCheckedAt: now,
     ...(result.ok ? { lastOkAt: now, facts: result.facts } : {}),
   }).where(eq(targets.id, id));
-  await audit(ctx, { userId, action: 'target.test', subjectType: 'target', subjectId: id, details: { ok: result.ok, stage: result.stage ?? null } });
+  await audit(ctx, { userId, action: 'target.test', subjectType: 'target', subjectId: id, zoneId: row.zoneId, executor: executorId, details: { ok: result.ok, stage: result.stage ?? null } });
   return result;
-}
-
-export async function trustIdentity(
-  ctx: AppContext,
-  userId: string,
-  input: { kind: 'ssh' | 'tls'; host: string; port: number; fingerprint: string },
-) {
-  const host = input.host.trim().toLowerCase();
-  const [existing] = await ctx.db.select().from(trustedIdentities)
-    .where(and(eq(trustedIdentities.kind, input.kind), eq(trustedIdentities.host, host), eq(trustedIdentities.port, input.port)));
-  if (existing) {
-    await ctx.db.update(trustedIdentities)
-      .set({ fingerprint: input.fingerprint, trustedBy: userId, trustedAt: ctx.clock.now() })
-      .where(eq(trustedIdentities.id, existing.id));
-  } else {
-    await ctx.db.insert(trustedIdentities).values({ kind: input.kind, host, port: input.port, fingerprint: input.fingerprint, trustedBy: userId });
-  }
-  await audit(ctx, {
-    userId,
-    action: existing ? 'trust.replace' : 'trust.add',
-    subjectType: 'identity',
-    subjectId: `${input.kind}:${host}:${input.port}`,
-    details: { fingerprint: input.fingerprint, previous: existing?.fingerprint ?? null },
-  });
 }
