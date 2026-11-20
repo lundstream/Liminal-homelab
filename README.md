@@ -5,8 +5,9 @@ Proxmox node, Linux and Windows guests and Docker hosts over SSH and the Proxmox
 API, takes a snapshot or verified backup before every change, checks health
 afterwards and rolls back by itself when something breaks. Nothing is installed
 on the machines it manages (Windows gets one small helper, see below), nothing
-on them connects back to it, and nothing leaves your network except the mail you
-configure.
+on them connects back to it, and nothing leaves your network except what you
+configure: your mail server and, if you use log analysis with a model outside
+your network, that model.
 
 - **Inventory**: Proxmox nodes, VMs, LXC containers, Docker containers, matched
   to the machines you add.
@@ -19,6 +20,9 @@ configure.
   the failed version held back.
 - **Mail**: rollbacks, stopped jobs, approvals, unreachable targets and missed
   deadlines at once; a short weekly summary.
+- **Log analysis** (optional module, off by default): daily warnings and errors of
+  chosen machines, reduced to patterns and read by a language model you choose
+  (Ollama, an OpenAI-compatible endpoint, or Anthropic); findings and mail.
 
 Not in this version: scheduled jobs (scripts and software installation) and
 patching the Proxmox nodes themselves. Node updates are shown, not applied.
@@ -140,6 +144,7 @@ Details, moving to a new VM and testing a restore: docs/backup-restore.md.
 | docs/backup-restore.md | Backups, restore, moving to a new VM |
 | docs/trust-model.md | Zones, executors, what a compromise would expose |
 | docs/modules.md | Optional features: the manifest, what a module may do, the rules |
+| docs/log-analysis.md | The log analysis module: backends, what is collected and sent, privacy, findings |
 | docs/rebrand.md | Changing the product name |
 
 ## Development

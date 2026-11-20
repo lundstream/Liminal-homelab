@@ -847,3 +847,72 @@ so an old bookmark or script fails clearly. The health check moved to
 `/api/v1/health` (Docker healthcheck, install, restore and update scripts);
 `update.sh` also asks the old path, so updating an older install still prints its
 version.
+
+## Daily log collection and AI analysis (item 13, the first module)
+
+**D-113 Log analysis is a module; collection is core.** Reading logs from a target
+is a provider method (`collectLogs`, in the provider contract since item 2) and
+goes through the zone's executor like every other target access; the module
+(`server/src/modules/log-analysis`) only reduces, stores, analyses and reports,
+through the module API. Off by default, and per target once on.
+
+**D-114 What is collected, bounded and read-only.** Linux and Proxmox nodes: the
+journal at warning and above for the window (`journalctl -p warning -o json`,
+kernel messages included), failed units, uptime; "no journal files" is reported
+when journald does not run. Proxmox: tasks that ended with an error, from the API.
+Windows: System and Application at levels 1 to 3 plus configurable channels
+(defaults Defender, AppLocker, Windows Update, Task Scheduler) and uptime. Docker:
+container log lines matching warning/error words (container logs have no levels),
+demultiplexed from Docker's framed stream, plus restart counts and non-zero exit
+codes. 20,000 lines, 8 MB and 2 minutes per target by default; the newest lines are
+kept when bounding.
+
+**D-115 Reduction before any model sees anything.** Lines become patterns
+(timestamps, UUIDs, MACs, IPs, hex ids and numbers replaced), grouped by source and
+pattern with count, first and last time, worst level and two raw examples. An
+interval is reported when at least 4 lines come with 80 % of the gaps within 15 % of
+the median. Trends against the previous 7 digests: new, increased (more than twice
+the average and at least 10 more), unchanged, stopped (seen the day before, gone
+now). The digest is stored (90 days); raw lines are discarded unless the owner keeps
+them for up to 30 days.
+
+**D-116 The request and the answer.** The instructions go in the system message; the
+digest goes in the user message between markers, labelled as data, and the
+instructions say to treat it as data even when a line reads like an instruction.
+Patterns are included most important first until the backend's budget (Ollama: about
+3 characters per token of the configured context, room left for the answer); the
+rest are counted. The answer must be one JSON object (Ollama `format` with the JSON
+schema, OpenAI `json_object`, Anthropic `output_config.format` json_schema); one
+retry on invalid JSON, then the analysis fails. Findings citing no pattern from the
+digest are dropped, citations of unknown patterns removed. The model gets no tools
+and its answer is only shown as text.
+
+**D-117 Three backends behind one function, all through the module's endpoint.**
+Ollama's native `/api/chat` with `options.num_ctx` and `think: false` (its
+OpenAI-compatible endpoint ignores the context size); any OpenAI-compatible
+`/chat/completions`; the Anthropic Messages API (`/v1/messages`,
+`anthropic-version: 2026-10-21`, separate `system`, structured output, effort
+medium, default model `claude-opus-5-5` with `fallbacks: "default"` for the models
+that accept it, `stop_reason` checked before reading text, no sampling
+parameters). The Anthropic call is plain HTTP, not the official SDK: module code may
+not import packages or open connections itself (D-111), the key must be added by the
+core so the module never sees it, and a dependency for one request is not needed.
+Network errors, 429 and 5xx mean "not reachable": the analysis stays queued and is
+retried every 5 minutes, up to the set days (default 3), then expires; an optional
+daily window limits when analyses run.
+
+**D-118 Redaction for backends outside the network.** Whether an address is local
+(private ranges, .lan, .local, .home, .internal, single-label names, localhost) is
+shown on the page. For a backend outside, redaction (on by default) replaces user
+names, IP addresses, host and domain names with stable placeholders per request
+(`<USER-1>`, `<IP-2>`, `<HOST-1>`, `<DOMAIN-1>`); the map is stored with the
+analysis and the answers are shown with the real values.
+
+**D-119 Findings share the core's lifecycle.** One finding per main cited pattern
+(key `log:<pattern id>`), in the core findings table with source `log-analysis`,
+acknowledged with the same mechanism. An acknowledged finding stays quiet while its
+patterns are unchanged and is reopened (audited) when one of them increases; a
+finding not reported again is resolved. Optional immediate mail for a new or
+reopened finding the model rates high (`mail_now` event, deduplicated per day); the
+weekly mail lists new and increased, unacknowledged findings; the overview counts
+high findings from modules as needing attention.

@@ -50,9 +50,20 @@ export interface FakeHost {
   helperVersion: string | null;
   /** The helper install fails with this PowerShell error text (item 18d). */
   helperInstallFails: string | null;
+  /** Log lines the host produces (item 13), expanded over the requested window. */
+  logs: FakeLogTemplate[];
 }
 
 /** What a snapshot or backup of a guest restores. */
+/** A repeating log line: every N minutes, or N times spread over the window. "{n}" becomes a counter. */
+export interface FakeLogTemplate {
+  source: string;
+  level: 'critical' | 'error' | 'warning';
+  text: string;
+  everyMinutes?: number;
+  count?: number;
+}
+
 export interface FakeHostImage {
   updates: PendingUpdate[];
   broken: boolean;
@@ -117,6 +128,7 @@ export class FakeWorld {
         broken: false,
         helperVersion: kind === 'windows' ? '1.0.0' : null,
         helperInstallFails: null,
+        logs: [],
       };
       this.hosts.set(name, h);
     }
@@ -204,6 +216,23 @@ export function seedDemoWorld(world: FakeWorld) {
   world.host('dc01').lastInstallAt = new Date(Date.now() - 32 * 86400_000).toISOString();
   world.host('pve').updates = [pkg('proxmox-kernel-6.14.11-5-pve-signed', '', '6.14.11-5', true), pkg('pve-manager', '9.0.11', '9.0.15')];
   world.host('pve').proxmox = { pveVersion: '9.0.11', runningKernel: '6.14.11-4-pve', newestKernel: '6.14.11-4-pve', rootFsType: 'ext4', rootSource: '/dev/mapper/pve-root' };
+  // Item 13: what the demo machines write to their logs on a normal day.
+  world.host('docker01').logs = [
+    { source: 'smartd.service', level: 'warning', text: 'Device: /dev/sda [SAT], 8 Currently unreadable (pending) sectors', everyMinutes: 30 },
+    { source: 'kernel', level: 'error', text: 'EXT4-fs warning (device sda1): ext4_end_bio:343: I/O error 10 writing to inode {n} starting block {n}', count: 3 },
+    { source: 'ssh.service', level: 'warning', text: 'error: kex_exchange_identification: Connection closed by remote host from 192.168.1.{n} port {n}', count: 14 },
+    { source: 'container/nginx-proxy', level: 'error', text: '[error] 29#29: *{n} upstream timed out (110: Connection timed out) while reading response header from upstream, client: 192.168.1.44, server: ha.home.lan', count: 25 },
+    { source: 'container/homeassistant', level: 'warning', text: 'WARNING (MainThread) [homeassistant.components.zha] Device 0x{n} did not respond to a poll', everyMinutes: 60 },
+  ];
+  world.host('dc01').logs = [
+    { source: 'System/Microsoft-Windows-Time-Service', level: 'warning', text: '[36] The time service has not synchronized the system time for 86400 seconds because none of the time service providers provided a usable time stamp.', everyMinutes: 240 },
+    { source: 'System/Microsoft-Windows-GroupPolicy', level: 'error', text: '[1129] The processing of Group Policy failed because of lack of network connectivity to a domain controller.', count: 2 },
+    { source: 'Microsoft-Windows-Windows Defender/Operational/Microsoft-Windows-Windows Defender', level: 'warning', text: '[5007] Microsoft Defender Antivirus Configuration has changed.', count: 1 },
+  ];
+  world.host('pve').logs = [
+    { source: 'pvestatd.service', level: 'warning', text: "storage 'nas-backup' is not online", everyMinutes: 10 },
+    { source: 'pve-task/vzdump', level: 'error', text: 'vzdump 103 on pve by root@pam failed: job errors', count: 1 },
+  ];
   docker.containers = [
     { name: 'portainer', image: 'portainer/portainer-ce:2.21.4', imageId: digest('portainer-img'), digest: digest('portainer-2.21.4'), state: 'running', created: days(40), imageCreated: days(60) },
     { name: 'nginx-proxy', image: 'nginx:1.27', imageId: digest('nginx-img'), digest: digest('nginx-1.27-a'), state: 'running', created: days(30), imageCreated: days(35), compose: { project: 'proxy', service: 'nginx', workingDir: '/opt/proxy', configFiles: ['/opt/proxy/compose.yaml'] } },

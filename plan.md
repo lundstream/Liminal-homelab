@@ -28,7 +28,7 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 13 | 11 | UI | done |
 | 14 | 12 | Hardening and docs (with the "first real test" guide) | done |
 | 15 | 15 | Module boundary (/api/v1, manifests; log analysis is the first module) | done |
-| 16 | 13 | Daily log collection and AI analysis (first module) | not started |
+| 16 | 13 | Daily log collection and AI analysis (first module) | done |
 | – | 16 | Scheduled jobs: scripts and software installation | on hold, waiting for real-machine test |
 | – | 10 | Proxmox host patching | on hold, waiting for real-machine test |
 
@@ -397,17 +397,29 @@ storage allows; single node: guests shut down.
 - Software installation (item 16, on hold) becomes the second module when it is
   built; the scheduler and job engine stay in the core.
 
-### 13. Daily log collection and AI analysis (first module): not started
-Off by default, per target. Daily, read-only, bounded collection (journal warnings
-and up, failed units, kernel, Proxmox task failures; Windows System/Application
-plus configurable channels and uptime; Docker error/warning lines, restarts, exit
-codes). Reduce to patterns with counts, first/last seen, two examples, interval
-detection and day-over-day tags (new, increased, unchanged, stopped); store
-digests, not raw logs. Analyse with strict JSON (title, severity, cited patterns,
-explanation, suggested action, confidence); retry once on invalid JSON; drop
-findings that cite unknown patterns. Backends: Ollama native /api/chat with
-num_ctx and think: false, OpenAI-compatible, Anthropic; queue while the backend is
-down, optional time window. Redaction with stable placeholders for non-local
-backends. Log content is untrusted; no tools; output never executed. Findings use
-the same acknowledge mechanism; weekly mail section; optional immediate mail for
-high severity. Built as the first module (item 15).
+### 13. Daily log collection and AI analysis (first module): done
+- Collection in the providers (`providers/logs.ts`), through the executor: Linux and
+  Proxmox journal at warning and up, failed units, uptime; Proxmox failed tasks via
+  the API; Windows System, Application and configurable channels, uptime; Docker
+  container lines (demultiplexed), restarts, exit codes; fake hosts get log
+  templates for tests and the demo (D-113, D-114).
+- The module `server/src/modules/log-analysis`: reduction to patterns with
+  intervals and trends (D-115); request with instructions and data apart, strict
+  JSON, one retry, citations checked (D-116); Ollama, OpenAI-compatible and Anthropic
+  backends through the owner's endpoint, queue and window (D-117); redaction for
+  backends outside the network (D-118); findings, acknowledge lifecycle, immediate
+  and weekly mail, overview (D-119). UI page "Logs" (backend, machines, daily view,
+  collection and privacy). docs/log-analysis.md.
+- Tests: reduction, redaction, request and answer checking, parsers (journald JSON,
+  Windows events, Docker frames), bounds; end to end on the fake homelab with a fake
+  model server speaking all three APIs (request shapes, key injection, retry, queue
+  and expiry, refusal, acknowledge and reopen, immediate and weekly mail, daily
+  schedule, raw retention, Docker host sees container lines only).
+- Verified for real: collection from the dev Docker host (real container logs,
+  demultiplexed, exit code) and the dev Debian container (no journald, reported);
+  analysis through the owner's Ollama on the LAN with two models already there
+  (qwen2.5:14b, and qwen3-vl:8b with `think: false`), and the whole module in the
+  browser against that Ollama with the demo logs.
+- Not verified for real: the Anthropic and OpenAI-compatible backends (fake server
+  only: no key used), journald on a real VM, Windows event logs, Proxmox task
+  failures from a real node.

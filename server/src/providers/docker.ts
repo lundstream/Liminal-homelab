@@ -11,6 +11,7 @@ import { NotImplementedYet } from './types';
 import { failedTest, finishTest, openSsh, defaultSshTarget, withSsh } from './common';
 import { DockerApi } from '../transport/docker-api';
 import { discoverDocker } from './docker-inventory';
+import { collectDockerLogs } from './logs';
 
 export class DockerProvider implements Provider {
   readonly kind = 'docker' as const;
@@ -60,8 +61,8 @@ export class DockerProvider implements Provider {
     return withSsh(a, (ssh) => collectDockerState(new DockerApi(ssh, a.target.settings.dockerSocket), opts, new Date()));
   }
 
-  async collectLogs(_a: Access, _o: CollectLogsOptions): Promise<CollectedLogs> {
-    throw new NotImplementedYet('Docker log collection');
+  async collectLogs(a: Access, o: CollectLogsOptions): Promise<CollectedLogs> {
+    return withSsh(a, (ssh) => collectDockerLogs(new DockerApi(ssh, a.target.settings.dockerSocket), o));
   }
 
   private api(a: Access, ssh: SshSession) {

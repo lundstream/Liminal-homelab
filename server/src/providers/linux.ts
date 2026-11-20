@@ -5,7 +5,7 @@ import type {
 } from './types';
 import { guestNetPreflight, guestRollback, guestSafetyNet } from './guest-safety';
 import { linuxApply, linuxHealth, linuxPreflight, linuxProbe, linuxReboot } from './linux-patch';
-import { NotImplementedYet } from './types';
+import { collectLinuxLogs } from './logs';
 import { failedTest, finishTest, openSsh, parseKv, defaultSshTarget, withSsh } from './common';
 import { buildLinuxState, linuxStateScript } from './linux-state';
 
@@ -81,8 +81,8 @@ export class LinuxProvider implements Provider {
     });
   }
 
-  async collectLogs(_a: Access, _o: CollectLogsOptions): Promise<CollectedLogs> {
-    throw new NotImplementedYet('Linux log collection');
+  async collectLogs(a: Access, o: CollectLogsOptions): Promise<CollectedLogs> {
+    return withSsh(a, (ssh) => collectLinuxLogs(ssh, o));
   }
 
   async preflight(a: Access, io: JobIO): Promise<CheckLine[]> {

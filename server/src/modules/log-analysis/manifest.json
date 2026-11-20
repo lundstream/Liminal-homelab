@@ -1,0 +1,10 @@
+{
+  "id": "log-analysis",
+  "name": "Log analysis",
+  "version": "1.0.0",
+  "type": "analysis",
+  "description": "Once a day, collects the warnings and errors of the machines you choose, reduces them to patterns, and asks a language model of your choice which of them deserve your attention. The model's answer is text for you to read; nothing it says is executed.",
+  "apiVersion": 1,
+  "permissions": ["targets.read", "targets.collectLogs", "targets.state", "findings.write", "events.emit", "mail.weekly", "net.endpoints"],
+  "license": ""
+}

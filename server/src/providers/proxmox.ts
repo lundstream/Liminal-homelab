@@ -6,6 +6,7 @@ import type {
 } from './types';
 import { proxmoxOps } from './proxmox-ops';
 import { NotImplementedYet } from './types';
+import { bound, collectLinuxLogs, collectProxmoxTaskFailures } from './logs';
 import { failedTest, finishTest, knownTls, openSsh, parseKv, withSsh } from './common';
 import { linuxStateScript } from './linux-state';
 import { buildProxmoxState } from './proxmox-state';
@@ -120,8 +121,16 @@ export class ProxmoxProvider implements Provider {
     });
   }
 
-  async collectLogs(_a: Access, _o: CollectLogsOptions): Promise<CollectedLogs> {
-    throw new NotImplementedYet('Proxmox log collection');
+  async collectLogs(a: Access, o: CollectLogsOptions): Promise<CollectedLogs> {
+    // Failed tasks come from the API; the journal needs the node's SSH key.
+    const tasks = await collectProxmoxTaskFailures(apiFor(a), o);
+    if (!a.sshCredential) {
+      const b = bound(tasks, o);
+      return { lines: b.lines, truncated: b.truncated, facts: { journal: 'no SSH key set for this node', failedTasks: tasks.length } };
+    }
+    const node = await withSsh(a, (ssh) => collectLinuxLogs(ssh, o));
+    const b = bound([...tasks, ...node.lines].sort((x, y) => (x.ts ?? '').localeCompare(y.ts ?? '')).reverse(), o);
+    return { lines: b.lines.reverse(), truncated: b.truncated || node.truncated, facts: { ...node.facts, failedTasks: tasks.length } };
   }
 
   async prepareSafetyNet(_a: Access, _io: JobIO): Promise<SafetyNet> {

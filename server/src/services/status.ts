@@ -1,7 +1,7 @@
 // The status-first overview (item 11): one verdict for the whole homelab, either
 // "on plan" or the list of things that need the owner, each with where to look.
 // Computed from the data every time; nothing here is stored.
-import { and, desc, eq, gte, inArray, isNotNull, isNull, lte } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNotNull, isNull, lte, notInArray } from 'drizzle-orm';
 import type { AppContext } from '../context';
 import { findings, inventoryItems, jobs, pendingUpdates, targets, targetStates } from '../db/schema';
 import { evaluateAll } from './rings';
@@ -41,6 +41,8 @@ export interface Status {
 
 const DAY = 86400_000;
 const PATCH_TYPES = ['patch', 'container_update'];
+/** Finding sources of the core; anything else came from a module. */
+const CORE_SOURCES = ['trivy', 'apt', 'dnf', 'wua'];
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const names = (list: string[], max = 4) => list.slice(0, max).join(', ') + (list.length > max ? ` and ${list.length - max} more` : '');
 
@@ -153,6 +155,16 @@ export async function computeStatus(ctx: AppContext): Promise<Status> {
       key: 'findings', severity: 'warning', link: '/findings',
       title: `${plural(serious, 'critical or high finding', 'critical or high findings')} with a fix`,
       detail: 'Patching fixes most of them; acknowledge the others with a reason.',
+    });
+  }
+  // Findings reported by modules (log analysis) have no "fix"; the high ones still need the owner.
+  const moduleHigh = await ctx.db.select({ source: findings.source }).from(findings)
+    .where(and(isNull(findings.resolvedAt), isNull(findings.ackAt), notInArray(findings.source, CORE_SOURCES), inArray(findings.severity, ['CRITICAL', 'HIGH'])));
+  if (moduleHigh.length) {
+    items.push({
+      key: 'module_findings', severity: 'warning', link: '/findings',
+      title: `${plural(moduleHigh.length, 'high finding', 'high findings')} from ${[...new Set(moduleHigh.map((f) => f.source.replace(/-/g, ' ')))].join(' and ')}`,
+      detail: 'Read the explanation and suggested action; acknowledge with a reason what you accept.',
     });
   }
   const reviews = await ctx.db.select({ id: findings.id }).from(findings)

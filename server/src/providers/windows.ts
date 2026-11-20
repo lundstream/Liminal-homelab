@@ -5,7 +5,7 @@ import type {
 } from './types';
 import { guestNetPreflight, guestRollback, guestSafetyNet } from './guest-safety';
 import { helperFiles, helperStatus, installHelper, windowsApply, windowsHealth, windowsPreflight, windowsProbe, windowsReboot } from './windows-patch';
-import { NotImplementedYet } from './types';
+import { collectWindowsLogs } from './logs';
 import { failedTest, finishTest, openSsh, defaultSshTarget, withSsh } from './common';
 import { buildWindowsState, WINDOWS_STATE_SCRIPT, type WindowsStateRaw } from './windows-state';
 import { emitJson, runPowerShellJson } from '../transport/powershell';
@@ -105,8 +105,8 @@ export class WindowsProvider implements Provider {
     });
   }
 
-  async collectLogs(_a: Access, _o: CollectLogsOptions): Promise<CollectedLogs> {
-    throw new NotImplementedYet('Windows log collection');
+  async collectLogs(a: Access, o: CollectLogsOptions): Promise<CollectedLogs> {
+    return withSsh(a, (ssh) => collectWindowsLogs(ssh, o));
   }
 
   async preflight(a: Access, io: JobIO): Promise<CheckLine[]> {

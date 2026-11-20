@@ -1,6 +1,6 @@
 import type {
   Access, ApplyResult, CheckLine, CollectedLogs, CollectLogsOptions, ConnectionTest, ContainerState, DiscoveredItem, DiscoveryResult,
-  HealthCheckDef, HealthResult, HypervisorOps, JobIO, ProbeResult, Provider, SafetyNet, StateOptions, TargetKind, TargetState,
+  HealthCheckDef, HealthResult, HypervisorOps, JobIO, LogLine, ProbeResult, Provider, SafetyNet, StateOptions, TargetKind, TargetState,
 } from '../types';
 import { guestNetPreflight, guestRollback, guestSafetyNet } from '../guest-safety';
 import { NotImplementedYet } from '../types';
@@ -12,6 +12,7 @@ import { lifecycleFor, windowsServerProduct } from '../../lib/eol';
 import { compareVersions } from '../../lib/version';
 import { fakeName, type FakeWorld } from './world';
 import { PowerShellError } from '../../transport/powershell';
+import { bound } from '../logs';
 
 /** Fake implementation of the provider contract, backed by a FakeWorld. */
 export class FakeProvider implements Provider {
@@ -162,8 +163,25 @@ export class FakeProvider implements Provider {
     }
     return state;
   }
-  async collectLogs(_a: Access, _o: CollectLogsOptions): Promise<CollectedLogs> {
-    throw new NotImplementedYet('Fake logs');
+  /** Expands the host's log templates over the window; a Docker target sees only container lines. */
+  async collectLogs(a: Access, o: CollectLogsOptions): Promise<CollectedLogs> {
+    const h = this.hostFor(a);
+    if (!h.reachable) throw new Error('Connection refused');
+    this.world.record(`${this.kind}:collectLogs:${h.name}`);
+    const from = o.since.getTime();
+    const span = Math.max(1, o.until.getTime() - from);
+    const lines: LogLine[] = [];
+    let n = 100;
+    for (const t of h.logs) {
+      if ((this.kind === 'docker') !== t.source.startsWith('container/')) continue;
+      const times: number[] = [];
+      if (t.everyMinutes) for (let at = from + 60_000; at < from + span; at += t.everyMinutes * 60_000) times.push(at);
+      else for (let i = 0; i < (t.count ?? 1); i++) times.push(from + Math.floor(((i + 0.5) * span) / (t.count ?? 1)) + i * 7_013);
+      for (const at of times) lines.push({ source: t.source, ts: new Date(at).toISOString(), level: t.level, text: t.text.replace(/\{n\}/g, () => String(n++)) });
+    }
+    lines.sort((x, y) => (x.ts ?? '').localeCompare(y.ts ?? ''));
+    const b = bound(lines, o);
+    return { lines: b.lines, truncated: b.truncated, facts: { journal: 'read', uptimeSeconds: h.uptimeSeconds } };
   }
   // ---- containers (item 8)
   private fakeContainer(a: Access, io: JobIO) {

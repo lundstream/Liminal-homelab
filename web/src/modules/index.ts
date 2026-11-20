@@ -2,6 +2,7 @@
 // path (the path a module registers on the server with api.page). A page shows
 // only while its module is loaded; otherwise the route says so.
 import type { ComponentType } from 'react';
+import { LogAnalysisPage } from './log-analysis/LogAnalysisPage';
 
 export interface ModulePageProps {
   moduleId: string;
@@ -9,4 +10,6 @@ export interface ModulePageProps {
   rest: string;
 }
 
-export const MODULE_PAGES: Record<string, Record<string, ComponentType<ModulePageProps>>> = {};
+export const MODULE_PAGES: Record<string, Record<string, ComponentType<ModulePageProps>>> = {
+  'log-analysis': { '': LogAnalysisPage },
+};

@@ -63,6 +63,8 @@ docker-compose.dev.yml  dev Postgres only (port 5435)
 | Real Trivy in dev | in `.env`: `LIMINAL_TRIVY_PATH=docker run --rm -u 0 -v liminal-dev-trivy-cache:/cache --entrypoint /usr/local/bin/trivy liminal-homelab:local` and `LIMINAL_TRIVY_CACHE=/cache` |
 | Real SMTP server (dev) | `docker compose -f docker-compose.dev.yml --profile mail up -d` (mailpit: SMTP 127.0.0.1:1025 with STARTTLS on a self-signed certificate, login `homelab` / `dev-smtp-password`; inbox at http://127.0.0.1:8025). In Settings, Mail: host 127.0.0.1, port 1025, STARTTLS, certificate verification off |
 | Real SMTP test | `LIMINAL_IT_SMTP=1 npm test` (needs mailpit) |
+| Real model test (log analysis) | `LIMINAL_IT_OLLAMA=http://<server>:11434 LIMINAL_IT_OLLAMA_MODEL=<a model already on it> npm test` (one analysis of a synthetic digest; never pulls a model). The owner's LAN Ollama is at 192.168.1.100 |
+| Log analysis in the dev UI | Settings, Modules, switch on, restart `npm run dev`; Logs, set the backend, switch a demo machine on, *Collect now*. Switch the module off again afterwards so a dev run does not call the backend on its own |
 | Install test (fresh Debian 13) | `docker volume create liminal-install-test-docker` then `docker run --rm --privileged -v liminal-install-test-docker:/var/lib/docker -v <repo>:/src:ro debian:trixie bash /src/deploy/dev/install-test/run.sh` (installs Docker, the app, re-runs, backup, restore, update; ends with `ALL INSTALL CHECKS PASSED`; remove the volume afterwards) |
 | Shell lint | `docker run --rm -v <repo>:/mnt -w /mnt koalaman/shellcheck:v0.10.0 -x deploy/*.sh` |
 | UI check in a real browser | `scripts/lib/cdp.mjs` (headless Edge driver: `launch()`, `goto`, `fill(label, value)`, `click(text)`, `screenshot`) |

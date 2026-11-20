@@ -4,6 +4,7 @@ import { useAction, useApi } from '../hooks';
 import { Badge, ErrorNote, Modal, TimeAgo, formatDate } from '../components/ui';
 import type { Target } from '../types';
 import type { PageProps } from '../components/Shell';
+import { Link } from '../router';
 
 type View = 'open' | 'acknowledged' | 'resolved';
 type Severity = 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW' | 'UNKNOWN';
@@ -25,6 +26,8 @@ interface Finding {
   ackAt: string | null;
   ackReason: string | null;
   reviewAt: string | null;
+  /** Log findings (item 13): explanation, action, confidence, cited patterns. */
+  data?: Record<string, unknown>;
 }
 
 interface Counts {
@@ -37,7 +40,7 @@ interface Counts {
 }
 
 const SEV_KIND: Record<Severity, string> = { CRITICAL: 'bad', HIGH: 'bad', MEDIUM: 'warn', LOW: 'info', UNKNOWN: '' };
-const SOURCE: Record<string, string> = { trivy: 'image scan', apt: 'apt security update', dnf: 'dnf advisory', wua: 'Windows Update' };
+const SOURCE: Record<string, string> = { trivy: 'image scan', apt: 'apt security update', dnf: 'dnf advisory', wua: 'Windows Update', 'log-analysis': 'log analysis' };
 
 export function SevBadge({ s }: { s: Severity }) {
   return <Badge kind={SEV_KIND[s]}>{s.toLowerCase()}</Badge>;
@@ -109,7 +112,7 @@ export function FindingsPage(_props: PageProps) {
               <div className="row between" style={{ padding: '9px 14px', cursor: 'pointer' }} onClick={() => toggle(k)}>
                 <div className="row">
                   <strong>{subject || targetName(targetId)}</strong>
-                  <span className="muted small">{subject ? `container on ${targetName(targetId)}` : SOURCE[list[0].source] ?? list[0].source}</span>
+                  <span className="muted small">{subject ? `container on ${targetName(targetId)}` : [...new Set(list.map((f) => SOURCE[f.source] ?? f.source))].join(', ')}</span>
                   {(['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'UNKNOWN'] as Severity[]).filter((s) => counts[s]).map((s) => (
                     <Badge key={s} kind={SEV_KIND[s]}>{counts[s]} {s.toLowerCase()}</Badge>
                   ))}
@@ -124,7 +127,26 @@ export function FindingsPage(_props: PageProps) {
                       <tr><th>Severity</th><th>Vulnerability</th><th>Package</th><th>Installed</th><th>Fixed in</th><th>First seen</th><th /></tr>
                     </thead>
                     <tbody>
-                      {list.map((f) => (
+                      {list.map((f) => f.source === 'log-analysis' ? (
+                        // Item 13: a log finding is an explanation and a suggestion, not a package with a fix.
+                        <tr key={f.id}>
+                          <td><SevBadge s={f.severity} /></td>
+                          <td colSpan={4}>
+                            <strong>{f.title}</strong> <span className="faint">from the logs{f.data?.confidence ? `, confidence ${String(f.data.confidence)}` : ''}</span>
+                            {f.data?.explanation ? <div>{String(f.data.explanation)}</div> : null}
+                            {f.data?.action ? <div className="muted">Suggested: {String(f.data.action)}</div> : null}
+                            {f.ackReason && <div className="faint">Acknowledged: {f.ackReason}{f.reviewAt ? ` (review ${formatDate(f.reviewAt)})` : ''}</div>}
+                            <Link to="/m/log-analysis" className="small">Daily log view</Link>
+                          </td>
+                          <td className="nowrap">{view === 'resolved' ? <>resolved <TimeAgo value={f.resolvedAt} /></> : <TimeAgo value={f.firstSeenAt} />}</td>
+                          <td className="right nowrap">
+                            {view === 'open' && <button className="small" onClick={() => setAcking(f)}>Acknowledge</button>}
+                            {view === 'acknowledged' && (
+                              <button className="small" onClick={() => unack.run(() => api.post(`/api/v1/findings/${f.id}/unacknowledge`)).then(data.reload)}>Reopen</button>
+                            )}
+                          </td>
+                        </tr>
+                      ) : (
                         <tr key={f.id}>
                           <td><SevBadge s={f.severity} /></td>
                           <td>

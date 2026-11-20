@@ -110,6 +110,14 @@ And what it can use:
   starts again. In production, Settings, Modules has a restart button; jobs in
   progress continue after the restart.
 
+## The modules shipped
+
+| Module | What it does |
+| --- | --- |
+| `log-analysis` | Daily log collection and analysis by a language model (docs/log-analysis.md). Permissions: targets.read, targets.collectLogs, targets.state, findings.write, events.emit, mail.weekly, net.endpoints. |
+
+Software installation (on hold) becomes the second module when it is built.
+
 ## Removing a module
 
 Switch it off and restart. Its records stay in `module_records` (and its findings

@@ -2,5 +2,6 @@
 // with a manifest.json and an index.ts; it is listed here so the server bundle
 // includes it. Listing a module does not enable it: the owner does, in Settings.
 import type { ModuleDefinition } from './api';
+import { logAnalysis } from './log-analysis';
 
-export const BUILTIN_MODULES: ModuleDefinition[] = [];
+export const BUILTIN_MODULES: ModuleDefinition[] = [logAnalysis];

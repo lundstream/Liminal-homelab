@@ -61,9 +61,9 @@ export function ModuleSettings() {
       {mods.data.modules.map((m) => (
         <div key={m.manifest.id} className="card pad">
           <div className="row between" style={{ gap: 12, flexWrap: 'wrap' }}>
-            <h3 style={{ margin: 0 }}>
+            <h2 style={{ margin: 0 }}>
               {m.manifest.name} <span className="small faint">{m.manifest.version} · {m.manifest.type}</span>
-            </h3>
+            </h2>
             <span className="row" style={{ gap: 8 }}>
               {m.problem ? <Badge kind="bad" title={m.problem}>cannot load</Badge>
                 : m.active ? <Badge kind="ok">on</Badge> : <Badge>off</Badge>}
