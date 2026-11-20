@@ -1,0 +1,258 @@
+// The patch job type for Linux and Windows guests (item 7): preflight, safety
+// net, apply, reboot, health check, rollback on failure, re-check, cleanup.
+// Nothing changes on a target until a safety net exists (the product's one rule).
+import { and, eq, isNull } from 'drizzle-orm';
+import { healthChecks, jobs, pendingUpdates, safetyNets, targets } from '../db/schema';
+import type { HealthCheckDef, HealthResult, SafetyNet } from '../providers/types';
+import { StopJob } from '../providers/guest-safety';
+import { registerJobType, type StepContext, type StepDef } from './engine';
+import { getSetting } from '../services/settings';
+import { collectTargetState } from '../services/state';
+
+export const PATCH = 'patch';
+
+const minutes = (n: number) => n * 60_000;
+
+export async function healthChecksFor(s: StepContext): Promise<HealthCheckDef[]> {
+  const rows = await s.ctx.db.select().from(healthChecks).where(and(eq(healthChecks.targetId, s.target.id), eq(healthChecks.subject, s.job.subject)));
+  return rows.map((r) => ({ id: r.id, kind: r.kind, ...r.config }) as HealthCheckDef);
+}
+
+/** True when this target is the backup server: PBS is never its own safety net. */
+async function isBackupServer(s: StepContext): Promise<boolean> {
+  if ((s.target.settings.roles ?? []).includes('pbs')) return true;
+  const pkgs = await s.ctx.db.select({ name: pendingUpdates.name }).from(pendingUpdates).where(eq(pendingUpdates.targetId, s.target.id));
+  if (pkgs.some((p) => p.name.startsWith('proxmox-backup-server'))) return true;
+  return /\bpbs\b|backup-server/i.test(s.target.name) || /proxmox backup server/i.test(String(s.target.facts?.os ?? ''));
+}
+
+/** Domain controllers: count DCs of the same domain among the targets. */
+async function otherDomainControllers(s: StepContext): Promise<string[]> {
+  const facts = s.target.facts ?? {};
+  if (!facts.domainController || !facts.domain) return [];
+  const all = await s.ctx.db.select({ id: targets.id, name: targets.name, facts: targets.facts }).from(targets);
+  return all.filter((t) => t.id !== s.target.id && t.facts?.domainController && String(t.facts?.domain).toLowerCase() === String(facts.domain).toLowerCase()).map((t) => t.name);
+}
+
+const preflight: StepDef = {
+  key: 'preflight',
+  title: 'Preflight',
+  inDryRun: true,
+  async run(s) {
+    const { io } = s;
+    const lines: Array<{ name: string; ok: boolean; detail: string; warning?: boolean }> = [];
+    if (s.target.kind !== 'linux' && s.target.kind !== 'windows') throw new StopJob(`Patch jobs are for Linux and Windows guests, not ${s.target.kind} targets`);
+    if (s.guestProblem) {
+      throw new StopJob(`No safety net is possible: this target is ${s.guestProblem}. Link it to its Proxmox guest (Targets > Edit) so a snapshot can be taken.`, 'safety_net_failed');
+    }
+
+    // Decided before the provider checks, because its safety-net check uses them.
+    const pbs = await isBackupServer(s);
+    io.memo.allowBackup = !pbs;
+    io.memo.backupStorage = (await getSetting(s.ctx, 'patch.backupStorage')) || null;
+
+    // The provider checks reachability, free disk, the safety net and its own needs (Windows helper).
+    lines.push(...await s.executor.preflight(s.ref, io));
+
+    // No other job on the same node (the runner also enforces this).
+    if (s.job.nodeKey) {
+      const others = await s.ctx.db.select({ id: jobs.id }).from(jobs)
+        .where(and(eq(jobs.nodeKey, s.job.nodeKey), eq(jobs.status, 'running')));
+      const busy = others.filter((o) => o.id !== s.job.id);
+      lines.push({ name: 'Node free', ok: busy.length === 0, detail: busy.length ? 'Another job is running on this node' : `No other job on ${s.ref.guest?.node}` });
+    }
+
+    if (pbs) lines.push({ name: 'Backup server', ok: true, warning: true, detail: 'This is the backup server: only a Proxmox snapshot can be its safety net' });
+
+    const dcs = await otherDomainControllers(s);
+    io.memo.noAutoRollback = dcs.length > 0;
+    if (dcs.length) {
+      lines.push({ name: 'Domain controllers', ok: true, warning: true, detail: `Other DCs in ${s.target.facts.domain}: ${dcs.join(', ')}. A failed DC is not rolled back automatically (USN rollback risk); you will be asked.` });
+    } else if (s.target.facts?.domainController) {
+      lines.push({ name: 'Domain controller', ok: true, detail: 'Single DC: snapshot rollback is safe on Proxmox (VM-GenerationID)' });
+    }
+
+    const pending = await s.ctx.db.select().from(pendingUpdates)
+      .where(and(eq(pendingUpdates.targetId, s.target.id), eq(pendingUpdates.subject, ''), isNull(pendingUpdates.resolvedAt)));
+    io.memo.updates = pending.map((p) => p.name);
+    const checks = await healthChecksFor(s);
+
+    const failed = lines.filter((l) => !l.ok && !l.warning);
+    for (const l of lines) await io.log(`${l.ok ? 'ok' : l.warning ? 'warning' : 'FAILED'}: ${l.name}: ${l.detail}`);
+    const retention = await getSetting(s.ctx, 'patch.snapshotRetentionHours');
+    await s.setPlan({
+      target: s.target.name,
+      checks: lines,
+      updates: pending.map((p) => ({ name: p.name, from: p.currentVersion, to: p.newVersion, security: p.security })),
+      safetyNet: `Proxmox snapshot of ${s.ref.guest!.type} ${s.ref.guest!.vmid} on ${s.ref.guest!.node} without RAM state${pbs ? '' : '; if the storage cannot snapshot, a verified backup instead'}; kept ${retention} h after success`,
+      apply: s.target.kind === 'linux' ? 'Non-interactive full upgrade (apt-get dist-upgrade or dnf upgrade) as a transient unit' : 'Windows Update through the SYSTEM helper',
+      reboot: 'Only if the updates require it; then wait for the target to come back',
+      health: ['reachable', 'services that ran before still run', ...checks.map((c) => `${c.kind} check`)],
+      onFailure: io.memo.noAutoRollback ? 'Stop and ask the owner (more than one domain controller)' : 'Roll back to the safety net, start the guest, check again, notify the owner',
+    });
+    if (failed.length) throw new StopJob(`Preflight failed: ${failed.map((f) => `${f.name}: ${f.detail}`).join('; ')}`, 'preflight_failed');
+    if (!pending.length) io.memo.nothingToDo = true;
+    return { kind: 'done', output: { checks: lines } };
+  },
+};
+
+const safetyNet: StepDef = {
+  key: 'safety_net',
+  title: 'Safety net',
+  when: (m) => !m.nothingToDo,
+  async run(s) {
+    const net = await s.executor.prepareSafetyNet(s.ref, s.io);
+    s.io.memo.safetyNet = net;
+    await s.io.saveMemo();
+    const retention = await getSetting(s.ctx, 'patch.snapshotRetentionHours');
+    const g = s.ref.guest!;
+    const [existing] = await s.ctx.db.select({ id: safetyNets.id }).from(safetyNets).where(eq(safetyNets.jobId, s.job.id));
+    if (!existing) {
+      await s.ctx.db.insert(safetyNets).values({
+        jobId: s.job.id, targetId: s.target.id, hypervisorTargetId: g.hypervisor.target.id, node: g.node, vmid: g.vmid, guestType: g.type,
+        kind: net.kind === 'snapshot' ? 'snapshot' : 'backup',
+        ref: String(net.ref.name ?? net.ref.volid),
+        createdAt: s.io.now(),
+        expiresAt: new Date(s.io.now().getTime() + retention * 3600_000),
+      });
+    }
+    return { kind: 'done', output: { safetyNet: net.description } };
+  },
+};
+
+const apply: StepDef = {
+  key: 'apply',
+  title: 'Apply updates',
+  onError: 'continue',
+  when: (m) => !m.nothingToDo,
+  async run(s) {
+    const res = await s.executor.applyUpdates(s.ref, s.io);
+    s.io.memo.apply = res;
+    if (!res.changed) await s.io.log('Nothing was installed');
+    return { kind: 'done', output: { summary: res.summary, rebootRequired: res.rebootRequired } };
+  },
+};
+
+const reboot: StepDef = {
+  key: 'reboot',
+  title: 'Reboot',
+  onError: 'continue',
+  when: (m) => !m.nothingToDo && !m.applyError && !!(m.apply as { rebootRequired?: boolean } | undefined)?.rebootRequired,
+  async run(s) {
+    const m = s.io.memo;
+    if (!m.rebootIssuedAt) {
+      await s.io.log('The updates require a reboot');
+      await s.executor.reboot(s.ref, s.io);
+      m.rebootIssuedAt = s.io.now().toISOString();
+      return { kind: 'wait', ms: 30_000, reason: 'waiting for the target to restart' };
+    }
+    const since = (s.io.now().getTime() - new Date(String(m.rebootIssuedAt)).getTime()) / 1000;
+    const p = await s.executor.probe(s.ref);
+    if (p.up && p.uptimeSeconds !== null && p.uptimeSeconds <= since + 60) {
+      await s.io.log(`Back after ${Math.round(since)} s`);
+      return { kind: 'done', output: { downSeconds: Math.round(since) } };
+    }
+    if (since > 20 * 60) throw new Error(`The target did not come back within 20 minutes${p.error ? ` (${p.error})` : ''}`);
+    return { kind: 'wait', ms: 20_000, reason: 'waiting for the target to come back' };
+  },
+};
+
+async function runHealth(s: StepContext, memoKey: string): Promise<HealthResult | 'wait'> {
+  const res = await s.executor.healthCheck(s.ref, await healthChecksFor(s), s.io);
+  for (const c of res.checks) await s.io.log(`${c.ok ? 'ok' : 'FAILED'}: ${c.name}: ${c.detail}`);
+  // Services can take a few minutes to settle after a reboot: retry before judging.
+  if (!res.ok && s.attempt < 3) return 'wait';
+  s.io.memo[memoKey] = res;
+  return res;
+}
+
+const health: StepDef = {
+  key: 'health',
+  title: 'Health check',
+  when: (m) => !m.nothingToDo && !m.applyError && !m.rebootError,
+  async run(s) {
+    const res = await runHealth(s, 'health');
+    if (res === 'wait') return { kind: 'wait', ms: minutes(1), reason: 'health check failed, checking again in a minute' };
+    if (!res.ok) s.io.memo.unhealthy = true;
+    return { kind: 'done', output: { ok: res.ok, checks: res.checks } };
+  },
+};
+
+const needsRollback = (m: Record<string, unknown>) => !m.nothingToDo && !!(m.applyError || m.rebootError || m.unhealthy);
+
+const rollback: StepDef = {
+  key: 'rollback',
+  title: 'Roll back',
+  when: needsRollback,
+  async run(s) {
+    const m = s.io.memo;
+    const why = String(m.applyError ?? m.rebootError ?? 'the health check failed');
+    if (m.noAutoRollback) {
+      throw new StopJob(`The update failed (${why}) on a domain controller that has other DCs in its domain. It was not rolled back automatically, because restoring a DC snapshot next to other DCs can cause USN rollback. Decide in the job view: fix forward, or roll back with the snapshot (${(m.safetyNet as SafetyNet).description}).`, 'dc_rollback_refused');
+    }
+    await s.io.log(`Rolling back because ${why}`);
+    await s.executor.rollback(s.ref, m.safetyNet as SafetyNet, s.io);
+    m.rolledBack = true;
+    return { kind: 'done' };
+  },
+};
+
+const recheck: StepDef = {
+  key: 'recheck',
+  title: 'Health check after rollback',
+  when: (m) => !!m.rolledBack,
+  async run(s) {
+    const p = await s.executor.probe(s.ref);
+    if (!p.up) {
+      if (s.attempt > 30) throw new Error('The guest did not come back after the rollback');
+      return { kind: 'wait', ms: 20_000, reason: 'waiting for the guest to start after the rollback' };
+    }
+    const res = await runHealth(s, 'recheck');
+    if (res === 'wait') return { kind: 'wait', ms: minutes(1), reason: 'health check after rollback failed, checking again' };
+    return { kind: 'done', output: { ok: res.ok, checks: res.checks } };
+  },
+};
+
+const cleanup: StepDef = {
+  key: 'cleanup',
+  title: 'Clean up',
+  async run(s) {
+    const m = s.io.memo;
+    if (m.rolledBack || m.applyError || m.rebootError || m.unhealthy) {
+      // Keep the safety net longer after trouble, so the owner can look; still never forever.
+      await s.ctx.db.update(safetyNets).set({ expiresAt: new Date(s.io.now().getTime() + 7 * 86400_000) }).where(eq(safetyNets.jobId, s.job.id));
+      const recheck = m.recheck as HealthResult | undefined;
+      await s.emit({
+        type: 'rollback_performed',
+        severity: 'critical',
+        title: `${s.target.name}: update rolled back`,
+        body: `${m.applyError ? `Applying updates failed: ${m.applyError}` : m.rebootError ? `The reboot failed: ${m.rebootError}` : 'The health check failed after updating.'} ` +
+          `The guest was rolled back to ${(m.safetyNet as SafetyNet).description} and ${recheck?.ok ? 'is healthy again' : 'is STILL NOT HEALTHY: look at it now'}. ` +
+          'The updates stay pending and are not retried automatically for this version.',
+      });
+    } else if (m.safetyNet) {
+      await s.io.log(`The safety net is kept for ${await getSetting(s.ctx, 'patch.snapshotRetentionHours')} hours, then deleted`);
+    }
+    // Refresh the state so installed updates resolve.
+    const [target] = await s.ctx.db.select().from(targets).where(eq(targets.id, s.target.id));
+    if (target) await collectTargetState(s.ctx, target, { force: true }).catch(() => undefined);
+    return { kind: 'done' };
+  },
+};
+
+registerJobType({
+  type: PATCH,
+  title: 'Patch',
+  steps: [preflight, safetyNet, apply, reboot, health, rollback, recheck, cleanup],
+  finish(m, job) {
+    if (job.dryRun) return { status: 'succeeded', summary: 'Dry run: preflight passed; the plan is ready' };
+    if (m.nothingToDo) return { status: 'succeeded', summary: 'Nothing to install' };
+    if (m.rolledBack) {
+      const ok = (m.recheck as HealthResult | undefined)?.ok;
+      return { status: 'rolled_back', summary: `Rolled back after ${m.applyError ? 'a failed install' : m.rebootError ? 'a failed reboot' : 'a failed health check'}${ok ? '; healthy again' : '; still unhealthy after rollback'}` };
+    }
+    const updates = (m.updates as string[] | undefined)?.length ?? 0;
+    const rebooted = !!m.rebootIssuedAt;
+    return { status: 'succeeded', summary: `Installed ${updates} update${updates === 1 ? '' : 's'}${rebooted ? ', rebooted' : ''}; healthy` };
+  },
+});

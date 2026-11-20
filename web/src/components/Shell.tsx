@@ -10,6 +10,7 @@ import { BRAND } from '../brand';
 import { SettingsPage } from '../pages/Settings';
 import { FindingsPage } from '../pages/Findings';
 import { RingsPage } from '../pages/Rings';
+import { JobDetailPage, JobsPage } from '../pages/Jobs';
 import { ZonesProvider } from '../zones';
 
 export interface PageProps {
@@ -33,7 +34,8 @@ const NAV: Array<{ to: string; label: string; match: string[] }> = [
 
 const ROUTES: RouteDef[] = [
   { path: '/', component: OverviewPage },
-  { path: '/jobs', component: () => <Placeholder title="Jobs" /> },
+  { path: '/jobs', component: JobsPage },
+  { path: '/jobs/:id', component: JobDetailPage },
   { path: '/findings', component: FindingsPage },
   { path: '/rings', component: RingsPage },
   { path: '/targets', component: TargetsPage },

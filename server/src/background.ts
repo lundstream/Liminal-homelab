@@ -4,9 +4,13 @@ import { discoverAll } from './services/inventory';
 import { getSetting } from './services/settings';
 import { collectAllStates } from './services/state';
 import { scanImages } from './services/findings';
+import { JobRunner } from './jobs/engine';
+import { cleanupSafetyNets, planPolicyJobs } from './jobs/planner';
+import './jobs/types';
 
 export interface Background {
   stop(): Promise<void>;
+  runner: JobRunner;
 }
 
 /** The periodic tasks. Each work item that adds one registers it here. */
@@ -38,16 +42,36 @@ export function periodicTasks(): PeriodicTask[] {
         if (s.error || s.failed) ctx.log.warn('image scan problems', { failed: s.failed, error: s.error ?? null });
       },
     },
+    {
+      name: 'policy',
+      intervalMs: async (ctx) => (await getSetting(ctx, 'policy.intervalMinutes')) * 60_000,
+      run: async (ctx) => {
+        const planned = await planPolicyJobs(ctx);
+        if (planned.length) ctx.log.info('policy created jobs', { count: planned.length });
+      },
+    },
+    {
+      name: 'safety-net-cleanup',
+      intervalMs: () => 15 * 60_000,
+      run: async (ctx) => {
+        const r = await cleanupSafetyNets(ctx);
+        if (r.failed) ctx.log.warn('some safety-net snapshots could not be deleted yet', { failed: r.failed });
+      },
+    },
   ];
 }
 
-/** Starts the long-running loops: the scheduler (and later the job runner). */
+/** Starts the long-running loops: the scheduler and the job runner. */
 export async function startBackground(ctx: AppContext): Promise<Background> {
+  const runner = new JobRunner(ctx, { maxConcurrent: await getSetting(ctx, 'jobs.maxConcurrent') });
+  runner.start();
   const scheduler = createScheduler(ctx, periodicTasks());
   ctx.log.info('background services started');
   return {
+    runner,
     async stop() {
       await scheduler.stop();
+      await runner.stop();
     },
   };
 }

@@ -102,4 +102,8 @@ machines. Put it in a repo-root `.env` file or the environment.
 
 - Git Bash rewrites `/path` arguments for docker/node; use `MSYS_NO_PATHCONV=1`.
 - Long multi-line shell heredocs get truncated; write files with an editor tool.
-- Kill dev servers by port, not by process name.
+- Stop the dev servers with `pwsh scripts/dev-stop.ps1`. Killing only the process on
+  port 3400 leaves the `tsx watch` parent alive; it respawns the server on the next
+  file change, and several of them race on migrations and the port.
+- A new migration is only applied when the server restarts after `db:generate`;
+  touch a server file (or restart) after generating one.

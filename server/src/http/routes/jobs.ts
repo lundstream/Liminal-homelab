@@ -1,0 +1,182 @@
+import type { FastifyInstance } from 'fastify';
+import { and, asc, desc, eq, gt, inArray, isNull, type SQL } from 'drizzle-orm';
+import type { AppContext } from '../../context';
+import { events, healthChecks, jobLogs, jobs, jobSteps, rings, targets } from '../../db/schema';
+import { ACTIVE, cancelJob, createJob } from '../../jobs/engine';
+import { PATCH } from '../../jobs/patch';
+import { approveJob, hasActiveJob, needsFirstDryRun, nodeKeyFor } from '../../jobs/planner';
+import { nextWindowStart } from '../../policy/policy';
+import { executorFor, getTargetRow } from '../../services/targets';
+import { audit } from '../../lib/audit';
+import { badRequest, conflict, HttpError, notFound } from '../errors';
+import '../../jobs/types';
+import { helperFiles } from '../../lib/windows-helper-files';
+
+const idParam = { type: 'object', required: ['id'], properties: { id: { type: 'string', format: 'uuid' } } } as const;
+
+export async function jobRoutes(app: FastifyInstance, ctx: AppContext) {
+  app.get<{ Querystring: { status?: string; targetId?: string; limit?: number } }>('/api/jobs', {
+    schema: {
+      querystring: {
+        type: 'object',
+        properties: { status: { type: 'string', enum: ['active', 'finished', 'all'] }, targetId: { type: 'string', format: 'uuid' }, limit: { type: 'integer', minimum: 1, maximum: 500 } },
+      },
+    },
+  }, async (req) => {
+    const conds: SQL[] = [];
+    if (req.query.status === 'active') conds.push(inArray(jobs.status, ACTIVE));
+    if (req.query.status === 'finished') conds.push(inArray(jobs.status, ['succeeded', 'failed', 'rolled_back', 'stopped', 'cancelled']));
+    if (req.query.targetId) conds.push(eq(jobs.targetId, req.query.targetId));
+    const rows = await ctx.db.select({
+      id: jobs.id, type: jobs.type, status: jobs.status, dryRun: jobs.dryRun, targetId: jobs.targetId, subject: jobs.subject,
+      zoneId: jobs.zoneId, executor: jobs.executor, trigger: jobs.trigger, summary: jobs.summary, createdAt: jobs.createdAt,
+      startedAt: jobs.startedAt, finishedAt: jobs.finishedAt, runAfter: jobs.runAfter, approvedAt: jobs.approvedAt, targetName: targets.name,
+    }).from(jobs).leftJoin(targets, eq(targets.id, jobs.targetId))
+      .where(conds.length ? and(...conds) : undefined).orderBy(desc(jobs.createdAt)).limit(req.query.limit ?? 200);
+    return { jobs: rows };
+  });
+
+  app.get<{ Params: { id: string }; Querystring: { afterLogId?: number } }>('/api/jobs/:id', {
+    schema: { params: idParam, querystring: { type: 'object', properties: { afterLogId: { type: 'integer' } } } },
+  }, async (req) => {
+    const [job] = await ctx.db.select().from(jobs).where(eq(jobs.id, req.params.id));
+    if (!job) throw notFound('Job not found');
+    const [target] = await ctx.db.select({ name: targets.name, kind: targets.kind }).from(targets).where(eq(targets.id, job.targetId));
+    const steps = await ctx.db.select().from(jobSteps).where(eq(jobSteps.jobId, job.id)).orderBy(asc(jobSteps.seq));
+    const logs = await ctx.db.select().from(jobLogs)
+      .where(and(eq(jobLogs.jobId, job.id), req.query.afterLogId ? gt(jobLogs.id, req.query.afterLogId) : undefined))
+      .orderBy(asc(jobLogs.id)).limit(5000);
+    const { memo: _memo, ...rest } = job;
+    return { job: { ...rest, targetName: target?.name ?? null, targetKind: target?.kind ?? null }, steps, logs };
+  });
+
+  /** Manual jobs: one per target (which also splits a selection per zone). */
+  app.post<{ Body: { type: string; targetIds: string[]; dryRun?: boolean; when?: 'now' | 'window' } }>('/api/jobs', {
+    schema: {
+      body: {
+        type: 'object', required: ['type', 'targetIds'], additionalProperties: false,
+        properties: {
+          type: { type: 'string', enum: [PATCH] },
+          targetIds: { type: 'array', items: { type: 'string', format: 'uuid' }, minItems: 1, maxItems: 200 },
+          dryRun: { type: 'boolean' },
+          when: { type: 'string', enum: ['now', 'window'] },
+        },
+      },
+    },
+  }, async (req) => {
+    const created: Array<{ jobId: string; targetId: string; dryRun: boolean }> = [];
+    const groupId = req.body.targetIds.length > 1 ? crypto.randomUUID() : null;
+    for (const id of req.body.targetIds) {
+      const target = await getTargetRow(ctx, id);
+      if (target.kind !== 'linux' && target.kind !== 'windows') throw badRequest(`${target.name}: patch jobs are for Linux and Windows guests`);
+      if (await hasActiveJob(ctx, id)) throw conflict(`${target.name} already has an active job`);
+      // The first job against a target is a dry run unless the owner says otherwise.
+      const dryRun = req.body.dryRun ?? (await needsFirstDryRun(ctx, id, PATCH));
+      let runAfter: Date | null = null;
+      let notAfter: Date | null = null;
+      if (req.body.when === 'window' && target.ringId) {
+        const [ring] = await ctx.db.select().from(rings).where(eq(rings.id, target.ringId));
+        if (ring) {
+          runAfter = nextWindowStart(ring.window, ctx.clock.now());
+          notAfter = new Date(runAfter.getTime() + ring.window.durationMinutes * 60_000);
+        }
+      }
+      const job = await createJob(ctx, {
+        type: PATCH, target, dryRun, trigger: 'manual', createdBy: req.user!.id, groupId,
+        runAfter, notAfter, nodeKey: await nodeKeyFor(ctx, target), params: {},
+      });
+      await audit(ctx, { userId: req.user!.id, action: 'job.create', subjectType: 'job', subjectId: job.id, zoneId: job.zoneId, executor: job.executor, details: { type: PATCH, target: target.name, dryRun } });
+      created.push({ jobId: job.id, targetId: id, dryRun });
+    }
+    return { jobs: created };
+  });
+
+  app.post<{ Params: { id: string }; Body: { runNow?: boolean } }>('/api/jobs/:id/approve', {
+    schema: { params: idParam, body: { type: 'object', properties: { runNow: { type: 'boolean' } } } },
+  }, async (req) => {
+    try {
+      await approveJob(ctx, req.user!.id, req.params.id, !!req.body?.runNow);
+    } catch (err) {
+      throw new HttpError(409, (err as Error).message);
+    }
+    return { ok: true };
+  });
+
+  app.post<{ Params: { id: string } }>('/api/jobs/:id/cancel', { schema: { params: idParam } }, async (req) => {
+    try {
+      await cancelJob(ctx, req.params.id);
+    } catch (err) {
+      throw new HttpError(409, (err as Error).message);
+    }
+    await audit(ctx, { userId: req.user!.id, action: 'job.cancel', subjectType: 'job', subjectId: req.params.id });
+    return { ok: true };
+  });
+
+  app.get('/api/events', async () => ({
+    events: await ctx.db.select().from(events).orderBy(desc(events.createdAt)).limit(200),
+    pending: (await ctx.db.select({ id: events.id }).from(events).where(isNull(events.notifiedAt))).length,
+  }));
+
+  // ---- health checks per target -------------------------------------------
+  app.get<{ Params: { id: string } }>('/api/targets/:id/health-checks', { schema: { params: idParam } }, async (req) => ({
+    checks: await ctx.db.select().from(healthChecks).where(eq(healthChecks.targetId, req.params.id)),
+  }));
+
+  app.post<{ Params: { id: string }; Body: { kind: 'tcp' | 'http' | 'command'; config: Record<string, unknown>; subject?: string } }>('/api/targets/:id/health-checks', {
+    schema: {
+      params: idParam,
+      body: {
+        type: 'object', required: ['kind', 'config'], additionalProperties: false,
+        properties: { kind: { type: 'string', enum: ['tcp', 'http', 'command'] }, config: { type: 'object' }, subject: { type: 'string', maxLength: 200 } },
+      },
+    },
+  }, async (req) => {
+    const t = await getTargetRow(ctx, req.params.id);
+    const c = req.body.config;
+    if (req.body.kind === 'tcp' && !(Number(c.port) > 0 && Number(c.port) < 65536)) throw badRequest('A TCP check needs a port');
+    if (req.body.kind === 'http') {
+      try {
+        new URL(String(c.url));
+      } catch {
+        throw badRequest('An HTTP check needs a valid URL');
+      }
+      if (!Number.isInteger(Number(c.expectStatus))) throw badRequest('An HTTP check needs the expected status');
+    }
+    if (req.body.kind === 'command' && (!String(c.command ?? '').trim() || !Number.isInteger(Number(c.expectExit)))) throw badRequest('A command check needs a command and the expected exit code');
+    const config = req.body.kind === 'tcp' ? { port: Number(c.port), host: c.host ? String(c.host) : undefined }
+      : req.body.kind === 'http' ? { url: String(c.url), expectStatus: Number(c.expectStatus), insecureTls: !!c.insecureTls }
+      : { command: String(c.command), expectExit: Number(c.expectExit) };
+    const [row] = await ctx.db.insert(healthChecks).values({ targetId: t.id, subject: req.body.subject ?? '', kind: req.body.kind, config, createdBy: req.user!.id }).returning();
+    await audit(ctx, { userId: req.user!.id, action: 'health_check.create', subjectType: 'target', subjectId: t.id, zoneId: t.zoneId, details: { kind: row.kind, config } });
+    return { check: row };
+  });
+
+  app.delete<{ Params: { id: string } }>('/api/health-checks/:id', { schema: { params: idParam } }, async (req) => {
+    const [row] = await ctx.db.delete(healthChecks).where(eq(healthChecks.id, req.params.id)).returning();
+    if (!row) throw notFound('Health check not found');
+    await audit(ctx, { userId: req.user!.id, action: 'health_check.delete', subjectType: 'target', subjectId: row.targetId, details: { kind: row.kind } });
+    return { ok: true };
+  });
+
+  // ---- the Windows helper ---------------------------------------------------
+  app.get('/api/windows-helper', async () => {
+    const f = helperFiles();
+    return {
+      version: f.version,
+      folder: 'C:\\ProgramData\\LiminalHelper (bin, inbox, running, done, logs); only SYSTEM and Administrators may write',
+      task: '\\Liminal\\LiminalHelper, runs as SYSTEM, on demand only (no trigger)',
+      runner: f.runner,
+      install: f.install,
+      uninstall: f.uninstall,
+    };
+  });
+
+  app.post<{ Params: { id: string } }>('/api/targets/:id/helper', { schema: { params: idParam } }, async (req) => {
+    const t = await getTargetRow(ctx, req.params.id);
+    if (t.kind !== 'windows') throw badRequest('The helper is for Windows targets');
+    const { executor, ref } = await executorFor(ctx, t);
+    const result = await executor.maintenance(ref, 'install-helper', {});
+    await audit(ctx, { userId: req.user!.id, action: 'windows_helper.install', subjectType: 'target', subjectId: t.id, zoneId: t.zoneId, executor: executor.id, details: result });
+    return { result };
+  });
+}

@@ -1,6 +1,6 @@
 import { eq, sql } from 'drizzle-orm';
 import type { AppContext } from '../context';
-import { credentials, targets, type TargetStatus } from '../db/schema';
+import { credentials, inventoryItems, targets, type TargetStatus } from '../db/schema';
 import type { ConnectionTest, TargetInfo, TargetKind, TargetSettings } from '../providers/types';
 import { TARGET_KINDS } from '../providers/types';
 import type { Executor, TargetRef, ZoneInfo } from '../executors/types';
@@ -40,6 +40,29 @@ export function refFor(row: TargetRow): TargetRef {
 export async function executorFor(ctx: AppContext, row: TargetRow): Promise<{ executor: Executor; zone: ZoneInfo; ref: TargetRef }> {
   const { executor, zone } = await ctx.executors.forZone(row.zoneId);
   return { executor, zone, ref: refFor(row) };
+}
+
+/**
+ * A ref that also names the guest's hypervisor, for jobs that need a safety net.
+ * Null guest when the target is not linked to a Proxmox guest, or when the
+ * hypervisor is served by a different executor (it cannot be reached from here).
+ */
+export async function refWithGuest(ctx: AppContext, row: TargetRow, executorId: string): Promise<{ ref: TargetRef; guestProblem: string | null }> {
+  const ref = refFor(row);
+  if (!row.guestItemId) return { ref, guestProblem: 'not linked to a Proxmox guest' };
+  const [item] = await ctx.db.select().from(inventoryItems).where(eq(inventoryItems.id, row.guestItemId));
+  if (!item || item.vanishedAt) return { ref, guestProblem: 'its Proxmox guest is no longer in the inventory' };
+  const [hv] = await ctx.db.select().from(targets).where(eq(targets.id, item.targetId));
+  if (!hv) return { ref, guestProblem: 'its Proxmox target was removed' };
+  const hvZone = await ctx.executors.forZone(hv.zoneId);
+  if (hvZone.executor.id !== executorId) return { ref, guestProblem: `its hypervisor is served by executor "${hvZone.executor.id}"` };
+  ref.guest = {
+    hypervisor: refFor(hv),
+    node: String(item.data.node ?? ''),
+    vmid: Number(item.data.vmid),
+    type: item.data.type === 'lxc' ? 'lxc' : 'qemu',
+  };
+  return { ref, guestProblem: null };
 }
 
 export async function getTargetRow(ctx: AppContext, id: string): Promise<TargetRow> {

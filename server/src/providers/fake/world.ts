@@ -36,6 +36,22 @@ export interface FakeHost {
   lastInstallAt: string | null;
   proxmox: Partial<ProxmoxNodeState> | null;
   stateError: string | null;
+  /** Patching behaviour (item 7). */
+  diskFreeMb: number;
+  applyFails: string | null;
+  healthFailsAfterApply: boolean;
+  rebootAfterApply: boolean;
+  staysDownAfterReboot: boolean;
+  /** True while the host is "broken" by an update (health fails). */
+  broken: boolean;
+  helperVersion: string | null;
+}
+
+/** What a snapshot or backup of a guest restores. */
+export interface FakeHostImage {
+  updates: PendingUpdate[];
+  broken: boolean;
+  rebootRequired: boolean;
 }
 
 export interface FakeGuest {
@@ -49,6 +65,9 @@ export interface FakeGuest {
   template?: boolean;
   onboot?: boolean;
   tags?: string[];
+  /** False: the guest's storage cannot snapshot (LVM-thick, raw). Default true. */
+  snapshotCapable?: boolean;
+  snapshots?: Array<{ name: string; description: string; image: FakeHostImage }>;
 }
 
 export interface FakeNode {
@@ -85,6 +104,13 @@ export class FakeWorld {
         lastInstallAt: null,
         proxmox: kind === 'proxmox' ? { pveVersion: '9.0.11', runningKernel: '6.14.11-4-pve', newestKernel: '6.14.11-4-pve', rootFsType: 'ext4', rootSource: '/dev/mapper/pve-root' } : null,
         stateError: null,
+        diskFreeMb: 20_000,
+        applyFails: null,
+        healthFailsAfterApply: false,
+        rebootAfterApply: false,
+        staysDownAfterReboot: false,
+        broken: false,
+        helperVersion: kind === 'windows' ? '1.0.0' : null,
       };
       this.hosts.set(name, h);
     }
@@ -93,6 +119,28 @@ export class FakeWorld {
 
   /** Registry digests by image reference ("nginx:1.27"); missing = same as running. */
   readonly registry = new Map<string, string>();
+
+  /** Backup storages on every node, PBS first; and whether backups succeed. */
+  backupStorages: Array<{ id: string; type: string; shared: boolean }> = [{ id: 'pbs', type: 'pbs', shared: false }];
+  backupOk = true;
+  readonly backups = new Map<string, FakeHostImage>();
+
+  /** The host that runs in a guest (guest names equal host names in the fake world). */
+  hostForGuest(vmid: number): FakeHost | null {
+    const g = this.cluster.guests.find((x) => x.vmid === vmid);
+    return g ? this.hosts.get(g.name) ?? null : null;
+  }
+
+  imageOf(h: FakeHost): FakeHostImage {
+    return { updates: h.updates.map((u) => ({ ...u })), broken: h.broken, rebootRequired: h.rebootRequired };
+  }
+
+  restore(h: FakeHost, img: FakeHostImage) {
+    h.updates = img.updates.map((u) => ({ ...u }));
+    h.broken = img.broken;
+    h.rebootRequired = img.rebootRequired;
+    h.reachable = true;
+  }
 
   guest(vmid: number): FakeGuest {
     const g = this.cluster.guests.find((x) => x.vmid === vmid);

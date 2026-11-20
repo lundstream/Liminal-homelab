@@ -1,7 +1,8 @@
 import type {
   Access, ApplyResult, CheckLine, CollectedLogs, CollectLogsOptions, ConnectionTest, ContainerState, DiscoveredItem, DiscoveryResult,
-  HealthCheckDef, HealthResult, JobIO, Provider, SafetyNet, StateOptions, TargetKind, TargetState,
+  HealthCheckDef, HealthResult, HypervisorOps, JobIO, ProbeResult, Provider, SafetyNet, StateOptions, TargetKind, TargetState,
 } from '../types';
+import { guestNetPreflight, guestRollback, guestSafetyNet } from '../guest-safety';
 import { NotImplementedYet } from '../types';
 import { idKey } from '../common';
 import { familiarName, parseImageRef } from '../../lib/image-ref';
@@ -163,16 +164,140 @@ export class FakeProvider implements Provider {
   async collectLogs(_a: Access, _o: CollectLogsOptions): Promise<CollectedLogs> {
     throw new NotImplementedYet('Fake logs');
   }
-  async prepareSafetyNet(_a: Access, _io: JobIO): Promise<SafetyNet> {
-    throw new NotImplementedYet('Fake safety net');
+  // ---- patching (item 7): the real shared safety-net logic over fake hypervisor ops.
+  async preflight(a: Access, io: JobIO): Promise<CheckLine[]> {
+    const h = this.hostFor(a);
+    this.world.record(`${this.kind}:preflight:${h.name}`);
+    if (!h.reachable) return [{ name: 'Reachable', ok: false, detail: 'Connection refused' }];
+    io.memo.servicesBefore = ['sshd.service', 'cron.service'];
+    io.memo.packageManager = this.kind === 'windows' ? 'wua' : 'apt';
+    const lines: CheckLine[] = [
+      { name: 'Reachable', ok: true, detail: 'fake' },
+      { name: 'Free space', ok: h.diskFreeMb >= 1024, detail: `${h.diskFreeMb} MB free, 1024 MB needed` },
+    ];
+    if (this.kind === 'windows') {
+      lines.push({ name: 'Windows helper', ok: h.helperVersion === '1.0.0', detail: h.helperVersion ? `Version ${h.helperVersion}` : 'Not installed' });
+    }
+    lines.push(await guestNetPreflight(a, io));
+    return lines;
   }
-  async applyUpdates(_a: Access, _io: JobIO): Promise<ApplyResult> {
-    throw new NotImplementedYet('Fake updates');
+
+  async prepareSafetyNet(a: Access, io: JobIO): Promise<SafetyNet> {
+    this.world.record(`${this.kind}:prepareSafetyNet:${this.hostFor(a).name}`);
+    return guestSafetyNet(a, io, { allowBackup: io.memo.allowBackup !== false });
   }
-  async healthCheck(_a: Access, _c: HealthCheckDef[], _io: JobIO): Promise<HealthResult> {
-    throw new NotImplementedYet('Fake health');
+
+  async applyUpdates(a: Access, io: JobIO): Promise<ApplyResult> {
+    const h = this.hostFor(a);
+    this.world.record(`${this.kind}:applyUpdates:${h.name}`);
+    if (h.applyFails) throw new Error(h.applyFails);
+    const n = h.updates.length;
+    await io.log(`fake: installing ${n} update(s)`);
+    h.updates = [];
+    h.broken = h.healthFailsAfterApply;
+    h.rebootRequired = h.rebootAfterApply;
+    return { changed: n > 0, rebootRequired: h.rebootAfterApply, summary: `${n} upgraded` };
   }
-  async rollback(_a: Access, _n: SafetyNet, _io: JobIO): Promise<void> {
-    throw new NotImplementedYet('Fake rollback');
+
+  async reboot(a: Access, _io: JobIO): Promise<void> {
+    const h = this.hostFor(a);
+    this.world.record(`${this.kind}:reboot:${h.name}`);
+    h.uptimeSeconds = 5;
+    h.rebootRequired = false;
+    if (h.staysDownAfterReboot) h.reachable = false;
+  }
+
+  async probe(a: Access): Promise<ProbeResult> {
+    const h = this.hostFor(a);
+    return h.reachable ? { up: true, uptimeSeconds: h.uptimeSeconds } : { up: false, uptimeSeconds: null, error: 'Connection refused' };
+  }
+
+  async healthCheck(a: Access, checks: HealthCheckDef[], _io: JobIO): Promise<HealthResult> {
+    const h = this.hostFor(a);
+    this.world.record(`${this.kind}:healthCheck:${h.name}`);
+    if (!h.reachable) return { ok: false, checks: [{ name: 'Reachable', ok: false, detail: 'Connection refused' }] };
+    const lines: CheckLine[] = [
+      { name: 'Reachable', ok: true, detail: 'fake' },
+      { name: 'Services', ok: !h.broken, detail: h.broken ? 'Not running any more: nginx.service' : 'all services that ran before still run' },
+    ];
+    for (const c of checks) lines.push({ name: `${c.kind} check`, ok: !h.broken, detail: h.broken ? 'failed' : 'ok' });
+    return { ok: lines.every((l) => l.ok), checks: lines };
+  }
+
+  async rollback(a: Access, net: SafetyNet, io: JobIO): Promise<void> {
+    this.world.record(`${this.kind}:rollback:${this.hostFor(a).name}`);
+    await guestRollback(a, net, io);
+  }
+
+  async maintenance(a: Access, action: string): Promise<Record<string, unknown>> {
+    const h = this.hostFor(a);
+    this.world.record(`${this.kind}:maintenance:${action}:${h.name}`);
+    if (action === 'install-helper') {
+      h.helperVersion = '1.0.0';
+      return { version: '1.0.0' };
+    }
+    if (action === 'helper-status') return { installed: !!h.helperVersion, version: h.helperVersion, bundled: '1.0.0' };
+    throw new Error(`Unknown action ${action}`);
+  }
+
+  hypervisorOps(_a: Access): HypervisorOps {
+    const w = this.world;
+    const guest = (vmid: number) => w.guest(vmid);
+    return {
+      async canSnapshot(_node, _type, vmid) {
+        return guest(vmid).snapshotCapable === false ? { ok: false, reason: 'the disk is on LVM-thick storage' } : { ok: true, reason: '' };
+      },
+      async createSnapshot(_node, _type, vmid, name, description) {
+        w.record(`hv:createSnapshot:${vmid}:${name}`);
+        const g = guest(vmid);
+        const h = w.hostForGuest(vmid);
+        g.snapshots = [...(g.snapshots ?? []), { name, description, image: h ? w.imageOf(h) : { updates: [], broken: false, rebootRequired: false } }];
+      },
+      async rollbackSnapshot(_node, _type, vmid, name) {
+        w.record(`hv:rollbackSnapshot:${vmid}:${name}`);
+        const snap = guest(vmid).snapshots?.find((s) => s.name === name);
+        if (!snap) throw new Error(`snapshot ${name} not found`);
+        const h = w.hostForGuest(vmid);
+        if (h) w.restore(h, snap.image);
+        guest(vmid).status = 'stopped';
+      },
+      async deleteSnapshot(_node, _type, vmid, name) {
+        w.record(`hv:deleteSnapshot:${vmid}:${name}`);
+        const g = guest(vmid);
+        g.snapshots = (g.snapshots ?? []).filter((s) => s.name !== name);
+      },
+      async listSnapshots(_node, _type, vmid) {
+        return (guest(vmid).snapshots ?? []).map((s) => ({ name: s.name, description: s.description, snaptime: null }));
+      },
+      async backupStorages() {
+        return w.backupStorages;
+      },
+      async backupGuest(_node, _type, vmid, opts) {
+        w.record(`hv:backupGuest:${vmid}:${opts.storage}`);
+        if (!w.backupOk) return { ok: false, volid: null, storage: opts.storage, log: 'ERROR: backup failed: storage full' };
+        const volid = `${opts.storage}:backup/vm/${vmid}/fake-${w.backups.size + 1}`;
+        const h = w.hostForGuest(vmid);
+        w.backups.set(volid, h ? w.imageOf(h) : { updates: [], broken: false, rebootRequired: false });
+        return { ok: true, volid, storage: opts.storage, log: 'INFO: Finished Backup' };
+      },
+      async restoreBackup(_node, _type, vmid, volid) {
+        w.record(`hv:restoreBackup:${vmid}:${volid}`);
+        const img = w.backups.get(volid);
+        if (!img) throw new Error(`backup ${volid} not found`);
+        const h = w.hostForGuest(vmid);
+        if (h) w.restore(h, img);
+        guest(vmid).status = 'stopped';
+      },
+      async guestStatus(_node, _type, vmid) {
+        return guest(vmid).status;
+      },
+      async startGuest(_node, _type, vmid) {
+        w.record(`hv:startGuest:${vmid}`);
+        guest(vmid).status = 'running';
+      },
+      async listGuests(node) {
+        return w.cluster.guests.filter((g) => g.node === node).map((g) => ({ vmid: g.vmid, type: g.type, name: g.name, status: g.status }));
+      },
+    };
   }
 }

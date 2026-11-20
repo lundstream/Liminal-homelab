@@ -1,7 +1,7 @@
 // Docker hosts: the Docker Engine API reached over SSH.
 import type {
   Access, ApplyResult, CheckLine, CollectedLogs, CollectLogsOptions, ConnectionTest, DiscoveryResult,
-  HealthCheckDef, HealthResult, JobIO, Provider, SafetyNet, StateOptions, TargetState,
+  HealthCheckDef, HealthResult, JobIO, ProbeResult, Provider, SafetyNet, StateOptions, TargetState,
 } from './types';
 import { collectDockerState } from './docker-state';
 import { NotImplementedYet } from './types';
@@ -75,5 +75,24 @@ export class DockerProvider implements Provider {
 
   async rollback(_a: Access, _n: SafetyNet, _io: JobIO): Promise<void> {
     throw new NotImplementedYet('Container rollback');
+  }
+
+  async preflight(_a: Access, _io: JobIO): Promise<CheckLine[]> {
+    throw new NotImplementedYet('Container preflight (item 8)');
+  }
+
+  async reboot(_a: Access, _io: JobIO): Promise<void> {
+    throw new Error('Docker hosts are rebooted through their Linux target');
+  }
+
+  async probe(a: Access): Promise<ProbeResult> {
+    try {
+      return await withSsh(a, async (ssh) => {
+        const r = await ssh.exec("cut -d' ' -f1 /proc/uptime", { timeoutMs: 20_000 });
+        return { up: true, uptimeSeconds: Math.round(Number(r.stdout.trim()) || 0) };
+      });
+    } catch (err) {
+      return { up: false, uptimeSeconds: null, error: (err as Error).message };
+    }
   }
 }

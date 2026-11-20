@@ -14,6 +14,13 @@ export const DEFAULTS = {
   /** How often the image scan task runs, and how old a scan of one digest may be. */
   'scan.intervalHours': 6,
   'scan.maxAgeHours': 24,
+  /** Safety-net snapshots are deleted this long after a successful job. */
+  'patch.snapshotRetentionHours': 24,
+  /** Backup storage for guests whose storage cannot snapshot ('' = first backup storage, PBS first). */
+  'patch.backupStorage': '',
+  'jobs.maxConcurrent': 2,
+  /** How often due policy is turned into jobs. */
+  'policy.intervalMinutes': 5,
 } as const satisfies Record<string, unknown>;
 
 export type SettingKey = keyof typeof DEFAULTS;

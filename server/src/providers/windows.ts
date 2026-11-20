@@ -1,8 +1,10 @@
 // Windows Server guests over OpenSSH running PowerShell.
 import type {
   Access, ApplyResult, CheckLine, CollectedLogs, CollectLogsOptions, ConnectionTest, DiscoveryResult,
-  HealthCheckDef, HealthResult, JobIO, Provider, SafetyNet, StateOptions, TargetState,
+  HealthCheckDef, HealthResult, JobIO, ProbeResult, Provider, SafetyNet, StateOptions, TargetState,
 } from './types';
+import { guestNetPreflight, guestRollback, guestSafetyNet } from './guest-safety';
+import { helperFiles, helperStatus, installHelper, windowsApply, windowsHealth, windowsPreflight, windowsProbe, windowsReboot } from './windows-patch';
 import { NotImplementedYet } from './types';
 import { failedTest, finishTest, openSsh, defaultSshTarget, withSsh } from './common';
 import { buildWindowsState, WINDOWS_STATE_SCRIPT, type WindowsStateRaw } from './windows-state';
@@ -68,7 +70,18 @@ export class WindowsProvider implements Provider {
         ok: p.wuaStartType !== 'Disabled',
         detail: p.wuaStartType === 'Disabled' ? `wuauserv is disabled; ${BRAND.shortName} cannot install updates` : `wuauserv start type: ${p.wuaStartType ?? 'unknown'}`,
       });
-      checks.push({ name: 'Scheduled tasks', ok: p.scheduledTasks, detail: p.scheduledTasks ? 'Available (updates install through a one-time SYSTEM task)' : 'ScheduledTasks module missing' });
+      checks.push({ name: 'Scheduled tasks', ok: p.scheduledTasks, detail: p.scheduledTasks ? 'Available (the helper runs as an on-demand SYSTEM task)' : 'ScheduledTasks module missing' });
+      try {
+        const h = await helperStatus(ssh);
+        const bundled = helperFiles().version;
+        facts.helperVersion = h.version;
+        checks.push({
+          name: 'Windows helper', ok: h.installed && h.version === bundled, warning: true,
+          detail: !h.installed ? 'Not installed yet: needed for updates and jobs (install it from the target)' : h.version === bundled ? `Version ${h.version}` : `Version ${h.version}; ${bundled} is available`,
+        });
+      } catch {
+        checks.push({ name: 'Windows helper', ok: false, warning: true, detail: 'Could not read the helper version' });
+      }
       if (p.domainRole >= 4) {
         checks.push({ name: 'Domain controller', ok: true, warning: true, detail: `Domain controller for ${p.domain}: rollback rules for DCs apply (decisions.md)` });
       }
@@ -96,19 +109,52 @@ export class WindowsProvider implements Provider {
     throw new NotImplementedYet('Windows log collection');
   }
 
-  async prepareSafetyNet(_a: Access, _io: JobIO): Promise<SafetyNet> {
-    throw new NotImplementedYet('Windows safety net');
+  async preflight(a: Access, io: JobIO): Promise<CheckLine[]> {
+    let lines: CheckLine[];
+    try {
+      lines = await withSsh(a, (ssh) => windowsPreflight(ssh, io));
+    } catch (err) {
+      return [{ name: 'Reachable', ok: false, detail: (err as Error).message }];
+    }
+    lines.push(await guestNetPreflight(a, io));
+    return lines;
   }
 
-  async applyUpdates(_a: Access, _io: JobIO): Promise<ApplyResult> {
-    throw new NotImplementedYet('Windows updates');
+  async prepareSafetyNet(a: Access, io: JobIO): Promise<SafetyNet> {
+    return guestSafetyNet(a, io, { allowBackup: io.memo.allowBackup !== false });
   }
 
-  async healthCheck(_a: Access, _c: HealthCheckDef[], _io: JobIO): Promise<HealthResult> {
-    throw new NotImplementedYet('Windows health check');
+  async applyUpdates(a: Access, io: JobIO): Promise<ApplyResult> {
+    return windowsApply(() => openSsh(a), io);
   }
 
-  async rollback(_a: Access, _n: SafetyNet, _io: JobIO): Promise<void> {
-    throw new NotImplementedYet('Windows rollback');
+  async reboot(a: Access, _io: JobIO): Promise<void> {
+    await withSsh(a, (ssh) => windowsReboot(ssh));
+  }
+
+  async probe(a: Access): Promise<ProbeResult> {
+    try {
+      return await withSsh(a, (ssh) => windowsProbe(ssh));
+    } catch (err) {
+      return { up: false, uptimeSeconds: null, error: (err as Error).message };
+    }
+  }
+
+  async healthCheck(a: Access, checks: HealthCheckDef[], io: JobIO): Promise<HealthResult> {
+    try {
+      return await withSsh(a, (ssh) => windowsHealth(ssh, a.target.address, checks, io));
+    } catch (err) {
+      return { ok: false, checks: [{ name: 'Reachable', ok: false, detail: (err as Error).message }] };
+    }
+  }
+
+  async rollback(a: Access, net: SafetyNet, io: JobIO): Promise<void> {
+    await guestRollback(a, net, io);
+  }
+
+  async maintenance(a: Access, action: string): Promise<Record<string, unknown>> {
+    if (action === 'install-helper') return withSsh(a, async (ssh) => ({ version: await installHelper(ssh) }));
+    if (action === 'helper-status') return withSsh(a, async (ssh) => ({ ...(await helperStatus(ssh)), bundled: helperFiles().version }));
+    throw new Error(`Unknown action ${action}`);
   }
 }

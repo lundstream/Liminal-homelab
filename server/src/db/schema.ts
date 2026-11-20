@@ -275,6 +275,118 @@ export const imageScans = pgTable('image_scans', {
 });
 
 // ---------------------------------------------------------------------------
+// Jobs (item 7): a general engine. A job has a type, one target (selections are
+// split into one job per target, which also splits them per zone), parameters,
+// a persisted memo, and steps. Everything survives a restart of the app.
+// ---------------------------------------------------------------------------
+export type JobStatus =
+  | 'queued' | 'awaiting_approval' | 'running' | 'waiting'
+  | 'succeeded' | 'failed' | 'rolled_back' | 'stopped' | 'cancelled';
+
+export const jobs = pgTable('jobs', {
+  id: uuid().primaryKey().defaultRandom(),
+  type: text().notNull(),
+  status: text().$type<JobStatus>().notNull(),
+  dryRun: boolean().notNull().default(false),
+  targetId: uuid().notNull().references((): AnyPgColumn => targets.id, { onDelete: 'cascade' }),
+  /** '' for the target itself; the container name for container jobs. */
+  subject: text().notNull().default(''),
+  zoneId: uuid().notNull(),
+  executor: text().notNull(),
+  /** Jobs on the same Proxmox node never run at the same time. */
+  nodeKey: text(),
+  groupId: uuid(),
+  trigger: text().$type<'policy' | 'manual' | 'schedule'>().notNull(),
+  params: jsonb().$type<Record<string, unknown>>().notNull().default({}),
+  memo: jsonb().$type<Record<string, unknown>>().notNull().default({}),
+  plan: jsonb().$type<Record<string, unknown> | null>(),
+  summary: text(),
+  error: text(),
+  createdBy: uuid().references(() => users.id, { onDelete: 'set null' }),
+  approvedBy: uuid().references(() => users.id, { onDelete: 'set null' }),
+  approvedAt: tz(),
+  createdAt: tz().notNull().defaultNow(),
+  runAfter: tz(),
+  /** A policy job that has not started by this time is cancelled (window closed). */
+  notAfter: tz(),
+  startedAt: tz(),
+  finishedAt: tz(),
+  leaseOwner: text(),
+  leaseUntil: tz(),
+}, (t) => [
+  index('jobs_status_idx').on(t.status),
+  index('jobs_target_idx').on(t.targetId, t.createdAt),
+]);
+
+export const jobSteps = pgTable('job_steps', {
+  id: uuid().primaryKey().defaultRandom(),
+  jobId: uuid().notNull().references(() => jobs.id, { onDelete: 'cascade' }),
+  seq: integer().notNull(),
+  key: text().notNull(),
+  title: text().notNull(),
+  status: text().$type<'pending' | 'running' | 'succeeded' | 'failed' | 'skipped'>().notNull(),
+  attempt: integer().notNull().default(0),
+  zoneId: uuid(),
+  executor: text(),
+  startedAt: tz(),
+  finishedAt: tz(),
+  output: jsonb().$type<Record<string, unknown> | null>(),
+  error: text(),
+}, (t) => [uniqueIndex('job_steps_uq').on(t.jobId, t.seq)]);
+
+export const jobLogs = pgTable('job_logs', {
+  id: bigserial({ mode: 'number' }).primaryKey(),
+  jobId: uuid().notNull().references(() => jobs.id, { onDelete: 'cascade' }),
+  seq: integer(),
+  ts: tz().notNull().defaultNow(),
+  level: text().notNull().default('info'),
+  message: text().notNull(),
+}, (t) => [index('job_logs_job_idx').on(t.jobId, t.id)]);
+
+/** Snapshots and backups taken as a safety net; deleted after the retention period. */
+export const safetyNets = pgTable('safety_nets', {
+  id: uuid().primaryKey().defaultRandom(),
+  jobId: uuid().references(() => jobs.id, { onDelete: 'set null' }),
+  targetId: uuid().notNull().references((): AnyPgColumn => targets.id, { onDelete: 'cascade' }),
+  hypervisorTargetId: uuid().notNull(),
+  node: text().notNull(),
+  vmid: integer().notNull(),
+  guestType: text().$type<'qemu' | 'lxc'>().notNull(),
+  kind: text().$type<'snapshot' | 'backup'>().notNull(),
+  /** Snapshot name, or backup volume id. */
+  ref: text().notNull(),
+  createdAt: tz().notNull(),
+  expiresAt: tz().notNull(),
+  deletedAt: tz(),
+  deleteError: text(),
+});
+
+/** User-defined health checks per target (TCP, HTTP, command). */
+export const healthChecks = pgTable('health_checks', {
+  id: uuid().primaryKey().defaultRandom(),
+  targetId: uuid().notNull().references((): AnyPgColumn => targets.id, { onDelete: 'cascade' }),
+  subject: text().notNull().default(''),
+  kind: text().$type<'tcp' | 'http' | 'command'>().notNull(),
+  config: jsonb().$type<Record<string, unknown>>().notNull(),
+  createdBy: uuid().references(() => users.id, { onDelete: 'set null' }),
+  createdAt: tz().notNull().defaultNow(),
+});
+
+/** Things the owner may need to hear about; the notifier (item 9) mails them. */
+export const events = pgTable('events', {
+  id: uuid().primaryKey().defaultRandom(),
+  type: text().notNull(),
+  severity: text().$type<'info' | 'warning' | 'critical'>().notNull(),
+  jobId: uuid().references(() => jobs.id, { onDelete: 'set null' }),
+  targetId: uuid().references((): AnyPgColumn => targets.id, { onDelete: 'set null' }),
+  title: text().notNull(),
+  body: text().notNull(),
+  createdAt: tz().notNull().defaultNow(),
+  notifiedAt: tz(),
+  dedupeKey: text(),
+}, (t) => [index('events_pending_idx').on(t.createdAt).where(sql`${t.notifiedAt} is null`)]);
+
+// ---------------------------------------------------------------------------
 // Pinned SSH host keys and TLS certificate fingerprints (trust on first use,
 // confirmed by the owner). Keyed by host and port, not by target, so a cluster's
 // other nodes can be pinned too.

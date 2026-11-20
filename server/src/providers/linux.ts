@@ -1,8 +1,10 @@
 // Linux guests (VMs and LXC) over SSH with a key.
 import type {
   Access, ApplyResult, CheckLine, CollectedLogs, CollectLogsOptions, ConnectionTest, DiscoveryResult,
-  HealthCheckDef, HealthResult, JobIO, Provider, SafetyNet, StateOptions, TargetState,
+  HealthCheckDef, HealthResult, JobIO, ProbeResult, Provider, SafetyNet, StateOptions, TargetState,
 } from './types';
+import { guestNetPreflight, guestRollback, guestSafetyNet } from './guest-safety';
+import { linuxApply, linuxHealth, linuxPreflight, linuxProbe, linuxReboot } from './linux-patch';
 import { NotImplementedYet } from './types';
 import { failedTest, finishTest, openSsh, parseKv, defaultSshTarget, withSsh } from './common';
 import { buildLinuxState, linuxStateScript } from './linux-state';
@@ -83,19 +85,47 @@ export class LinuxProvider implements Provider {
     throw new NotImplementedYet('Linux log collection');
   }
 
-  async prepareSafetyNet(_a: Access, _io: JobIO): Promise<SafetyNet> {
-    throw new NotImplementedYet('Linux safety net');
+  async preflight(a: Access, io: JobIO): Promise<CheckLine[]> {
+    let lines: CheckLine[];
+    try {
+      lines = await withSsh(a, (ssh) => linuxPreflight(ssh, io));
+    } catch (err) {
+      return [{ name: 'Reachable', ok: false, detail: (err as Error).message }];
+    }
+    lines.push(await guestNetPreflight(a, io));
+    return lines;
   }
 
-  async applyUpdates(_a: Access, _io: JobIO): Promise<ApplyResult> {
-    throw new NotImplementedYet('Linux updates');
+  async prepareSafetyNet(a: Access, io: JobIO): Promise<SafetyNet> {
+    return guestSafetyNet(a, io, { allowBackup: io.memo.allowBackup !== false });
   }
 
-  async healthCheck(_a: Access, _c: HealthCheckDef[], _io: JobIO): Promise<HealthResult> {
-    throw new NotImplementedYet('Linux health check');
+  async applyUpdates(a: Access, io: JobIO): Promise<ApplyResult> {
+    const pm = io.memo.packageManager === 'dnf' ? 'dnf' : 'apt';
+    return linuxApply(() => openSsh(a), io, pm);
   }
 
-  async rollback(_a: Access, _n: SafetyNet, _io: JobIO): Promise<void> {
-    throw new NotImplementedYet('Linux rollback');
+  async reboot(a: Access, _io: JobIO): Promise<void> {
+    await withSsh(a, (ssh) => linuxReboot(ssh));
+  }
+
+  async probe(a: Access): Promise<ProbeResult> {
+    try {
+      return await withSsh(a, (ssh) => linuxProbe(ssh));
+    } catch (err) {
+      return { up: false, uptimeSeconds: null, error: (err as Error).message };
+    }
+  }
+
+  async healthCheck(a: Access, checks: HealthCheckDef[], io: JobIO): Promise<HealthResult> {
+    try {
+      return await withSsh(a, (ssh) => linuxHealth(ssh, a.target.address, checks, io));
+    } catch (err) {
+      return { ok: false, checks: [{ name: 'Reachable', ok: false, detail: (err as Error).message }] };
+    }
+  }
+
+  async rollback(a: Access, net: SafetyNet, io: JobIO): Promise<void> {
+    await guestRollback(a, net, io);
   }
 }

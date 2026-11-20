@@ -1,0 +1,367 @@
+// The general job engine (item 7, amendment: "a general scheduler"). A job has a
+// type, one target, parameters and a chain of steps declared by its type. The
+// engine persists every step and log line, claims work with a lease, resumes a
+// job at the step it was in after a restart, and lets steps wait (for a reboot)
+// without holding anything. Patching is one job type among several.
+import crypto from 'node:crypto';
+import { and, asc, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
+import type { AppContext } from '../context';
+import { events, jobLogs, jobs, jobSteps, targets, type JobStatus } from '../db/schema';
+import type { Executor, TargetRef } from '../executors/types';
+import type { JobIO } from '../providers/types';
+import { StopJob } from '../providers/guest-safety';
+import { refWithGuest, type TargetRow } from '../services/targets';
+import { errorMessage } from '../lib/log';
+
+export type JobRow = typeof jobs.$inferSelect;
+export type StepRow = typeof jobSteps.$inferSelect;
+
+export type StepOutcome =
+  | { kind: 'done'; output?: Record<string, unknown> }
+  | { kind: 'skip'; reason: string }
+  | { kind: 'wait'; ms: number; reason: string };
+
+export interface EventInput {
+  type: string;
+  severity: 'info' | 'warning' | 'critical';
+  title: string;
+  body: string;
+  dedupeKey?: string;
+}
+
+export interface StepContext {
+  ctx: AppContext;
+  job: JobRow;
+  target: TargetRow;
+  executor: Executor;
+  /** Includes the guest's hypervisor when the target has one. */
+  ref: TargetRef;
+  /** Why there is no guest/hypervisor link, if there is none. */
+  guestProblem: string | null;
+  io: JobIO;
+  attempt: number;
+  emit(e: EventInput): Promise<void>;
+  setPlan(plan: Record<string, unknown>): Promise<void>;
+}
+
+export interface StepDef {
+  key: string;
+  title: string;
+  /** Runs when this returns true (evaluated when the step is reached). Default: always. */
+  when?: (memo: Record<string, unknown>, job: JobRow) => boolean;
+  /** Steps that run in a dry run (preflight and planning). */
+  inDryRun?: boolean;
+  /** 'continue' records the error in memo[`${key}Error`] and goes on (used before rollback). */
+  onError?: 'fail' | 'continue';
+  run(s: StepContext): Promise<StepOutcome | void>;
+}
+
+export interface JobTypeDef {
+  type: string;
+  title: string;
+  steps: StepDef[];
+  /** Final status and one-line summary once every step has run. */
+  finish(memo: Record<string, unknown>, job: JobRow): { status: JobStatus; summary: string };
+}
+
+const registry = new Map<string, JobTypeDef>();
+export function registerJobType(def: JobTypeDef) {
+  registry.set(def.type, def);
+}
+export function jobType(type: string): JobTypeDef {
+  const def = registry.get(type);
+  if (!def) throw new Error(`Unknown job type ${type}`);
+  return def;
+}
+
+export const ACTIVE: JobStatus[] = ['queued', 'awaiting_approval', 'running', 'waiting'];
+export const TERMINAL: JobStatus[] = ['succeeded', 'failed', 'rolled_back', 'stopped', 'cancelled'];
+
+export interface CreateJobInput {
+  type: string;
+  target: TargetRow;
+  subject?: string;
+  dryRun: boolean;
+  trigger: 'policy' | 'manual' | 'schedule';
+  params?: Record<string, unknown>;
+  createdBy: string | null;
+  awaitingApproval?: boolean;
+  runAfter?: Date | null;
+  notAfter?: Date | null;
+  nodeKey?: string | null;
+  groupId?: string | null;
+}
+
+export async function createJob(ctx: AppContext, input: CreateJobInput): Promise<JobRow> {
+  const def = jobType(input.type);
+  const { executor } = await ctx.executors.forZone(input.target.zoneId);
+  return ctx.db.transaction(async (tx) => {
+    const [job] = await tx.insert(jobs).values({
+      type: input.type,
+      status: input.awaitingApproval ? 'awaiting_approval' : 'queued',
+      dryRun: input.dryRun,
+      targetId: input.target.id,
+      subject: input.subject ?? '',
+      zoneId: input.target.zoneId,
+      executor: executor.id,
+      nodeKey: input.nodeKey ?? null,
+      groupId: input.groupId ?? null,
+      trigger: input.trigger,
+      params: input.params ?? {},
+      createdBy: input.createdBy,
+      createdAt: ctx.clock.now(),
+      runAfter: input.runAfter ?? null,
+      notAfter: input.notAfter ?? null,
+    }).returning();
+    await tx.insert(jobSteps).values(def.steps.map((s, i) => ({
+      jobId: job.id, seq: i, key: s.key, title: s.title, status: 'pending' as const,
+    })));
+    return job;
+  });
+}
+
+export async function emitEvent(ctx: AppContext, e: EventInput & { jobId?: string | null; targetId?: string | null }) {
+  if (e.dedupeKey) {
+    const [dup] = await ctx.db.select({ id: events.id }).from(events).where(eq(events.dedupeKey, e.dedupeKey)).limit(1);
+    if (dup) return;
+  }
+  await ctx.db.insert(events).values({
+    type: e.type, severity: e.severity, title: e.title, body: e.body, jobId: e.jobId ?? null, targetId: e.targetId ?? null,
+    dedupeKey: e.dedupeKey ?? null, createdAt: ctx.clock.now(),
+  });
+}
+
+export async function jobLog(ctx: AppContext, jobId: string, seq: number | null, message: string, level = 'info') {
+  await ctx.db.insert(jobLogs).values({ jobId, seq, message: message.slice(0, 20_000), level, ts: ctx.clock.now() });
+}
+
+// ---------------------------------------------------------------------------
+// The runner.
+// ---------------------------------------------------------------------------
+export interface RunnerOptions {
+  maxConcurrent?: number;
+  leaseMs?: number;
+  /** Real milliseconds between in-step polls; tests make this 0. */
+  pollScale?: number;
+}
+
+export class JobRunner {
+  readonly instanceId = crypto.randomUUID();
+  private readonly active = new Map<string, Promise<void>>();
+  private timer: NodeJS.Timeout | null = null;
+  private stopped = false;
+  private readonly maxConcurrent: number;
+  private readonly leaseMs: number;
+  readonly pollScale: number;
+
+  constructor(private readonly ctx: AppContext, opts: RunnerOptions = {}) {
+    this.maxConcurrent = opts.maxConcurrent ?? 2;
+    this.leaseMs = opts.leaseMs ?? 5 * 60_000;
+    this.pollScale = opts.pollScale ?? 1;
+  }
+
+  start(intervalMs = 5000) {
+    this.timer = setInterval(() => void this.tick().catch((e) => this.ctx.log.error('job runner tick failed', { err: errorMessage(e) })), intervalMs);
+  }
+
+  async stop() {
+    this.stopped = true;
+    if (this.timer) clearInterval(this.timer);
+    // Jobs mid-step keep their lease until it expires; they resume after restart.
+  }
+
+  /** Claims and starts as many runnable jobs as capacity allows. */
+  async tick(): Promise<void> {
+    if (this.stopped) return;
+    await this.expireUnstarted();
+    while (this.active.size < this.maxConcurrent) {
+      const job = await this.claim();
+      if (!job) break;
+      const p = this.drive(job.id).finally(() => this.active.delete(job.id));
+      this.active.set(job.id, p);
+    }
+  }
+
+  /** For tests: drive the runner until nothing is runnable or every job waits. */
+  async drain(maxRounds = 50): Promise<void> {
+    for (let i = 0; i < maxRounds; i++) {
+      await this.tick();
+      if (!this.active.size) return;
+      await Promise.all([...this.active.values()]);
+    }
+  }
+
+  private async expireUnstarted() {
+    const now = this.ctx.clock.now();
+    const expired = await this.ctx.db.update(jobs)
+      .set({ status: 'cancelled', summary: 'The maintenance window closed before the job could start', finishedAt: now })
+      .where(and(inArray(jobs.status, ['queued']), isNull(jobs.startedAt), lt(jobs.notAfter, now)))
+      .returning({ id: jobs.id });
+    for (const j of expired) await jobLog(this.ctx, j.id, null, 'Not started before the window closed; the next window gets a new job');
+  }
+
+  private async claim(): Promise<JobRow | null> {
+    const now = this.ctx.clock.now();
+    const until = new Date(now.getTime() + this.leaseMs);
+    const res = await this.ctx.db.execute(sql`
+      UPDATE jobs SET status = 'running', lease_owner = ${this.instanceId}, lease_until = ${until},
+        started_at = coalesce(started_at, ${now})
+      WHERE id = (
+        SELECT j.id FROM jobs j
+        WHERE j.status IN ('queued', 'running', 'waiting')
+          AND (j.run_after IS NULL OR j.run_after <= ${now})
+          AND (j.lease_until IS NULL OR j.lease_until < ${now})
+          AND (j.node_key IS NULL OR NOT EXISTS (
+            SELECT 1 FROM jobs o WHERE o.node_key = j.node_key AND o.id <> j.id
+              AND o.started_at IS NOT NULL AND o.status IN ('running', 'waiting')))
+        ORDER BY j.created_at
+        LIMIT 1
+        FOR UPDATE SKIP LOCKED
+      )
+      RETURNING id`);
+    const id = (res.rows[0] as { id?: string } | undefined)?.id;
+    if (!id) return null;
+    const [job] = await this.ctx.db.select().from(jobs).where(eq(jobs.id, id));
+    return job ?? null;
+  }
+
+  private async extendLease(jobId: string) {
+    await this.ctx.db.update(jobs).set({ leaseUntil: new Date(this.ctx.clock.now().getTime() + this.leaseMs) })
+      .where(and(eq(jobs.id, jobId), eq(jobs.leaseOwner, this.instanceId)));
+  }
+
+  /** Runs the job's steps until it finishes, waits, or stops. */
+  async drive(jobId: string): Promise<void> {
+    const heartbeat = setInterval(() => void this.extendLease(jobId).catch(() => undefined), 30_000);
+    try {
+      for (;;) {
+        const [job] = await this.ctx.db.select().from(jobs).where(eq(jobs.id, jobId));
+        if (!job || job.status !== 'running' || job.leaseOwner !== this.instanceId) return;
+        const proceed = await this.runNextStep(job);
+        if (!proceed) return;
+      }
+    } catch (err) {
+      this.ctx.log.error('job crashed', { jobId, err: errorMessage(err) });
+      await this.finish(jobId, 'failed', `Internal error: ${errorMessage(err)}`, errorMessage(err));
+    } finally {
+      clearInterval(heartbeat);
+    }
+  }
+
+  private async finish(jobId: string, status: JobStatus, summary: string, error: string | null = null) {
+    const now = this.ctx.clock.now();
+    await this.ctx.db.update(jobSteps).set({ status: 'skipped', finishedAt: now })
+      .where(and(eq(jobSteps.jobId, jobId), eq(jobSteps.status, 'pending')));
+    await this.ctx.db.update(jobs).set({ status, summary, error, finishedAt: now, leaseOwner: null, leaseUntil: null }).where(eq(jobs.id, jobId));
+    await jobLog(this.ctx, jobId, null, `Job ${status}: ${summary}`, status === 'succeeded' ? 'info' : 'warn');
+  }
+
+  /** Returns false when the job should stop being driven for now. */
+  private async runNextStep(job: JobRow): Promise<boolean> {
+    const def = jobType(job.type);
+    const steps = await this.ctx.db.select().from(jobSteps).where(eq(jobSteps.jobId, job.id)).orderBy(asc(jobSteps.seq));
+    const row = steps.find((s) => s.status === 'pending' || s.status === 'running');
+    const memo = { ...(job.memo ?? {}) };
+    const now = this.ctx.clock.now();
+
+    if (!row) {
+      const fin = def.finish(memo, job);
+      await this.finish(job.id, fin.status, fin.summary);
+      return false;
+    }
+    const step = def.steps[row.seq];
+    if (!step) throw new Error(`Job ${job.id} has step ${row.seq} that its type does not define`);
+
+    const skip = async (reason: string) => {
+      await this.ctx.db.update(jobSteps).set({ status: 'skipped', finishedAt: now, output: { reason } }).where(eq(jobSteps.id, row.id));
+      return true;
+    };
+    if (job.dryRun && !step.inDryRun) return skip('dry run');
+    if (step.when && !step.when(memo, job)) return skip('not needed');
+
+    const [target] = await this.ctx.db.select().from(targets).where(eq(targets.id, job.targetId));
+    if (!target) {
+      await this.finish(job.id, 'failed', 'The target was removed');
+      return false;
+    }
+    const { executor, zone } = await this.ctx.executors.forZone(target.zoneId);
+    const { ref, guestProblem } = await refWithGuest(this.ctx, target, executor.id);
+    const attempt = row.attempt + 1;
+    await this.ctx.db.update(jobSteps).set({
+      status: 'running', attempt, startedAt: row.startedAt ?? now, zoneId: zone.id, executor: executor.id,
+    }).where(eq(jobSteps.id, row.id));
+    if (attempt === 1) await jobLog(this.ctx, job.id, row.seq, `${step.title} (zone ${zone.name}, executor ${executor.id})`);
+    else await jobLog(this.ctx, job.id, row.seq, `${step.title}: continuing (attempt ${attempt})`);
+
+    const ctx = this.ctx;
+    const io: JobIO = {
+      jobId: job.id,
+      dryRun: job.dryRun,
+      attempt,
+      params: job.params,
+      memo,
+      saveMemo: async () => {
+        await ctx.db.update(jobs).set({ memo }).where(eq(jobs.id, job.id));
+      },
+      log: (line: string) => jobLog(ctx, job.id, row.seq, line),
+      now: () => ctx.clock.now(),
+      sleep: (ms: number) => new Promise((r) => setTimeout(r, ms * this.pollScale)),
+    };
+    const sctx: StepContext = {
+      ctx, job, target, executor, ref, guestProblem, io, attempt,
+      emit: (e) => emitEvent(ctx, { ...e, jobId: job.id, targetId: job.targetId }),
+      setPlan: async (plan) => {
+        await ctx.db.update(jobs).set({ plan }).where(eq(jobs.id, job.id));
+      },
+    };
+
+    let outcome: StepOutcome | void;
+    try {
+      outcome = await step.run(sctx);
+    } catch (err) {
+      const message = errorMessage(err);
+      await io.saveMemo();
+      await this.ctx.db.update(jobSteps).set({ status: 'failed', finishedAt: this.ctx.clock.now(), error: message }).where(eq(jobSteps.id, row.id));
+      await jobLog(this.ctx, job.id, row.seq, `${step.title} failed: ${message}`, 'error');
+      if (err instanceof StopJob) {
+        await sctx.emit({ type: err.eventType, severity: 'critical', title: `${target.name}: job stopped`, body: message });
+        await this.finish(job.id, 'stopped', message, message);
+        return false;
+      }
+      if (step.onError === 'continue') {
+        memo[`${step.key}Error`] = message;
+        await io.saveMemo();
+        return true;
+      }
+      await sctx.emit({ type: 'job_failed', severity: 'warning', title: `${target.name}: ${def.title} failed`, body: `${step.title} failed: ${message}` });
+      await this.finish(job.id, 'failed', `${step.title} failed: ${message}`, message);
+      return false;
+    }
+
+    await io.saveMemo();
+    const out = outcome ?? { kind: 'done' as const };
+    if (out.kind === 'wait') {
+      const runAfter = new Date(this.ctx.clock.now().getTime() + out.ms);
+      await this.ctx.db.update(jobs).set({ status: 'waiting', runAfter, leaseOwner: null, leaseUntil: null }).where(eq(jobs.id, job.id));
+      if (attempt === 1 || attempt % 10 === 0) await jobLog(this.ctx, job.id, row.seq, `Waiting: ${out.reason}`);
+      return false;
+    }
+    await this.ctx.db.update(jobSteps).set({
+      status: out.kind === 'skip' ? 'skipped' : 'succeeded',
+      finishedAt: this.ctx.clock.now(),
+      output: out.kind === 'skip' ? { reason: out.reason } : (out.output ?? null),
+    }).where(eq(jobSteps.id, row.id));
+    return true;
+  }
+}
+
+/** A job is cancelled or approved by the owner. */
+export async function cancelJob(ctx: AppContext, jobId: string) {
+  const [job] = await ctx.db.select().from(jobs).where(eq(jobs.id, jobId));
+  if (!job) throw new Error('Job not found');
+  if (!['queued', 'awaiting_approval'].includes(job.status)) {
+    throw new Error('Only jobs that have not started can be cancelled; a running job finishes its chain (including rollback) safely');
+  }
+  await ctx.db.update(jobs).set({ status: 'cancelled', summary: 'Cancelled by the owner', finishedAt: ctx.clock.now() }).where(eq(jobs.id, jobId));
+  await ctx.db.update(jobSteps).set({ status: 'skipped' }).where(and(eq(jobSteps.jobId, jobId), eq(jobSteps.status, 'pending')));
+}

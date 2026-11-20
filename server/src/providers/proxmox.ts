@@ -2,8 +2,9 @@
 // and guest power; SSH to the node for package upgrades and host checks.
 import type {
   Access, ApplyResult, CheckLine, CollectedLogs, CollectLogsOptions, ConnectionTest, DiscoveryResult,
-  HealthCheckDef, HealthResult, JobIO, Provider, SafetyNet, StateOptions, TargetState,
+  HealthCheckDef, HealthResult, HypervisorOps, JobIO, ProbeResult, Provider, SafetyNet, StateOptions, TargetState,
 } from './types';
+import { proxmoxOps } from './proxmox-ops';
 import { NotImplementedYet } from './types';
 import { failedTest, finishTest, knownTls, openSsh, parseKv, withSsh } from './common';
 import { linuxStateScript } from './linux-state';
@@ -137,5 +138,27 @@ export class ProxmoxProvider implements Provider {
 
   async rollback(_a: Access, _n: SafetyNet, _io: JobIO): Promise<void> {
     throw new NotImplementedYet('Proxmox restore');
+  }
+
+  async preflight(_a: Access, _io: JobIO): Promise<CheckLine[]> {
+    throw new NotImplementedYet('Proxmox host preflight (item 10)');
+  }
+
+  async reboot(_a: Access, _io: JobIO): Promise<void> {
+    throw new NotImplementedYet('Proxmox host reboot (item 10)');
+  }
+
+  async probe(a: Access): Promise<ProbeResult> {
+    try {
+      const st = await apiFor(a).get<Array<{ node: string; uptime?: number; status: string }>>('/nodes');
+      return { up: st.some((n) => n.status === 'online'), uptimeSeconds: st[0]?.uptime ?? null };
+    } catch (err) {
+      return { up: false, uptimeSeconds: null, error: (err as Error).message };
+    }
+  }
+
+  /** Snapshot, backup and power operations on this node's guests. */
+  hypervisorOps(a: Access): HypervisorOps {
+    return proxmoxOps(apiFor(a));
   }
 }

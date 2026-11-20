@@ -19,7 +19,7 @@ anything consciously left for later.
 | 6 | 4 | State collection | done |
 | 7 | 5 | Vulnerability findings | done |
 | 8 | 6 | Rings and policy (general job engine groundwork) | done |
-| 9 | 7 | Job engine and patching of Linux and Windows guests (Windows job runner) | not started |
+| 9 | 7 | Job engine and patching of Linux and Windows guests (Windows job runner) | done |
 | 10 | 8 | Container updates | not started |
 | 11 | 16 | Scheduled jobs: scripts and software installation | not started |
 | 12 | 9 | Notifications and the weekly report | not started |
@@ -193,29 +193,40 @@ docs/brief.md and docs/brief-amendment.md; where they differ, the amendment wins
 - Hand-off to item 7: the job engine creates jobs for "due" subjects inside their
   window (approval first when the ring says so) and treats patching as one job type.
 
-### 7. Job engine and patching of Linux and Windows guests: not started
-General engine (amendment): jobs and every step persisted in Postgres, resumable
-after a restart, the same visible chain for every type: preflight, safety net,
-run, reboot if needed, health check, rollback on failure, cleanup. Patch jobs are
-the first type. Preflight: reachable, free disk, storage can snapshot, no other
-job on the node. Safety net: Proxmox snapshot without RAM; else a verified
-vzdump/PBS backup; else stop and notify. Linux: non-interactive full upgrade (apt,
-dnf) run as a transient systemd-run unit, output from the journal. Windows
-(amendment): a permanent helper instead of a one-time task: an on-demand SYSTEM
-scheduled task, a runner script, ProgramData folders inbox/running/done/logs
-writable only by SYSTEM and Administrators, transport-neutral job files (id, type,
-payload, attachment checksum, timeout, expected exit codes; deliverable later by a
-relay or fetched over HTTPS by a client, not built now), two logs per job
-(text and JSON lines), pruning, survives disconnects and reboots; installed and
-updated by Liminal over SSH after showing the owner, plus standalone install and
-uninstall scripts; the connection test reports its presence and version. Reboot
-when required and wait. Health check: reachable, services that ran before still
-run, user checks (TCP, HTTP status, command exit code), sensible defaults per OS.
-Failed health check: roll back, start, re-check, notify with the log. Success:
-keep the snapshot 24 hours (configurable), then delete it. Domain controllers:
-roll back only a single DC; with more than one DC in the domain, stop and notify.
-The PBS guest uses a Proxmox snapshot, never PBS. Dry run prints the plan and is
-the default for the first job against a new target.
+### 7. Job engine and patching of Linux and Windows guests: done
+- General engine (`server/src/jobs/engine.ts`): job types declare steps; jobs,
+  steps and logs persisted; lease-based claiming; resume at the current step after
+  a restart; waits without holding a lease; zone and executor per step; one job per
+  target (so selections split per zone); one job per Proxmox node at a time
+  (D-066 to D-068). Events table for the notifier (D-079).
+- Patch job type (`jobs/patch.ts`): preflight (reachable, disk, package lock,
+  safety-net possibility, node free, PBS and DC rules, plan) > safety net
+  (snapshot, else verified backup, else stop) > apply > reboot when required and
+  wait > health check (defaults plus owner checks, retried) > rollback on failure
+  (snapshot rollback or backup restore, start) > re-check > cleanup (retention,
+  events, state refresh) (D-069 to D-071, D-078).
+- Linux: detached `apt-get dist-upgrade` / `dnf upgrade` via systemd-run or setsid,
+  resumable, exit code in a file (D-076). Verified for real against the dev Debian
+  container (1 package upgraded; resume reads the finished result).
+- Windows: the permanent helper (`deploy/windows/helper/`: runner, install,
+  uninstall, VERSION), installed by the app over SSH after the owner sees it;
+  connection test reports its version; Windows Update through the WUA API as SYSTEM;
+  text and JSON-lines logs; resume after reboot (D-077). The scripts parse cleanly;
+  not run on a real Windows Server yet (none in the dev environment).
+- Proxmox guest operations through the API (`providers/proxmox-ops.ts`).
+- Planner (`jobs/planner.ts`): due policy > jobs inside the window, dry run first,
+  approval mode, no automatic retry of a rolled-back version; snapshot cleanup task
+  (D-072 to D-075).
+- UI: Jobs list, job page (plan, steps, live log, approve, cancel); target actions
+  Patch (dry run, now, next window), Checks (health checks), Helper (Windows).
+- `docs/setup-windows.md`: OpenSSH, keys, the helper.
+- Tests (fakes): success with reboot, health failure and rollback, no safety net,
+  backup fallback and restore, PBS rule, multi-DC rule, unlinked target, dry run
+  first and window, approval, resume after restart (new runner, expired lease),
+  one job per node, window closed, snapshot cleanup.
+- Deferred: real-Windows verification of the helper; showing the failed-job "roll
+  back by hand" action for the multi-DC case (the snapshot is kept 7 days and
+  named in the event).
 
 ### 8. Container updates: not started
 For a tag with a newer digest: record digest and full configuration, pull,

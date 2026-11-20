@@ -57,6 +57,7 @@ COPY --from=deps /app/node_modules node_modules
 COPY --from=deps /app/package.json package.json
 COPY server/package.json server/package.json
 COPY server/drizzle server/drizzle
+COPY deploy/windows deploy/windows
 COPY --from=build /src/server/dist server/dist
 COPY --from=build /src/web/dist web
 COPY --from=trivy /usr/local/bin/trivy /usr/local/bin/trivy

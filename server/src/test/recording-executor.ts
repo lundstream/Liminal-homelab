@@ -51,6 +51,26 @@ export class RecordingExecutor implements Executor {
     throw new NotImplementedYet('recorder rollback');
   }
 
+  async preflight(ref: TargetRef): Promise<never> {
+    this.note('preflight', ref);
+    throw new NotImplementedYet('recorder preflight');
+  }
+  async reboot(ref: TargetRef): Promise<never> {
+    this.note('reboot', ref);
+    throw new NotImplementedYet('recorder reboot');
+  }
+  async probe(ref: TargetRef) {
+    this.note('probe', ref);
+    return { up: true, uptimeSeconds: 100 };
+  }
+  async maintenance(ref: TargetRef): Promise<never> {
+    this.note('maintenance', ref);
+    throw new NotImplementedYet('recorder maintenance');
+  }
+  async deleteSnapshot(ref: TargetRef): Promise<void> {
+    this.note('deleteSnapshot', ref);
+  }
+
   async generateSshKey(comment: string): Promise<GeneratedKey> {
     this.note('generateSshKey', null);
     // A remote executor keeps the private half: the core only gets the public part.

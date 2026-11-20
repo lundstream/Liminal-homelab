@@ -267,11 +267,21 @@ export interface HypervisorOps {
   rollbackSnapshot(node: string, type: 'qemu' | 'lxc', vmid: number, name: string): Promise<void>;
   deleteSnapshot(node: string, type: 'qemu' | 'lxc', vmid: number, name: string): Promise<void>;
   listSnapshots(node: string, type: 'qemu' | 'lxc', vmid: number): Promise<Array<{ name: string; description: string; snaptime: number | null }>>;
-  backupGuest(node: string, vmid: number, opts: { storage?: string; notes: string }): Promise<{ ok: boolean; volid: string | null; storage: string; log: string }>;
+  /** Storages that accept backups, PBS first. `onNode` = storage lives on this node. */
+  backupStorages(node: string): Promise<Array<{ id: string; type: string; shared: boolean }>>;
+  backupGuest(node: string, type: 'qemu' | 'lxc', vmid: number, opts: { storage: string; notes: string }): Promise<{ ok: boolean; volid: string | null; storage: string; log: string }>;
+  restoreBackup(node: string, type: 'qemu' | 'lxc', vmid: number, volid: string): Promise<void>;
   guestStatus(node: string, type: 'qemu' | 'lxc', vmid: number): Promise<'running' | 'stopped' | 'unknown'>;
   startGuest(node: string, type: 'qemu' | 'lxc', vmid: number): Promise<void>;
   /** Other guests on the node: used to detect a second domain controller, etc. */
   listGuests(node: string): Promise<Array<{ vmid: number; type: 'qemu' | 'lxc'; name: string; status: string }>>;
+}
+
+/** Up or down, and for how long (to see that a reboot really happened). */
+export interface ProbeResult {
+  up: boolean;
+  uptimeSeconds: number | null;
+  error?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -287,6 +297,14 @@ export interface Provider {
   applyUpdates(a: Access, io: JobIO): Promise<ApplyResult>;
   healthCheck(a: Access, checks: HealthCheckDef[], io: JobIO): Promise<HealthResult>;
   rollback(a: Access, net: SafetyNet, io: JobIO): Promise<void>;
+  /** Target-specific preflight checks (free disk, helper present, ...). Additions to the brief's seven (D-065). */
+  preflight(a: Access, io: JobIO): Promise<CheckLine[]>;
+  reboot(a: Access, io: JobIO): Promise<void>;
+  probe(a: Access): Promise<ProbeResult>;
+  /** Proxmox providers only: snapshot, backup and power operations on guests. */
+  hypervisorOps?(a: Access): HypervisorOps;
+  /** Provider-specific owner actions, e.g. "install-helper" on Windows. */
+  maintenance?(a: Access, action: string, args: Record<string, unknown>): Promise<Record<string, unknown>>;
 }
 
 /** Thrown by contract methods whose work item is not built yet. */

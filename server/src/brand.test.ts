@@ -19,7 +19,7 @@ const SCAN: Array<{ dir: string; ext: RegExp; exclude?: RegExp }> = [
 ];
 
 /** Internal identifiers that stay at a rebrand (decisions.md D-037). */
-const ALLOWED = [/X-Liminal/g, /LIMINAL_[A-Z0-9_]*/g];
+const ALLOWED = [/X-Liminal/g, /LIMINAL_[A-Z0-9_]*/g, /\\Liminal\\/g];
 
 function files(dir: string, ext: RegExp, exclude?: RegExp, shallow = false): string[] {
   const abs = path.join(ROOT, dir);

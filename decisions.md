@@ -441,3 +441,109 @@ zone column and selector appear only once a second zone exists (D-038).
 target or container is never patched automatically and its updates stay pending
 and visible. "Hypervisor last" is enforced by ordering (sort order, later window)
 and, in item 7, by not running a host job while guest jobs on the same node run.
+
+## Job engine and guest patching (item 7)
+
+**D-065 Provider contract additions for patching.** Besides the brief's seven
+methods and `testConnection`: `preflight` (target-specific checks: free disk,
+package lock, the Windows helper, the safety-net possibility), `reboot`, `probe`
+(up and uptime, to see that a reboot really happened), the optional
+`hypervisorOps` (Proxmox: snapshot, backup, restore, power) and the optional
+`maintenance` (owner actions such as installing the Windows helper). Each goes
+through the executor like every other call.
+
+**D-066 A general job engine; patching is one job type.** A job type declares its
+steps (`StepDef`: key, title, `when`, `inDryRun`, `onError`, `run`) and how to
+derive the final status. The engine persists jobs, steps and log lines, records the
+zone and executor on every step, and lets a step return `done`, `skip` or
+`wait(ms)`. `StopJob` ends a job as "stopped" with an event (the owner must
+decide); other errors fail the job, unless the step says `onError: 'continue'`, which
+records the error in the memo so later steps (rollback) can react. One job per
+target, so a selection across zones is split per zone by construction.
+
+**D-067 Leases and resume.** The runner claims a runnable job with `FOR UPDATE SKIP
+LOCKED` and a 5-minute lease, extended every 30 seconds while a step runs. After a
+crash or restart the lease expires and any runner resumes the job at the step it was
+in, with `attempt` raised; steps are written to be resumable (the memo records what
+was started, so nothing is done twice: snapshots, detached package runs, helper
+jobs and reboots are all keyed in the memo). A waiting job holds no lease.
+
+**D-068 One job per Proxmox node at a time.** Jobs carry a node key (Proxmox target
+and node of the guest). A job is not claimed while another started job with the same
+key is running or waiting (for example rebooting). Jobs that have not started never
+block others.
+
+**D-069 Safety net: snapshot, else a verified backup, else stop.** A Proxmox
+snapshot without RAM state, checked to exist afterwards. If the storage cannot
+snapshot (`/feature?feature=snapshot`), a vzdump backup to the configured storage
+(PBS first); it counts only if the task ended OK and the backup is found on the
+storage. If neither works the job stops before changing anything and the owner is
+told. Rolling back from a backup restores it over the guest (`force`), which is the
+restore path the product's one rule asks to verify; the owner is notified as for any
+rollback.
+
+**D-070 The backup server is never its own safety net.** A guest recognised as PBS
+(role "pbs", a pending `proxmox-backup-server` package, or its name) may only use a
+snapshot; without one its job stops.
+
+**D-071 Domain controllers.** Snapshot rollback is acceptable for a single DC on
+Proxmox, which exposes VM-GenerationID, so the DC detects the rollback and protects
+its database. When the connection test reports another DC in the same domain among
+the targets, a failed DC is not rolled back automatically (USN rollback risk): the
+job stops, keeps the snapshot, and asks the owner.
+
+**D-072 The first job against a target is a dry run.** Policy creates a dry run the
+first time a target is due; manual jobs default to a dry run until one succeeded. A
+dry run runs only preflight and writes the exact plan (updates, safety net, apply,
+reboot, health checks, what happens on failure); nothing changes on the target. The
+real job follows in the same window.
+
+**D-073 Policy jobs run inside their ring's window.** The planner runs every 5
+minutes and creates a job when a subject is due and its window is open; the job ends
+with the window (`notAfter`), and a job that did not start in time is cancelled and
+recreated next window. Approve mode creates the job waiting for approval and emits
+"approval needed"; approving schedules it for the next window, or now.
+
+**D-074 A rolled-back version is not retried automatically.** After a rollback the
+planner waits until a newer update appears; the owner can still start a job by hand.
+A stopped job (no safety net, failed preflight) is retried in the next window, so
+fixing the cause is enough.
+
+**D-075 Snapshots never stay forever.** Each safety net is recorded with an expiry:
+24 hours after success (setting), 7 days after a failure or rollback. A cleanup task
+deletes expired snapshots through the hypervisor, never while a job on that target
+is active, and records failures for retry. Backups taken as a safety net are left to
+the storage's own retention (PBS prune), like any other backup.
+
+**D-076 Linux long work runs detached on the target.** The upgrade runs as a
+transient systemd unit (`systemd-run`, output in the journal) where systemd runs, and
+under `setsid` with a log file otherwise (LXC without systemd, the dev container).
+The exit code lands in `/var/lib/liminal-jobs/<key>/rc`; the app polls it, so an SSH
+disconnect or an app restart does not interrupt the upgrade. Apply is
+`apt-get dist-upgrade` with `--force-confdef --force-confold` (keep local config
+files) or `dnf upgrade --refresh`.
+
+**D-077 The Windows helper replaces the one-time task (amendment).** An on-demand
+scheduled task `\Liminal\LiminalHelper` running as SYSTEM, a runner script, and
+`C:\ProgramData\LiminalHelper\{bin,inbox,running,done,logs}` writable only by
+SYSTEM and Administrators (set by SID, so it works on Swedish or any other Windows).
+Anyone who can write to those folders can run code as SYSTEM; that is the reason for
+the ACL. No listener, no outbound connections, no stored credentials. Job files are
+transport-neutral JSON (id, type, payload, attachment checksum, timeout, expected
+exit codes), so a later relay or a client fetching them over HTTPS can deliver the
+same files. Each job writes a text log and a JSON-lines log; old logs are pruned.
+The runner resumes jobs left in `running` after a reboot; the app keeps the job id
+in the memo and resumes polling after its own restart. The app installs or updates
+the helper over SSH only when the owner clicks Install after seeing the scripts;
+standalone install and uninstall scripts are in `deploy/windows/helper/`.
+
+**D-078 Health checks by default.** Reachable; every service that ran before the
+update still runs (Windows: automatic services, minus a list of services that stop
+on their own); no newly failed systemd units. Plus the owner's TCP, HTTP and command
+checks (TCP and HTTP from the executor, commands on the target). A failing check is
+retried up to three times a minute apart before it counts, because services settle
+after a reboot.
+
+**D-079 The engine emits events; the notifier mails them.** Rollbacks, stopped jobs
+(safety net, preflight, DC refusal), failures and approvals are rows in `events`.
+Item 9 sends them, so the engine does not depend on SMTP.

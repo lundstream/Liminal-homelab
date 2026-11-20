@@ -3,7 +3,9 @@
 // provider call with decrypted credentials.
 import type { AppContext } from '../context';
 import type { ProviderRegistry } from '../providers/registry';
-import type { Access, CollectLogsOptions, HealthCheckDef, JobIO, Provider, SafetyNet, StateOptions } from '../providers/types';
+import type {
+  Access, CollectLogsOptions, HealthCheckDef, HypervisorOps, JobIO, Provider, SafetyNet, StateOptions,
+} from '../providers/types';
 import { credentialForUse } from '../services/credentials';
 import { loadKnown } from '../services/trust';
 import { generateKeyPair } from '../lib/sshkeys';
@@ -19,17 +21,37 @@ export class CoreExecutor implements Executor {
 
   constructor(private readonly deps: CoreDeps, private readonly providers: ProviderRegistry) {}
 
-  private async open(ref: TargetRef): Promise<{ provider: Provider; access: Access }> {
+  private async access(ref: TargetRef): Promise<Access> {
     if (!ref.credentialId) {
       throw new Error('This target has no credential (it was moved to another zone, or its credential was); choose one in Targets');
     }
     const ctxRef = { targetId: ref.target.id, targetName: ref.target.name, zoneId: ref.zoneId };
-    const access: Access = {
+    return {
       target: ref.target,
       credential: await credentialForUse(this.deps, ref.credentialId, ctxRef),
       sshCredential: ref.sshCredentialId ? await credentialForUse(this.deps, ref.sshCredentialId, ctxRef) : undefined,
       known: await loadKnown(this.deps),
     };
+  }
+
+  /** Hypervisor operations for a Proxmox target, with that target's own credentials and zone. */
+  private async hypervisorOps(hv: TargetRef): Promise<HypervisorOps> {
+    const provider = this.providers.get(hv.target);
+    if (!provider.hypervisorOps) throw new Error(`${hv.target.name} is not a hypervisor`);
+    return provider.hypervisorOps(await this.access(hv));
+  }
+
+  private async open(ref: TargetRef): Promise<{ provider: Provider; access: Access }> {
+    const access = await this.access(ref);
+    if (ref.guest) {
+      access.guest = {
+        hypervisorTargetId: ref.guest.hypervisor.target.id,
+        node: ref.guest.node,
+        vmid: ref.guest.vmid,
+        type: ref.guest.type,
+        ops: await this.hypervisorOps(ref.guest.hypervisor),
+      };
+    }
     return { provider: this.providers.get(ref.target), access };
   }
 
@@ -71,6 +93,32 @@ export class CoreExecutor implements Executor {
   async rollback(ref: TargetRef, net: SafetyNet, io: JobIO) {
     const { provider, access } = await this.open(ref);
     return provider.rollback(access, net, io);
+  }
+
+  async preflight(ref: TargetRef, io: JobIO) {
+    const { provider, access } = await this.open(ref);
+    return provider.preflight(access, io);
+  }
+
+  async reboot(ref: TargetRef, io: JobIO) {
+    const { provider, access } = await this.open(ref);
+    return provider.reboot(access, io);
+  }
+
+  async probe(ref: TargetRef) {
+    const { provider, access } = await this.open(ref);
+    return provider.probe(access);
+  }
+
+  async maintenance(ref: TargetRef, action: string, args: Record<string, unknown>) {
+    const { provider, access } = await this.open(ref);
+    if (!provider.maintenance) throw new Error(`${ref.target.kind} targets have no "${action}" action`);
+    return provider.maintenance(access, action, args);
+  }
+
+  async deleteSnapshot(hypervisor: TargetRef, node: string, type: 'qemu' | 'lxc', vmid: number, name: string) {
+    const ops = await this.hypervisorOps(hypervisor);
+    await ops.deleteSnapshot(node, type, vmid, name);
   }
 
   async generateSshKey(comment: string): Promise<GeneratedKey> {

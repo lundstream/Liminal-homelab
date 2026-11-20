@@ -50,6 +50,13 @@
       "when": 1795205649459,
       "tag": "0006_slim_bloodscream",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795206615516,
+      "tag": "0007_massive_peter_quill",
+      "breakpoints": true
     }
   ]
 }

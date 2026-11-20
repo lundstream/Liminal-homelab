@@ -6,8 +6,8 @@
 // carries secret material: credentials are named by id and resolved by the
 // executor that holds them.
 import type {
-  ApplyResult, CollectedLogs, CollectLogsOptions, ConnectionTest, DiscoveryResult, HealthCheckDef,
-  HealthResult, JobIO, SafetyNet, StateOptions, TargetInfo, TargetState,
+  ApplyResult, CheckLine, CollectedLogs, CollectLogsOptions, ConnectionTest, DiscoveryResult, HealthCheckDef,
+  HealthResult, JobIO, ProbeResult, SafetyNet, StateOptions, TargetInfo, TargetState,
 } from '../providers/types';
 
 /** What core tells an executor about a target. No secrets, only references. */
@@ -16,6 +16,8 @@ export interface TargetRef {
   zoneId: string;
   credentialId: string | null;
   sshCredentialId: string | null;
+  /** For guests: the Proxmox target and guest that hold this target's safety net. */
+  guest?: { hypervisor: TargetRef; node: string; vmid: number; type: 'qemu' | 'lxc' } | null;
 }
 
 /** A new SSH key pair. `privateKey` is null when the executor keeps it itself. */
@@ -40,6 +42,13 @@ export interface Executor {
   applyUpdates(ref: TargetRef, io: JobIO): Promise<ApplyResult>;
   healthCheck(ref: TargetRef, checks: HealthCheckDef[], io: JobIO): Promise<HealthResult>;
   rollback(ref: TargetRef, net: SafetyNet, io: JobIO): Promise<void>;
+  preflight(ref: TargetRef, io: JobIO): Promise<CheckLine[]>;
+  reboot(ref: TargetRef, io: JobIO): Promise<void>;
+  probe(ref: TargetRef): Promise<ProbeResult>;
+  /** Provider-specific owner actions (install the Windows helper, ...). */
+  maintenance(ref: TargetRef, action: string, args: Record<string, unknown>): Promise<Record<string, unknown>>;
+  /** Deletes a safety-net snapshot after its retention period (by the hypervisor). */
+  deleteSnapshot(hypervisor: TargetRef, node: string, type: 'qemu' | 'lxc', vmid: number, name: string): Promise<void>;
   /** Generates an SSH key pair where this executor keeps secrets. */
   generateSshKey(comment: string): Promise<GeneratedKey>;
 }
