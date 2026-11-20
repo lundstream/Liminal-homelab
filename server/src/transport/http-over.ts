@@ -26,12 +26,16 @@ export function httpOver(socket: Duplex, opts: HttpOverOptions): Promise<HttpOve
   return new Promise((resolve, reject) => {
     const headers: Record<string, string> = { Host: opts.host, Connection: 'close', ...opts.headers };
     if (opts.body !== undefined) headers['Content-Length'] = String(Buffer.byteLength(opts.body));
+    // No `agent` option: with `agent: false` Node ignores createConnection and
+    // opens a plain TCP connection to localhost:80 instead (decisions.md D-030).
     const req = http.request({
       method: opts.method,
       path: opts.path,
       headers,
       createConnection: () => socket as unknown as import('node:net').Socket,
-      agent: false,
+    });
+    req.on('socket', (s) => {
+      if ((s as unknown) !== socket) req.destroy(new Error('Refusing to send a request over a socket other than the one provided'));
     });
     const timer = setTimeout(() => {
       req.destroy(new Error(`Request timed out after ${Math.round((opts.timeoutMs ?? 30_000) / 1000)}s`));

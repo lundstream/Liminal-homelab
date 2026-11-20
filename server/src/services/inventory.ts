@@ -1,0 +1,222 @@
+// Inventory: runs discovery through providers, records what was found, flags new
+// and vanished items, links guests to targets, and builds the tree for the UI.
+import { and, eq, inArray, isNull } from 'drizzle-orm';
+import type { AppContext } from '../context';
+import { inventoryItems, targets } from '../db/schema';
+import type { DiscoveredItem } from '../providers/types';
+import { loadAccess, type TargetRow } from './targets';
+import { matchGuest, type GuestCandidate, type MatchResult } from './matching';
+import { audit } from '../lib/audit';
+import { errorMessage } from '../lib/log';
+import { Semaphore } from '../lib/semaphore';
+import { notFound, badRequest } from '../http/errors';
+
+export type ItemRow = typeof inventoryItems.$inferSelect;
+
+export interface DiscoverySummary {
+  targetId: string;
+  ok: boolean;
+  seen: number;
+  added: string[];
+  vanished: string[];
+  returned: string[];
+  error?: string;
+}
+
+/** Discovers one target and records the result. Never marks items vanished after a failed run. */
+export async function discoverTarget(ctx: AppContext, row: TargetRow): Promise<DiscoverySummary> {
+  const now = ctx.clock.now();
+  let found: DiscoveredItem[];
+  try {
+    const access = await loadAccess(ctx, row);
+    found = (await ctx.providers.get(row).discover(access)).items;
+  } catch (err) {
+    const error = errorMessage(err);
+    await ctx.db.update(targets).set({ lastDiscoveryError: error }).where(eq(targets.id, row.id));
+    return { targetId: row.id, ok: false, seen: 0, added: [], vanished: [], returned: [], error };
+  }
+
+  const summary: DiscoverySummary = { targetId: row.id, ok: true, seen: found.length, added: [], vanished: [], returned: [] };
+  await ctx.db.transaction(async (tx) => {
+    const existing = await tx.select().from(inventoryItems).where(eq(inventoryItems.targetId, row.id));
+    const byKey = new Map(existing.map((e) => [`${e.kind}:${e.externalId}`, e]));
+    const nodeIds = new Map<string, string>();
+    const seenIds = new Set<string>();
+
+    // Nodes first so guests can point at them.
+    const ordered = [...found].sort((a, b) => (a.kind === 'node' ? -1 : 0) - (b.kind === 'node' ? -1 : 0));
+    for (const item of ordered) {
+      const parentId = item.parentExternalId ? nodeIds.get(item.parentExternalId) ?? null : null;
+      const prev = byKey.get(`${item.kind}:${item.externalId}`);
+      let id: string;
+      if (prev) {
+        id = prev.id;
+        if (prev.vanishedAt) summary.returned.push(item.name);
+        await tx.update(inventoryItems).set({
+          name: item.name, data: item.data, parentId, lastSeenAt: now, vanishedAt: null,
+        }).where(eq(inventoryItems.id, prev.id));
+      } else {
+        const [ins] = await tx.insert(inventoryItems).values({
+          targetId: row.id, kind: item.kind, externalId: item.externalId, name: item.name,
+          parentId, data: item.data, firstSeenAt: now, lastSeenAt: now, isNew: true,
+        }).returning({ id: inventoryItems.id });
+        id = ins.id;
+        summary.added.push(item.name);
+      }
+      seenIds.add(id);
+      if (item.kind === 'node') nodeIds.set(item.externalId, id);
+    }
+
+    const gone = existing.filter((e) => !seenIds.has(e.id) && !e.vanishedAt);
+    if (gone.length) {
+      await tx.update(inventoryItems).set({ vanishedAt: now }).where(inArray(inventoryItems.id, gone.map((g) => g.id)));
+      summary.vanished.push(...gone.map((g) => g.name));
+    }
+    await tx.update(targets).set({ lastDiscoveryAt: now, lastDiscoveryError: null }).where(eq(targets.id, row.id));
+  });
+
+  if (summary.added.length || summary.vanished.length || summary.returned.length) {
+    await audit(ctx, {
+      userId: null, action: 'inventory.changed', subjectType: 'target', subjectId: row.id,
+      details: { added: summary.added, vanished: summary.vanished, returned: summary.returned },
+    });
+  }
+  return summary;
+}
+
+function guestCandidates(items: ItemRow[]): GuestCandidate[] {
+  return items
+    .filter((i) => i.kind === 'vm' || i.kind === 'lxc')
+    .map((i) => ({
+      id: i.id,
+      name: i.name,
+      hostname: (i.data.hostname as string | null) ?? null,
+      ips: (i.data.ips as string[] | undefined) ?? [],
+      template: !!i.data.template,
+      vanished: !!i.vanishedAt,
+    }));
+}
+
+function subjectFor(t: TargetRow) {
+  return { address: t.address, reportedHostname: (t.facts?.hostname as string | undefined) ?? null };
+}
+
+/** Links each non-Proxmox target to its guest, unless the owner set the link by hand. */
+export async function matchTargets(ctx: AppContext): Promise<void> {
+  const items = await ctx.db.select().from(inventoryItems);
+  const guests = guestCandidates(items);
+  const all = await ctx.db.select().from(targets);
+  for (const t of all) {
+    if (t.kind === 'proxmox' || t.guestLinkManual) continue;
+    const m = matchGuest(subjectFor(t), guests);
+    if (m.guestId !== t.guestItemId) {
+      await ctx.db.update(targets).set({ guestItemId: m.guestId }).where(eq(targets.id, t.id));
+    }
+  }
+}
+
+const discoverSlots = new Semaphore(4);
+
+export async function discoverAll(ctx: AppContext): Promise<DiscoverySummary[]> {
+  const all = await ctx.db.select().from(targets).where(inArray(targets.kind, ['proxmox', 'docker']));
+  // Only targets whose identity has been confirmed and that connected at least once.
+  const ready = all.filter((t) => t.lastOkAt);
+  const results = await Promise.all(ready.map((t) => discoverSlots.run(() => discoverTarget(ctx, t))));
+  await matchTargets(ctx);
+  return results;
+}
+
+export async function acknowledgeItem(ctx: AppContext, userId: string, id: string) {
+  const [row] = await ctx.db.update(inventoryItems)
+    .set({ isNew: false, acknowledgedAt: ctx.clock.now(), acknowledgedBy: userId })
+    .where(eq(inventoryItems.id, id)).returning();
+  if (!row) throw notFound('Item not found');
+  await audit(ctx, { userId, action: 'inventory.acknowledge', subjectType: 'inventory_item', subjectId: id, details: { name: row.name } });
+}
+
+export async function forgetItem(ctx: AppContext, userId: string, id: string) {
+  const [row] = await ctx.db.select().from(inventoryItems).where(eq(inventoryItems.id, id));
+  if (!row) throw notFound('Item not found');
+  if (!row.vanishedAt) throw badRequest('Only vanished items can be removed; this one is still being discovered');
+  await ctx.db.delete(inventoryItems).where(eq(inventoryItems.id, id));
+  await audit(ctx, { userId, action: 'inventory.forget', subjectType: 'inventory_item', subjectId: id, details: { name: row.name } });
+}
+
+export async function linkTargetToGuest(ctx: AppContext, userId: string, targetId: string, guestItemId: string | null) {
+  if (guestItemId) {
+    const [g] = await ctx.db.select().from(inventoryItems).where(and(eq(inventoryItems.id, guestItemId), inArray(inventoryItems.kind, ['vm', 'lxc'])));
+    if (!g) throw badRequest('That is not a known guest');
+  }
+  // null = back to automatic matching.
+  await ctx.db.update(targets).set({ guestItemId, guestLinkManual: guestItemId !== null }).where(eq(targets.id, targetId));
+  if (guestItemId === null) await matchTargets(ctx);
+  await audit(ctx, { userId, action: 'target.link_guest', subjectType: 'target', subjectId: targetId, details: { guestItemId } });
+}
+
+// ---------------------------------------------------------------------------
+// The tree: Proxmox target > node > guest > targets in it > their containers.
+// ---------------------------------------------------------------------------
+export interface TreeTarget {
+  target: TargetRow;
+  containers: ItemRow[];
+}
+export interface TreeGuest {
+  item: ItemRow;
+  targets: TreeTarget[];
+}
+export interface TreeNode {
+  item: ItemRow;
+  guests: TreeGuest[];
+}
+export interface InventoryTree {
+  hypervisors: Array<{ target: TargetRow; nodes: TreeNode[] }>;
+  /** Targets not linked to any guest, with the reason. */
+  standalone: Array<TreeTarget & { match: MatchResult }>;
+  counts: { new: number; vanished: number };
+}
+
+export async function inventoryTree(ctx: AppContext): Promise<InventoryTree> {
+  const items = await ctx.db.select().from(inventoryItems).orderBy(inventoryItems.name);
+  const allTargets = await ctx.db.select().from(targets).orderBy(targets.name);
+  const containersBy = new Map<string, ItemRow[]>();
+  for (const i of items.filter((x) => x.kind === 'container')) {
+    containersBy.set(i.targetId, [...(containersBy.get(i.targetId) ?? []), i]);
+  }
+  const treeTarget = (t: TargetRow): TreeTarget => ({ target: t, containers: containersBy.get(t.id) ?? [] });
+  const targetsByGuest = new Map<string, TargetRow[]>();
+  for (const t of allTargets) {
+    if (t.guestItemId) targetsByGuest.set(t.guestItemId, [...(targetsByGuest.get(t.guestItemId) ?? []), t]);
+  }
+  const vmidOf = (i: ItemRow) => Number(i.data.vmid ?? 0);
+
+  const hypervisors = allTargets.filter((t) => t.kind === 'proxmox').map((pt) => {
+    const mine = items.filter((i) => i.targetId === pt.id);
+    const nodes = mine.filter((i) => i.kind === 'node').map((n) => ({
+      item: n,
+      guests: mine
+        .filter((g) => (g.kind === 'vm' || g.kind === 'lxc') && g.parentId === n.id)
+        .sort((a, b) => vmidOf(a) - vmidOf(b))
+        .map((g) => ({ item: g, targets: (targetsByGuest.get(g.id) ?? []).map(treeTarget) })),
+    }));
+    return { target: pt, nodes };
+  });
+
+  const guests = guestCandidates(items);
+  const standalone = allTargets
+    .filter((t) => t.kind !== 'proxmox' && !t.guestItemId)
+    .map((t) => ({ ...treeTarget(t), match: matchGuest(subjectFor(t), guests) }));
+
+  return {
+    hypervisors,
+    standalone,
+    counts: {
+      new: items.filter((i) => i.isNew && !i.vanishedAt).length,
+      vanished: items.filter((i) => i.vanishedAt).length,
+    },
+  };
+}
+
+/** Items flagged new that still exist. */
+export async function newItems(ctx: AppContext) {
+  return ctx.db.select().from(inventoryItems).where(and(eq(inventoryItems.isNew, true), isNull(inventoryItems.vanishedAt)));
+}

@@ -25,6 +25,10 @@ export interface Target {
   facts: Record<string, unknown>;
   lastCheckedAt: string | null;
   lastOkAt: string | null;
+  guestItemId: string | null;
+  guestLinkManual: boolean;
+  lastDiscoveryAt: string | null;
+  lastDiscoveryError: string | null;
   createdAt: string;
   [key: string]: unknown;
 }
@@ -64,6 +68,31 @@ export interface TrustedIdentity {
   port: number;
   fingerprint: string;
   trustedAt: string;
+}
+
+export interface InventoryItem {
+  id: string;
+  targetId: string;
+  kind: 'node' | 'vm' | 'lxc' | 'container';
+  externalId: string;
+  name: string;
+  parentId: string | null;
+  data: Record<string, unknown>;
+  firstSeenAt: string;
+  lastSeenAt: string;
+  vanishedAt: string | null;
+  isNew: boolean;
+}
+
+export interface TreeTarget {
+  target: Target;
+  containers: InventoryItem[];
+}
+
+export interface InventoryTreeData {
+  hypervisors: Array<{ target: Target; nodes: Array<{ item: InventoryItem; guests: Array<{ item: InventoryItem; targets: TreeTarget[] }> }> }>;
+  standalone: Array<TreeTarget & { match: { reason: string; candidates: string[] } }>;
+  counts: { new: number; vanished: number };
 }
 
 export const KIND_LABEL: Record<TargetKind, string> = {

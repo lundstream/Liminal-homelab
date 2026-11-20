@@ -47,6 +47,8 @@ docker-compose.dev.yml  dev Postgres only (port 5435)
 | New migration | edit `server/src/db/schema.ts`, then `npm run db:generate` |
 | Production image | `docker build -t liminal-homelab:local .` |
 | Real Linux test target | `docker build -t liminal-dev-linux-target deploy/dev/test-target` then `docker compose -f docker-compose.dev.yml --profile targets up -d` (sshd on 127.0.0.1:2222, user `liminal`) |
+| Real Docker test host | `docker build -t liminal-dev-docker-target deploy/dev/docker-target`, same compose profile (Docker-in-Docker + sshd on 127.0.0.1:2223). Demo containers: `docker exec liminal-homelab-dev-docker-target-1 docker run -d --name web nginx:1.27-alpine`, and `deploy/dev/docker-target/demo-compose.yaml` copied to `/opt/demo/compose.yaml`, then `docker compose up -d` there (use `MSYS_NO_PATHCONV=1` in Git Bash) |
+| Demo homelab in the UI | put `LIMINAL_DEV_FAKES=1` in a repo-root `.env`, restart `npm run dev`, add targets with addresses `fake:pve` (Proxmox), `fake:docker01`, `fake:dc01`, `fake:pbs` |
 | SSH integration test | `LIMINAL_IT_SSH=1 npm test` (needs the test target) |
 | UI check in a real browser | `scripts/lib/cdp.mjs` (headless Edge driver: `launch()`, `goto`, `fill(label, value)`, `click(text)`, `screenshot`) |
 

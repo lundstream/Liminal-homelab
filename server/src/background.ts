@@ -1,19 +1,34 @@
 import type { AppContext } from './context';
+import { createScheduler, type PeriodicTask } from './services/scheduler';
+import { discoverAll } from './services/inventory';
+import { getSetting } from './services/settings';
 
 export interface Background {
   stop(): Promise<void>;
 }
 
-/**
- * Starts the long-running loops: the job runner and the scheduler. Each work
- * item that adds a loop registers it here.
- */
+/** The periodic tasks. Each work item that adds one registers it here. */
+export function periodicTasks(): PeriodicTask[] {
+  return [
+    {
+      name: 'inventory',
+      intervalMs: async (ctx) => (await getSetting(ctx, 'inventory.intervalMinutes')) * 60_000,
+      run: async (ctx) => {
+        const results = await discoverAll(ctx);
+        const failed = results.filter((r) => !r.ok);
+        if (failed.length) ctx.log.warn('discovery failed for some targets', { failed: failed.map((f) => f.error) });
+      },
+    },
+  ];
+}
+
+/** Starts the long-running loops: the scheduler (and later the job runner). */
 export async function startBackground(ctx: AppContext): Promise<Background> {
-  const stops: Array<() => Promise<void>> = [];
-  ctx.log.info('background services started', { services: stops.length });
+  const scheduler = createScheduler(ctx, periodicTasks());
+  ctx.log.info('background services started');
   return {
     async stop() {
-      for (const s of stops.reverse()) await s();
+      await scheduler.stop();
     },
   };
 }

@@ -5,6 +5,7 @@ import { applyTheme, loadTheme, type ThemeChoice } from '../theme';
 import type { Me } from '../App';
 import { Placeholder } from '../pages/Placeholder';
 import { TargetsPage } from '../pages/Targets';
+import { OverviewPage } from '../pages/Overview';
 
 export interface PageProps {
   me: Me;
@@ -26,7 +27,7 @@ const NAV: Array<{ to: string; label: string; match: string[] }> = [
 ];
 
 const ROUTES: RouteDef[] = [
-  { path: '/', component: () => <Placeholder title="Overview" /> },
+  { path: '/', component: OverviewPage },
   { path: '/jobs', component: () => <Placeholder title="Jobs" /> },
   { path: '/findings', component: () => <Placeholder title="Findings" /> },
   { path: '/rings', component: () => <Placeholder title="Rings" /> },

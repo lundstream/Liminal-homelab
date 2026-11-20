@@ -16,7 +16,7 @@ const keysDir = path.resolve(import.meta.dirname, '..', '..', '..', '.dev', 'tes
 test('real sshd: host key needs trust, then the probe passes', { skip: !enabled && 'set LIMINAL_IT_SSH=1' }, async () => {
   const pair = generateKeyPair('liminal-it');
   fs.mkdirSync(keysDir, { recursive: true });
-  fs.writeFileSync(path.join(keysDir, 'authorized_keys'), pair.publicKey + '\n');
+  fs.appendFileSync(path.join(keysDir, 'authorized_keys'), pair.publicKey + '\n');
 
   const access: Access = {
     target: { id: 't', name: 'it', kind: 'linux', address: '127.0.0.1', port: 2222, settings: {} },

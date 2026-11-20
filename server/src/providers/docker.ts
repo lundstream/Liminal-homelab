@@ -4,8 +4,9 @@ import type {
   HealthCheckDef, HealthResult, JobIO, Provider, SafetyNet, TargetState,
 } from './types';
 import { NotImplementedYet } from './types';
-import { failedTest, finishTest, openSsh, defaultSshTarget } from './common';
+import { failedTest, finishTest, openSsh, defaultSshTarget, withSsh } from './common';
 import { DockerApi } from '../transport/docker-api';
+import { discoverDocker } from './docker-inventory';
 
 export class DockerProvider implements Provider {
   readonly kind = 'docker' as const;
@@ -47,8 +48,8 @@ export class DockerProvider implements Provider {
     }
   }
 
-  async discover(_a: Access): Promise<DiscoveryResult> {
-    throw new NotImplementedYet('Docker discovery');
+  async discover(a: Access): Promise<DiscoveryResult> {
+    return withSsh(a, async (ssh) => ({ items: await discoverDocker(new DockerApi(ssh, a.target.settings.dockerSocket)) }));
   }
 
   async getState(_a: Access): Promise<TargetState> {

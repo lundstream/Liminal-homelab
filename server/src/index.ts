@@ -7,6 +7,7 @@ import { buildApp } from './http/app';
 import { ensureSetupToken, userCount, pruneSessions } from './auth/sessions';
 import { startBackground } from './background';
 import { createProviderRegistry } from './providers/registry';
+import { seedDemoWorld } from './providers/fake/world';
 
 async function main() {
   const cfg = loadConfig();
@@ -20,6 +21,10 @@ async function main() {
   log.info('database migrations applied');
 
   const providers = createProviderRegistry({ fakes: cfg.devFakes ? 'by-address' : 'off' });
+  if (providers.world) {
+    seedDemoWorld(providers.world);
+    log.warn('development fakes enabled: fake:<name> addresses use the demo homelab (pve, pbs, docker01, dc01, app01)');
+  }
   const ctx: AppContext = { cfg, db, box: new SecretBox(key), log, clock: systemClock, providers };
 
   if ((await userCount(db)) === 0) {

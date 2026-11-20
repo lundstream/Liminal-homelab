@@ -7,6 +7,7 @@ import type {
 import { NotImplementedYet } from './types';
 import { failedTest, finishTest, knownTls, openSsh, parseKv } from './common';
 import { ProxmoxApi } from '../transport/proxmox-api';
+import { discoverProxmox } from './proxmox-inventory';
 
 /** Privileges the Liminal role needs at "/" (docs/least-privilege.md). */
 export const REQUIRED_PRIVILEGES = [
@@ -99,8 +100,8 @@ export class ProxmoxProvider implements Provider {
     }
   }
 
-  async discover(_a: Access): Promise<DiscoveryResult> {
-    throw new NotImplementedYet('Proxmox discovery');
+  async discover(a: Access): Promise<DiscoveryResult> {
+    return { items: await discoverProxmox(apiFor(a)) };
   }
 
   async getState(_a: Access): Promise<TargetState> {

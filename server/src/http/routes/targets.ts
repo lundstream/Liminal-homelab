@@ -9,6 +9,7 @@ import {
   createTarget, deleteTarget, getTargetRow, testTarget, trustIdentity, updateTarget, type TargetInput,
 } from '../../services/targets';
 import { badRequest } from '../errors';
+import { matchTargets } from '../../services/inventory';
 
 const idParam = { type: 'object', required: ['id'], properties: { id: { type: 'string', format: 'uuid' } } } as const;
 
@@ -121,10 +122,12 @@ export async function targetRoutes(app: FastifyInstance, ctx: AppContext) {
     return { ok: true };
   });
 
-  app.post<{ Params: { id: string } }>('/api/targets/:id/test', { schema: { params: idParam } }, async (req) => ({
-    result: await testTarget(ctx, req.user!.id, req.params.id),
-    target: await getTargetRow(ctx, req.params.id),
-  }));
+  app.post<{ Params: { id: string } }>('/api/targets/:id/test', { schema: { params: idParam } }, async (req) => {
+    const result = await testTarget(ctx, req.user!.id, req.params.id);
+    // A successful test may report a host name that links the target to its guest.
+    if (result.ok) await matchTargets(ctx);
+    return { result, target: await getTargetRow(ctx, req.params.id) };
+  });
 
   // ---- pinned identities --------------------------------------------------
   app.get('/api/trust', async () => ({

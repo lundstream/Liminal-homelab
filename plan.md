@@ -8,7 +8,7 @@ runnable and ends with a commit and push. Status values: **done**, **in progress
 | --- | --- | --- |
 | 1 | Skeleton and continuity files | done |
 | 2 | Provider contract, credentials store, connection test | done |
-| 3 | Inventory | not started |
+| 3 | Inventory | done |
 | 4 | State collection | not started |
 | 5 | Vulnerability findings | not started |
 | 6 | Rings and policy | not started |
@@ -58,6 +58,28 @@ runnable and ends with a commit and push. Status values: **done**, **in progress
 - Verified in the browser against the dev sshd container: generate key, add target,
   confirm host key, connected with OS, apt and sudo detected.
 
-## 3 to 13
+## 3. Inventory: done
+
+- Proxmox discovery through `/cluster/resources`: nodes (with cluster info and
+  IP), VMs and LXC with status, template flag, tags, OS type, onboot, guest agent,
+  and IP addresses (guest agent, LXC interfaces, static config).
+- Docker discovery: every container with image name, tag, digest (from the
+  image's RepoDigests), image age, compose project/service/working dir, and the
+  `homelab.liminal.self` label that marks Liminal's own containers.
+- Guest matching (IP, then host name, never on a tie) with manual override in the
+  target form. One tree: Proxmox target > node > guest > targets > containers;
+  unmatched targets listed separately with the reason.
+- New items flagged until acknowledged; vanished items flagged, removable only by
+  the owner; returning items noticed; a failed discovery changes nothing.
+- Scheduler with persisted run times; rediscovery every 60 minutes (setting
+  `inventory.intervalMinutes`), plus "Discover now".
+- Overview page shows the inventory tree.
+- Tests: matching rules, image references, discovery/tree/new/vanished/returned
+  with the fake world, scheduler due logic, HTTP-over-stream, and integration
+  tests against the dev Docker-in-Docker host.
+- Found and fixed a serious bug in the HTTP-over-stream helper (D-030).
+- Deferred to item 6: rings (a new item cannot be patched without one).
+
+## 4 to 13
 
 Not started. See the build brief for scope; details get filled in here as each item is done.

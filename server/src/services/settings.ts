@@ -1,0 +1,38 @@
+// Typed application settings stored in the `settings` table, with defaults.
+import { eq } from 'drizzle-orm';
+import type { AppContext } from '../context';
+import { settings } from '../db/schema';
+
+/** Every setting and its default. Later items add keys here. */
+export const DEFAULTS = {
+  'inventory.intervalMinutes': 60,
+  'state.intervalMinutes': 60,
+} as const satisfies Record<string, unknown>;
+
+export type SettingKey = keyof typeof DEFAULTS;
+export type SettingValue<K extends SettingKey> = (typeof DEFAULTS)[K] extends number ? number
+  : (typeof DEFAULTS)[K] extends boolean ? boolean
+  : (typeof DEFAULTS)[K] extends string ? string
+  : (typeof DEFAULTS)[K];
+
+export async function getSetting<K extends SettingKey>(ctx: Pick<AppContext, 'db'>, key: K): Promise<SettingValue<K>> {
+  const [row] = await ctx.db.select().from(settings).where(eq(settings.key, key));
+  return (row ? row.value : DEFAULTS[key]) as SettingValue<K>;
+}
+
+export async function setSetting<K extends SettingKey>(ctx: Pick<AppContext, 'db' | 'clock'>, userId: string | null, key: K, value: SettingValue<K>) {
+  await ctx.db.insert(settings).values({ key, value, updatedBy: userId, updatedAt: ctx.clock.now() })
+    .onConflictDoUpdate({ target: settings.key, set: { value, updatedBy: userId, updatedAt: ctx.clock.now() } });
+}
+
+/** Internal state that is not a user setting (task run times, etc.). */
+export async function getState<T>(ctx: Pick<AppContext, 'db'>, key: string): Promise<T | null> {
+  const [row] = await ctx.db.select().from(settings).where(eq(settings.key, `state:${key}`));
+  return (row?.value as T) ?? null;
+}
+
+export async function setState(ctx: Pick<AppContext, 'db' | 'clock'>, key: string, value: unknown) {
+  const k = `state:${key}`;
+  await ctx.db.insert(settings).values({ key: k, value: value as object, updatedAt: ctx.clock.now() })
+    .onConflictDoUpdate({ target: settings.key, set: { value: value as object, updatedAt: ctx.clock.now() } });
+}

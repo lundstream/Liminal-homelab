@@ -112,6 +112,8 @@ function TargetForm(props: { target: Target | null; credentials: Credential[]; o
   const [sshCredentialId, setSshCredentialId] = useState(t?.sshCredentialId ?? '');
   const [apiPort, setApiPort] = useState(String(t?.settings.apiPort ?? 8006));
   const [dockerSocket, setDockerSocket] = useState(t?.settings.dockerSocket ?? '');
+  const [guestLink, setGuestLink] = useState<string>(t?.guestLinkManual ? String(t.guestItemId ?? '') : 'auto');
+  const guests = useApi<{ guests: Array<{ id: string; name: string; kind: string; data: Record<string, unknown> }> }>(t && t.kind !== 'proxmox' ? '/api/inventory/guests' : null);
   const { busy, error, run } = useAction();
 
   const tokenCreds = props.credentials.filter((c) => c.kind === 'proxmox_token');
@@ -129,9 +131,15 @@ function TargetForm(props: { target: Target | null; credentials: Credential[]; o
       name, address, port: Number(port) || 22, credentialId,
       sshCredentialId: kind === 'proxmox' ? sshCredentialId || null : undefined, settings,
     };
-    const res = await run(() =>
-      t ? api.patch<{ target: Target }>(`/api/targets/${t.id}`, body) : api.post<{ target: Target }>('/api/targets', { ...body, kind }),
-    );
+    const res = await run(async () => {
+      if (!t) return api.post<{ target: Target }>('/api/targets', { ...body, kind });
+      const saved = await api.patch<{ target: Target }>(`/api/targets/${t.id}`, body);
+      const wanted = guestLink === 'auto' ? null : guestLink;
+      if (t.kind !== 'proxmox' && (wanted !== (t.guestLinkManual ? t.guestItemId : null))) {
+        return api.put<{ target: Target }>(`/api/targets/${t.id}/guest`, { guestItemId: wanted });
+      }
+      return saved;
+    });
     if (res) props.onSaved(res.target, !t);
   };
 
@@ -210,6 +218,18 @@ function TargetForm(props: { target: Target | null; credentials: Credential[]; o
           </div>
         )}
       </div>
+      {t && kind !== 'proxmox' && (
+        <div className="field">
+          <label>Runs in Proxmox guest</label>
+          <select value={guestLink} onChange={(e) => setGuestLink(e.target.value)}>
+            <option value="auto">Match automatically (by IP or host name)</option>
+            {guests.data?.guests.map((g) => (
+              <option key={g.id} value={g.id}>{String(g.data.vmid)} {g.name} ({g.kind === 'vm' ? 'VM' : 'LXC'})</option>
+            ))}
+          </select>
+          <div className="hint">The guest provides the snapshot that makes patching this target safe.</div>
+        </div>
+      )}
       {kind === 'windows' && <p className="small muted">Windows needs OpenSSH Server and the key in administrators_authorized_keys. See docs/setup-windows.md.</p>}
       {kind === 'docker' && <p className="small muted">The SSH user must be allowed to use the Docker socket (docker group). Portainer is not needed.</p>}
     </Modal>

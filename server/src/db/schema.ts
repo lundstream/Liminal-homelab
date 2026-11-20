@@ -2,7 +2,7 @@
 // (drizzle `casing: 'snake_case'`, set in db/index.ts and drizzle.config.ts).
 import { sql } from 'drizzle-orm';
 import {
-  pgTable, uuid, text, timestamp, jsonb, index, uniqueIndex, bigserial, integer,
+  pgTable, uuid, text, timestamp, jsonb, index, uniqueIndex, bigserial, integer, boolean, type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 import type { TargetKind, TargetSettings } from '../providers/types';
 
@@ -99,10 +99,42 @@ export const targets = pgTable('targets', {
   facts: jsonb().$type<Record<string, unknown>>().notNull().default({}),
   lastCheckedAt: tz(),
   lastOkAt: tz(),
+  /** The Proxmox guest this target runs in (item 3); matched automatically unless set by hand. */
+  guestItemId: uuid().references((): AnyPgColumn => inventoryItems.id, { onDelete: 'set null' }),
+  guestLinkManual: boolean().notNull().default(false),
+  lastDiscoveryAt: tz(),
+  lastDiscoveryError: text(),
   createdBy: uuid().references(() => users.id, { onDelete: 'set null' }),
   createdAt: tz().notNull().defaultNow(),
   updatedAt: tz().notNull().defaultNow(),
 }, (t) => [uniqueIndex('targets_name_uq').on(sql`lower(${t.name})`)]);
+
+// ---------------------------------------------------------------------------
+// Inventory (item 3): nodes, guests and containers found by discovery. New and
+// vanished items are flagged; nothing is patched automatically without a ring.
+// ---------------------------------------------------------------------------
+export type InventoryKindDb = 'node' | 'vm' | 'lxc' | 'container';
+
+export const inventoryItems = pgTable('inventory_items', {
+  id: uuid().primaryKey().defaultRandom(),
+  /** The target whose discovery found this item (a Proxmox or Docker target). */
+  targetId: uuid().notNull().references((): AnyPgColumn => targets.id, { onDelete: 'cascade' }),
+  kind: text().$type<InventoryKindDb>().notNull(),
+  externalId: text().notNull(),
+  name: text().notNull(),
+  parentId: uuid().references((): AnyPgColumn => inventoryItems.id, { onDelete: 'set null' }),
+  data: jsonb().$type<Record<string, unknown>>().notNull().default({}),
+  firstSeenAt: tz().notNull().defaultNow(),
+  lastSeenAt: tz().notNull().defaultNow(),
+  vanishedAt: tz(),
+  /** Flagged until the owner acknowledges it or gives it a ring. */
+  isNew: boolean().notNull().default(true),
+  acknowledgedAt: tz(),
+  acknowledgedBy: uuid().references(() => users.id, { onDelete: 'set null' }),
+}, (t) => [
+  uniqueIndex('inventory_items_uq').on(t.targetId, t.kind, t.externalId),
+  index('inventory_items_parent_idx').on(t.parentId),
+]);
 
 // ---------------------------------------------------------------------------
 // Pinned SSH host keys and TLS certificate fingerprints (trust on first use,

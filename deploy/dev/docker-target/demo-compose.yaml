@@ -1,0 +1,7 @@
+# Demo compose project for the dev Docker host (copied to /opt/demo inside it).
+services:
+  whoami:
+    image: traefik/whoami:v1.10
+    restart: unless-stopped
+    ports:
+      - "8081:80"

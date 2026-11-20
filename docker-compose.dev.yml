@@ -29,5 +29,18 @@ services:
     volumes:
       - ./.dev/test-target:/keys:ro
 
+  # A real Docker host (Docker-in-Docker with sshd) for the Docker provider:
+  #   docker build -t liminal-dev-docker-target deploy/dev/docker-target
+  docker-target:
+    profiles: ["targets"]
+    image: liminal-dev-docker-target
+    privileged: true
+    ports:
+      - "127.0.0.1:2223:22"
+    volumes:
+      - ./.dev/test-target:/keys:ro
+      - dev-dind:/var/lib/docker
+
 volumes:
   dev-db:
+  dev-dind:

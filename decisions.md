@@ -174,3 +174,48 @@ errors log only the database's own message.
 profile `targets` on port 2222. `LIMINAL_IT_SSH=1 npm test` runs the real Linux
 provider against it. It exercised host key trust, the probe, and a changed host
 key.
+
+## Inventory (item 3)
+
+**D-030 HTTP over a provided stream never passes `agent: false`.** Found by the
+Docker integration test: with `agent: false`, Node's `http.request` ignores
+`createConnection` and opens a plain TCP connection to `localhost:80`. The
+Proxmox client uses the same helper, so the API token would have gone in clear
+text to whatever listened on port 80 of the Liminal host. The helper now omits
+`agent` and destroys the request if the socket it gets is not the stream it was
+given; a unit test asserts the request travels over the provided stream.
+
+**D-031 Inventory items are keyed by (discovering target, kind, external id).**
+Guests use their VM id (unique in a cluster, stable across migration; the parent
+node is updated). Containers use their name, which survives a recreate, unlike
+the container id. Items are never deleted by discovery: a missing item gets
+`vanishedAt`, a returning one has it cleared, and only the owner can remove a
+vanished item. A failed discovery changes nothing, so a down API cannot make
+the whole homelab "vanish".
+
+**D-032 Everything discovered starts flagged as new.** New items stay flagged
+until the owner acknowledges them or gives them a ring (item 6). Nothing is
+patched automatically without a ring, so a new guest or container is never
+silently added to automatic patching.
+
+**D-033 Guests are linked to targets by IP first, then host name, never on a
+tie.** A target's address is compared with the guest's IP addresses (guest agent
+for VMs, interfaces for LXC, static config as fallback), then the short host name
+of the address or of the name the target reported is compared with the guest
+name. Templates and vanished guests never match. Two candidates mean no link and
+a note in the UI; the owner can link by hand, which turns automatic matching off
+for that target. One guest can hold several targets (a Linux target and a Docker
+target for the same VM).
+
+**D-034 A small scheduler with persisted run times, not a cron library.**
+Periodic tasks (rediscovery now, state collection and reports later) store their
+last run in the settings table, so a restart neither re-runs everything nor
+forgets an overdue task. Intervals are read from settings on every tick. User
+schedules for jobs (item 16) are a separate, richer mechanism.
+
+**D-035 A Docker-in-Docker host with sshd is the real Docker target in
+development** (`deploy/dev/docker-target`, port 2223). It is isolated from the
+workstation's own Docker, so container updates (item 8) can be exercised without
+touching anything real. Its Alpine sshd refuses stream-local forwarding, so it
+exercises the `dial-stdio` fallback; the socket forward is the normal path on
+Debian hosts.

@@ -1,9 +1,11 @@
 import type {
-  Access, ApplyResult, CheckLine, CollectedLogs, CollectLogsOptions, ConnectionTest, DiscoveryResult,
+  Access, ApplyResult, CheckLine, CollectedLogs, CollectLogsOptions, ConnectionTest, DiscoveredItem, DiscoveryResult,
   HealthCheckDef, HealthResult, JobIO, Provider, SafetyNet, TargetKind, TargetState,
 } from '../types';
 import { NotImplementedYet } from '../types';
 import { idKey } from '../common';
+import { familiarName, parseImageRef } from '../../lib/image-ref';
+import { SELF_LABEL } from '../docker-inventory';
 import { fakeName, type FakeWorld } from './world';
 
 /** Fake implementation of the provider contract, backed by a FakeWorld. */
@@ -54,8 +56,49 @@ export class FakeProvider implements Provider {
     return { ok: true, message: `Connected to ${h.name}`, checks, facts: { fake: true, ...h.facts } };
   }
 
-  async discover(_a: Access): Promise<DiscoveryResult> {
-    throw new NotImplementedYet('Fake discovery');
+  async discover(a: Access): Promise<DiscoveryResult> {
+    const h = this.hostFor(a);
+    this.world.record(`${this.kind}:discover:${h.name}`);
+    if (!h.reachable) throw new Error('Connection refused');
+    if (this.kind === 'proxmox') {
+      const c = this.world.cluster;
+      const items: DiscoveredItem[] = c.nodes.map((n) => ({
+        kind: 'node', externalId: n.name, name: n.name,
+        data: { status: n.status, ip: n.ip, cluster: c.name ? { name: c.name, nodes: c.nodes.length, quorate: 1 } : null },
+      }));
+      for (const g of c.guests) {
+        items.push({
+          kind: g.type === 'qemu' ? 'vm' : 'lxc',
+          externalId: String(g.vmid),
+          name: g.name,
+          parentExternalId: g.node,
+          data: {
+            vmid: g.vmid, type: g.type, node: g.node, status: g.status, template: !!g.template, tags: g.tags ?? [],
+            ostype: g.ostype, hostname: null, onboot: !!g.onboot, agent: true, ips: g.status === 'running' ? g.ips : [], ipSource: 'fake',
+          },
+        });
+      }
+      return { items };
+    }
+    if (this.kind === 'docker') {
+      return {
+        items: h.containers.map((c) => {
+          const ref = parseImageRef(c.image);
+          return {
+            kind: 'container' as const,
+            externalId: c.name,
+            name: c.name,
+            data: {
+              containerId: `fake-${c.name}`, state: c.state, status: c.state === 'running' ? 'Up' : 'Exited', createdAt: c.created,
+              image: familiarName(ref), registry: ref.registry, repository: ref.repository, tag: ref.tag,
+              imageId: c.imageId, digest: c.digest, imageCreated: c.imageCreated,
+              compose: c.compose ?? null, self: c.labels?.[SELF_LABEL] === 'true',
+            },
+          };
+        }),
+      };
+    }
+    return { items: [] };
   }
   async getState(_a: Access): Promise<TargetState> {
     throw new NotImplementedYet('Fake state');
