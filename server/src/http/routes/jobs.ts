@@ -4,6 +4,7 @@ import type { AppContext } from '../../context';
 import { events, healthChecks, jobLogs, jobs, jobSteps, rings, targets } from '../../db/schema';
 import { ACTIVE, cancelJob, createJob } from '../../jobs/engine';
 import { PATCH } from '../../jobs/patch';
+import { CONTAINER_UPDATE } from '../../jobs/container';
 import { approveJob, hasActiveJob, needsFirstDryRun, nodeKeyFor } from '../../jobs/planner';
 import { nextWindowStart } from '../../policy/policy';
 import { executorFor, getTargetRow } from '../../services/targets';
@@ -51,13 +52,14 @@ export async function jobRoutes(app: FastifyInstance, ctx: AppContext) {
   });
 
   /** Manual jobs: one per target (which also splits a selection per zone). */
-  app.post<{ Body: { type: string; targetIds: string[]; dryRun?: boolean; when?: 'now' | 'window' } }>('/api/jobs', {
+  app.post<{ Body: { type: string; targetIds: string[]; containers?: string[]; dryRun?: boolean; when?: 'now' | 'window' } }>('/api/jobs', {
     schema: {
       body: {
         type: 'object', required: ['type', 'targetIds'], additionalProperties: false,
         properties: {
-          type: { type: 'string', enum: [PATCH] },
+          type: { type: 'string', enum: [PATCH, CONTAINER_UPDATE] },
           targetIds: { type: 'array', items: { type: 'string', format: 'uuid' }, minItems: 1, maxItems: 200 },
+          containers: { type: 'array', items: { type: 'string', maxLength: 200 }, maxItems: 200 },
           dryRun: { type: 'boolean' },
           when: { type: 'string', enum: ['now', 'window'] },
         },
@@ -65,6 +67,26 @@ export async function jobRoutes(app: FastifyInstance, ctx: AppContext) {
     },
   }, async (req) => {
     const created: Array<{ jobId: string; targetId: string; dryRun: boolean }> = [];
+    if (req.body.type === CONTAINER_UPDATE) {
+      // One Docker host, one job per container, as one batch.
+      if (req.body.targetIds.length !== 1 || !req.body.containers?.length) throw badRequest('Name one Docker host and its containers');
+      const host = await getTargetRow(ctx, req.body.targetIds[0]);
+      if (host.kind !== 'docker') throw badRequest('Container updates run on Docker host targets');
+      const groupId = crypto.randomUUID();
+      let first = true;
+      for (const name of req.body.containers) {
+        if (await hasActiveJob(ctx, host.id, name)) throw conflict(`${name} already has an active job`);
+        const dryRun = req.body.dryRun ?? (await needsFirstDryRun(ctx, host.id, CONTAINER_UPDATE));
+        const job = await createJob(ctx, {
+          type: CONTAINER_UPDATE, target: host, subject: name, dryRun, trigger: 'manual', createdBy: req.user!.id, groupId,
+          params: { container: name, hostSnapshot: first && !!host.settings.snapshotHostBeforeBatch }, nodeKey: `docker:${host.id}`,
+        });
+        first = false;
+        await audit(ctx, { userId: req.user!.id, action: 'job.create', subjectType: 'job', subjectId: job.id, zoneId: job.zoneId, executor: job.executor, details: { type: CONTAINER_UPDATE, target: host.name, container: name, dryRun } });
+        created.push({ jobId: job.id, targetId: host.id, dryRun });
+      }
+      return { jobs: created };
+    }
     const groupId = req.body.targetIds.length > 1 ? crypto.randomUUID() : null;
     for (const id of req.body.targetIds) {
       const target = await getTargetRow(ctx, id);

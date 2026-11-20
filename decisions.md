@@ -547,3 +547,44 @@ after a reboot.
 **D-079 The engine emits events; the notifier mails them.** Rollbacks, stopped jobs
 (safety net, preflight, DC refusal), failures and approvals are rows in `events`.
 Item 9 sends them, so the engine does not depend on SMTP.
+
+## Container updates (item 8)
+
+**D-080 One job per container, through the same engine.** A container update is a
+job type (`container_update`) with the standard chain: preflight, safety net, update,
+health check, restore on failure, re-check, cleanup. Jobs of one Docker host share a
+node key, so its containers update one at a time; the planner creates them as one
+batch (group) per host and window.
+
+**D-081 The safety net of a container is its recorded configuration and image.**
+The full `inspect` output and the running image id are stored in the job memo before
+anything changes. For a plain container the old container is stopped and kept
+(renamed `<name>-liminal-old`) until the new one is healthy; restoring brings it
+back exactly. If it is gone, the container is recreated from the recorded
+configuration on the recorded image. Verified against a real Docker host (env,
+labels and restart policy kept; restore lands on the recorded image).
+
+**D-082 Recreating with identical configuration strips the old image's defaults.**
+`Config` from `inspect` includes values the old image supplied (Env, Cmd,
+Entrypoint, labels, healthcheck). Copying them would pin the old image's defaults
+onto the new image, so values equal to the old image's defaults are removed and the
+new image's defaults apply; everything the owner set stays. Extra networks are
+connected after create, which older API versions require.
+
+**D-083 Compose-managed containers go through their compose project.** For a
+container with compose labels, the app runs `docker compose -p <project> -f <files>
+pull <service>` and `up -d --no-deps <service>` in the project's working directory
+on the host. Rollback retags the recorded image id to the service's image tag and
+runs `up -d --no-deps --pull never`, so compose recreates the service on the old
+image without editing the compose files.
+
+**D-084 Rollback does not undo volume data, and the UI says so.** The update
+dialog, the job plan and the rollback mail all state it. A per-host option takes a
+snapshot of the Docker host VM before each batch (first job of the group) as a
+manual fallback; it is recorded and cleaned up like any other safety-net snapshot.
+
+**D-085 The app's own containers are never updated this way.** Containers labelled
+`homelab.liminal.self=true` (set in the production compose file) cannot get a ring
+and are refused in preflight; the app is updated with its own procedure
+(`deploy/update.sh`, item 12). A digest that was rolled back is not tried again
+automatically; a newer digest is.

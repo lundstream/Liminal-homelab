@@ -164,8 +164,36 @@ export class FakeProvider implements Provider {
   async collectLogs(_a: Access, _o: CollectLogsOptions): Promise<CollectedLogs> {
     throw new NotImplementedYet('Fake logs');
   }
+  // ---- containers (item 8)
+  private fakeContainer(a: Access, io: JobIO) {
+    const h = this.hostFor(a);
+    const name = String(io.params.container);
+    const c = h.containers.find((x) => x.name === name);
+    if (!c) throw new Error(`No container named ${name}`);
+    return { h, c, name };
+  }
+
+  private async dockerPreflight(a: Access, io: JobIO): Promise<CheckLine[]> {
+    const h = this.hostFor(a);
+    this.world.record(`docker:preflight:${h.name}:${String(io.params.container)}`);
+    if (!h.reachable) return [{ name: 'Reachable', ok: false, detail: 'Connection refused' }];
+    const c = h.containers.find((x) => x.name === io.params.container);
+    if (!c) return [{ name: 'Container', ok: false, detail: `No container named ${String(io.params.container)}` }];
+    if (c.labels?.[SELF_LABEL] === 'true') return [{ name: 'Not this app', ok: false, detail: 'This app never updates its own containers this way' }];
+    const registry = this.world.registry.get(c.image) ?? c.digest;
+    io.memo.image = c.image;
+    io.memo.runningDigest = c.digest;
+    io.memo.registryDigest = registry;
+    io.memo.updateAvailable = registry !== c.digest;
+    io.memo.compose = c.compose ?? null;
+    const lines: CheckLine[] = [{ name: 'Container', ok: true, detail: c.name }, { name: 'Newer image', ok: true, detail: io.memo.updateAvailable ? 'yes' : 'current' }];
+    if (io.params.hostSnapshot) lines.push(await guestNetPreflight(a, { ...io, memo: { ...io.memo, allowBackup: false } }));
+    return lines;
+  }
+
   // ---- patching (item 7): the real shared safety-net logic over fake hypervisor ops.
   async preflight(a: Access, io: JobIO): Promise<CheckLine[]> {
+    if (this.kind === 'docker') return this.dockerPreflight(a, io);
     const h = this.hostFor(a);
     this.world.record(`${this.kind}:preflight:${h.name}`);
     if (!h.reachable) return [{ name: 'Reachable', ok: false, detail: 'Connection refused' }];
@@ -184,10 +212,25 @@ export class FakeProvider implements Provider {
 
   async prepareSafetyNet(a: Access, io: JobIO): Promise<SafetyNet> {
     this.world.record(`${this.kind}:prepareSafetyNet:${this.hostFor(a).name}`);
+    if (this.kind === 'docker') {
+      const { c, name } = this.fakeContainer(a, io);
+      const host = io.params.hostSnapshot ? await guestSafetyNet(a, io, { allowBackup: false }) : null;
+      return { kind: 'image', description: `Recorded configuration of ${name}`, ref: { name, imageId: c.imageId, digest: c.digest, hostSnapshot: host } };
+    }
     return guestSafetyNet(a, io, { allowBackup: io.memo.allowBackup !== false });
   }
 
   async applyUpdates(a: Access, io: JobIO): Promise<ApplyResult> {
+    if (this.kind === 'docker') {
+      const { c, name } = this.fakeContainer(a, io);
+      this.world.record(`docker:applyUpdates:${name}`);
+      const next = this.world.registry.get(c.image) ?? c.digest;
+      if (next === c.digest) return { changed: false, rebootRequired: false, summary: 'already current' };
+      c.digest = next;
+      c.imageId = `${c.imageId}-new`;
+      c.healthy = !c.failsAfterUpdate;
+      return { changed: true, rebootRequired: false, summary: `${name} updated` };
+    }
     const h = this.hostFor(a);
     this.world.record(`${this.kind}:applyUpdates:${h.name}`);
     if (h.applyFails) throw new Error(h.applyFails);
@@ -212,7 +255,12 @@ export class FakeProvider implements Provider {
     return h.reachable ? { up: true, uptimeSeconds: h.uptimeSeconds } : { up: false, uptimeSeconds: null, error: 'Connection refused' };
   }
 
-  async healthCheck(a: Access, checks: HealthCheckDef[], _io: JobIO): Promise<HealthResult> {
+  async healthCheck(a: Access, checks: HealthCheckDef[], io: JobIO): Promise<HealthResult> {
+    if (this.kind === 'docker') {
+      const { c } = this.fakeContainer(a, io);
+      const ok = c.healthy !== false;
+      return { ok, checks: [{ name: 'Running', ok: true, detail: 'running' }, { name: 'Docker healthcheck', ok, detail: ok ? 'healthy' : 'unhealthy' }] };
+    }
     const h = this.hostFor(a);
     this.world.record(`${this.kind}:healthCheck:${h.name}`);
     if (!h.reachable) return { ok: false, checks: [{ name: 'Reachable', ok: false, detail: 'Connection refused' }] };
@@ -226,12 +274,20 @@ export class FakeProvider implements Provider {
 
   async rollback(a: Access, net: SafetyNet, io: JobIO): Promise<void> {
     this.world.record(`${this.kind}:rollback:${this.hostFor(a).name}`);
+    if (this.kind === 'docker') {
+      const { c } = this.fakeContainer(a, io);
+      c.digest = String(net.ref.digest);
+      c.imageId = String(net.ref.imageId);
+      c.healthy = true;
+      return;
+    }
     await guestRollback(a, net, io);
   }
 
-  async maintenance(a: Access, action: string): Promise<Record<string, unknown>> {
+  async maintenance(a: Access, action: string, args: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
     const h = this.hostFor(a);
-    this.world.record(`${this.kind}:maintenance:${action}:${h.name}`);
+    this.world.record(`${this.kind}:maintenance:${action}:${h.name}${args.container ? `:${String(args.container)}` : ''}`);
+    if (action === 'finish-container') return { ok: true };
     if (action === 'install-helper') {
       h.helperVersion = '1.0.0';
       return { version: '1.0.0' };

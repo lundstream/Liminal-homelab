@@ -1,9 +1,10 @@
 // The one tree: Proxmox node > guest > targets running in it > containers.
-import { createContext, useContext } from 'react';
+import { createContext, useContext, useState } from 'react';
 import { api } from '../api';
+import { navigate } from '../router';
 import { StateBadges } from './TargetState';
 import { useAction } from '../hooks';
-import { Badge, ErrorNote, StatusBadge, TimeAgo } from './ui';
+import { Badge, ErrorNote, Modal, StatusBadge, TimeAgo } from './ui';
 import { KIND_LABEL, type InventoryItem, type InventoryTreeData, type StateSummary, type Target, type TreeTarget } from '../types';
 import { BRAND } from '../brand';
 
@@ -39,11 +40,42 @@ const StatesCtx = createContext<Map<string, StateSummary>>(new Map());
 
 function ContainerUpdate({ hostTargetId, name }: { hostTargetId: string; name: string }) {
   const states = useContext(StatesCtx);
+  const [open, setOpen] = useState(false);
   const c = states.get(hostTargetId)?.state?.containers?.find((x) => x.name === name);
   if (!c) return null;
-  if (c.updateAvailable) return <Badge kind="warn" title={`registry ${c.registryDigest?.slice(7, 19)}`}>newer image</Badge>;
+  if (c.updateAvailable) {
+    return (
+      <>
+        <Badge kind="warn" title={`registry ${c.registryDigest?.slice(7, 19)}`}>newer image</Badge>
+        <button className="small" onClick={() => setOpen(true)}>Update…</button>
+        {open && <ContainerUpdateDialog hostTargetId={hostTargetId} name={name} onClose={() => setOpen(false)} />}
+      </>
+    );
+  }
   if (c.error) return <Badge title={c.error}>not checked</Badge>;
   return c.imageAgeDays !== null ? <span className="meta faint">image {c.imageAgeDays} d old</span> : null;
+}
+
+function ContainerUpdateDialog({ hostTargetId, name, onClose }: { hostTargetId: string; name: string; onClose: () => void }) {
+  const { busy, error, run } = useAction();
+  const start = async (dryRun: boolean) => {
+    const res = await run(() => api.post<{ jobs: Array<{ jobId: string }> }>('/api/jobs', { type: 'container_update', targetIds: [hostTargetId], containers: [name], dryRun }));
+    if (res) navigate(`/jobs/${res.jobs[0].jobId}`);
+  };
+  return (
+    <Modal title={`Update ${name}`} onClose={onClose} footer={
+      <>
+        <button onClick={onClose}>Cancel</button>
+        <button onClick={() => start(true)} disabled={busy}>Dry run</button>
+        <button className="primary" onClick={() => start(false)} disabled={busy}>Update now</button>
+      </>
+    }>
+      <ErrorNote error={error} />
+      <p>The container's configuration and image are recorded first. If the new image fails its health check, the previous image and configuration come back automatically.</p>
+      <div className="alert warn">Image rollback does not undo data changes inside volumes. If the new version migrates its data, restoring the old image does not migrate it back.</div>
+      <p className="small muted">For that case, the Docker host can be snapshotted before each batch: Targets &gt; the Docker host &gt; Edit.</p>
+    </Modal>
+  );
 }
 
 function Containers({ items, onChange }: { items: InventoryItem[]; onChange: () => void }) {

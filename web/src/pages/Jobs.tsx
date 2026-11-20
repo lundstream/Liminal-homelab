@@ -106,7 +106,7 @@ export function JobDetailPage({ params }: PageProps) {
     <>
       <div className="row between">
         <h1>
-          {TYPE_LABEL[j!.type] ?? j!.type}: {j!.targetName}{j!.dryRun ? ' (dry run)' : ''}
+          {TYPE_LABEL[j!.type] ?? j!.type}: {j!.subject ? `${j!.subject} on ` : ''}{j!.targetName}{j!.dryRun ? ' (dry run)' : ''}
         </h1>
         <div className="row">
           {j!.status === 'awaiting_approval' && (
@@ -138,6 +138,7 @@ export function JobDetailPage({ params }: PageProps) {
       {plan && (
         <div className="card pad section">
           <h2 style={{ marginTop: 0 }}>Plan</h2>
+          {plan.volumes ? <div className="alert warn">{String(plan.volumes)}.</div> : null}
           <dl className="kv">
             {plan.safetyNet ? (<><dt>Safety net</dt><dd>{String(plan.safetyNet)}</dd></>) : null}
             {plan.apply ? (<><dt>Apply</dt><dd>{String(plan.apply)}</dd></>) : null}

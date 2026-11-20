@@ -178,6 +178,7 @@ function TargetForm(props: {
   const [newKeyUser, setNewKeyUser] = useState('liminal');
   const [apiPort, setApiPort] = useState(String(t?.settings.apiPort ?? 8006));
   const [dockerSocket, setDockerSocket] = useState(t?.settings.dockerSocket ?? '');
+  const [hostSnapshot, setHostSnapshot] = useState(!!t?.settings.snapshotHostBeforeBatch);
   const [guestLink, setGuestLink] = useState<string>(t?.guestLinkManual ? String(t.guestItemId ?? '') : 'auto');
   const guests = useApi<{ guests: Array<{ id: string; name: string; kind: string; data: Record<string, unknown> }> }>(t && t.kind !== 'proxmox' ? '/api/inventory/guests' : null);
   const { busy, error, run } = useAction();
@@ -194,6 +195,7 @@ function TargetForm(props: {
       settings.sshPort = Number(port) || 22;
     }
     if (kind === 'docker' && dockerSocket) settings.dockerSocket = dockerSocket;
+    if (kind === 'docker') settings.snapshotHostBeforeBatch = hostSnapshot;
     const res = await run(async () => {
       if (!t) {
         const body = {
@@ -329,7 +331,19 @@ function TargetForm(props: {
         </div>
       )}
       {kind === 'windows' && <p className="small muted">Windows needs OpenSSH Server and the key in administrators_authorized_keys. See docs/setup-windows.md.</p>}
-      {kind === 'docker' && <p className="small muted">The SSH user must be allowed to use the Docker socket (docker group). Portainer is not needed.</p>}
+      {kind === 'docker' && (
+        <>
+          <label className="check field">
+            <input type="checkbox" checked={hostSnapshot} onChange={(e) => setHostSnapshot(e.target.checked)} />
+            Snapshot the Docker host VM before each batch of container updates
+          </label>
+          <p className="small muted">
+            Container rollback restores the previous image and configuration, not data inside volumes. The host snapshot is a manual
+            fallback for that case (kept 24 hours). The SSH user must be allowed to use the Docker socket (docker group). Portainer is not
+            needed.
+          </p>
+        </>
+      )}
     </Modal>
   );
 }

@@ -14,6 +14,9 @@ export interface FakeContainer {
   imageCreated: string;
   compose?: { project: string; service: string; workingDir: string; configFiles: string[] };
   labels?: Record<string, string>;
+  /** The new image breaks the container (health fails) (item 8). */
+  failsAfterUpdate?: boolean;
+  healthy?: boolean;
 }
 
 export interface FakeHost {

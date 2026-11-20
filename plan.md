@@ -20,7 +20,7 @@ anything consciously left for later.
 | 7 | 5 | Vulnerability findings | done |
 | 8 | 6 | Rings and policy (general job engine groundwork) | done |
 | 9 | 7 | Job engine and patching of Linux and Windows guests (Windows job runner) | done |
-| 10 | 8 | Container updates | not started |
+| 10 | 8 | Container updates | done |
 | 11 | 16 | Scheduled jobs: scripts and software installation | not started |
 | 12 | 9 | Notifications and the weekly report | not started |
 | 13 | 10 | Proxmox host patching | not started |
@@ -228,13 +228,25 @@ docs/brief.md and docs/brief-amendment.md; where they differ, the amendment wins
   back by hand" action for the multi-DC case (the snapshot is kept 7 days and
   named in the event).
 
-### 8. Container updates: not started
-For a tag with a newer digest: record digest and full configuration, pull,
-recreate identically, health check (Docker healthcheck plus user checks), on
-failure recreate from the recorded digest. Compose containers go through their
-compose project. The UI says image rollback does not undo volume data; a per-host
-option snapshots the Docker host VM before a batch. Liminal never updates its own
-containers this way.
+### 8. Container updates: done
+- `container_update` job type (`jobs/container.ts`), one job per container, one
+  batch per host, containers on a host one at a time (D-080).
+- Real implementation (`providers/docker-update.ts`): preflight (container exists,
+  not self, newer digest, compose files readable, free space), record config and
+  image, pull, keep the old container, recreate with identical configuration
+  minus old image defaults, start; health = running, not restarting, Docker
+  healthcheck, owner's TCP/HTTP checks; restore = the kept container, or recreate
+  from the recorded config and image (D-081, D-082). Compose through the project
+  (D-083). Verified for real against the dev Docker host (canary container).
+- Planner: due containers in an open window, dry run first per host, approve mode,
+  no retry of a rolled-back digest; optional host VM snapshot on the first job of a
+  batch (D-084, D-085).
+- UI: "Update…" on containers with a newer image (dry run or update now), volume
+  warning in the dialog and the plan, the per-host snapshot option in the Docker
+  target form.
+- Tests (fakes): success, broken image rolled back and not retried, own container
+  refused, host snapshot recorded, batch planning; real integration test.
+- Deferred: the app's own update procedure is documented in item 12.
 
 ### 16. Scheduled jobs: scripts and software installation: not started
 Schedules: now, once at a time, daily/weekly/monthly/cron, or the next

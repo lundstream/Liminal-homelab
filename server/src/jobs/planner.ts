@@ -4,7 +4,9 @@
 // mode create the job awaiting approval and tell the owner.
 import { and, desc, eq, inArray, isNull, lt } from 'drizzle-orm';
 import type { AppContext } from '../context';
-import { inventoryItems, jobs, rings, safetyNets, targets } from '../db/schema';
+import crypto from 'node:crypto';
+import { inventoryItems, jobs, pendingUpdates, rings, safetyNets, targets } from '../db/schema';
+import { CONTAINER_UPDATE } from './container';
 import { evaluateAll } from '../services/rings';
 import { nextWindowStart, windowContaining } from '../policy/policy';
 import { ACTIVE, createJob, emitEvent, type JobRow } from './engine';
@@ -93,6 +95,64 @@ export async function planPolicyJobs(ctx: AppContext): Promise<PlannedJob[]> {
       }
     } catch (err) {
       ctx.log.error('could not create a policy job', { target: s.name, err: errorMessage(err) });
+    }
+  }
+  planned.push(...await planContainerJobs(ctx, now, ringRows));
+  return planned;
+}
+
+/** Containers due in an open window become one batch of jobs per Docker host. */
+async function planContainerJobs(ctx: AppContext, now: Date, ringRows: Array<typeof rings.$inferSelect>): Promise<PlannedJob[]> {
+  const planned: PlannedJob[] = [];
+  const subjects = (await evaluateAll(ctx)).filter((s) => s.subjectType === 'container' && (s.evaluation.status === 'due' || s.evaluation.status === 'overdue'));
+  const byHost = new Map<string, typeof subjects>();
+  for (const s of subjects) byHost.set(s.targetId, [...(byHost.get(s.targetId) ?? []), s]);
+
+  for (const [hostId, list] of byHost) {
+    const [host] = await ctx.db.select().from(targets).where(eq(targets.id, hostId));
+    if (!host?.lastOkAt || !host.credentialId) continue;
+    const groupId = crypto.randomUUID();
+    let first = true;
+    for (const s of list) {
+      const ring = ringRows.find((r) => r.id === s.ringId);
+      if (!ring) continue;
+      const windowStart = windowContaining(ring.window, now);
+      if (!windowStart) continue;
+      if (await hasActiveJob(ctx, hostId, s.name)) continue;
+      const newest = s.evaluation.due.map((u) => u.id);
+      // A digest that was rolled back is not tried again automatically.
+      const [last] = await ctx.db.select().from(jobs)
+        .where(and(eq(jobs.targetId, hostId), eq(jobs.subject, s.name), eq(jobs.type, CONTAINER_UPDATE), eq(jobs.dryRun, false)))
+        .orderBy(desc(jobs.createdAt)).limit(1);
+      if (last?.status === 'rolled_back') {
+        const triedDigest = (last.memo as { registryDigest?: string }).registryDigest;
+        const [pending] = await ctx.db.select({ v: pendingUpdates.newVersion }).from(pendingUpdates)
+          .where(and(eq(pendingUpdates.targetId, hostId), eq(pendingUpdates.subject, s.name), isNull(pendingUpdates.resolvedAt))).limit(1);
+        if (!pending || pending.v === triedDigest) continue;
+      }
+      try {
+        const dryRun = await needsFirstDryRun(ctx, hostId, CONTAINER_UPDATE);
+        const approval = ring.mode === 'approve' && !dryRun;
+        const job = await createJob(ctx, {
+          type: CONTAINER_UPDATE, target: host, subject: s.name, dryRun, trigger: 'policy', createdBy: null, groupId,
+          params: { container: s.name, ring: ring.name, hostSnapshot: first && !!host.settings.snapshotHostBeforeBatch, updates: newest },
+          awaitingApproval: approval,
+          notAfter: approval ? null : new Date(windowStart.getTime() + ring.window.durationMinutes * 60_000),
+          nodeKey: `docker:${hostId}`,
+        });
+        first = false;
+        planned.push({ targetId: hostId, jobId: job.id, dryRun, awaitingApproval: approval });
+        await audit(ctx, { userId: null, action: 'job.create', subjectType: 'job', subjectId: job.id, zoneId: host.zoneId, executor: job.executor, details: { type: CONTAINER_UPDATE, target: host.name, container: s.name, dryRun } });
+        if (approval) {
+          await emitEvent(ctx, {
+            type: 'approval_needed', severity: 'warning', jobId: job.id, targetId: hostId,
+            title: `${s.name} on ${host.name}: an image update waits for your approval`,
+            body: `A newer image is due in ring ${ring.name}.`, dedupeKey: `approval:${job.id}`,
+          });
+        }
+      } catch (err) {
+        ctx.log.error('could not create a container job', { container: s.name, err: errorMessage(err) });
+      }
     }
   }
   return planned;
