@@ -1,0 +1,23 @@
+{
+  "name": "liminal-homelab",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Keeps a homelab patched without the owner having to watch it.",
+  "license": "UNLICENSED",
+  "workspaces": [
+    "server",
+    "web"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "npm run build -w web && npm run build -w server",
+    "typecheck": "npm run typecheck -w server && npm run typecheck -w web",
+    "test": "npm test -w server",
+    "db:up": "docker compose -f docker-compose.dev.yml up -d --wait",
+    "db:down": "docker compose -f docker-compose.dev.yml down",
+    "db:generate": "npm run db:generate -w server"
+  }
+}

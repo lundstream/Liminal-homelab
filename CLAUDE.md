@@ -1,0 +1,79 @@
+# Liminal Homelab: working notes for a new session
+
+Liminal Homelab keeps a homelab patched without the owner watching it. The build
+brief's numbered items and their status are in **plan.md**; every design decision
+and its reason is in **decisions.md**. Read both before changing anything. Keep all
+three files updated at the end of every numbered item.
+
+Liminal Enterprise (agents, gateway, AD/Entra, CIS, RBAC) is a different product.
+Nothing from it is in scope here; do not reuse its architecture.
+
+## Layout
+
+```
+server/            Fastify + TypeScript API, job runner, scheduler, providers
+  src/index.ts     entry point (migrations run at start)
+  src/cli.ts       admin CLI (reset-password, setup-token)
+  src/config.ts    environment -> Config
+  src/db/          Drizzle schema (schema.ts) and connection
+  drizzle/         generated SQL migrations (commit these)
+  src/http/        Fastify app, routes/ (one file per area)
+  src/auth/        password hashing, sessions, setup token
+  src/lib/         small shared helpers (secretbox, audit, log, semaphore)
+  src/test/        test helpers (DB reset, fake clock)
+web/               React 18 + Vite UI (no router or UI library; see decisions)
+  src/pages/       one file per page
+  src/components/  Shell and shared components
+deploy/            install.sh, update.sh, backup scripts, dev DB init
+docs/              setup guides, least privilege, troubleshooting
+Dockerfile         app image (UI + API + pinned Trivy)
+docker-compose.yml production stack (app + Postgres)
+docker-compose.dev.yml  dev Postgres only (port 5435)
+```
+
+## Commands (run from the repo root, Windows or Linux)
+
+| What | Command |
+| --- | --- |
+| Install deps | `npm install` |
+| Start dev Postgres (Docker) | `npm run db:up` (port 5435, databases `liminal` and `liminal_test`) |
+| Run API + UI | `npm run dev` (API http://127.0.0.1:3400, UI http://localhost:5400) |
+| Tests | `npm test` (needs `npm run db:up`; uses the `liminal_test` database, schema reset per file) |
+| Typecheck | `npm run typecheck` |
+| Build | `npm run build` (web/dist + server/dist) |
+| New migration | edit `server/src/db/schema.ts`, then `npm run db:generate` |
+| Production image | `docker build -t liminal-homelab:local .` |
+
+First run in dev: the API prints a setup token (also in `.dev/data/setup-token`);
+the UI asks for it to create the admin. Dev secrets live in `.dev/` (git-ignored):
+`secret.key` is generated on first start.
+
+`LIMINAL_DEV_FAKES=1` (dev only; refused in production) lets target addresses that
+start with `fake:` use the fake providers, so the UI can be exercised without real
+machines. Put it in a repo-root `.env` file or the environment.
+
+## Conventions
+
+- Imports without file extensions (`moduleResolution: Bundler`); the server is
+  bundled by esbuild (`server/build.mjs`) and typechecked by `tsc --noEmit`.
+- Drizzle uses `casing: 'snake_case'`: camelCase in TypeScript, snake_case in SQL.
+- Every action or acknowledgement stores a user id (`null` = the system). Use
+  `audit()` from `src/lib/audit.ts` for every state-changing route.
+- Secrets are sealed with `ctx.box.seal(value, context)`; the context string binds
+  the ciphertext to its row (for example `credential:<id>`).
+- Mutating API calls need the `X-Liminal: 1` header (the web client sets it).
+- Core logic never talks to a target directly; it goes through a provider.
+- Tests use `node:test` + `tsx`; DB tests call `createTestContext()`.
+
+## Rules from the brief
+
+- Commit after each completed numbered item with a clear message, push to origin.
+- Ask before adding a dependency that is not obviously needed; record it in decisions.md.
+- Never run destructive commands against real infrastructure from the dev environment.
+- Stop only between numbered items, never inside one.
+
+## Windows workstation gotchas
+
+- Git Bash rewrites `/path` arguments for docker/node; use `MSYS_NO_PATHCONV=1`.
+- Long multi-line shell heredocs get truncated; write files with an editor tool.
+- Kill dev servers by port, not by process name.

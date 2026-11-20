@@ -1,0 +1,72 @@
+// Test support: a clean Postgres schema per test file (liminal_test database on
+// the dev container), a controllable clock and a memory logger.
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createDb, runMigrations, closeDb, type Db } from '../db';
+import { SecretBox } from '../lib/secretbox';
+import { createMemoryLogger } from '../lib/log';
+import type { AppContext, Clock } from '../context';
+import type { Config } from '../config';
+
+export const TEST_DATABASE_URL =
+  process.env.LIMINAL_TEST_DATABASE_URL ?? 'postgres://liminal:liminal@localhost:5435/liminal_test';
+
+export class FakeClock implements Clock {
+  constructor(private t: Date = new Date('2026-11-16T10:00:00Z')) {}
+  now() {
+    return new Date(this.t);
+  }
+  set(d: Date | string) {
+    this.t = new Date(d);
+  }
+  advance(ms: number) {
+    this.t = new Date(this.t.getTime() + ms);
+  }
+}
+
+export interface TestContext extends AppContext {
+  clock: FakeClock;
+  log: ReturnType<typeof createMemoryLogger>;
+  close(): Promise<void>;
+}
+
+export async function resetDatabase(db: Db) {
+  await db.$client.query('DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public; DROP SCHEMA IF EXISTS drizzle CASCADE;');
+  await runMigrations(db);
+}
+
+export async function createTestContext(overrides: Partial<Config> = {}): Promise<TestContext> {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'liminal-test-'));
+  const cfg: Config = {
+    env: 'test',
+    host: '127.0.0.1',
+    port: 0,
+    databaseUrl: TEST_DATABASE_URL,
+    secretKeyFile: path.join(dataDir, 'secret.key'),
+    dataDir,
+    webDir: null,
+    tls: null,
+    devFakes: true,
+    disableBackground: true,
+    trivyPath: 'trivy',
+    trivyCacheDir: path.join(dataDir, 'trivy-cache'),
+    ...overrides,
+  };
+  const db = createDb(cfg.databaseUrl, { max: 4 });
+  await resetDatabase(db);
+  const log = createMemoryLogger();
+  const clock = new FakeClock();
+  return {
+    cfg,
+    db,
+    box: new SecretBox(crypto.randomBytes(32)),
+    log,
+    clock,
+    async close() {
+      await closeDb(db);
+      fs.rmSync(dataDir, { recursive: true, force: true });
+    },
+  };
+}

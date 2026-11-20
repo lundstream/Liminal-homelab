@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.dev/
+*.log
+.env
+coverage/
+web/dist/
+server/dist/
+.DS_Store
+Thumbs.db

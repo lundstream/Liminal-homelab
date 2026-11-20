@@ -1,0 +1,49 @@
+# Liminal Homelab production stack. Installed by deploy/install.sh into
+# /opt/liminal-homelab on a dedicated Debian VM. Values come from .env next to
+# this file (created by the install script).
+name: liminal-homelab
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: liminal
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: liminal
+    volumes:
+      - db-data:/var/lib/postgresql
+      - ./backups:/backups
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U liminal -d liminal"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    labels:
+      # Liminal never updates its own containers through the container update path.
+      homelab.liminal.self: "true"
+
+  app:
+    build: .
+    image: liminal-homelab:local
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://liminal:${POSTGRES_PASSWORD}@db:5432/liminal
+      LIMINAL_SECRET_KEY_FILE: /run/secrets/liminal.key
+      LIMINAL_TLS_CERT: /etc/liminal/tls/cert.pem
+      LIMINAL_TLS_KEY: /etc/liminal/tls/key.pem
+      TZ: ${TZ:-UTC}
+    volumes:
+      - app-data:/data
+      - /etc/liminal/secret.key:/run/secrets/liminal.key:ro
+      - /etc/liminal/tls:/etc/liminal/tls:ro
+    ports:
+      - "${LIMINAL_HTTPS_PORT:-443}:8443"
+    labels:
+      homelab.liminal.self: "true"
+
+volumes:
+  db-data:
+  app-data:

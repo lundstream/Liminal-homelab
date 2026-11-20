@@ -1,0 +1,21 @@
+# Development database only. The app itself runs on the host with `npm run dev`.
+name: liminal-homelab-dev
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: liminal
+      POSTGRES_PASSWORD: liminal
+      POSTGRES_DB: liminal
+    ports:
+      - "127.0.0.1:5435:5432"
+    volumes:
+      - dev-db:/var/lib/postgresql
+      - ./deploy/dev/init-test-db.sql:/docker-entrypoint-initdb.d/10-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U liminal -d liminal"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+volumes:
+  dev-db:

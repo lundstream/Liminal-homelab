@@ -1,0 +1,40 @@
+import { useEffect, useState } from 'react';
+import { api, onUnauthorized } from './api';
+import { LoginPage } from './pages/Login';
+import { SetupPage } from './pages/Setup';
+import { Shell } from './components/Shell';
+
+export interface Me {
+  id: string;
+  username: string;
+}
+
+interface AuthState {
+  setupRequired: boolean;
+  user: Me | null;
+}
+
+export function App() {
+  const [state, setState] = useState<AuthState | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const refresh = () =>
+    api.get<AuthState>('/api/auth/state').then(setState).catch((e: Error) => setError(e.message));
+
+  useEffect(() => {
+    onUnauthorized(() => setState((s) => (s ? { ...s, user: null } : s)));
+    void refresh();
+  }, []);
+
+  if (error) {
+    return (
+      <div className="auth-wrap">
+        <div className="alert bad">Cannot reach the Liminal server: {error}</div>
+      </div>
+    );
+  }
+  if (!state) return null;
+  if (state.setupRequired) return <SetupPage onDone={refresh} />;
+  if (!state.user) return <LoginPage onDone={refresh} />;
+  return <Shell me={state.user} onSignedOut={refresh} />;
+}

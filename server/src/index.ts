@@ -1,0 +1,70 @@
+import { loadConfig, loadSecretKey, VERSION } from './config';
+import { createDb, runMigrations, closeDb } from './db';
+import { SecretBox } from './lib/secretbox';
+import { createLogger } from './lib/log';
+import { systemClock, type AppContext } from './context';
+import { buildApp } from './http/app';
+import { ensureSetupToken, userCount, pruneSessions } from './auth/sessions';
+import { startBackground } from './background';
+
+async function main() {
+  const cfg = loadConfig();
+  const log = createLogger('liminal');
+  log.info(`Liminal Homelab ${VERSION} starting`, { env: cfg.env });
+
+  const key = loadSecretKey(cfg);
+  const db = createDb(cfg.databaseUrl);
+  await waitForDb(db, log);
+  await runMigrations(db);
+  log.info('database migrations applied');
+
+  const ctx: AppContext = { cfg, db, box: new SecretBox(key), log, clock: systemClock };
+
+  if ((await userCount(db)) === 0) {
+    const token = ensureSetupToken(cfg.dataDir);
+    log.warn(`No admin user yet. Open the web UI and use this setup token: ${token}`);
+  }
+  await pruneSessions(db);
+
+  const app = await buildApp(ctx);
+  await app.listen({ host: cfg.host, port: cfg.port });
+  log.info(`listening on ${cfg.tls ? 'https' : 'http'}://${cfg.host}:${cfg.port}`);
+
+  const background = cfg.disableBackground ? null : await startBackground(ctx);
+
+  let stopping = false;
+  const shutdown = async (signal: string) => {
+    if (stopping) return;
+    stopping = true;
+    log.info(`received ${signal}, shutting down`);
+    const force = setTimeout(() => process.exit(1), 20_000);
+    force.unref();
+    try {
+      await background?.stop();
+      await app.close();
+      await closeDb(db);
+    } finally {
+      process.exit(0);
+    }
+  };
+  process.on('SIGTERM', () => void shutdown('SIGTERM'));
+  process.on('SIGINT', () => void shutdown('SIGINT'));
+}
+
+async function waitForDb(db: ReturnType<typeof createDb>, log: ReturnType<typeof createLogger>) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await db.$client.query('select 1');
+      return;
+    } catch (err) {
+      if (attempt >= 30) throw err;
+      log.warn(`database not ready (${(err as Error).message}), retrying`, { attempt });
+      await new Promise((r) => setTimeout(r, 2000));
+    }
+  }
+}
+
+main().catch((err) => {
+  console.error('fatal:', err instanceof Error ? err.stack : err);
+  process.exit(1);
+});

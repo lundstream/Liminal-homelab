@@ -1,0 +1,37 @@
+import { useState, type FormEvent } from 'react';
+import { api } from '../api';
+import { useAction } from '../hooks';
+
+export function LoginPage({ onDone }: { onDone: () => void }) {
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const { busy, error, run } = useAction();
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const ok = await run(() => api.post('/api/auth/login', { username, password }));
+    if (ok) onDone();
+  };
+
+  return (
+    <div className="auth-wrap">
+      <form className="card pad auth-card" onSubmit={submit}>
+        <h1>
+          <img src="/favicon.svg" alt="" width={22} height={22} /> Liminal Homelab
+        </h1>
+        {error && <div className="alert bad">{error}</div>}
+        <div className="field">
+          <label htmlFor="u">Username</label>
+          <input id="u" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} autoFocus />
+        </div>
+        <div className="field">
+          <label htmlFor="p">Password</label>
+          <input id="p" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        </div>
+        <button className="primary" type="submit" disabled={busy || !username || !password}>
+          {busy ? 'Signing in…' : 'Sign in'}
+        </button>
+      </form>
+    </div>
+  );
+}

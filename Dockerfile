@@ -1,0 +1,67 @@
+# syntax=docker/dockerfile:1
+# Liminal Homelab application image: the API, the bundled UI and a pinned Trivy.
+
+ARG NODE_IMAGE=node:22-trixie-slim
+
+# ---- build ---------------------------------------------------------------
+FROM ${NODE_IMAGE} AS build
+WORKDIR /src
+COPY package.json package-lock.json ./
+COPY server/package.json server/
+COPY web/package.json web/
+RUN npm ci --no-audit --no-fund
+COPY server server
+COPY web web
+RUN npm run build -w web && npm run build -w server
+
+# ---- production dependencies only -----------------------------------------
+FROM ${NODE_IMAGE} AS deps
+WORKDIR /app
+COPY package.json package-lock.json ./
+COPY server/package.json server/
+COPY web/package.json web/
+RUN npm ci --omit=dev --no-audit --no-fund
+
+# ---- trivy (pinned version, checksum verified) ----------------------------
+# Version choice and the reason for it: decisions.md (D-018).
+FROM debian:trixie-slim AS trivy
+ARG TRIVY_VERSION=0.76.2
+ARG TRIVY_SHA256_AMD64=bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf
+ARG TRIVY_SHA256_ARM64=ab9d51f86e6a5fb936f605faff6b593ac51bc378fff4d3e8b9d58358b9c367c3
+ARG TARGETARCH
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl && rm -rf /var/lib/apt/lists/*
+RUN set -eu; \
+    case "${TARGETARCH:-amd64}" in \
+      amd64) asset="Linux-64bit"; sum="${TRIVY_SHA256_AMD64}" ;; \
+      arm64) asset="Linux-ARM64"; sum="${TRIVY_SHA256_ARM64}" ;; \
+      *) echo "unsupported arch ${TARGETARCH}"; exit 1 ;; \
+    esac; \
+    curl -fsSL -o /tmp/trivy.tgz "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_${asset}.tar.gz"; \
+    echo "${sum}  /tmp/trivy.tgz" | sha256sum -c -; \
+    tar -xzf /tmp/trivy.tgz -C /usr/local/bin trivy; \
+    /usr/local/bin/trivy --version
+
+# ---- runtime ---------------------------------------------------------------
+FROM ${NODE_IMAGE}
+ENV NODE_ENV=production \
+    LIMINAL_WEB_DIR=/app/web \
+    LIMINAL_MIGRATIONS_DIR=/app/server/drizzle \
+    LIMINAL_TRIVY_PATH=/usr/local/bin/trivy
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates tini \
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /data && chown node:node /data
+WORKDIR /app
+COPY --from=deps /app/node_modules node_modules
+COPY --from=deps /app/package.json package.json
+COPY server/package.json server/package.json
+COPY server/drizzle server/drizzle
+COPY --from=build /src/server/dist server/dist
+COPY --from=build /src/web/dist web
+COPY --from=trivy /usr/local/bin/trivy /usr/local/bin/trivy
+USER node
+EXPOSE 8443
+VOLUME ["/data"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
+  CMD node -e "const p=process.env.LIMINAL_TLS_CERT?require('https'):require('http');p.get({host:'127.0.0.1',port:8443,path:'/api/health',rejectUnauthorized:false},r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["node", "server/dist/index.js"]
