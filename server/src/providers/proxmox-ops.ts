@@ -5,17 +5,22 @@ import type { HypervisorOps } from './types';
 
 const enc = encodeURIComponent;
 
+/** Waits for a Proxmox task; on failure the error carries the task id, exit status and log. */
 async function task(api: ProxmoxApi, node: string, upid: string, what: string, timeoutMs = 30 * 60_000) {
   const r = await api.waitTask(node, upid, { timeoutMs });
   if (!r.ok) {
-    const log = await api.taskLog(node, upid, 50).catch(() => '');
-    throw new Error(`${what} failed (${r.exitstatus}): ${log.split('\n').slice(-3).join(' ')}`);
+    const log = await api.taskLog(node, upid, 500).catch((e: Error) => `(task log unavailable: ${e.message})`);
+    const tail = log.split('\n').slice(-60).join('\n');
+    throw new Error(`${what} failed: task ${upid} ended with exit status "${r.exitstatus}". Task log (last lines):\n${tail}`);
   }
 }
 
 export function proxmoxOps(api: ProxmoxApi): HypervisorOps {
   const base = (node: string, type: 'qemu' | 'lxc', vmid: number) => `/nodes/${enc(node)}/${type}/${vmid}`;
   return {
+    setTrace(fn) {
+      api.setTrace(fn);
+    },
     async canSnapshot(node, type, vmid) {
       const r = await api.get<{ hasFeature: number | boolean }>(`${base(node, type, vmid)}/feature`, { feature: 'snapshot' });
       return r.hasFeature ? { ok: true, reason: '' } : { ok: false, reason: 'a disk of this guest is on storage that cannot snapshot (for example LVM-thick or raw on a directory)' };

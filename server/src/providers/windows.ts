@@ -54,7 +54,7 @@ export class WindowsProvider implements Provider {
     }
     try {
       checks.push({ name: 'SSH', ok: true, detail: `Host key ${ssh.hostKey}` });
-      const p = await runPowerShellJson<WinProbe>(ssh, WINDOWS_PROBE, { timeoutMs: 60_000 });
+      const p = await runPowerShellJson<WinProbe>(ssh, WINDOWS_PROBE, { timeoutMs: 60_000, label: 'Windows connection test' });
       Object.assign(facts, {
         hostname: p.hostname, user: p.user, os: p.os, build: p.build, powershell: p.ps, domain: p.domain,
         domainController: p.domainRole >= 4,
@@ -100,7 +100,7 @@ export class WindowsProvider implements Provider {
   async getState(a: Access, _opts: StateOptions): Promise<TargetState> {
     return withSsh(a, async (ssh) => {
       // A Windows Update search can take minutes on a server that has not searched for a while.
-      const raw = await runPowerShellJson<WindowsStateRaw>(ssh, WINDOWS_STATE_SCRIPT, { timeoutMs: 15 * 60_000 });
+      const raw = await runPowerShellJson<WindowsStateRaw>(ssh, WINDOWS_STATE_SCRIPT, { timeoutMs: 15 * 60_000, label: 'Windows state (Windows Update search)' });
       return buildWindowsState(raw, new Date());
     });
   }
@@ -152,8 +152,8 @@ export class WindowsProvider implements Provider {
     await guestRollback(a, net, io);
   }
 
-  async maintenance(a: Access, action: string): Promise<Record<string, unknown>> {
-    if (action === 'install-helper') return withSsh(a, async (ssh) => ({ version: await installHelper(ssh) }));
+  async maintenance(a: Access, action: string, _args: Record<string, unknown> = {}, io?: JobIO): Promise<Record<string, unknown>> {
+    if (action === 'install-helper') return withSsh(a, async (ssh) => ({ version: await installHelper(ssh, io) }));
     if (action === 'helper-status') return withSsh(a, async (ssh) => ({ ...(await helperStatus(ssh)), bundled: helperFiles().version }));
     throw new Error(`Unknown action ${action}`);
   }

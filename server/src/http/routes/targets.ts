@@ -25,6 +25,7 @@ const targetSettingsSchema = {
     sshPort: { type: 'integer', minimum: 1, maximum: 65535 },
     dockerSocket: { type: 'string', maxLength: 200, pattern: '^/[A-Za-z0-9._/-]+$' },
     snapshotHostBeforeBatch: { type: 'boolean' },
+    newContainerRingId: { anyOf: [{ type: 'string', format: 'uuid' }, { type: 'null' }] },
     roles: { type: 'array', items: { type: 'string', maxLength: 40 }, maxItems: 10 },
   },
 } as const;

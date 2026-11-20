@@ -8,6 +8,8 @@ export interface TargetSettings {
   sshPort?: number;
   dockerSocket?: string;
   snapshotHostBeforeBatch?: boolean;
+  /** Docker: new containers found on this host join this ring (item 18a). */
+  newContainerRingId?: string | null;
   roles?: string[];
 }
 
@@ -143,6 +145,9 @@ export interface PendingUpdateRow {
   severity: string | null;
   data: { advisories?: string[]; cves?: string[]; title?: string | null };
   firstSeenAt: string;
+  /** Held back after a rollback (item 18b): this exact version is skipped until released. */
+  heldAt: string | null;
+  heldByJobId: string | null;
 }
 
 export const KIND_LABEL: Record<TargetKind, string> = {

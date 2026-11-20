@@ -11,6 +11,7 @@ import { containerUpdates } from '../docker-state';
 import { lifecycleFor, windowsServerProduct } from '../../lib/eol';
 import { compareVersions } from '../../lib/version';
 import { fakeName, type FakeWorld } from './world';
+import { PowerShellError } from '../../transport/powershell';
 
 /** Fake implementation of the provider contract, backed by a FakeWorld. */
 export class FakeProvider implements Provider {
@@ -234,9 +235,13 @@ export class FakeProvider implements Provider {
     const h = this.hostFor(a);
     this.world.record(`${this.kind}:applyUpdates:${h.name}`);
     if (h.applyFails) throw new Error(h.applyFails);
-    const n = h.updates.length;
-    await io.log(`fake: installing ${n} update(s)`);
-    h.updates = [];
+    // Held versions stay pending, like an apt pin of priority -1 (item 18b).
+    const holds = (io.memo.hold as Array<{ name: string; version: string }> | undefined) ?? [];
+    const isHeld = (u: { name: string; newVersion?: string | null }) => holds.some((x) => x.name === u.name && x.version === (u.newVersion ?? ''));
+    const n = h.updates.filter((u) => !isHeld(u)).length;
+    await io.log(`fake: installing ${n} update(s)${holds.length ? `, holding ${holds.length}` : ''}`);
+    this.world.record(`${this.kind}:applied:${h.name}:${h.updates.filter((u) => !isHeld(u)).map((u) => `${u.name}@${u.newVersion}`).join(',')}`);
+    h.updates = h.updates.filter(isHeld);
     h.broken = h.healthFailsAfterApply;
     h.rebootRequired = h.rebootAfterApply;
     return { changed: n > 0, rebootRequired: h.rebootAfterApply, summary: `${n} upgraded` };
@@ -284,11 +289,15 @@ export class FakeProvider implements Provider {
     await guestRollback(a, net, io);
   }
 
-  async maintenance(a: Access, action: string, args: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
+  async maintenance(a: Access, action: string, args: Record<string, unknown> = {}, io?: JobIO): Promise<Record<string, unknown>> {
     const h = this.hostFor(a);
     this.world.record(`${this.kind}:maintenance:${action}:${h.name}${args.container ? `:${String(args.container)}` : ''}`);
     if (action === 'finish-container') return { ok: true };
     if (action === 'install-helper') {
+      await io?.log(`Running PowerShell "Windows helper: install" on ${h.name}`);
+      if (h.helperInstallFails) {
+        throw new PowerShellError('Windows helper: install', { code: 1, signal: null, stdout: 'Creating C:\\ProgramData\\LiminalHelper', stderr: h.helperInstallFails, truncated: false });
+      }
       h.helperVersion = '1.0.0';
       return { version: '1.0.0' };
     }

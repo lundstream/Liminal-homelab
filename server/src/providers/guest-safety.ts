@@ -23,6 +23,7 @@ export async function guestSafetyNet(a: Access, io: JobIO, opts: GuestNetOptions
   const existing = io.memo.safetyNet as SafetyNet | undefined;
   if (existing) return existing;
   const { ops, node, vmid, type } = a.guest;
+  ops.setTrace?.((line) => io.log(line));
 
   const cap = await ops.canSnapshot(node, type, vmid);
   if (cap.ok) {
@@ -45,7 +46,9 @@ export async function guestSafetyNet(a: Access, io: JobIO, opts: GuestNetOptions
   if (!storage) throw new StopJob(`The storage cannot snapshot this guest (${cap.reason}) and no backup storage is configured`, 'safety_net_failed');
   await io.log(`Taking a backup to ${storage.id} instead`);
   const b = await ops.backupGuest(node, type, vmid, { storage: storage.id, notes: `Safety net for job ${io.jobId}` });
-  if (!b.ok || !b.volid) throw new StopJob(`The backup to ${storage.id} did not complete: ${b.log.split('\n').slice(-3).join(' ')}`, 'safety_net_failed');
+  if (!b.ok || !b.volid) {
+    throw new StopJob(`The backup to ${storage.id} did not complete${b.ok ? ' (the task ended OK but no backup was found on the storage)' : ''}. vzdump log (last lines):\n${b.log.split('\n').slice(-40).join('\n')}`, 'safety_net_failed');
+  }
   await io.log(`Backup ${b.volid} completed and found on ${storage.id}`);
   return { kind: 'backup', description: `Backup ${b.volid}`, ref: { volid: b.volid, storage: storage.id, node, vmid, type } };
 }
@@ -54,6 +57,7 @@ export async function guestSafetyNet(a: Access, io: JobIO, opts: GuestNetOptions
 export async function guestNetPreflight(a: Access, io: JobIO): Promise<{ name: string; ok: boolean; detail: string }> {
   if (!a.guest) return { name: 'Safety net', ok: false, detail: 'Not linked to a Proxmox guest' };
   const { ops, node, vmid, type } = a.guest;
+  ops.setTrace?.((line) => io.log(line));
   const cap = await ops.canSnapshot(node, type, vmid);
   if (cap.ok) return { name: 'Safety net', ok: true, detail: `Snapshot of ${type} ${vmid} on ${node} is possible` };
   if (io.memo.allowBackup === false) return { name: 'Safety net', ok: false, detail: `Snapshot not possible (${cap.reason}) and a backup is not allowed for this guest` };
@@ -68,6 +72,7 @@ export async function guestNetPreflight(a: Access, io: JobIO): Promise<{ name: s
 export async function guestRollback(a: Access, net: SafetyNet, io: JobIO): Promise<void> {
   if (!a.guest) throw new Error('No Proxmox guest to roll back');
   const { ops, node, vmid, type } = a.guest;
+  ops.setTrace?.((line) => io.log(line));
   if (net.kind === 'snapshot') {
     const name = String(net.ref.name);
     await io.log(`Rolling back ${type} ${vmid} to snapshot ${name}`);

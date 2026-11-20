@@ -59,15 +59,9 @@ export async function planPolicyJobs(ctx: AppContext): Promise<PlannedJob[]> {
     if (!target?.lastOkAt || !target.credentialId) continue;
 
     const windowEnd = new Date(windowStart.getTime() + ring.window.durationMinutes * 60_000);
-    // A rolled-back version is not retried automatically: skip when the last job rolled back
-    // and nothing new appeared since. A stopped job (no safety net, failed preflight) is
-    // retried in the next window, so fixing the cause is enough.
-    const [last] = await ctx.db.select().from(jobs).where(and(eq(jobs.targetId, s.id), eq(jobs.type, PATCH), eq(jobs.dryRun, false)))
-      .orderBy(desc(jobs.createdAt)).limit(1);
-    if (last && last.status === 'rolled_back') {
-      const newest = Math.max(...s.evaluation.due.map((u) => u.firstSeenAt.getTime()));
-      if (newest <= last.createdAt.getTime()) continue;
-    }
+    // Versions rolled back earlier are held (item 18b) and never count as due, so only
+    // other or newer updates create a job. A stopped job (no safety net, failed preflight)
+    // is retried in the next window, so fixing the cause is enough.
 
     try {
       const dryRun = await needsFirstDryRun(ctx, s.id, PATCH);
@@ -120,16 +114,7 @@ async function planContainerJobs(ctx: AppContext, now: Date, ringRows: Array<typ
       if (!windowStart) continue;
       if (await hasActiveJob(ctx, hostId, s.name)) continue;
       const newest = s.evaluation.due.map((u) => u.id);
-      // A digest that was rolled back is not tried again automatically.
-      const [last] = await ctx.db.select().from(jobs)
-        .where(and(eq(jobs.targetId, hostId), eq(jobs.subject, s.name), eq(jobs.type, CONTAINER_UPDATE), eq(jobs.dryRun, false)))
-        .orderBy(desc(jobs.createdAt)).limit(1);
-      if (last?.status === 'rolled_back') {
-        const triedDigest = (last.memo as { registryDigest?: string }).registryDigest;
-        const [pending] = await ctx.db.select({ v: pendingUpdates.newVersion }).from(pendingUpdates)
-          .where(and(eq(pendingUpdates.targetId, hostId), eq(pendingUpdates.subject, s.name), isNull(pendingUpdates.resolvedAt))).limit(1);
-        if (!pending || pending.v === triedDigest) continue;
-      }
+      // A digest rolled back earlier is held (item 18b) and never due; a newer digest is.
       try {
         const dryRun = await needsFirstDryRun(ctx, hostId, CONTAINER_UPDATE);
         const approval = ring.mode === 'approve' && !dryRun;

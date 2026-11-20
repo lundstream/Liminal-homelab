@@ -3,8 +3,9 @@
 // the host asks for it, a snapshot of the Docker host VM as a manual fallback).
 // Rollback restores the image and configuration; it does not undo data changes
 // inside volumes, and the UI says so.
-import { eq } from 'drizzle-orm';
-import { safetyNets, targets } from '../db/schema';
+import { and, eq, isNotNull, isNull } from 'drizzle-orm';
+import { pendingUpdates, safetyNets, targets } from '../db/schema';
+import { holdUpdates } from '../services/rings';
 import type { HealthResult, SafetyNet } from '../providers/types';
 import { StopJob } from '../providers/guest-safety';
 import { registerJobType, type StepDef } from './engine';
@@ -41,6 +42,16 @@ const preflight: StepDef = {
     const failed = lines.filter((l) => !l.ok && !l.warning);
     if (failed.length) throw new StopJob(`Preflight failed: ${failed.map((f) => `${f.name}: ${f.detail}`).join('; ')}`, 'preflight_failed');
     if (!m.updateAvailable) m.nothingToDo = true;
+    // A digest held back after a rollback is not tried again until the owner releases it.
+    const [heldRow] = await s.ctx.db.select({ id: pendingUpdates.id }).from(pendingUpdates).where(and(
+      eq(pendingUpdates.targetId, s.target.id), eq(pendingUpdates.subject, name),
+      eq(pendingUpdates.newVersion, String(m.registryDigest ?? '')), isNull(pendingUpdates.resolvedAt), isNotNull(pendingUpdates.heldAt),
+    ));
+    if (heldRow && m.updateAvailable) {
+      await s.io.log(`The image ${String(m.registryDigest).slice(7, 19)} is held back after an earlier rollback; release the hold to try it again`);
+      m.nothingToDo = true;
+      m.heldBack = true;
+    }
     return { kind: 'done', output: { checks: lines } };
   },
 };
@@ -125,10 +136,16 @@ const cleanup: StepDef = {
     const m = s.io.memo;
     const name = String(s.job.params.container ?? s.job.subject);
     if (m.rolledBack) {
+      // Hold back exactly this digest (item 18b); a newer digest is offered normally.
+      const rows = await s.ctx.db.select({ id: pendingUpdates.id }).from(pendingUpdates).where(and(
+        eq(pendingUpdates.targetId, s.target.id), eq(pendingUpdates.subject, name),
+        eq(pendingUpdates.newVersion, String(m.registryDigest ?? '')), isNull(pendingUpdates.resolvedAt),
+      ));
+      await holdUpdates(s.ctx, s.job.id, rows.map((r) => r.id));
       const ok = (m.recheck as HealthResult | undefined)?.ok;
       await s.emit({
         type: 'rollback_performed', severity: 'critical', title: `${name} on ${s.target.name}: update rolled back`,
-        body: `${m.applyError ? `Updating failed: ${m.applyError}` : 'The new image failed its health check.'} The previous image was restored and the container ${ok ? 'is healthy again' : 'is STILL NOT HEALTHY: look at it now'}. Data changes inside volumes are not undone. The new image is not tried again automatically.`,
+        body: `${m.applyError ? `Updating failed: ${m.applyError}` : 'The new image failed its health check.'} The previous image was restored and the container ${ok ? 'is healthy again' : 'is STILL NOT HEALTHY: look at it now'}. Data changes inside volumes are not undone. This exact image digest is held back; a newer digest is offered normally.`,
       });
     } else if (!m.nothingToDo && !m.unchanged && !m.applyError) {
       await s.executor.maintenance(s.ref, 'finish-container', { container: name }).catch((e) => s.io.log(`Could not remove the kept old container: ${(e as Error).message}`));
@@ -145,6 +162,7 @@ registerJobType({
   steps: [preflight, safetyNet, apply, health, rollback, recheck, cleanup],
   finish(m, job) {
     if (job.dryRun) return { status: 'succeeded', summary: 'Dry run: preflight passed; the plan is ready' };
+    if (m.heldBack) return { status: 'succeeded', summary: 'The newer image is held back after an earlier rollback' };
     if (m.nothingToDo) return { status: 'succeeded', summary: 'The image is current' };
     if (m.unchanged) return { status: 'succeeded', summary: 'The pulled image is the one already running' };
     if (m.rolledBack) return { status: 'rolled_back', summary: `Previous image restored${(m.recheck as HealthResult | undefined)?.ok ? '; healthy again' : '; still unhealthy'}` };

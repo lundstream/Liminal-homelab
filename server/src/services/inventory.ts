@@ -20,6 +20,8 @@ export interface DiscoverySummary {
   added: string[];
   vanished: string[];
   returned: string[];
+  /** New containers that joined the host's ring for new containers (item 18a). */
+  autoRinged: string[];
   error?: string;
 }
 
@@ -35,10 +37,10 @@ export async function discoverTarget(ctx: AppContext, row: TargetRow): Promise<D
   } catch (err) {
     const error = errorMessage(err);
     await ctx.db.update(targets).set({ lastDiscoveryError: error }).where(eq(targets.id, row.id));
-    return { targetId: row.id, ok: false, seen: 0, added: [], vanished: [], returned: [], error };
+    return { targetId: row.id, ok: false, seen: 0, added: [], vanished: [], returned: [], autoRinged: [], error };
   }
 
-  const summary: DiscoverySummary = { targetId: row.id, ok: true, seen: found.length, added: [], vanished: [], returned: [] };
+  const summary: DiscoverySummary = { targetId: row.id, ok: true, seen: found.length, added: [], vanished: [], returned: [], autoRinged: [] };
   await ctx.db.transaction(async (tx) => {
     const existing = await tx.select().from(inventoryItems).where(eq(inventoryItems.targetId, row.id));
     const byKey = new Map(existing.map((e) => [`${e.kind}:${e.externalId}`, e]));
@@ -58,12 +60,16 @@ export async function discoverTarget(ctx: AppContext, row: TargetRow): Promise<D
           name: item.name, data: item.data, parentId, lastSeenAt: now, vanishedAt: null,
         }).where(eq(inventoryItems.id, prev.id));
       } else {
+        // Item 18a: a Docker host may name a ring for its new containers (off by default).
+        // The container stays flagged new so the owner still sees it arrived.
+        const autoRing = item.kind === 'container' && !item.data.self ? row.settings?.newContainerRingId ?? null : null;
         const [ins] = await tx.insert(inventoryItems).values({
           targetId: row.id, kind: item.kind, externalId: item.externalId, name: item.name,
-          parentId, data: item.data, firstSeenAt: now, lastSeenAt: now, isNew: true,
+          parentId, data: item.data, firstSeenAt: now, lastSeenAt: now, isNew: true, ringId: autoRing,
         }).returning({ id: inventoryItems.id });
         id = ins.id;
         summary.added.push(item.name);
+        if (autoRing) summary.autoRinged.push(item.name);
       }
       seenIds.add(id);
       if (item.kind === 'node') nodeIds.set(item.externalId, id);
@@ -80,7 +86,7 @@ export async function discoverTarget(ctx: AppContext, row: TargetRow): Promise<D
   if (summary.added.length || summary.vanished.length || summary.returned.length) {
     await audit(ctx, {
       userId: null, action: 'inventory.changed', subjectType: 'target', subjectId: row.id, zoneId: row.zoneId, executor: executorId,
-      details: { added: summary.added, vanished: summary.vanished, returned: summary.returned },
+      details: { added: summary.added, vanished: summary.vanished, returned: summary.returned, autoRinged: summary.autoRinged },
     });
   }
   return summary;

@@ -7,6 +7,7 @@ import type { PageProps } from '../components/Shell';
 import { BRAND } from '../brand';
 import { useZones, ZoneSelect } from '../zones';
 import { HealthChecksDialog, HelperDialog, PatchDialog } from '../components/TargetActions';
+import { NextStepHint } from '../components/NextSteps';
 
 type Tab = 'targets' | 'credentials' | 'trust';
 const NEW_KEY = '__new__';
@@ -179,6 +180,9 @@ function TargetForm(props: {
   const [apiPort, setApiPort] = useState(String(t?.settings.apiPort ?? 8006));
   const [dockerSocket, setDockerSocket] = useState(t?.settings.dockerSocket ?? '');
   const [hostSnapshot, setHostSnapshot] = useState(!!t?.settings.snapshotHostBeforeBatch);
+  // Off by default: new containers get no ring unless the owner picks one here (item 18a).
+  const [newContainerRing, setNewContainerRing] = useState(t?.settings.newContainerRingId ?? '');
+  const rings = useApi<{ rings: Array<{ id: string; name: string; zoneId: string | null }> }>(kind === 'docker' ? '/api/rings' : null);
   const [guestLink, setGuestLink] = useState<string>(t?.guestLinkManual ? String(t.guestItemId ?? '') : 'auto');
   const guests = useApi<{ guests: Array<{ id: string; name: string; kind: string; data: Record<string, unknown> }> }>(t && t.kind !== 'proxmox' ? '/api/inventory/guests' : null);
   const { busy, error, run } = useAction();
@@ -196,6 +200,7 @@ function TargetForm(props: {
     }
     if (kind === 'docker' && dockerSocket) settings.dockerSocket = dockerSocket;
     if (kind === 'docker') settings.snapshotHostBeforeBatch = hostSnapshot;
+    if (kind === 'docker') settings.newContainerRingId = newContainerRing || null;
     const res = await run(async () => {
       if (!t) {
         const body = {
@@ -337,6 +342,19 @@ function TargetForm(props: {
             <input type="checkbox" checked={hostSnapshot} onChange={(e) => setHostSnapshot(e.target.checked)} />
             Snapshot the Docker host VM before each batch of container updates
           </label>
+          <div className="field">
+            <label>New containers on this host join</label>
+            <select value={newContainerRing} onChange={(e) => setNewContainerRing(e.target.value)}>
+              <option value="">No ring (I assign each one myself)</option>
+              {rings.data?.rings.filter((r) => !r.zoneId || r.zoneId === zoneId).map((r) => (
+                <option key={r.id} value={r.id}>Ring {r.name}</option>
+              ))}
+            </select>
+            <div className="hint">
+              Applies to containers found from now on; existing containers keep their ring. Without a ring a container is listed but never
+              updated automatically.
+            </div>
+          </div>
           <p className="small muted">
             Container rollback restores the previous image and configuration, not data inside volumes. The host snapshot is a manual
             fallback for that case (kept 24 hours). The SSH user must be allowed to use the Docker socket (docker group). Portainer is not
@@ -440,6 +458,7 @@ function TestDialog({ target, onClose }: { target: Target; onClose: () => void }
             {result.message}
           </div>
           {result.hint && !result.ok && <p className="small muted">{result.hint}</p>}
+          {result.ok && <NextStepHint />}
           {nt && (
             <div className="card pad section">
               {nt.changed && (

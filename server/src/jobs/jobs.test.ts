@@ -119,6 +119,9 @@ test('failed health check: roll back, start, check again, tell the owner', async
 test('no snapshot and no backup: the job stops before changing anything', async () => {
   ctx.world.guest(101).snapshotCapable = false;
   ctx.world.backupOk = false;
+  // The previous test's rollback holds libfoo (item 18b): give this job something of its own.
+  ctx.world.host('docker01').updates.push({ name: 'libnew', currentVersion: '1', newVersion: '2', security: false, severity: null });
+  await collectAllStates(ctx);
   const applies = ctx.world.calls.filter((c) => c === 'linux:applyUpdates:docker01').length;
   const j = await patchJob(docker01);
   const done = await runToEnd(j.id);

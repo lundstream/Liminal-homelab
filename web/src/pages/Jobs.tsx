@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import { useAction, useApi } from '../hooks';
-import { Badge, ErrorNote, TimeAgo, formatDate } from '../components/ui';
+import { Badge, ErrorNote, Modal, TimeAgo, copyText, formatDate } from '../components/ui';
 import { Link, navigate } from '../router';
 import { useZones } from '../zones';
 import type { PageProps } from '../components/Shell';
@@ -41,7 +41,7 @@ export function JobStatus({ status }: { status: string }) {
   return <Badge kind={s.kind}>{s.label}</Badge>;
 }
 
-const TYPE_LABEL: Record<string, string> = { patch: 'Patch', container_update: 'Container update', host_patch: 'Host patch', script: 'Script', install: 'Install' };
+const TYPE_LABEL: Record<string, string> = { patch: 'Patch', container_update: 'Container update', windows_helper: 'Windows helper install', host_patch: 'Host patch', script: 'Script', install: 'Install' };
 
 export function JobsPage(_props: PageProps) {
   const [filter, setFilter] = useState<'all' | 'active' | 'finished'>('all');
@@ -89,6 +89,42 @@ interface JobDetail {
 
 const STEP_ICON: Record<string, string> = { succeeded: '✓', failed: '✕', skipped: '–', running: '…', pending: '·' };
 
+
+/** One click copies the whole job as text (secrets redacted by the server, item 18d). */
+function CopyLogButton({ jobId }: { jobId: string }) {
+  const [state, setState] = useState<'idle' | 'busy' | 'copied' | 'error'>('idle');
+  const [fallback, setFallback] = useState<string | null>(null);
+  const copy = async () => {
+    setState('busy');
+    try {
+      const text = await api.text(`/api/jobs/${jobId}/log.txt`);
+      if (await copyText(text)) {
+        setState('copied');
+        setTimeout(() => setState('idle'), 2500);
+      } else {
+        setFallback(text);
+        setState('idle');
+      }
+    } catch {
+      setState('error');
+    }
+  };
+  return (
+    <>
+      <button onClick={copy} disabled={state === 'busy'} title="The whole job: steps, errors and log, with secrets left out">
+        {state === 'copied' ? 'Copied' : state === 'error' ? 'Copy failed, try again' : 'Copy log as text'}
+      </button>
+      <a className="small" href={`/api/jobs/${jobId}/log.txt`} download={`job-${jobId}.txt`}>Download</a>
+      {fallback !== null && (
+        <Modal title="Job log as text" onClose={() => setFallback(null)} wide footer={<button className="primary" onClick={() => setFallback(null)}>Close</button>}>
+          <p className="small muted">This browser did not allow copying here. Select the text below and copy it (Ctrl+A, Ctrl+C).</p>
+          <textarea readOnly value={fallback} rows={20} style={{ width: '100%', fontFamily: 'var(--mono)' }} onFocus={(e) => e.currentTarget.select()} autoFocus />
+        </Modal>
+      )}
+    </>
+  );
+}
+
 export function JobDetailPage({ params }: PageProps) {
   const active = useRef(true);
   const detail = useApi<JobDetail>(`/api/jobs/${params.id}`, { refreshMs: 4000 });
@@ -118,6 +154,7 @@ export function JobDetailPage({ params }: PageProps) {
           {(j!.status === 'queued' || j!.status === 'awaiting_approval') && (
             <button className="danger" disabled={act.busy} onClick={() => act.run(() => api.post(`/api/jobs/${j!.id}/cancel`)).then(detail.reload)}>Cancel</button>
           )}
+          <CopyLogButton jobId={j!.id} />
           <Link to="/jobs" className="small">All jobs</Link>
         </div>
       </div>
@@ -135,7 +172,7 @@ export function JobDetailPage({ params }: PageProps) {
         </dl>
       </div>
 
-      {plan && (
+      {plan && ['volumes', 'safetyNet', 'apply', 'reboot', 'health', 'onFailure', 'updates'].some((k) => plan[k]) && (
         <div className="card pad section">
           <h2 style={{ marginTop: 0 }}>Plan</h2>
           {plan.volumes ? <div className="alert warn">{String(plan.volumes)}.</div> : null}
@@ -171,7 +208,7 @@ export function JobDetailPage({ params }: PageProps) {
                   </span>
                   <span className="small muted">{s.status}{s.attempt > 1 ? ` (attempt ${s.attempt})` : ''}</span>
                 </div>
-                {s.error && <div className="small" style={{ color: 'var(--bad)', marginTop: 4 }}>{s.error}</div>}
+                {s.error && <div className="small" style={{ color: 'var(--bad)', marginTop: 4, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxHeight: 240, overflow: 'auto' }}>{s.error}</div>}
                 {s.status === 'skipped' && s.output?.reason ? <div className="small faint">{String(s.output.reason)}</div> : null}
               </li>
             ))}

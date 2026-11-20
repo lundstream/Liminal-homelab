@@ -5,7 +5,8 @@ import { createTestContext, type TestContext } from '../test/helpers';
 import { addFakeTarget, seedUser } from '../test/fixtures';
 import { seedDemoWorld } from '../providers/fake/world';
 import { acknowledgeItem, discoverAll, discoverTarget, inventoryTree } from './inventory';
-import { inventoryItems, targets } from '../db/schema';
+import { inventoryItems, rings, targets, users } from '../db/schema';
+import { updateTarget } from './targets';
 import { createScheduler } from './scheduler';
 import { periodicTasks } from '../background';
 import { getTargetRow } from './targets';
@@ -82,6 +83,36 @@ test('a failed discovery never marks items vanished', async () => {
   assert.equal((await inventoryTree(ctx)).counts.vanished, 0);
   assert.match(String((await getTargetRow(ctx, pve.id)).lastDiscoveryError), /refused/);
   ctx.world.host('pve').reachable = true;
+});
+
+test('item 18a: a Docker host can put its new containers in a ring; off by default', async () => {
+  const dockerHost = (await ctx.db.select().from(targets).where(eq(targets.kind, 'docker')))[0];
+  const [testRing] = await ctx.db.select().from(rings).where(eq(rings.name, 'Test'));
+  const mk = (name: string, labels?: Record<string, string>) => ({
+    name, image: 'redis:7', imageId: `sha256:${name}`, digest: `sha256:${name}-d`, state: 'running' as const,
+    created: new Date().toISOString(), imageCreated: new Date().toISOString(), labels,
+  });
+  // Off: a new container gets no ring.
+  ctx.world.host('docker01').containers.push(mk('cache-a'));
+  await discoverTarget(ctx, dockerHost);
+  const [a] = await ctx.db.select().from(inventoryItems).where(eq(inventoryItems.name, 'cache-a'));
+  assert.equal(a.ringId, null);
+
+  // On: new containers join the ring and stay flagged new; existing ones and the app's own are untouched.
+  await updateTarget(ctx, (await ctx.db.select().from(users))[0].id, dockerHost.id, { settings: { newContainerRingId: testRing.id } });
+  ctx.world.host('docker01').containers.push(mk('cache-b'), mk('liminal-app', { 'homelab.liminal.self': 'true' }));
+  const s = await discoverTarget(ctx, (await ctx.db.select().from(targets).where(eq(targets.id, dockerHost.id)))[0]);
+  assert.deepEqual(s.autoRinged, ['cache-b']);
+  const [b] = await ctx.db.select().from(inventoryItems).where(eq(inventoryItems.name, 'cache-b'));
+  assert.equal(b.ringId, testRing.id);
+  assert.equal(b.isNew, true);
+  const [self] = await ctx.db.select().from(inventoryItems).where(eq(inventoryItems.name, 'liminal-app'));
+  assert.equal(self.ringId, null);
+  assert.equal((await ctx.db.select().from(inventoryItems).where(eq(inventoryItems.name, 'cache-a')))[0].ringId, null);
+
+  // Only Docker hosts take the setting.
+  const linux = (await ctx.db.select().from(targets).where(eq(targets.kind, 'linux')))[0];
+  await assert.rejects(updateTarget(ctx, (await ctx.db.select().from(users))[0].id, linux.id, { settings: { newContainerRingId: testRing.id } }), /Only Docker hosts/);
 });
 
 test('the scheduler rediscovers when the interval has passed', async () => {

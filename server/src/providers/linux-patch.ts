@@ -141,9 +141,31 @@ elif [ -n "$newest" ] && [ "$newest" != "$running" ]; then echo reboot=yes;
 else echo reboot=no; fi
 `;
 
+const SAFE_TOKEN = /^[A-Za-z0-9._+:~-]+$/;
+
+/**
+ * Holds (item 18b): exact versions rolled back earlier are excluded from this run.
+ * apt: an apt preferences file pins each held version to priority -1 (newer versions
+ * still install); written base64-encoded so package text never reaches the shell.
+ * dnf: --exclude per held name-version.
+ */
+export function holdCommands(packageManager: 'apt' | 'dnf', holds: Array<{ name: string; version: string }>): { before: string; dnfArgs: string } {
+  const safe = holds.filter((h) => SAFE_TOKEN.test(h.name) && SAFE_TOKEN.test(h.version));
+  if (packageManager === 'apt') {
+    const file = '/etc/apt/preferences.d/liminal-holds';
+    if (!safe.length) return { before: `rm -f ${file}`, dnfArgs: '' };
+    const body = safe.map((h) => `Explanation: held back after a rollback\nPackage: ${h.name}\nPin: version ${h.version}\nPin-Priority: -1\n`).join('\n');
+    return { before: `echo ${Buffer.from(body).toString('base64')} | base64 -d > ${file}`, dnfArgs: '' };
+  }
+  return { before: 'true', dnfArgs: safe.map((h) => ` --exclude=${h.name}-${h.version.replace(/^\d+:/, '')}`).join('') };
+}
+
 export async function linuxApply(ssh: () => Promise<SshSession>, io: JobIO, packageManager: 'apt' | 'dnf'): Promise<ApplyResult> {
   const key = jobKey(io.jobId, 'apply');
-  const cmd = packageManager === 'apt' ? APT_UPGRADE : DNF_UPGRADE;
+  const holds = (io.memo.hold as Array<{ name: string; version: string }> | undefined) ?? [];
+  const h = holdCommands(packageManager, holds);
+  if (holds.length) await io.log(`Held back in this run: ${holds.map((x) => `${x.name} ${x.version}`).join(', ')}`);
+  const cmd = packageManager === 'apt' ? `${h.before} && ${APT_UPGRADE}` : `${DNF_UPGRADE}${h.dnfArgs}`;
   await io.log(`Running: ${cmd}`);
   const { rc, output } = await runDetached(ssh, io, key, cmd, { timeoutMs: 3 * 3600_000 });
   if (rc !== 0) throw new Error(`The package manager exited with ${rc}: ${output.trim().split('\n').slice(-5).join(' | ')}`);

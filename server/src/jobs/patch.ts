@@ -8,6 +8,7 @@ import { StopJob } from '../providers/guest-safety';
 import { registerJobType, type StepContext, type StepDef } from './engine';
 import { getSetting } from '../services/settings';
 import { collectTargetState } from '../services/state';
+import { holdUpdates } from '../services/rings';
 
 export const PATCH = 'patch';
 
@@ -72,9 +73,15 @@ const preflight: StepDef = {
       lines.push({ name: 'Domain controller', ok: true, detail: 'Single DC: snapshot rollback is safe on Proxmox (VM-GenerationID)' });
     }
 
-    const pending = await s.ctx.db.select().from(pendingUpdates)
+    const open = await s.ctx.db.select().from(pendingUpdates)
       .where(and(eq(pendingUpdates.targetId, s.target.id), eq(pendingUpdates.subject, ''), isNull(pendingUpdates.resolvedAt)));
+    // Exact versions held back after an earlier rollback are excluded from this run (item 18b).
+    const pending = open.filter((p) => !p.heldAt);
+    const held = open.filter((p) => p.heldAt);
     io.memo.updates = pending.map((p) => p.name);
+    io.memo.updateIds = pending.map((p) => p.id);
+    io.memo.hold = held.map((p) => ({ name: p.name, version: p.newVersion }));
+    if (held.length) lines.push({ name: 'Held back', ok: true, warning: true, detail: `Not installed because an earlier job rolled them back: ${held.map((h) => `${h.name} ${h.newVersion}`).join(', ')}` });
     const checks = await healthChecksFor(s);
 
     const failed = lines.filter((l) => !l.ok && !l.warning);
@@ -84,6 +91,7 @@ const preflight: StepDef = {
       target: s.target.name,
       checks: lines,
       updates: pending.map((p) => ({ name: p.name, from: p.currentVersion, to: p.newVersion, security: p.security })),
+      heldBack: held.map((p) => ({ name: p.name, version: p.newVersion })),
       safetyNet: `Proxmox snapshot of ${s.ref.guest!.type} ${s.ref.guest!.vmid} on ${s.ref.guest!.node} without RAM state${pbs ? '' : '; if the storage cannot snapshot, a verified backup instead'}; kept ${retention} h after success`,
       apply: s.target.kind === 'linux' ? 'Non-interactive full upgrade (apt-get dist-upgrade or dnf upgrade) as a transient unit' : 'Windows Update through the SYSTEM helper',
       reboot: 'Only if the updates require it; then wait for the target to come back',
@@ -221,6 +229,8 @@ const cleanup: StepDef = {
     if (m.rolledBack || m.applyError || m.rebootError || m.unhealthy) {
       // Keep the safety net longer after trouble, so the owner can look; still never forever.
       await s.ctx.db.update(safetyNets).set({ expiresAt: new Date(s.io.now().getTime() + 7 * 86400_000) }).where(eq(safetyNets.jobId, s.job.id));
+      // Hold back exactly the versions this job tried; newer versions are offered normally.
+      if (m.rolledBack) await holdUpdates(s.ctx, s.job.id, (m.updateIds as string[] | undefined) ?? []);
       const recheck = m.recheck as HealthResult | undefined;
       await s.emit({
         type: 'rollback_performed',
@@ -228,7 +238,7 @@ const cleanup: StepDef = {
         title: `${s.target.name}: update rolled back`,
         body: `${m.applyError ? `Applying updates failed: ${m.applyError}` : m.rebootError ? `The reboot failed: ${m.rebootError}` : 'The health check failed after updating.'} ` +
           `The guest was rolled back to ${(m.safetyNet as SafetyNet).description} and ${recheck?.ok ? 'is healthy again' : 'is STILL NOT HEALTHY: look at it now'}. ` +
-          'The updates stay pending and are not retried automatically for this version.',
+          'These exact versions are held back and not tried again automatically; newer versions are offered normally. Release a hold in the target\'s pending updates.',
       });
     } else if (m.safetyNet) {
       await s.io.log(`The safety net is kept for ${await getSetting(s.ctx, 'patch.snapshotRetentionHours')} hours, then deleted`);

@@ -46,7 +46,7 @@ export interface Executor {
   reboot(ref: TargetRef, io: JobIO): Promise<void>;
   probe(ref: TargetRef): Promise<ProbeResult>;
   /** Provider-specific owner actions (install the Windows helper, ...). */
-  maintenance(ref: TargetRef, action: string, args: Record<string, unknown>): Promise<Record<string, unknown>>;
+  maintenance(ref: TargetRef, action: string, args: Record<string, unknown>, io?: JobIO): Promise<Record<string, unknown>>;
   /** Deletes a safety-net snapshot after its retention period (by the hypervisor). */
   deleteSnapshot(hypervisor: TargetRef, node: string, type: 'qemu' | 'lxc', vmid: number, name: string): Promise<void>;
   /** Generates an SSH key pair where this executor keeps secrets. */

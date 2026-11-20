@@ -12,6 +12,7 @@ import type { JobIO } from '../providers/types';
 import { StopJob } from '../providers/guest-safety';
 import { refWithGuest, type TargetRow } from '../services/targets';
 import { errorMessage } from '../lib/log';
+import { redactSecrets } from '../lib/redact';
 
 export type JobRow = typeof jobs.$inferSelect;
 export type StepRow = typeof jobSteps.$inferSelect;
@@ -131,8 +132,15 @@ export async function emitEvent(ctx: AppContext, e: EventInput & { jobId?: strin
   });
 }
 
+/** The first line of a long error, for summaries and lists; the full text stays in the error. */
+export function firstLine(message: string, max = 300): string {
+  const line = message.split('\n')[0].trim();
+  return line.length > max ? `${line.slice(0, max - 1)}…` : line;
+}
+
 export async function jobLog(ctx: AppContext, jobId: string, seq: number | null, message: string, level = 'info') {
-  await ctx.db.insert(jobLogs).values({ jobId, seq, message: message.slice(0, 20_000), level, ts: ctx.clock.now() });
+  // Secrets never reach the job log, whatever a target or a tool printed (item 18d).
+  await ctx.db.insert(jobLogs).values({ jobId, seq, message: redactSecrets(message).slice(0, 20_000), level, ts: ctx.clock.now() });
 }
 
 // ---------------------------------------------------------------------------
@@ -319,13 +327,13 @@ export class JobRunner {
     try {
       outcome = await step.run(sctx);
     } catch (err) {
-      const message = errorMessage(err);
+      const message = redactSecrets(errorMessage(err));
       await io.saveMemo();
       await this.ctx.db.update(jobSteps).set({ status: 'failed', finishedAt: this.ctx.clock.now(), error: message }).where(eq(jobSteps.id, row.id));
       await jobLog(this.ctx, job.id, row.seq, `${step.title} failed: ${message}`, 'error');
       if (err instanceof StopJob) {
         await sctx.emit({ type: err.eventType, severity: 'critical', title: `${target.name}: job stopped`, body: message });
-        await this.finish(job.id, 'stopped', message, message);
+        await this.finish(job.id, 'stopped', firstLine(message), message);
         return false;
       }
       if (step.onError === 'continue') {
@@ -334,7 +342,7 @@ export class JobRunner {
         return true;
       }
       await sctx.emit({ type: 'job_failed', severity: 'warning', title: `${target.name}: ${def.title} failed`, body: `${step.title} failed: ${message}` });
-      await this.finish(job.id, 'failed', `${step.title} failed: ${message}`, message);
+      await this.finish(job.id, 'failed', `${step.title} failed: ${firstLine(message)}`, message);
       return false;
     }
 

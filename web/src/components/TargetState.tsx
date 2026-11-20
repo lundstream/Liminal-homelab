@@ -4,6 +4,7 @@ import { api } from '../api';
 import { useAction, useApi } from '../hooks';
 import { Badge, ErrorNote, Modal, TimeAgo, formatDate } from './ui';
 import type { PendingUpdateRow, StateSummary, Target } from '../types';
+import { Link } from '../router';
 
 export function StateBadges({ target, summary, onChanged }: { target: Target; summary: StateSummary | undefined; onChanged?: () => void }) {
   const [open, setOpen] = useState(false);
@@ -39,6 +40,13 @@ function UpdatesDialog({ target, summary, onClose, onChanged }: { target: Target
   const s = summary.state;
   const collect = async () => {
     if (await run(() => api.post(`/api/targets/${target.id}/collect`))) {
+      list.reload();
+      onChanged?.();
+    }
+  };
+  const release = async (u: PendingUpdateRow) => {
+    if (!confirm(`Offer ${u.name} ${short(u.newVersion)} again? It was rolled back before; the next job will try it again.`)) return;
+    if (await run(() => api.del(`/api/pending-updates/${u.id}/hold`))) {
       list.reload();
       onChanged?.();
     }
@@ -81,7 +89,16 @@ function UpdatesDialog({ target, summary, onClose, onChanged }: { target: Target
                   {u.data.cves && u.data.cves.length > 0 && <div className="faint mono">{u.data.cves.join(', ')}</div>}
                 </td>
                 <td className="mono">{short(u.currentVersion)}</td>
-                <td className="mono">{short(u.newVersion)}</td>
+                <td className="mono">
+                  {short(u.newVersion)}
+                  {u.heldAt && (
+                    <div className="row" style={{ gap: 6, marginTop: 4 }}>
+                      <Badge kind="bad" title="This exact version failed and was rolled back; it is skipped until you release it. A newer version is offered as usual.">held back</Badge>
+                      {u.heldByJobId && <Link to={`/jobs/${u.heldByJobId}`} className="small">job</Link>}
+                      <button className="small" disabled={busy} onClick={() => release(u)}>Offer again</button>
+                    </div>
+                  )}
+                </td>
                 <td>{u.security ? <Badge kind="warn">{u.severity || 'security'}</Badge> : <span className="faint">–</span>}</td>
                 <td className="nowrap"><TimeAgo value={u.firstSeenAt} /></td>
               </tr>

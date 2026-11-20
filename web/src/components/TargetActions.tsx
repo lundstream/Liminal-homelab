@@ -96,20 +96,20 @@ export function HealthChecksDialog({ target, onClose }: { target: Target; onClos
 export function HelperDialog({ target, onClose }: { target: Target; onClose: () => void }) {
   const info = useApi<{ version: string; folder: string; task: string; runner: string; install: string }>('/api/windows-helper');
   const { busy, error, run } = useAction();
-  const [done, setDone] = useState<string | null>(null);
+  // The install runs as a job: its page shows every step, and a failure with the
+  // exact PowerShell call, exit code and output (item 18d).
   const install = async () => {
-    const res = await run(() => api.post<{ result: { version: string } }>(`/api/targets/${target.id}/helper`));
-    if (res) setDone(res.result.version);
+    const res = await run(() => api.post<{ jobId: string }>(`/api/targets/${target.id}/helper`));
+    if (res) navigate(`/jobs/${res.jobId}`);
   };
   return (
     <Modal title={`Windows helper on ${target.name}`} onClose={onClose} wide footer={
       <>
-        <button onClick={onClose}>{done ? 'Close' : 'Cancel'}</button>
-        {!done && <button className="primary" onClick={install} disabled={busy || !info.data}>{busy ? 'Installing…' : 'Install'}</button>}
+        <button onClick={onClose}>Cancel</button>
+        <button className="primary" onClick={install} disabled={busy || !info.data}>{busy ? 'Starting…' : 'Install'}</button>
       </>
     }>
       <ErrorNote error={error || info.error} />
-      {done && <div className="alert ok">Helper {done} installed.</div>}
       <p>
         Windows does not allow installing updates from a remote session, so a small helper does it on the machine. It is a helper, not an
         agent: it has no network listener, makes no outbound connections and stores no credentials. The app writes a job file over SSH and

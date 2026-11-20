@@ -175,25 +175,43 @@ export async function evaluateAll(ctx: AppContext): Promise<SubjectPolicy[]> {
   const containers = await ctx.db.select().from(inventoryItems).where(and(eq(inventoryItems.kind, 'container'), isNull(inventoryItems.vanishedAt)));
   const out: SubjectPolicy[] = [];
 
+  // Held versions (item 18b) are reported but never count as due.
+  const split = (rows: typeof open) => ({
+    updates: rows.filter((u) => !u.heldAt).map((u) => ({ id: u.id, name: u.name, security: u.security, firstSeenAt: u.firstSeenAt })),
+    held: rows.filter((u) => u.heldAt).map((u) => ({ id: u.id, name: u.name, security: u.security, firstSeenAt: u.firstSeenAt })),
+  });
   for (const t of allTargets) {
     if (t.kind === 'docker') continue;
-    const updates = open.filter((u) => u.targetId === t.id && u.subject === '').map((u) => ({ id: u.id, name: u.name, security: u.security, firstSeenAt: u.firstSeenAt }));
+    const { updates, held } = split(open.filter((u) => u.targetId === t.id && u.subject === ''));
     out.push({
       subjectType: 'target', id: t.id, name: t.name, targetId: t.id, kind: t.kind, zoneId: t.zoneId, ringId: t.ringId,
       excluded: t.excluded, excludeReason: t.excludeReason, isNew: false,
-      evaluation: evaluate({ ring: t.ringId ? ringById.get(t.ringId) ?? null : null, excluded: t.excluded, updates, now }),
+      evaluation: evaluate({ ring: t.ringId ? ringById.get(t.ringId) ?? null : null, excluded: t.excluded, updates, held, now }),
     });
   }
   for (const c of containers) {
     if (c.data.self) continue;
     const host = allTargets.find((t) => t.id === c.targetId);
     if (!host) continue;
-    const updates = open.filter((u) => u.targetId === c.targetId && u.subject === c.name).map((u) => ({ id: u.id, name: u.name, security: u.security, firstSeenAt: u.firstSeenAt }));
+    const { updates, held } = split(open.filter((u) => u.targetId === c.targetId && u.subject === c.name));
     out.push({
       subjectType: 'container', id: c.id, name: c.name, targetId: c.targetId, kind: 'container', zoneId: host.zoneId, ringId: c.ringId,
       excluded: c.excluded, excludeReason: c.excludeReason, isNew: c.isNew,
-      evaluation: evaluate({ ring: c.ringId ? ringById.get(c.ringId) ?? null : null, excluded: c.excluded, updates, now }),
+      evaluation: evaluate({ ring: c.ringId ? ringById.get(c.ringId) ?? null : null, excluded: c.excluded, updates, held, now }),
     });
   }
   return out;
+}
+
+/** Marks the exact versions a rolled-back job tried as held (item 18b). */
+export async function holdUpdates(ctx: Pick<AppContext, 'db' | 'clock'>, jobId: string, ids: string[]) {
+  if (!ids.length) return;
+  await ctx.db.update(pendingUpdates).set({ heldAt: ctx.clock.now(), heldByJobId: jobId }).where(and(inArray(pendingUpdates.id, ids), isNull(pendingUpdates.heldAt)));
+}
+
+/** The owner releases a hold: the version is offered again by its ring. */
+export async function releaseHold(ctx: AppContext, userId: string, pendingUpdateId: string) {
+  const [row] = await ctx.db.update(pendingUpdates).set({ heldAt: null, heldByJobId: null }).where(eq(pendingUpdates.id, pendingUpdateId)).returning();
+  if (!row) throw notFound('Update not found');
+  await audit(ctx, { userId, action: 'update.release_hold', subjectType: 'target', subjectId: row.targetId, details: { name: row.name, version: row.newVersion, subject: row.subject } });
 }

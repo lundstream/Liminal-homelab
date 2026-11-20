@@ -110,10 +110,10 @@ export class CoreExecutor implements Executor {
     return provider.probe(access);
   }
 
-  async maintenance(ref: TargetRef, action: string, args: Record<string, unknown>) {
+  async maintenance(ref: TargetRef, action: string, args: Record<string, unknown>, io?: JobIO) {
     const { provider, access } = await this.open(ref);
     if (!provider.maintenance) throw new Error(`${ref.target.kind} targets have no "${action}" action`);
-    return provider.maintenance(access, action, args);
+    return provider.maintenance(access, action, args, io);
   }
 
   async deleteSnapshot(hypervisor: TargetRef, node: string, type: 'qemu' | 'lxc', vmid: number, name: string) {

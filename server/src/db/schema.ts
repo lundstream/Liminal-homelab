@@ -223,6 +223,9 @@ export const pendingUpdates = pgTable('pending_updates', {
   firstSeenAt: tz().notNull(),
   lastSeenAt: tz().notNull(),
   resolvedAt: tz(),
+  /** Held back after a rollback (item 18b): this exact version is not offered again. */
+  heldAt: tz(),
+  heldByJobId: uuid(),
 }, (t) => [
   uniqueIndex('pending_updates_uq').on(t.targetId, t.subject, t.name, t.newVersion),
   index('pending_updates_open_idx').on(t.targetId).where(sql`${t.resolvedAt} is null`),

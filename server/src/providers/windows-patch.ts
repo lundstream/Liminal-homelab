@@ -3,7 +3,7 @@
 // status and result files. Survives SSH disconnects and app restarts (the job id
 // is in the job memo) and reboots (the runner resumes unfinished jobs).
 import type { SshSession } from '../transport/ssh';
-import { emitJson, psq, runPowerShell, runPowerShellJson } from '../transport/powershell';
+import { emitJson, POWERSHELL_FORM, PowerShellError, psq, runPowerShell, runPowerShellChecked, runPowerShellJson } from '../transport/powershell';
 import type { ApplyResult, CheckLine, HealthCheckDef, HealthResult, JobIO, ProbeResult } from './types';
 import { runRemoteChecks } from './health';
 import { helperFiles } from '../lib/windows-helper-files';
@@ -17,16 +17,20 @@ export async function helperStatus(ssh: SshSession): Promise<{ installed: boolea
 $v = $null; try { $v = (Get-Content '${ROOT}\\bin\\VERSION' -ErrorAction Stop | Select-Object -First 1).Trim() } catch {}
 $t = [bool](Get-ScheduledTask -TaskName 'LiminalHelper' -TaskPath '\\Liminal\\' -ErrorAction SilentlyContinue)
 ${emitJson('[ordered]@{ version = $v; task = $t }')}
-`, { timeoutMs: 60_000 });
+`, { timeoutMs: 60_000, label: 'Windows helper: status' });
   return { installed: !!(r.version && r.task), version: r.version };
 }
 
-export async function installHelper(ssh: SshSession): Promise<string> {
+export async function installHelper(ssh: SshSession, io?: JobIO): Promise<string> {
   const f = helperFiles();
   const b64 = Buffer.from(f.runner, 'utf8').toString('base64');
   const script = `$RunnerContent = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${b64}'))\n$HelperVersion = ${psq(f.version)}\n${f.install}`;
-  const r = await runPowerShell(ssh, script, { timeoutMs: 120_000 });
-  if (r.code !== 0 || !/helper=/.test(r.stdout)) throw new Error(`Installing the helper failed: ${(r.stderr || r.stdout).trim().split('\n').slice(-4).join(' ')}`);
+  const label = 'Windows helper: install';
+  await io?.log(`Running PowerShell "${label}": install.ps1 for helper ${f.version} (runner.ps1 embedded as base64), sent as ${POWERSHELL_FORM}`);
+  const r = await runPowerShellChecked(ssh, script, { timeoutMs: 120_000, label });
+  if (!/helper=/.test(r.stdout)) throw new PowerShellError(label, r, 'install.ps1 ended without reporting the installed version');
+  const out = r.stdout.trim();
+  if (out) await io?.log(`install.ps1 output:\n${out.slice(-4000)}`);
   return f.version;
 }
 
@@ -42,15 +46,14 @@ export interface HelperJobFile {
 
 export async function submitHelperJob(ssh: SshSession, job: HelperJobFile): Promise<void> {
   const b64 = Buffer.from(JSON.stringify(job), 'utf8').toString('base64');
-  const r = await runPowerShell(ssh, `
+  await runPowerShellChecked(ssh, `
 $path = '${ROOT}\\inbox\\${job.id}.job.json'
 if (-not (Test-Path '${ROOT}\\done\\${job.id}.result.json') -and -not (Test-Path '${ROOT}\\running\\${job.id}.job.json')) {
   [IO.File]::WriteAllText($path, [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${b64}')))
 }
 Start-ScheduledTask -TaskName 'LiminalHelper' -TaskPath '\\Liminal\\'
 Write-Output 'submitted'
-`, { timeoutMs: 60_000 });
-  if (r.code !== 0) throw new Error(`Could not hand the job to the helper: ${(r.stderr || r.stdout).trim().slice(0, 300)}`);
+`, { timeoutMs: 60_000, label: `Windows helper: submit job ${job.id}` });
 }
 
 interface HelperPoll {
@@ -70,15 +73,26 @@ elseif (Test-Path "${ROOT}\\inbox\\$id.job.json") { $state = 'queued' }
 $log = @(); if (Test-Path "${ROOT}\\logs\\$id.log") { $log = @(Get-Content "${ROOT}\\logs\\$id.log" | Select-Object -Skip ${skipLines}) }
 $task = Get-ScheduledTask -TaskName 'LiminalHelper' -TaskPath '\\Liminal\\' -ErrorAction SilentlyContinue
 ${emitJson('[ordered]@{ state = $state; result = $result; log = $log; taskRunning = [bool]($task -and $task.State -eq "Running") }')}
-`, { timeoutMs: 60_000 });
+`, { timeoutMs: 60_000, label: `Windows helper: poll job ${id}` });
 }
 
 export async function windowsApply(openSsh: () => Promise<SshSession>, io: JobIO): Promise<ApplyResult> {
   const id = `${io.jobId}-update`;
   if (!io.memo.helperJob) {
+    // Holds (item 18b): when an update is held back, list the KBs this job may install.
+    const holds = (io.memo.hold as Array<{ name: string }> | undefined) ?? [];
+    const allowed = ((io.memo.updates as string[] | undefined) ?? []).filter((k) => /^KB\d+$/.test(k));
+    const payload = holds.length ? { kbs: allowed } : {};
+    if (holds.length) await io.log(`Held back in this run: ${holds.map((x) => x.name).join(', ')}; installing only ${allowed.join(', ') || 'nothing'}`);
+    // The helper reads an empty list as "everything", which would include the held
+    // update. Updates without a KB number cannot be selected, so nothing runs.
+    if (holds.length && !allowed.length) {
+      await io.log('Nothing can be installed without the held update: the other pending updates have no KB number to select them by');
+      return { changed: false, rebootRequired: false, summary: 'Nothing installed: the only selectable update is held back' };
+    }
     const s = await openSsh();
     try {
-      await submitHelperJob(s, { version: 1, id, type: 'windows-update', payload: {}, attachment: null, timeoutSeconds: 4 * 3600, expectedExitCodes: [0] });
+      await submitHelperJob(s, { version: 1, id, type: 'windows-update', payload, attachment: null, timeoutSeconds: 4 * 3600, expectedExitCodes: [0] });
     } finally {
       s.close();
     }
@@ -97,12 +111,20 @@ export async function windowsApply(openSsh: () => Promise<SshSession>, io: JobIO
       try {
         p = await pollHelperJob(s, id, Number(io.memo.helperLogLines ?? 0));
         // The runner exits between jobs; restart it if our job still waits.
-        if (p.state === 'queued' && !p.taskRunning) await runPowerShell(s, "Start-ScheduledTask -TaskName 'LiminalHelper' -TaskPath '\\Liminal\\'", { timeoutMs: 30_000 });
+        if (p.state === 'queued' && !p.taskRunning) await runPowerShellChecked(s, "Start-ScheduledTask -TaskName 'LiminalHelper' -TaskPath '\\Liminal\\'", { timeoutMs: 30_000, label: 'Windows helper: start task' });
       } finally {
         s.close();
       }
     } catch (err) {
-      await io.log(`Poll failed (will retry): ${(err as Error).message}`);
+      // The full error once; a repeat of the same error only as a short line.
+      const message = (err as Error).message;
+      if (message !== io.memo.lastPollError) {
+        await io.log(`Poll failed (will retry): ${message}`);
+        io.memo.lastPollError = message;
+        await io.saveMemo();
+      } else {
+        await io.log('Poll failed again with the same error (will retry)');
+      }
     }
     if (p) {
       const lines = Array.isArray(p.log) ? p.log : p.log ? [p.log as unknown as string] : [];
@@ -112,7 +134,13 @@ export async function windowsApply(openSsh: () => Promise<SshSession>, io: JobIO
         await io.saveMemo();
       }
       if (p.state === 'done' && p.result) {
-        if (p.result.state !== 'succeeded') throw new Error(`Windows Update failed: ${p.result.summary}`);
+        if (p.result.state !== 'succeeded') {
+          const failed = Array.isArray(p.result.failed) && p.result.failed.length ? ` Failed updates: ${p.result.failed.join('; ')}.` : '';
+          throw new Error(
+            `Windows Update failed in helper job ${id} (helper job type windows-update, exit code ${p.result.exitCode ?? 'unknown'}, expected 0): ${p.result.summary}.${failed} ` +
+            `The helper log lines above give the result code and HRESULT of every update; on the target the files are ${ROOT}\\logs\\${id}.log and ${ROOT}\\done\\${id}.result.json.`,
+          );
+        }
         const installed = Array.isArray(p.result.installed) ? p.result.installed.length : 0;
         return { changed: installed > 0, rebootRequired: !!p.result.rebootRequired, summary: p.result.summary };
       }
@@ -135,7 +163,7 @@ $c = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='C:'"
 $svc = @(Get-CimInstance Win32_Service | Where-Object { $_.StartMode -eq 'Auto' -and $_.State -eq 'Running' } | ForEach-Object { $_.Name })
 $rp = [bool](Test-Path 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Component Based Servicing\\RebootPending')
 ${emitJson('[ordered]@{ freeGb = [math]::Round($c.FreeSpace / 1GB, 1); services = $svc; rebootPending = $rp }')}
-`, { timeoutMs: 120_000 });
+`, { timeoutMs: 120_000, label: 'Windows preflight' });
   io.memo.servicesBefore = (Array.isArray(r.services) ? r.services : [r.services]).filter((s) => !TRANSIENT_SERVICES.has(s));
   const status = await helperStatus(ssh);
   const bundled = helperFiles().version;
@@ -157,7 +185,7 @@ export async function windowsReboot(ssh: SshSession): Promise<void> {
 }
 
 export async function windowsProbe(ssh: SshSession): Promise<ProbeResult> {
-  const r = await runPowerShellJson<{ uptime: number }>(ssh, `$o = Get-CimInstance Win32_OperatingSystem\n${emitJson('[ordered]@{ uptime = [int]((Get-Date) - $o.LastBootUpTime).TotalSeconds }')}`, { timeoutMs: 60_000 });
+  const r = await runPowerShellJson<{ uptime: number }>(ssh, `$o = Get-CimInstance Win32_OperatingSystem\n${emitJson('[ordered]@{ uptime = [int]((Get-Date) - $o.LastBootUpTime).TotalSeconds }')}`, { timeoutMs: 60_000, label: 'Windows uptime probe' });
   return { up: true, uptimeSeconds: r.uptime };
 }
 
@@ -166,7 +194,7 @@ export async function windowsHealth(ssh: SshSession, host: string, checks: Healt
   const r = await runPowerShellJson<{ running: string[] }>(ssh, `
 $svc = @(Get-CimInstance Win32_Service | Where-Object { $_.State -eq 'Running' } | ForEach-Object { $_.Name })
 ${emitJson('[ordered]@{ running = $svc }')}
-`, { timeoutMs: 120_000 });
+`, { timeoutMs: 120_000, label: 'Windows health: running services' });
   const running = new Set(Array.isArray(r.running) ? r.running : [r.running]);
   const before = (io.memo.servicesBefore as string[] | undefined) ?? [];
   const missing = before.filter((s) => !running.has(s));

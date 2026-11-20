@@ -1,6 +1,6 @@
 import { eq, sql } from 'drizzle-orm';
 import type { AppContext } from '../context';
-import { credentials, inventoryItems, targets, type TargetStatus } from '../db/schema';
+import { credentials, inventoryItems, rings, targets, type TargetStatus } from '../db/schema';
 import type { ConnectionTest, TargetInfo, TargetKind, TargetSettings } from '../providers/types';
 import { TARGET_KINDS } from '../providers/types';
 import type { Executor, TargetRef, ZoneInfo } from '../executors/types';
@@ -89,6 +89,13 @@ async function validate(ctx: AppContext, input: Partial<TargetInput>, kind: Targ
   await checkCred(input.credentialId, kind === 'proxmox' ? 'proxmox_token' : 'ssh_key', 'Credential');
   if (kind === 'proxmox') await checkCred(input.sshCredentialId, 'ssh_key', 'SSH key');
   else if (input.sshCredentialId) throw badRequest('Only Proxmox targets take a separate SSH key');
+  const autoRing = input.settings?.newContainerRingId;
+  if (autoRing) {
+    if (kind !== 'docker') throw badRequest('Only Docker hosts have a ring for new containers');
+    const [r] = await ctx.db.select({ zoneId: rings.zoneId, name: rings.name }).from(rings).where(eq(rings.id, autoRing));
+    if (!r) throw badRequest('Ring for new containers not found');
+    if (r.zoneId && r.zoneId !== zoneId) throw badRequest(`Ring "${r.name}" belongs to another zone`);
+  }
 }
 
 export async function createTarget(ctx: AppContext, userId: string, input: TargetInput): Promise<{ target: TargetRow; generatedKey: CredentialView | null }> {

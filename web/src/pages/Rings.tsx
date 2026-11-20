@@ -22,7 +22,8 @@ interface Ring {
 }
 
 interface Evaluation {
-  status: 'no_ring' | 'excluded' | 'up_to_date' | 'waiting' | 'due' | 'overdue';
+  status: 'no_ring' | 'excluded' | 'up_to_date' | 'waiting' | 'due' | 'overdue' | 'held';
+  held?: unknown[];
   due: unknown[];
   waiting: unknown[];
   overdue: unknown[];
@@ -69,6 +70,8 @@ export function PolicyBadge({ e }: { e: Evaluation }) {
       return <Badge kind={e.approvalRequired ? 'warn' : 'accent'}>{e.approvalRequired ? 'due, needs approval' : 'due'}</Badge>;
     case 'overdue':
       return <Badge kind="bad">overdue</Badge>;
+    case 'held':
+      return <Badge kind="bad" title="The only pending versions failed and were rolled back; they are skipped until released under its updates, and newer versions are offered as usual">held back</Badge>;
   }
 }
 

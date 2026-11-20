@@ -16,28 +16,55 @@ const ENCODED = Buffer.from(BOOTSTRAP, 'utf16le').toString('base64');
 
 export const POWERSHELL_COMMAND = `powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand ${ENCODED}`;
 
-export async function runPowerShell(ssh: SshSession, script: string, opts: { timeoutMs?: number; maxBytes?: number } = {}): Promise<ExecResult> {
+/** How a PowerShell call is described in errors and job logs (item 18d). */
+export const POWERSHELL_FORM = 'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand <UTF-8 stdin bootstrap>, script on stdin';
+
+export interface PowerShellOptions {
+  timeoutMs?: number;
+  maxBytes?: number;
+  /** What this call does, for error messages: "Windows helper: install". */
+  label?: string;
+}
+
+const bounded = (s: string, n = 6000) => (s.length > n ? `${s.slice(0, n)}\n... (${s.length - n} more characters)` : s);
+
+/** A failure with everything needed to diagnose it: what ran, exit code, full output. */
+export class PowerShellError extends Error {
+  constructor(label: string, public readonly result: ExecResult, extra = '') {
+    super(
+      `PowerShell "${label}" failed with exit code ${result.code ?? 'none'}${result.signal ? ` (signal ${result.signal})` : ''}${extra ? `: ${extra}` : ''}.\n` +
+      `Command: ${POWERSHELL_FORM}\n` +
+      `stderr:\n${bounded(result.stderr.trim()) || '(empty)'}\n` +
+      `stdout:\n${bounded(result.stdout.trim()) || '(empty)'}`,
+    );
+  }
+}
+
+export async function runPowerShell(ssh: SshSession, script: string, opts: PowerShellOptions = {}): Promise<ExecResult> {
   return ssh.exec(POWERSHELL_COMMAND, { stdin: script, timeoutMs: opts.timeoutMs ?? 120_000, maxBytes: opts.maxBytes });
+}
+
+/** Like runPowerShell, but a non-zero exit code throws a PowerShellError. */
+export async function runPowerShellChecked(ssh: SshSession, script: string, opts: PowerShellOptions = {}): Promise<ExecResult> {
+  const res = await runPowerShell(ssh, script, opts);
+  if (res.code !== 0) throw new PowerShellError(opts.label ?? 'script', res);
+  return res;
 }
 
 /**
  * Runs a script whose last output is one JSON document. Anything printed before
  * the marker line is ignored, so module banners do not break parsing.
  */
-export async function runPowerShellJson<T>(ssh: SshSession, script: string, opts: { timeoutMs?: number; maxBytes?: number } = {}): Promise<T> {
-  const wrapped = `${script}\n`;
-  const res = await runPowerShell(ssh, wrapped, opts);
+export async function runPowerShellJson<T>(ssh: SshSession, script: string, opts: PowerShellOptions = {}): Promise<T> {
+  const res = await runPowerShell(ssh, `${script}\n`, opts);
   const marker = '##LIMINAL-JSON##';
   const idx = res.stdout.lastIndexOf(marker);
-  if (res.code !== 0 || idx < 0) {
-    const err = (res.stderr || res.stdout).trim().split(/\r?\n/).slice(-8).join('\n');
-    throw new Error(`PowerShell failed (exit ${res.code}): ${err || 'no output'}`);
-  }
+  if (res.code !== 0 || idx < 0) throw new PowerShellError(opts.label ?? 'script', res, idx < 0 ? 'no result was printed' : '');
   const json = res.stdout.slice(idx + marker.length).trim();
   try {
     return JSON.parse(json) as T;
   } catch {
-    throw new Error(`PowerShell returned invalid JSON: ${json.slice(0, 200)}`);
+    throw new PowerShellError(opts.label ?? 'script', res, `the result is not valid JSON: ${json.slice(0, 200)}`);
   }
 }
 

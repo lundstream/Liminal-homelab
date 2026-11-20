@@ -1,9 +1,10 @@
 import type { FastifyInstance } from 'fastify';
 import type { AppContext } from '../../context';
 import {
-  createRing, deleteRing, evaluateAll, listRings, setContainerExclusion, setContainerRings, setTargetExclusion,
+  createRing, deleteRing, evaluateAll, listRings, releaseHold, setContainerExclusion, setContainerRings, setTargetExclusion,
   setTargetRing, updateRing, type RingInput,
 } from '../../services/rings';
+import { onboarding } from '../../services/onboarding';
 
 const idParam = { type: 'object', required: ['id'], properties: { id: { type: 'string', format: 'uuid' } } } as const;
 const uuidOrNull = { anyOf: [{ type: 'string', format: 'uuid' }, { type: 'null' }] } as const;
@@ -85,4 +86,13 @@ export async function ringRoutes(app: FastifyInstance, ctx: AppContext) {
   });
 
   app.get('/api/policy', async () => ({ subjects: await evaluateAll(ctx) }));
+
+  /** Offers an update that was held back after a rollback again (item 18b). */
+  app.delete<{ Params: { id: string } }>('/api/pending-updates/:id/hold', { schema: { params: idParam } }, async (req) => {
+    await releaseHold(ctx, req.user!.id, req.params.id);
+    return { ok: true };
+  });
+
+  /** First-run guidance and the count of targets and containers without a ring (item 18). */
+  app.get('/api/onboarding', async () => onboarding(ctx));
 }

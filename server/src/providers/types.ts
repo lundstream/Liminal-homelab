@@ -15,6 +15,8 @@ export interface TargetSettings {
   dockerSocket?: string;
   /** Docker: snapshot the Docker host VM before a container batch (item 8). */
   snapshotHostBeforeBatch?: boolean;
+  /** Docker: new containers found on this host join this ring (item 18a). Unset = no ring. */
+  newContainerRingId?: string | null;
   /** Free-form role hints used by checks and reports ("dc", "pbs", "docker"). */
   roles?: string[];
 }
@@ -262,6 +264,8 @@ export interface GuestPlacement {
 }
 
 export interface HypervisorOps {
+  /** Sends one line per API call and its outcome to the job log (item 18d). */
+  setTrace?(fn: ((line: string) => void | Promise<void>) | null): void;
   canSnapshot(node: string, type: 'qemu' | 'lxc', vmid: number): Promise<{ ok: boolean; reason: string }>;
   createSnapshot(node: string, type: 'qemu' | 'lxc', vmid: number, name: string, description: string): Promise<void>;
   rollbackSnapshot(node: string, type: 'qemu' | 'lxc', vmid: number, name: string): Promise<void>;
@@ -304,7 +308,8 @@ export interface Provider {
   /** Proxmox providers only: snapshot, backup and power operations on guests. */
   hypervisorOps?(a: Access): HypervisorOps;
   /** Provider-specific owner actions, e.g. "install-helper" on Windows. */
-  maintenance?(a: Access, action: string, args: Record<string, unknown>): Promise<Record<string, unknown>>;
+  /** `io` is set when the action runs as a job step: lines go to the job log. */
+  maintenance?(a: Access, action: string, args: Record<string, unknown>, io?: JobIO): Promise<Record<string, unknown>>;
 }
 
 /** Thrown by contract methods whose work item is not built yet. */

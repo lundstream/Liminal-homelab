@@ -48,6 +48,8 @@ export interface FakeHost {
   /** True while the host is "broken" by an update (health fails). */
   broken: boolean;
   helperVersion: string | null;
+  /** The helper install fails with this PowerShell error text (item 18d). */
+  helperInstallFails: string | null;
 }
 
 /** What a snapshot or backup of a guest restores. */
@@ -114,6 +116,7 @@ export class FakeWorld {
         staysDownAfterReboot: false,
         broken: false,
         helperVersion: kind === 'windows' ? '1.0.0' : null,
+        helperInstallFails: null,
       };
       this.hosts.set(name, h);
     }

@@ -44,4 +44,11 @@ export const api = {
   put: <T>(path: string, body: unknown = {}) => request<T>('PUT', path, body),
   patch: <T>(path: string, body: unknown = {}) => request<T>('PATCH', path, body),
   del: <T>(path: string) => request<T>('DELETE', path),
+  /** A plain-text resource (a job log as text). */
+  text: async (path: string): Promise<string> => {
+    const res = await fetch(path, { credentials: 'same-origin' });
+    if (res.status === 401) unauthorizedHandler?.();
+    if (!res.ok) throw new ApiError(res.status, `Request failed (${res.status})`);
+    return res.text();
+  },
 };

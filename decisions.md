@@ -588,3 +588,74 @@ manual fallback; it is recorded and cleaned up like any other safety-net snapsho
 and are refused in preflight; the app is updated with its own procedure
 (`deploy/update.sh`, item 12). A digest that was rolled back is not tried again
 automatically; a newer digest is.
+
+## Item 18: small additions to work already done
+
+**D-086 A default ring for new containers is a per-Docker-host setting, off by
+default.** `settings.newContainerRingId` on a Docker host target. When set, a
+container seen for the first time on that host gets that ring at discovery (the
+app's own containers never do); existing containers keep theirs; the discovery
+summary and audit entry count how many were placed. The ring must exist and, if it
+is limited to a zone, be in the host's zone. Unset (the default) behaves exactly as
+before: no ring, listed but never patched automatically. The overview shows, at all
+times, how many Linux/Windows targets and containers have no ring; excluded ones
+and the app's own containers do not count, since they are deliberately out.
+
+**D-087 After a rollback the exact version is held, not the package.** A rollback
+marks the pending-update rows the job tried (`pending_updates.held_at`,
+`held_by_job_id`): name plus exact version, or container plus registry digest. A
+newer version or digest is a different row and is offered normally; the policy
+shows `held back` when only held versions remain. Enforcement on the target:
+apt gets `/etc/apt/preferences.d/liminal-holds` with `Pin-Priority: -1` per held
+version, rewritten before every upgrade and removed when nothing is held (verified
+on the dev Debian 13 container: real apt shows the held version at priority -1 and
+accepts the file); dnf gets `--exclude=name-version` (unit-tested only); Windows
+passes the KBs the job may install to the helper (fake-tested only). Because the
+helper reads an empty list as "everything", a job whose only non-held updates have
+no KB number installs nothing rather than risk the held KB. The owner can release a
+hold under the target's pending updates ("Offer again", audited). This replaces the
+planner's earlier "the last job rolled back, do not retry" check, which blocked
+newer versions too.
+
+**D-088 First-run guidance is computed, never stored.** `GET /api/onboarding`
+derives five steps from the data (a target that connects, the Proxmox node, guests
+linked to their VMs, rings, a successful dry run) and names the next one. The
+overview shows them as a checklist until all are done (the owner can hide it in
+that browser); after a successful connection test the dialog shows the next step
+with a button (assign rings, or start a dry run of a target that never had one). A
+homelab with only Docker hosts can complete it.
+
+**D-089 The Windows helper install is a job.** It was a request that returned a
+result; a failure showed one shortened line. Now it is job type `windows_helper`
+(check, install, verify against the bundled version), started by the owner, refused
+while the target has another active job, and every step and error is in a job log.
+Provider maintenance actions take an optional job IO for this. It changes nothing
+about what is installed (items 16 and 10 are on hold).
+
+**D-090 Every PowerShell call has a label, and a failure carries everything.**
+`PowerShellError` holds the label ("Windows helper: install"), the command form
+(the fixed `powershell.exe ... -EncodedCommand` bootstrap, script on stdin), the
+exit code or signal, and stderr and stdout (each bounded at 6000 characters with
+the remainder counted). Helper job submission, polling and task start use checked
+calls; a repeated poll error is logged in full once, then as a short line. A failed
+Windows Update names the helper job id, the exit code, the failed updates and the
+log and result files on the target.
+
+**D-091 Proxmox calls are traced into the job log.** While a guest's safety net,
+preflight or rollback runs, the API client writes one line per call (method, path,
+parameters with anything that looks like a secret replaced) and the HTTP status of
+each answer; task polling is left out. A failed call reports the call, the HTTP
+status and reason, and the response body; a failed task reports its UPID, exit
+status and the last 60 lines of its task log; a failed backup stops the job with
+the last 40 lines of the vzdump log. Tested against a stub of the API, not a real
+node.
+
+**D-092 Secrets are redacted when a log line is written and again on export.**
+`redactSecrets` removes private key blocks, `PVEAPIToken=` values, Authorization
+headers, bearer tokens, `password=`/`secret=`/`token_secret=`-style assignments and
+API keys. It runs on every job log line and step error before they are stored, and
+over the whole text of `GET /api/jobs/:id/log.txt` (job header, plan, steps with
+errors, every log line). The job page copies that text with one click (Clipboard
+API, or a hidden textarea on plain HTTP where the API does not exist, or a dialog
+to copy by hand if the browser refuses) and offers it as a download. Job summaries
+keep only the first line of an error; the full text stays in the error.

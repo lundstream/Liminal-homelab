@@ -1,13 +1,15 @@
 # Plan
 
 The numbered work items, with status. The source of truth for scope is
-**docs/brief.md** (the original build brief) and **docs/brief-amendment.md** (the
+**docs/brief.md** (the original build brief), **docs/brief-amendment.md** (the
 current amendment, which replaced an earlier one: items 14 to 17, a permanent
 Windows job runner in item 7, a general job engine in items 6 and 7, zones and
-executors, and a new execution order). Each item leaves the app runnable and ends
-with a commit and push. Item numbers are stable; the table is in execution order.
-Status values: **done**, **in progress**, **not started**. "Deferred" lists
-anything consciously left for later.
+executors) and **docs/brief-continuation-1.md** (item 18, the current order, and
+items 16 and 10 on hold until the owner has tested the Windows helper and the
+Proxmox snapshot, backup and restore calls on real machines). Each item leaves the
+app runnable and ends with a commit and push. Item numbers are stable; the table
+is in execution order. Status values: **done**, **in progress**, **not started**,
+**on hold**. "Deferred" lists anything consciously left for later.
 
 | Order | # | Item | Status |
 | --- | --- | --- | --- |
@@ -21,13 +23,14 @@ anything consciously left for later.
 | 8 | 6 | Rings and policy (general job engine groundwork) | done |
 | 9 | 7 | Job engine and patching of Linux and Windows guests (Windows job runner) | done |
 | 10 | 8 | Container updates | done |
-| 11 | 16 | Scheduled jobs: scripts and software installation | not started |
+| 11 | 18 | Small additions: default container ring, holds after rollback, first-run guidance, diagnostics | done |
 | 12 | 9 | Notifications and the weekly report | not started |
-| 13 | 10 | Proxmox host patching | not started |
-| 14 | 11 | UI | not started |
-| 15 | 12 | Hardening and docs | not started |
-| 16 | 15 | Module boundary (/api/v1, manifests; software install becomes a module) | not started |
-| 17 | 13 | Daily log collection and AI analysis (first module) | not started |
+| 13 | 11 | UI | not started |
+| 14 | 12 | Hardening and docs (with the "first real test" guide) | not started |
+| 15 | 15 | Module boundary (/api/v1, manifests; log analysis is the first module) | not started |
+| 16 | 13 | Daily log collection and AI analysis (first module) | not started |
+| – | 16 | Scheduled jobs: scripts and software installation | on hold, waiting for real-machine test |
+| – | 10 | Proxmox host patching | on hold, waiting for real-machine test |
 
 ## 1. Skeleton and continuity files: done
 
@@ -92,7 +95,8 @@ anything consciously left for later.
 ## Unfinished items, in execution order
 
 Short scope summaries so this plan reads on its own. The full text is in
-docs/brief.md and docs/brief-amendment.md; where they differ, the amendment wins.
+docs/brief.md, docs/brief-amendment.md and docs/brief-continuation-1.md; where they
+differ, the later document wins.
 
 ### 17. Zones, executors and the trust model: done
 - `zones` table; migration creates `Default` and moves existing targets and
@@ -248,7 +252,40 @@ docs/brief.md and docs/brief-amendment.md; where they differ, the amendment wins
   refused, host snapshot recorded, batch planning; real integration test.
 - Deferred: the app's own update procedure is documented in item 12.
 
-### 16. Scheduled jobs: scripts and software installation: not started
+### 18. Small additions to work already done: done
+- a. Default ring for new containers: Docker host setting "New containers on this
+  host join", off by default, validated (exists, same zone); applied at discovery
+  to containers seen for the first time, never to the app's own (D-086). The
+  overview always shows how many targets and containers have no ring, with a link
+  to Rings (`GET /api/onboarding` → `noRing`).
+- b. Holds after rollback: `pending_updates.held_at` / `held_by_job_id`; only the
+  exact version or digest is held, newer ones are offered; policy status
+  `held back`; apt pin file, dnf excludes, Windows KB allowlist (with a guard
+  against the helper's "empty list = everything"); "Offer again" releases a hold
+  (audited) (D-087). Replaces the planner's old "do not retry after a rollback".
+- c. First-run guidance: five computed steps (connects, Proxmox node, guests
+  linked, rings, dry run), a "Next steps" card on the overview until done, and the
+  next step with a button after a successful connection test (D-088).
+- d. Diagnostics: the Windows helper install is now a job (check, install,
+  verify) (D-089); labelled PowerShell errors with command form, exit code, stderr
+  and stdout (D-090); Proxmox API calls traced into the job log, failed calls and
+  tasks with call, status, response or task log, failed backups with the vzdump log
+  (D-091); secrets redacted on write and on export; "Copy log as text" and
+  "Download" on every job page (`GET /api/jobs/:id/log.txt`) (D-092).
+- Tests: holds (package, newer version, container digest, release, hold
+  commands, Windows empty selection), default container ring, onboarding steps and
+  no-ring counts, helper job success and failure, text export, redaction,
+  PowerShell and Proxmox error text. Real: the apt hold file on the dev Debian 13
+  container (`LIMINAL_IT_SSH=1`, `providers/linux-holds.it.test.ts`); the copy
+  button in headless Edge (Clipboard API and the textarea fallback).
+- Only tested against fakes or stubs: dnf excludes, the Windows KB allowlist in the
+  real helper, the PowerShell error text from a real Windows host, and Proxmox
+  tracing and error text from a real node.
+
+### 16. Scheduled jobs: scripts and software installation: on hold, waiting for real-machine test
+Do not start until the owner reports results from testing the Windows helper and the
+Proxmox snapshot, backup and restore calls on real machines (docs/brief-continuation-1.md).
+When built, software installation becomes the second module (item 15).
 Schedules: now, once at a time, daily/weekly/monthly/cron, or the next
 maintenance window of the target's ring; targets by machine, ring, tag, zone or OS type;
 next run and last result shown. Versioned script library (PowerShell, shell) with
@@ -268,7 +305,8 @@ net failed, approval needed, target unreachable longer than a set time, deadline
 missed. Weekly summary: patched, rolled back, open findings with a fix,
 acknowledged findings due for review; short when everything is fine.
 
-### 10. Proxmox host patching: not started
+### 10. Proxmox host patching: on hold, waiting for real-machine test
+Do not start until the owner reports results from the real-machine test (see item 16).
 Hypervisor ring, approve by default. A restore plan, not a rollback, and the UI
 says so. Preflight: every guest has a verified backup newer than 24 hours; a copy
 off the node (PBS on the same node: automatic refused, approve shows the risk);

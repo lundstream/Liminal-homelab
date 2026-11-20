@@ -70,11 +70,43 @@ function connectPinned(opts: ProxmoxApiOptions): Promise<tls.TLSSocket> {
   });
 }
 
+/** Parameters as text for logs; anything that looks like a secret is left out. */
+export function describeParams(params?: Record<string, string | number | boolean | undefined>): string {
+  const parts = Object.entries(params ?? {})
+    .filter(([, v]) => v !== undefined)
+    .map(([k, v]) => (/password|secret|token|key/i.test(k) ? `${k}=[redacted]` : `${k}=${String(v)}`));
+  return parts.length ? ` ${parts.join(' ')}` : '';
+}
+
 export class ProxmoxApi {
+  /** Receives one line per API call and its outcome (item 18d); never the token. */
+  private trace: ((line: string) => void | Promise<void>) | null = null;
+
   constructor(private readonly opts: ProxmoxApiOptions) {}
 
+  setTrace(fn: ((line: string) => void | Promise<void>) | null) {
+    this.trace = fn;
+  }
+
+  private async note(line: string) {
+    if (this.trace) await this.trace(line);
+  }
+
   async request<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, params?: Record<string, string | number | boolean | undefined>): Promise<T> {
-    const socket = await connectPinned(this.opts);
+    const call = `${method} /api2/json${path}${describeParams(params)}`;
+    // Task polling is noisy; trace everything else.
+    const quiet = method === 'GET' && /\/tasks\//.test(path);
+    if (!quiet) await this.note(`Proxmox API: ${call}`);
+    const fail = async (err: ProxmoxApiError) => {
+      await this.note(`Proxmox API failed: ${err.message}`);
+      throw err;
+    };
+    let socket;
+    try {
+      socket = await connectPinned(this.opts);
+    } catch (err) {
+      return fail(err instanceof ProxmoxApiError ? err : new ProxmoxApiError('tcp', `${call}: ${(err as Error).message}`));
+    }
     const query = new URLSearchParams();
     for (const [k, v] of Object.entries(params ?? {})) {
       if (v === undefined) continue;
@@ -82,31 +114,34 @@ export class ProxmoxApi {
     }
     const encoded = query.toString();
     const fullPath = `/api2/json${path}` + (method === 'GET' || method === 'DELETE' ? (encoded ? `?${encoded}` : '') : '');
-    const res = await httpOver(socket, {
-      method,
-      path: fullPath,
-      host: `${this.opts.host}:${this.opts.port}`,
-      headers: {
-        Authorization: `PVEAPIToken=${this.opts.tokenId}=${this.opts.tokenSecret}`,
-        Accept: 'application/json',
-        ...(method === 'POST' || method === 'PUT' ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}),
-      },
-      body: method === 'POST' || method === 'PUT' ? encoded : undefined,
-      timeoutMs: this.opts.timeoutMs ?? 30_000,
-    }).catch((err: Error) => {
-      throw new ProxmoxApiError('api', err.message);
-    });
-    const text = res.body.toString('utf8');
-    if (res.status === 401) throw new ProxmoxApiError('auth', 'API token rejected: check the token id (user@realm!name) and secret', 401);
-    if (res.status === 403) throw new ProxmoxApiError('permission', `Permission denied for ${method} ${path}: the token lacks a privilege (see docs/least-privilege.md)`, 403);
-    if (res.status >= 400) {
-      const reason = res.headers['x-proxmox-reason'] ?? (/"message":"([^"]+)"/.exec(text)?.[1]) ?? text.slice(0, 300);
-      throw new ProxmoxApiError('api', `${method} ${path} failed (${res.status}): ${String(reason).trim()}`, res.status);
+    let res;
+    try {
+      res = await httpOver(socket, {
+        method,
+        path: fullPath,
+        host: `${this.opts.host}:${this.opts.port}`,
+        headers: {
+          Authorization: `PVEAPIToken=${this.opts.tokenId}=${this.opts.tokenSecret}`,
+          Accept: 'application/json',
+          ...(method === 'POST' || method === 'PUT' ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}),
+        },
+        body: method === 'POST' || method === 'PUT' ? encoded : undefined,
+        timeoutMs: this.opts.timeoutMs ?? 30_000,
+      });
+    } catch (err) {
+      return fail(new ProxmoxApiError('api', `${call}: no response: ${(err as Error).message}`));
     }
+    const text = res.body.toString('utf8');
+    const reason = String(res.headers['x-proxmox-reason'] ?? '').trim();
+    const detail = `HTTP ${res.status}${reason ? ` ${reason}` : ''}; response: ${text.slice(0, 2000) || '(empty)'}`;
+    if (res.status === 401) return fail(new ProxmoxApiError('auth', `API token rejected: check the token id (user@realm!name) and secret. ${call}: ${detail}`, 401));
+    if (res.status === 403) return fail(new ProxmoxApiError('permission', `Permission denied: the token lacks a privilege (see docs/least-privilege.md). ${call}: ${detail}`, 403));
+    if (res.status >= 400) return fail(new ProxmoxApiError('api', `${call} failed: ${detail}`, res.status));
+    if (!quiet) await this.note(`Proxmox API: HTTP ${res.status}`);
     try {
       return (JSON.parse(text) as { data: T }).data;
     } catch {
-      throw new ProxmoxApiError('api', `Unexpected response from ${path}`);
+      return fail(new ProxmoxApiError('api', `${call}: unexpected response: ${text.slice(0, 500)}`));
     }
   }
 

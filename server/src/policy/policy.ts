@@ -36,13 +36,16 @@ export type PolicyStatus =
   | 'up_to_date'
   | 'waiting'        // updates exist but their ring delay has not passed
   | 'due'            // updates are due; they run in the next window
-  | 'overdue';       // at least one update is past its deadline
+  | 'overdue'        // at least one update is past its deadline
+  | 'held';          // the only pending updates are held back after a rollback
 
 export interface PolicyEvaluation {
   status: PolicyStatus;
   due: PendingForPolicy[];
   waiting: PendingForPolicy[];
   overdue: PendingForPolicy[];
+  /** Exact versions held back after a rollback; never due until the owner releases them. */
+  held: PendingForPolicy[];
   /** When the earliest waiting update becomes due. */
   nextDueAt: Date | null;
   /** The earliest deadline among pending updates. */
@@ -114,16 +117,19 @@ export function evaluate(input: {
   ring: RingPolicy | null;
   excluded: boolean;
   updates: PendingForPolicy[];
+  /** Updates held back after a rollback (item 18b); reported, never due. */
+  held?: PendingForPolicy[];
   now: Date;
 }): PolicyEvaluation {
   const { ring, updates, now } = input;
+  const held = input.held ?? [];
   const empty: PolicyEvaluation = {
-    status: 'up_to_date', due: [], waiting: [], overdue: [], nextDueAt: null, deadline: null,
+    status: 'up_to_date', due: [], waiting: [], overdue: [], held, nextDueAt: null, deadline: null,
     nextWindowStart: null, inWindow: false, approvalRequired: false,
   };
   if (input.excluded) return { ...empty, status: 'excluded' };
-  if (!ring) return { ...empty, status: updates.length ? 'no_ring' : 'no_ring' };
-  if (!updates.length) return { ...empty };
+  if (!ring) return { ...empty, status: 'no_ring' };
+  if (!updates.length) return { ...empty, status: held.length ? 'held' : 'up_to_date' };
 
   const due = updates.filter((u) => dueAt(u, ring) <= now);
   const waiting = updates.filter((u) => dueAt(u, ring) > now);
@@ -137,6 +143,7 @@ export function evaluate(input: {
     due,
     waiting,
     overdue,
+    held,
     nextDueAt,
     deadline,
     nextWindowStart: nextWindowStart(ring.window, windowFrom),

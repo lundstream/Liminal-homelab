@@ -182,6 +182,11 @@ button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accen
 button.danger { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, var(--border)); }
 button.link { border: 0; background: none; padding: 0; color: var(--accent); }
 button.small { padding: 3px 9px; font-size: 12.5px; }
+a.btn { display: inline-block; text-decoration: none; }
+a.btn:hover { background: var(--surface-2); text-decoration: none; }
+a.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+a.btn.primary:hover { background: color-mix(in srgb, var(--accent) 88%, black); }
+a.btn.small { padding: 3px 9px; font-size: 12.5px; }
 
 .alert { padding: 10px 12px; border-radius: var(--radius); border: 1px solid var(--border); margin-bottom: 12px; background: var(--surface-2); }
 .alert.bad { background: var(--bad-soft); border-color: transparent; color: var(--bad); }

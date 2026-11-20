@@ -3,7 +3,10 @@
 Liminal Homelab keeps a homelab patched without the owner watching it. The scope
 is in **docs/brief.md** (the original build brief, verbatim) and
 **docs/brief-amendment.md** (the current amendment, verbatim; it replaced an earlier
-amendment and wins where it differs from the brief).
+amendment and wins where it differs from the brief) and **docs/brief-continuation-1.md**
+(item 18, the current order, and items 16 and 10 on hold until the owner has tested
+the Windows helper and the Proxmox safety-net calls on real machines; do not build on
+those two until then).
 The numbered items, their execution order and status are in **plan.md**; every
 design decision and its reason is in **decisions.md**. Read plan.md and
 decisions.md before changing anything. Keep CLAUDE.md, plan.md and decisions.md
@@ -89,6 +92,13 @@ machines. Put it in a repo-root `.env` file or the environment.
 - Every target and credential has a zone; a credential is only used inside its
   zone (docs/trust-model.md). The UI hides zones while only one exists.
 - Correlated subqueries in `sql` templates must qualify columns by hand (D-045).
+- Job log lines and step errors go through `redactSecrets` (`src/lib/redact.ts`)
+  when written, and the text export (`/api/jobs/:id/log.txt`) again (D-092). Give
+  every PowerShell call a `label`; failures then name what ran, the exit code and
+  both output streams (D-090). Owner actions on a target that change it run as
+  jobs, so their errors land in a job log (D-089).
+- A rolled-back version is held (`pending_updates.held_at`); never reintroduce a
+  "do not retry after rollback" check on the whole package (D-087).
 - Tests use `node:test` + `tsx`; DB tests call `createTestContext()`.
 
 ## Rules from the brief

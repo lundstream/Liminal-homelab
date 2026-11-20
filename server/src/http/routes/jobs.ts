@@ -2,12 +2,15 @@ import type { FastifyInstance } from 'fastify';
 import { and, asc, desc, eq, gt, inArray, isNull, type SQL } from 'drizzle-orm';
 import type { AppContext } from '../../context';
 import { events, healthChecks, jobLogs, jobs, jobSteps, rings, targets } from '../../db/schema';
-import { ACTIVE, cancelJob, createJob } from '../../jobs/engine';
+import { ACTIVE, cancelJob, createJob, jobType } from '../../jobs/engine';
 import { PATCH } from '../../jobs/patch';
 import { CONTAINER_UPDATE } from '../../jobs/container';
+import { WINDOWS_HELPER } from '../../jobs/helper';
+import { redactSecrets } from '../../lib/redact';
+import { BRAND } from '../../brand';
 import { approveJob, hasActiveJob, needsFirstDryRun, nodeKeyFor } from '../../jobs/planner';
 import { nextWindowStart } from '../../policy/policy';
-import { executorFor, getTargetRow } from '../../services/targets';
+import { getTargetRow } from '../../services/targets';
 import { audit } from '../../lib/audit';
 import { badRequest, conflict, HttpError, notFound } from '../errors';
 import '../../jobs/types';
@@ -193,12 +196,70 @@ export async function jobRoutes(app: FastifyInstance, ctx: AppContext) {
     };
   });
 
+  /** Installs or updates the helper as a job, so every step and error is in a job log (item 18d). */
   app.post<{ Params: { id: string } }>('/api/targets/:id/helper', { schema: { params: idParam } }, async (req) => {
     const t = await getTargetRow(ctx, req.params.id);
     if (t.kind !== 'windows') throw badRequest('The helper is for Windows targets');
-    const { executor, ref } = await executorFor(ctx, t);
-    const result = await executor.maintenance(ref, 'install-helper', {});
-    await audit(ctx, { userId: req.user!.id, action: 'windows_helper.install', subjectType: 'target', subjectId: t.id, zoneId: t.zoneId, executor: executor.id, details: result });
-    return { result };
+    if (await hasActiveJob(ctx, t.id)) throw conflict(`${t.name} already has an active job; install the helper when it has finished`);
+    const job = await createJob(ctx, { type: WINDOWS_HELPER, target: t, dryRun: false, trigger: 'manual', createdBy: req.user!.id, params: {} });
+    await audit(ctx, { userId: req.user!.id, action: 'windows_helper.install', subjectType: 'job', subjectId: job.id, zoneId: job.zoneId, executor: job.executor, details: { target: t.name, version: helperFiles().version } });
+    return { jobId: job.id };
   });
+
+  /** The whole job as plain text for copying into a ticket or a forum post; secrets redacted (item 18d). */
+  app.get<{ Params: { id: string } }>('/api/jobs/:id/log.txt', { schema: { params: idParam } }, async (req, reply) => {
+    const [job] = await ctx.db.select().from(jobs).where(eq(jobs.id, req.params.id));
+    if (!job) throw notFound('Job not found');
+    const [target] = await ctx.db.select({ name: targets.name, kind: targets.kind, address: targets.address }).from(targets).where(eq(targets.id, job.targetId));
+    const steps = await ctx.db.select().from(jobSteps).where(eq(jobSteps.jobId, job.id)).orderBy(asc(jobSteps.seq));
+    const logs = await ctx.db.select().from(jobLogs).where(eq(jobLogs.jobId, job.id)).orderBy(asc(jobLogs.id));
+    reply.header('Content-Type', 'text/plain; charset=utf-8');
+    reply.header('Cache-Control', 'no-store');
+    return jobLogText(job, target ?? null, steps, logs);
+  });
+}
+
+type JobRowT = typeof jobs.$inferSelect;
+type StepRowT = typeof jobSteps.$inferSelect;
+type LogRowT = typeof jobLogs.$inferSelect;
+
+const iso = (d: Date | null | undefined) => (d ? d.toISOString() : '-');
+
+/** Plain-text rendering of a job. Everything passes through redactSecrets once more. */
+export function jobLogText(job: JobRowT, target: { name: string; kind: string; address: string } | null, steps: StepRowT[], logs: LogRowT[]): string {
+  let title = job.type;
+  try {
+    title = jobType(job.type).title;
+  } catch {
+    // an unknown type keeps its id
+  }
+  const stepTitle = new Map(steps.map((s) => [s.seq, s.title]));
+  const out: string[] = [
+    `${BRAND.name}: job log`,
+    `Job:      ${job.id}`,
+    `Type:     ${title} (${job.type})${job.dryRun ? ', dry run' : ''}${job.subject ? `, ${job.subject}` : ''}`,
+    `Target:   ${target ? `${target.name} (${target.kind}, ${target.address})` : job.targetId}`,
+    `Zone:     ${job.zoneId}, executor ${job.executor}`,
+    `Trigger:  ${job.trigger}`,
+    `Status:   ${job.status}`,
+    `Created:  ${iso(job.createdAt)}`,
+    `Started:  ${iso(job.startedAt)}`,
+    `Finished: ${iso(job.finishedAt)}`,
+    `Summary:  ${job.summary ?? '-'}`,
+  ];
+  if (job.error) out.push('', 'Error:', job.error);
+  if (job.plan && Object.keys(job.plan).length) out.push('', 'Plan:', JSON.stringify(job.plan, null, 2));
+  out.push('', 'Steps:');
+  for (const s of steps) {
+    out.push(`  ${s.seq + 1}. ${s.title}: ${s.status}${s.attempt > 1 ? ` (attempts: ${s.attempt})` : ''}${s.startedAt ? `, ${iso(s.startedAt)} to ${iso(s.finishedAt)}` : ''}`);
+    if (s.error) out.push(...s.error.split('\n').map((l) => `       ${l}`));
+  }
+  out.push('', 'Log:');
+  for (const l of logs) {
+    const where = l.seq === null ? 'job' : `step ${l.seq + 1} ${stepTitle.get(l.seq) ?? ''}`.trim();
+    const [first, ...rest] = l.message.split('\n');
+    out.push(`${iso(l.ts)} ${l.level.toUpperCase().padEnd(5)} [${where}] ${first}`);
+    for (const r of rest) out.push(`    ${r}`);
+  }
+  return redactSecrets(`${out.join('\n')}\n`);
 }
