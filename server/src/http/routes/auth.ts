@@ -1,5 +1,5 @@
 import { eq, sql } from 'drizzle-orm';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { AppContext } from '../../context';
 import { users } from '../../db/schema';
 import { audit } from '../../lib/audit';
@@ -10,11 +10,21 @@ import {
 } from '../../auth/sessions';
 import { HttpError, badRequest } from '../errors';
 import { Semaphore } from '../../lib/semaphore';
+import { FailureLimiter, LOGIN_RULES, SETUP_RULES } from '../../auth/ratelimit';
 
 // Password hashing is memory-hard (128 MiB each); cap concurrent hashes.
 const hashSlots = new Semaphore(2);
 
 export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
+  // Item 12: failed attempts are limited per address and per user name.
+  const loginLimit = new FailureLimiter(ctx.clock, LOGIN_RULES);
+  const setupLimit = new FailureLimiter(ctx.clock, SETUP_RULES);
+  const passwordLimit = new FailureLimiter(ctx.clock, { user: { max: 5, windowMs: 15 * 60_000 } });
+  const refuse = (reply: FastifyReply, retryAfterSeconds: number): never => {
+    reply.header('Retry-After', String(retryAfterSeconds));
+    throw new HttpError(429, `Too many failed attempts. Try again in ${Math.ceil(retryAfterSeconds / 60)} minute(s).`);
+  };
+
   const cookieOpts = (maxAge: number) => ({
     path: '/',
     httpOnly: true,
@@ -42,7 +52,13 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
     },
   }, async (req, reply) => {
     if ((await userCount(ctx.db)) > 0) throw new HttpError(409, 'Setup is already complete');
-    if (!checkSetupToken(ctx.cfg.dataDir, req.body.token)) throw new HttpError(403, 'Setup token is not valid');
+    const setupKeys = { ip: req.ip };
+    const sl = setupLimit.check(setupKeys);
+    if (!sl.allowed) refuse(reply, sl.retryAfterSeconds);
+    if (!checkSetupToken(ctx.cfg.dataDir, req.body.token)) {
+      setupLimit.fail(setupKeys);
+      throw new HttpError(403, 'Setup token is not valid');
+    }
     const problem = passwordProblem(req.body.password);
     if (problem) throw badRequest(problem);
     const hash = await hashSlots.run(() => hashPassword(req.body.password));
@@ -66,6 +82,9 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
       },
     },
   }, async (req, reply) => {
+    const keys = { ip: req.ip, user: req.body.username.trim().toLowerCase().slice(0, 64) };
+    const limit = loginLimit.check(keys);
+    if (!limit.allowed) refuse(reply, limit.retryAfterSeconds);
     const [user] = await ctx.db.select().from(users)
       .where(sql`lower(${users.username}) = lower(${req.body.username})`).limit(1);
     const ok = await hashSlots.run(() => verifyPassword(req.body.password, user?.passwordHash ?? '').then(async (r) => {
@@ -73,9 +92,12 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
       return r;
     }));
     if (!user || !ok) {
-      await audit(ctx, { userId: user?.id ?? null, action: 'auth.login_failed', details: { username: req.body.username.slice(0, 64) }, ip: req.ip });
+      const reached = loginLimit.fail(keys);
+      await audit(ctx, { userId: user?.id ?? null, action: 'auth.login_failed', details: { username: req.body.username.slice(0, 64), limited: reached }, ip: req.ip });
+      if (reached) ctx.log.warn('sign-in limit reached', { ip: req.ip });
       throw new HttpError(401, 'Wrong username or password');
     }
+    loginLimit.succeed(keys);
     await ctx.db.update(users).set({ lastLoginAt: ctx.clock.now() }).where(eq(users.id, user.id));
     const s = await createSession(ctx.db, user.id, { ip: req.ip, userAgent: req.headers['user-agent'] }, ctx.clock.now());
     await audit(ctx, { userId: user.id, action: 'auth.login', ip: req.ip });
@@ -100,10 +122,16 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
     },
   }, async (req, reply) => {
     const me = req.user!;
+    const pwKeys = { user: me.id };
+    const pl = passwordLimit.check(pwKeys);
+    if (!pl.allowed) refuse(reply, pl.retryAfterSeconds);
     const [user] = await ctx.db.select().from(users).where(eq(users.id, me.id));
     if (!user || !(await hashSlots.run(() => verifyPassword(req.body.currentPassword, user.passwordHash)))) {
+      passwordLimit.fail(pwKeys);
+      await audit(ctx, { userId: me.id, action: 'auth.password_change_failed', ip: req.ip });
       throw new HttpError(403, 'Current password is wrong');
     }
+    passwordLimit.succeed(pwKeys);
     const problem = passwordProblem(req.body.newPassword);
     if (problem) throw badRequest(problem);
     const hash = await hashSlots.run(() => hashPassword(req.body.newPassword));

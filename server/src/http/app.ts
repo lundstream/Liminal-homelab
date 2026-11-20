@@ -10,15 +10,26 @@ import { authRoutes } from './routes/auth';
 import { apiRoutes } from './routes';
 import { HttpError } from './errors';
 import { errorMessage } from '../lib/log';
+import { audit } from '../lib/audit';
+import { auditLog } from '../db/schema';
+import { and, eq, gt, or, sql } from 'drizzle-orm';
 
 declare module 'fastify' {
   interface FastifyRequest {
     user: SessionUser | null;
+    /** The newest audit id when a mutating request started (item 12). */
+    auditMark?: number;
   }
 }
 
 /** Paths under /api that work without a session. */
 const PUBLIC_API = new Set(['/api/health', '/api/auth/state', '/api/auth/login', '/api/auth/setup']);
+const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+async function latestAuditId(ctx: AppContext): Promise<number> {
+  const [row] = await ctx.db.select({ id: sql<number>`coalesce(max(${auditLog.id}), 0)::bigint` }).from(auditLog);
+  return Number(row?.id ?? 0);
+}
 
 export async function buildApp(ctx: AppContext, opts: { logger?: boolean } = {}): Promise<FastifyInstance> {
   // HTTPS when the install script provided a certificate (always in production).
@@ -31,6 +42,7 @@ export async function buildApp(ctx: AppContext, opts: { logger?: boolean } = {})
 
   await app.register(cookie);
   app.decorateRequest('user', null);
+  app.decorateRequest('auditMark', undefined);
 
   app.addHook('onRequest', async (req, reply) => {
     if (!req.url.startsWith('/api/')) return;
@@ -43,6 +55,26 @@ export async function buildApp(ctx: AppContext, opts: { logger?: boolean } = {})
     }
     if (!PUBLIC_API.has(url) && !req.user) {
       return reply.code(401).send({ error: 'Not signed in' });
+    }
+    if (MUTATING.has(req.method)) req.auditMark = await latestAuditId(ctx);
+  });
+
+  // Every action is audited with its user (item 12). Routes write a specific entry
+  // (what changed, on what); a successful change that wrote none gets a generic
+  // one naming the route, so a new route cannot slip through unrecorded.
+  app.addHook('onResponse', async (req, reply) => {
+    if (req.auditMark === undefined || reply.statusCode >= 400) return;
+    try {
+      // Only entries of this request's user or address count; background tasks write their own in between.
+      const mine = req.user ? or(eq(auditLog.userId, req.user.id), eq(auditLog.ip, req.ip)) : eq(auditLog.ip, req.ip);
+      const [hit] = await ctx.db.select({ id: auditLog.id }).from(auditLog).where(and(gt(auditLog.id, req.auditMark), mine)).limit(1);
+      if (hit) return;
+      await audit(ctx, {
+        userId: req.user?.id ?? null, action: `api.${req.method.toLowerCase()}`, subjectType: 'route',
+        subjectId: req.routeOptions.url ?? req.url.split('?')[0], details: { status: reply.statusCode, params: req.params as Record<string, unknown> }, ip: req.ip,
+      });
+    } catch (err) {
+      ctx.log.error('could not write the audit entry for a request', { url: req.url.split('?')[0], err: errorMessage(err) });
     }
   });
 

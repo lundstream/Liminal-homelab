@@ -749,3 +749,55 @@ each with its allowed range and default, refused with a readable message outside
 it); account and segmentation. Intervals apply on the scheduler's next tick; jobs
 at the same time after a restart, which the page says. Checked in both themes and
 at 390 px width: no horizontal page scroll, wide tables scroll inside their card.
+
+## Hardening and docs (item 12)
+
+**D-103 Sign-in is rate limited in memory.** Failed sign-ins are counted per client
+address (5 in 15 minutes) and per user name (10 in 15 minutes, against guessing from
+many addresses); past either limit, attempts are refused with 429 and Retry-After
+before the password is checked, until the window ends. A successful sign-in clears
+both counts. Setup-token attempts (10 per address) and the current-password check of
+a password change (5 per user) are limited the same way. Failures are audited, the
+one that reaches a limit marked as such. In memory, not in the database: a restart
+clears it, and only the owner can restart the app; that is also the documented way
+out for an owner who locked themselves out. No new dependency.
+
+**D-104 Every successful change leaves an audit entry with its user.** Routes and
+services write specific entries (what changed, on what, in which zone, through
+which executor). As a backstop, a mutating request that succeeded without writing
+one gets a generic `api.<method>` entry naming the route, its parameters, the user
+and the address; whether one was written is judged by audit rows of that user or
+address since the request began, so background tasks writing in between do not
+hide a gap. Settings has an audit log viewer: newest first, filter by kind, 100 at
+a time. No secret is ever passed to `audit()` (the mail settings record only
+whether the password changed).
+
+**D-105 Installation is in place, from the cloned repository.** `deploy/install.sh`
+(Debian 12 or 13, as root) installs Docker Engine and the compose plugin from
+Docker's apt repository, creates `/etc/liminal/secret.key` and a self-signed TLS
+certificate (host name, host addresses and localhost as names, 825 days), writes
+`.env` (a random database password, the VM's time zone, which maintenance windows
+use, the HTTPS port), builds and starts the stack, waits for `/api/health`,
+installs a daily backup timer and prints the address, the certificate fingerprint
+and the setup token. It never replaces a key, certificate or `.env` that exists,
+so it can run again. The key files are owned by uid 1000 (the container's `node`
+user, which reads them through read-only mounts) with mode 0400; on the dedicated VM
+the brief asks for, uid 1000 is the administrator's own account. `deploy/update.sh`
+is the update path: backup, rebuild, restart (migrations run at start), wait, print
+old and new version.
+
+**D-106 Backups are pg_dump files next to the app; the key is never in them.**
+`deploy/backup.sh` streams `pg_dump -Fc` out of the database container, checks the
+file with `pg_restore --list`, and keeps the newest 14 (`KEEP`). `deploy/restore.sh`
+needs `--yes`, checks the file first, stops the app, drops and recreates the
+database, restores, starts the app and waits for it. docs/backup-restore.md covers
+keeping the key and the backups off the VM, moving to a new VM, and what a lost key
+means (credentials entered again).
+
+**D-107 Documentation for the owner.** README (what it does, requirements, install
+on a fresh Debian VM, first sign-in, update, backup, where things are), setup
+guides per target type (Proxmox, Linux, Windows, Docker), docs/troubleshooting.md
+(connection test messages, Windows key permissions, job stops, mail errors,
+sign-in lockout, the app itself) and docs/first-real-test.md (the continuation's
+guided first run on a non-critical Windows guest, with rolling back by hand). Prose
+documentation names the product as text; a rebrand edits it (docs/rebrand.md).

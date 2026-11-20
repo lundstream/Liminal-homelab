@@ -35,8 +35,8 @@ server/            Fastify + TypeScript API, job runner, scheduler, providers
 web/               React 18 + Vite UI (no router or UI library; see decisions)
   src/pages/       one file per page
   src/components/  Shell and shared components
-deploy/            install.sh, update.sh, backup scripts, dev DB init
-docs/              setup guides, least privilege, troubleshooting
+deploy/            install.sh, update.sh, backup.sh, restore.sh, lib/brand.sh, windows/helper, dev/
+docs/              setup guides, first real test, troubleshooting, backup and restore, trust model
 Dockerfile         app image (UI + API + pinned Trivy)
 docker-compose.yml production stack (app + Postgres)
 docker-compose.dev.yml  dev Postgres only (port 5435)
@@ -62,6 +62,8 @@ docker-compose.dev.yml  dev Postgres only (port 5435)
 | Real Trivy in dev | in `.env`: `LIMINAL_TRIVY_PATH=docker run --rm -u 0 -v liminal-dev-trivy-cache:/cache --entrypoint /usr/local/bin/trivy liminal-homelab:local` and `LIMINAL_TRIVY_CACHE=/cache` |
 | Real SMTP server (dev) | `docker compose -f docker-compose.dev.yml --profile mail up -d` (mailpit: SMTP 127.0.0.1:1025 with STARTTLS on a self-signed certificate, login `homelab` / `dev-smtp-password`; inbox at http://127.0.0.1:8025). In Settings, Mail: host 127.0.0.1, port 1025, STARTTLS, certificate verification off |
 | Real SMTP test | `LIMINAL_IT_SMTP=1 npm test` (needs mailpit) |
+| Install test (fresh Debian 13) | `docker volume create liminal-install-test-docker` then `docker run --rm --privileged -v liminal-install-test-docker:/var/lib/docker -v <repo>:/src:ro debian:trixie bash /src/deploy/dev/install-test/run.sh` (installs Docker, the app, re-runs, backup, restore, update; ends with `ALL INSTALL CHECKS PASSED`; remove the volume afterwards) |
+| Shell lint | `docker run --rm -v <repo>:/mnt -w /mnt koalaman/shellcheck:v0.10.0 -x deploy/*.sh` |
 | UI check in a real browser | `scripts/lib/cdp.mjs` (headless Edge driver: `launch()`, `goto`, `fill(label, value)`, `click(text)`, `screenshot`) |
 
 First run in dev: the API prints a setup token (also in `.dev/data/setup-token`);

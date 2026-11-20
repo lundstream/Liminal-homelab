@@ -76,10 +76,11 @@ meaningful control.
 ## Windows Server guests
 
 OpenSSH Server with a key for a local or domain account in the local
-Administrators group. Installing updates requires administrator rights; Liminal
-creates a one-time scheduled task that runs as SYSTEM and removes itself. Keys for
-administrators go in `C:\ProgramData\ssh\administrators_authorized_keys`. See
-`setup-windows.md`.
+Administrators group. Installing updates requires administrator rights; Windows
+does not allow it from a remote session, so Liminal installs a small helper with an
+on-demand scheduled task that runs as SYSTEM (no listener, no outbound
+connections, no stored credentials). Keys for administrators go in
+`C:\ProgramData\ssh\administrators_authorized_keys`. See `setup-windows.md`.
 
 On a domain controller there are no local accounts: use a dedicated domain
 account that is a member of the built-in Administrators group of the domain

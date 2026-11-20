@@ -5,6 +5,8 @@ import type { AppContext } from '../../context';
 import { DEFAULTS, getSetting, setSetting, type SettingKey } from '../../services/settings';
 import { audit } from '../../lib/audit';
 import { badRequest } from '../errors';
+import { and, desc, eq, like, lt } from 'drizzle-orm';
+import { auditLog, users } from '../../db/schema';
 
 /** Editable numeric settings and their allowed range. */
 const RANGES = {
@@ -45,6 +47,29 @@ async function general(ctx: AppContext) {
 }
 
 export async function settingsRoutes(app: FastifyInstance, ctx: AppContext) {
+  /** The audit log, newest first, 100 at a time (item 12). `action` filters by prefix ("auth.", "job."). */
+  app.get<{ Querystring: { before?: number; action?: string; limit?: number } }>('/api/audit', {
+    schema: {
+      querystring: {
+        type: 'object', additionalProperties: false,
+        properties: { before: { type: 'integer', minimum: 1 }, action: { type: 'string', maxLength: 60, pattern: '^[a-z_.]*$' }, limit: { type: 'integer', minimum: 1, maximum: 500 } },
+      },
+    },
+  }, async (req) => {
+    const limit = req.query.limit ?? 100;
+    const conds = [];
+    if (req.query.before) conds.push(lt(auditLog.id, req.query.before));
+    // "_" is a LIKE wildcard; escape it (and "%" and "\") so the prefix matches literally.
+    if (req.query.action) conds.push(like(auditLog.action, `${req.query.action.replace(/[\\%_]/g, (c) => '\\' + c)}%`));
+    const rows = await ctx.db.select({
+      id: auditLog.id, ts: auditLog.ts, userId: auditLog.userId, username: users.username, action: auditLog.action,
+      subjectType: auditLog.subjectType, subjectId: auditLog.subjectId, details: auditLog.details, ip: auditLog.ip,
+      zoneId: auditLog.zoneId, executor: auditLog.executor,
+    }).from(auditLog).leftJoin(users, eq(users.id, auditLog.userId))
+      .where(conds.length ? and(...conds) : undefined).orderBy(desc(auditLog.id)).limit(limit + 1);
+    return { entries: rows.slice(0, limit), more: rows.length > limit };
+  });
+
   app.get('/api/settings/general', async () => general(ctx));
 
   app.put<{ Body: Record<string, unknown> }>('/api/settings/general', {

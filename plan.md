@@ -26,7 +26,7 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 11 | 18 | Small additions: default container ring, holds after rollback, first-run guidance, diagnostics | done |
 | 12 | 9 | Notifications and the weekly report | done |
 | 13 | 11 | UI | done |
-| 14 | 12 | Hardening and docs (with the "first real test" guide) | not started |
+| 14 | 12 | Hardening and docs (with the "first real test" guide) | done |
 | 15 | 15 | Module boundary (/api/v1, manifests; log analysis is the first module) | not started |
 | 16 | 13 | Daily log collection and AI analysis (first module) | not started |
 | – | 16 | Scheduled jobs: scripts and software installation | on hold, waiting for real-machine test |
@@ -355,11 +355,28 @@ storage allows; single node: guests shut down.
   out-of-range values. Tests: empty install, missing rings and mail, on plan, a
   rollback that clears after a later success, unreachable and approval, settings.
 
-### 12. Hardening and docs: not started
-Rate-limited login, audit log of every action with user id, backup and restore of
-Liminal's own database, README with full install on a fresh Debian VM (install
-script and update path), per-target setup guides (Proxmox token and role, Linux
-SSH key, Windows OpenSSH, Docker host), troubleshooting.
+### 12. Hardening and docs: done
+- Rate limits: sign-in (5 per address, 10 per user name, 15 minutes), setup token,
+  current-password check; 429 with Retry-After before the password is checked
+  (D-103).
+- Audit: every successful change leaves an entry with its user, with a generic
+  backstop entry for routes that write none; viewer under Settings, Audit log
+  (D-104).
+- `deploy/install.sh`, `update.sh`, `backup.sh`, `restore.sh`; daily backup timer
+  (D-105, D-106).
+- Docs: README (install on a fresh Debian VM, first sign-in, update, backup),
+  docs/setup-proxmox.md, setup-linux.md, setup-docker.md (setup-windows.md from
+  item 7), troubleshooting.md, backup-restore.md, first-real-test.md (D-107).
+- Verified for real: the whole install in a fresh `debian:trixie` container
+  (Docker from Docker's repository, build, start, health, key and certificate
+  permissions, an idempotent second run, backup, a change, restore refused without
+  `--yes` and then restoring the change away, the update path), runnable again with
+  `deploy/dev/install-test/run.sh`; shellcheck clean. Tests: rate limits per
+  address and per user, setup and password-change limits, the audit backstop, the
+  audit API.
+- Not verified: a real VM with systemd (the backup timer and `systemctl` steps ran
+  only as far as "no systemd" in the container), a browser accepting the
+  self-signed certificate on a real network.
 
 ### 15. Module boundary: not started
 A module is a folder with a manifest (id, name, version, type, required API

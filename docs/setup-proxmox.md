@@ -1,0 +1,71 @@
+# Proxmox VE: setup
+
+Liminal uses the Proxmox API (with a token) to see your guests and to take the
+snapshot or backup that makes patching a guest safe, and SSH to the node to read
+the node's own package and kernel state. Add the node before its guests: the
+guests are linked to their VMs through it.
+
+## 1. A user, a role and a token
+
+In a shell on the node, as root:
+
+```sh
+pveum user add liminal@pve --comment "Liminal Homelab"
+pveum role add LiminalPatch -privs "Sys.Audit VM.Audit VM.Snapshot VM.Snapshot.Rollback VM.Backup VM.PowerMgmt Datastore.Audit Datastore.AllocateSpace VM.GuestAgent.Audit VM.Migrate"
+pveum acl modify / -user liminal@pve -role LiminalPatch
+pveum user token add liminal@pve patch --privsep 0
+```
+
+The last command prints the token secret once; copy it. On Proxmox VE 8 use
+`VM.Monitor` instead of `VM.GuestAgent.Audit`. Why each privilege is needed:
+docs/least-privilege.md.
+
+## 2. The credential and the target
+
+1. **Targets, Credentials, Add credential**: type *Proxmox API token*, token id
+   `liminal@pve!patch`, the secret.
+2. **Targets, Add target**: type *Proxmox node*, its address, API port 8006, the
+   token, and *New key for this node* for SSH (or *None* for inventory only).
+3. If you chose a new key, the app shows its public half. Put it in
+   `/root/.ssh/authorized_keys` on the node, ideally limited to the Liminal VM:
+   `from="192.168.1.50" ssh-ed25519 AAAA... liminal-homelab`.
+4. **Test.** The first test stops at two identities you confirm once:
+   - the TLS certificate of the API. Compare the fingerprint with the node:
+     `openssl x509 -in /etc/pve/local/pve-ssl.pem -noout -fingerprint -sha256`
+     (or `pveproxy-ssl.pem` if you installed your own certificate);
+   - the SSH host key: `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`.
+
+   After that the test checks the token's privileges and reports any that are
+   missing.
+
+Within a minute, discovery lists the node, its VMs and LXC containers on the
+overview.
+
+## What makes a guest safe to patch
+
+Before any change to a guest, Liminal takes a **snapshot without RAM state**. If
+the guest's disks are on storage that cannot snapshot (LVM-thick, raw files on a
+directory storage), it takes a **backup** instead and checks the backup exists on
+the storage before going on. If neither is possible, the job stops and changes
+nothing.
+
+- Snapshot-capable storage: ZFS, LVM-thin, Ceph RBD, qcow2 on directory or NFS.
+- The backup goes to the storage set under Settings, Patching and schedules, or
+  the first backup storage (a Proxmox Backup Server first).
+- The Proxmox Backup Server guest is never its own safety net.
+- Snapshots are deleted 24 hours after a successful job (configurable); after a
+  rollback they are kept 7 days.
+
+## Linking guests to their VMs
+
+Each Linux or Windows target is matched to its VM or LXC container by IP address
+or host name. VMs report their addresses through the QEMU guest agent (install
+`qemu-guest-agent` in the guest and enable the agent in the VM's options);
+otherwise matching uses the name. If it does not match, set it by hand: Targets,
+the target, Edit, *Runs in Proxmox guest*. A guest without a link has no safety
+net, and its patch jobs stop before changing anything.
+
+## The node itself
+
+The node's pending updates, kernel and Proxmox version are shown. Patching the
+node is not in this version: nothing on the node is changed.

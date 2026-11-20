@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Updates the app to the code in this directory. The documented update path:
+#
+#   cd /opt/liminal-homelab
+#   sudo git pull          # or unpack a newer release over this directory
+#   sudo ./deploy/update.sh
+#
+# It backs up the database first, rebuilds the image, restarts the stack (the
+# app applies database migrations when it starts) and waits until it answers.
+# To go back: check out the previous version, run this script again, and if the
+# database must go back too, restore the backup it made (deploy/restore.sh).
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+# shellcheck source=deploy/lib/brand.sh
+. deploy/lib/brand.sh
+[ -f .env ] || { echo "ERROR: .env not found; run deploy/install.sh first"; exit 1; }
+# shellcheck disable=SC1091
+. ./.env
+PORT="${LIMINAL_HTTPS_PORT:-443}"
+
+before="$(curl -fsSk "https://127.0.0.1:$PORT/api/health" 2>/dev/null | sed -n 's/.*"version":"\([^"]*\)".*/\1/p' || true)"
+echo "==> Backing up the database first"
+./deploy/backup.sh
+echo "==> Building the image"
+docker compose build --pull
+echo "==> Restarting"
+docker compose up -d
+
+for _ in $(seq 1 90); do
+  after="$(curl -fsSk "https://127.0.0.1:$PORT/api/health" 2>/dev/null | sed -n 's/.*"version":"\([^"]*\)".*/\1/p' || true)"
+  if [ -n "$after" ]; then
+    echo "$BRAND_NAME updated: ${before:-unknown} -> $after"
+    exit 0
+  fi
+  sleep 2
+done
+echo "The app did not answer after the update. Look at: docker compose logs app"
+exit 1

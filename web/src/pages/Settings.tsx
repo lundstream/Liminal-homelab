@@ -6,9 +6,10 @@ import { useZones, type Zone } from '../zones';
 import type { PageProps } from '../components/Shell';
 import { MailSection, NotificationsSection } from '../components/MailSettings';
 import { GeneralSettings } from '../components/GeneralSettings';
+import { AuditLog } from '../components/AuditLog';
 
-type SettingsTab = 'notifications' | 'patching' | 'account';
-const TABS: Array<[SettingsTab, string]> = [['notifications', 'Mail and notifications'], ['patching', 'Patching and schedules'], ['account', 'Account and segmentation']];
+type SettingsTab = 'notifications' | 'patching' | 'account' | 'audit';
+const TABS: Array<[SettingsTab, string]> = [['notifications', 'Mail and notifications'], ['patching', 'Patching and schedules'], ['account', 'Account and segmentation'], ['audit', 'Audit log']];
 
 export function SettingsPage({ me }: PageProps) {
   const [tab, setTab] = useState<SettingsTab>(() => {
@@ -34,6 +35,7 @@ export function SettingsPage({ me }: PageProps) {
         </div>
       )}
       {tab === 'patching' && <GeneralSettings />}
+      {tab === 'audit' && <AuditLog />}
       {tab === 'account' && (
         <div className="grid2">
           <AccountSection username={me.username} />
