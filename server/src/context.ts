@@ -3,6 +3,7 @@ import type { Db } from './db';
 import type { SecretBox } from './lib/secretbox';
 import type { Logger } from './lib/log';
 import type { ExecutorRegistry } from './executors/types';
+import type { VulnScanner } from './scanner/types';
 
 /** Source of time. Injected so scheduling and job tests can control the clock. */
 export interface Clock {
@@ -23,4 +24,6 @@ export interface AppContext {
   log: Logger;
   clock: Clock;
   executors: ExecutorRegistry;
+  /** The vulnerability scanner for container images (Trivy by default). */
+  scanner: VulnScanner;
 }

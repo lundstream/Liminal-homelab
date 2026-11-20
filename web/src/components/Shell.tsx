@@ -8,6 +8,7 @@ import { TargetsPage } from '../pages/Targets';
 import { OverviewPage } from '../pages/Overview';
 import { BRAND } from '../brand';
 import { SettingsPage } from '../pages/Settings';
+import { FindingsPage } from '../pages/Findings';
 import { ZonesProvider } from '../zones';
 
 export interface PageProps {
@@ -32,7 +33,7 @@ const NAV: Array<{ to: string; label: string; match: string[] }> = [
 const ROUTES: RouteDef[] = [
   { path: '/', component: OverviewPage },
   { path: '/jobs', component: () => <Placeholder title="Jobs" /> },
-  { path: '/findings', component: () => <Placeholder title="Findings" /> },
+  { path: '/findings', component: FindingsPage },
   { path: '/rings', component: () => <Placeholder title="Rings" /> },
   { path: '/targets', component: TargetsPage },
   { path: '/settings', component: SettingsPage },

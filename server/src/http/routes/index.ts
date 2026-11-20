@@ -3,8 +3,9 @@ import type { AppContext } from '../../context';
 import { targetRoutes } from './targets';
 import { inventoryRoutes } from './inventory';
 import { stateRoutes } from './state';
+import { findingRoutes } from './findings';
 
 export type RoutePlugin = (app: FastifyInstance, ctx: AppContext) => void | Promise<void>;
 
 /** Every authenticated API route module, registered in this order. */
-export const apiRoutes: RoutePlugin[] = [targetRoutes, inventoryRoutes, stateRoutes];
+export const apiRoutes: RoutePlugin[] = [targetRoutes, inventoryRoutes, stateRoutes, findingRoutes];

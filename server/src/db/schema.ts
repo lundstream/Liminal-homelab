@@ -199,6 +199,52 @@ export const pendingUpdates = pgTable('pending_updates', {
 ]);
 
 // ---------------------------------------------------------------------------
+// Findings (item 5): vulnerabilities from the scanner (container images) and
+// from pending security updates (hosts). Log findings (item 13) reuse the same
+// acknowledge fields. Findings are never deleted: resolved ones keep a date.
+// ---------------------------------------------------------------------------
+export type Severity = 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW' | 'UNKNOWN';
+
+export const findings = pgTable('findings', {
+  id: uuid().primaryKey().defaultRandom(),
+  targetId: uuid().notNull().references((): AnyPgColumn => targets.id, { onDelete: 'cascade' }),
+  /** '' for the target itself; the container name for image findings. */
+  subject: text().notNull().default(''),
+  /** trivy, apt, dnf, wua (and later: log analysis). */
+  source: text().notNull(),
+  /** CVE id when known, otherwise the advisory (RHSA-..., KB...) or package update id. */
+  vulnId: text().notNull(),
+  pkg: text().notNull().default(''),
+  installedVersion: text(),
+  fixedVersion: text(),
+  severity: text().$type<Severity>().notNull(),
+  fixAvailable: boolean().notNull(),
+  title: text(),
+  data: jsonb().$type<Record<string, unknown>>().notNull().default({}),
+  firstSeenAt: tz().notNull(),
+  lastSeenAt: tz().notNull(),
+  resolvedAt: tz(),
+  ackBy: uuid().references(() => users.id, { onDelete: 'set null' }),
+  ackAt: tz(),
+  ackReason: text(),
+  reviewAt: tz(),
+}, (t) => [
+  uniqueIndex('findings_uq').on(t.targetId, t.subject, t.source, t.vulnId, t.pkg),
+  index('findings_open_idx').on(t.targetId).where(sql`${t.resolvedAt} is null`),
+]);
+
+/** One scan per image digest, shared by every container that runs it. */
+export const imageScans = pgTable('image_scans', {
+  digestRef: text().primaryKey(),
+  scannedAt: tz().notNull(),
+  scanner: text().notNull(),
+  scannerVersion: text().notNull(),
+  ok: boolean().notNull(),
+  error: text(),
+  vulnerabilities: jsonb().$type<unknown[]>().notNull().default([]),
+});
+
+// ---------------------------------------------------------------------------
 // Pinned SSH host keys and TLS certificate fingerprints (trust on first use,
 // confirmed by the owner). Keyed by host and port, not by target, so a cluster's
 // other nodes can be pinned too.

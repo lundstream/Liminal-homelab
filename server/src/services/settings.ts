@@ -11,6 +11,9 @@ export const DEFAULTS = {
   'state.refreshHours': 6,
   /** Registries are asked for new digests at most this often (Docker Hub rate limits). */
   'state.registryCheckHours': 6,
+  /** How often the image scan task runs, and how old a scan of one digest may be. */
+  'scan.intervalHours': 6,
+  'scan.maxAgeHours': 24,
 } as const satisfies Record<string, unknown>;
 
 export type SettingKey = keyof typeof DEFAULTS;

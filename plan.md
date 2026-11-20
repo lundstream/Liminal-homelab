@@ -17,7 +17,7 @@ anything consciously left for later.
 | 4 | 14 | Working name: one brand source, rebrand doc | done |
 | 5 | 17 | Zones, executors and the trust model | done |
 | 6 | 4 | State collection | done |
-| 7 | 5 | Vulnerability findings | not started |
+| 7 | 5 | Vulnerability findings | done |
 | 8 | 6 | Rings and policy (general job engine groundwork) | not started |
 | 9 | 7 | Job engine and patching of Linux and Windows guests (Windows job runner) | not started |
 | 10 | 8 | Container updates | not started |
@@ -153,12 +153,28 @@ docs/brief.md and docs/brief-amendment.md; where they differ, the amendment wins
   container (real apt-get update) and the real Docker host (real Docker Hub digest).
 - Deferred: per-node state for multi-node clusters (item 10).
 
-### 5. Vulnerability findings: not started
-Scanner behind an interface; Trivy (pinned v0.76.2, checksum verified, D-018) for
-container images. For hosts, pending security updates are the primary signal.
-Finding: target, CVE id, severity, fix available, first seen, resolved date. A
-finding without a fix can be acknowledged with a required reason and optional
-review date; it leaves the default view but stays on record.
+### 5. Vulnerability findings: done
+- Scanner interface with Trivy as the implementation (`server/src/scanner/`);
+  pinned 0.76.2, checksum verified at image build, version checked before every
+  scan run (D-054).
+- Container images scanned by digest from the registry, once per digest per 24 h,
+  mapped to every container running the image (D-055); scan task every 6 hours and
+  "Scan images now".
+- Host findings from pending security updates (apt, dnf advisories, Windows Update
+  with CVE ids), synced after every state collection (D-056).
+- `findings` table: target, subject (container), CVE or advisory id, package,
+  installed and fixed version, severity (one scale, D-057), fix available, first
+  seen, resolved; never deleted.
+- Acknowledge (no fix only, reason required, optional review date, user id) and
+  reopen; review dates bring findings back as due for review (D-058).
+- Findings page: counts by severity, with fix, waiting upstream, acknowledged,
+  due for review; tabs Open / Acknowledged / Resolved; grouped per target or
+  container.
+- Tests: Trivy report parsing, host findings, per-digest scan cache, version
+  mismatch refusal, acknowledgement rules and review dates, resolution; real Trivy
+  integration test (`LIMINAL_IT_TRIVY=1`, scans nginx:1.27-alpine: 219 findings).
+- Deferred: unfixed CVEs on hosts (scanning installed packages), private registry
+  credentials for scans.
 
 ### 6. Rings and policy: not started
 Every target (and container) belongs to a ring. Defaults: Test (patch on

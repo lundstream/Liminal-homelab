@@ -55,6 +55,8 @@ docker-compose.dev.yml  dev Postgres only (port 5435)
 | Real Docker test host | `docker build -t liminal-dev-docker-target deploy/dev/docker-target`, same compose profile (Docker-in-Docker + sshd on 127.0.0.1:2223). Demo containers: `docker exec liminal-homelab-dev-docker-target-1 docker run -d --name web nginx:1.27-alpine`, and `deploy/dev/docker-target/demo-compose.yaml` copied to `/opt/demo/compose.yaml`, then `docker compose up -d` there (use `MSYS_NO_PATHCONV=1` in Git Bash) |
 | Demo homelab in the UI | put `LIMINAL_DEV_FAKES=1` in a repo-root `.env`, restart `npm run dev`, add targets with addresses `fake:pve` (Proxmox), `fake:docker01`, `fake:dc01`, `fake:pbs` |
 | SSH integration test | `LIMINAL_IT_SSH=1 npm test` (needs the test target) |
+| Real Trivy test | `LIMINAL_IT_TRIVY=1 npm test` (needs the production image `liminal-homelab:local`; runs the pinned Trivy through `docker run`) |
+| Real Trivy in dev | in `.env`: `LIMINAL_TRIVY_PATH=docker run --rm -u 0 -v liminal-dev-trivy-cache:/cache --entrypoint /usr/local/bin/trivy liminal-homelab:local` and `LIMINAL_TRIVY_CACHE=/cache` |
 | UI check in a real browser | `scripts/lib/cdp.mjs` (headless Edge driver: `launch()`, `goto`, `fill(label, value)`, `click(text)`, `screenshot`) |
 
 First run in dev: the API prints a setup token (also in `.dev/data/setup-token`);

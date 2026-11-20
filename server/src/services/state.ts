@@ -10,6 +10,7 @@ import { getSetting } from './settings';
 import { errorMessage } from '../lib/log';
 import { Semaphore } from '../lib/semaphore';
 import { audit } from '../lib/audit';
+import { syncHostFindings } from './findings';
 
 export interface CollectResult {
   targetId: string;
@@ -93,6 +94,8 @@ export async function collectTargetState(ctx: AppContext, row: TargetRow, opts: 
     .onConflictDoUpdate({ target: targetStates.targetId, set: { attemptedAt: now, ok: true, error: null, state, collectedAt: now } });
   // Container updates are keyed by container; host updates by package.
   const sync = await syncPendingUpdates(ctx, row.id, state.pendingUpdates, now, row.kind === 'docker' ? (u) => u.name : () => '');
+  // Host findings follow the pending security updates (item 5); image findings come from scans.
+  if (row.kind !== 'docker') await syncHostFindings(ctx, row.id, state.packageManager ?? null, now);
   if (sync.added || sync.resolved) {
     await audit(ctx, { userId: null, action: 'state.updates_changed', subjectType: 'target', subjectId: row.id, zoneId: row.zoneId, executor: executorId, details: { new: sync.added, resolved: sync.resolved } });
   }

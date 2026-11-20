@@ -14,6 +14,7 @@ import { createProviderRegistry } from '../providers/registry';
 import { CoreExecutor } from '../executors/core';
 import { createExecutorRegistry } from '../executors/registry';
 import type { Executor } from '../executors/types';
+import { FakeScanner } from './fake-scanner';
 
 export const TEST_DATABASE_URL =
   process.env.LIMINAL_TEST_DATABASE_URL ?? 'postgres://liminal:liminal@localhost:5435/liminal_test';
@@ -34,6 +35,7 @@ export class FakeClock implements Clock {
 export interface TestContext extends AppContext {
   clock: FakeClock;
   world: FakeWorld;
+  scanner: FakeScanner;
   log: ReturnType<typeof createMemoryLogger>;
   close(): Promise<void>;
 }
@@ -67,9 +69,11 @@ export async function createTestContext(overrides: Partial<Config> = {}, extraEx
   const world = new FakeWorld();
   const base = { cfg, db, box: new SecretBox(crypto.randomBytes(32)), log, clock };
   const core = new CoreExecutor(base, createProviderRegistry({ fakes: 'always', world }));
+  const scanner = new FakeScanner();
   return {
     ...base,
     world,
+    scanner,
     executors: createExecutorRegistry(db, [core, ...extraExecutors]),
     async close() {
       await closeDb(db);

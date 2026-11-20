@@ -11,6 +11,7 @@ import { seedDemoWorld } from './providers/fake/world';
 import { BRAND } from './brand';
 import { CoreExecutor } from './executors/core';
 import { createExecutorRegistry } from './executors/registry';
+import { TrivyScanner } from './scanner/trivy';
 
 async function main() {
   const cfg = loadConfig();
@@ -31,7 +32,7 @@ async function main() {
   const base = { cfg, db, box: new SecretBox(key), log, clock: systemClock };
   // The core is the only executor today; the provider registry lives inside it.
   const executors = createExecutorRegistry(db, [new CoreExecutor(base, providers)]);
-  const ctx: AppContext = { ...base, executors };
+  const ctx: AppContext = { ...base, executors, scanner: new TrivyScanner(cfg.trivyPath, cfg.trivyCacheDir) };
 
   if ((await userCount(db)) === 0) {
     const token = ensureSetupToken(cfg.dataDir);

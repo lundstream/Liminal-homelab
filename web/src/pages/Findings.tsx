@@ -1,0 +1,189 @@
+import { useMemo, useState } from 'react';
+import { api } from '../api';
+import { useAction, useApi } from '../hooks';
+import { Badge, ErrorNote, Modal, TimeAgo, formatDate } from '../components/ui';
+import type { Target } from '../types';
+import type { PageProps } from '../components/Shell';
+
+type View = 'open' | 'acknowledged' | 'resolved';
+type Severity = 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW' | 'UNKNOWN';
+
+interface Finding {
+  id: string;
+  targetId: string;
+  subject: string;
+  source: string;
+  vulnId: string;
+  pkg: string;
+  installedVersion: string | null;
+  fixedVersion: string | null;
+  severity: Severity;
+  fixAvailable: boolean;
+  title: string | null;
+  firstSeenAt: string;
+  resolvedAt: string | null;
+  ackAt: string | null;
+  ackReason: string | null;
+  reviewAt: string | null;
+}
+
+interface Counts {
+  open: number;
+  withFix: number;
+  waitingUpstream: number;
+  dueForReview: number;
+  acknowledged: number;
+  bySeverity: Record<Severity, number>;
+}
+
+const SEV_KIND: Record<Severity, string> = { CRITICAL: 'bad', HIGH: 'bad', MEDIUM: 'warn', LOW: 'info', UNKNOWN: '' };
+const SOURCE: Record<string, string> = { trivy: 'image scan', apt: 'apt security update', dnf: 'dnf advisory', wua: 'Windows Update' };
+
+export function SevBadge({ s }: { s: Severity }) {
+  return <Badge kind={SEV_KIND[s]}>{s.toLowerCase()}</Badge>;
+}
+
+export function FindingsPage(_props: PageProps) {
+  const [view, setView] = useState<View>('open');
+  const data = useApi<{ findings: Finding[]; counts: Counts }>(`/api/findings?view=${view}`);
+  const targets = useApi<{ targets: Target[] }>('/api/targets');
+  const [acking, setAcking] = useState<Finding | null>(null);
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const scan = useAction();
+  const unack = useAction();
+
+  const targetName = (id: string) => targets.data?.targets.find((t) => t.id === id)?.name ?? '…';
+  const groups = useMemo(() => {
+    const m = new Map<string, Finding[]>();
+    for (const f of data.data?.findings ?? []) {
+      const k = `${f.targetId}|${f.subject}`;
+      m.set(k, [...(m.get(k) ?? []), f]);
+    }
+    return [...m.entries()];
+  }, [data.data]);
+
+  const c = data.data?.counts;
+  const toggle = (k: string) => setExpanded((s) => {
+    const n = new Set(s);
+    if (n.has(k)) n.delete(k);
+    else n.add(k);
+    return n;
+  });
+
+  return (
+    <>
+      <div className="row between">
+        <h1>Findings</h1>
+        <button onClick={() => scan.run(() => api.post('/api/findings/scan')).then(data.reload)} disabled={scan.busy}>
+          {scan.busy ? 'Scanning images…' : 'Scan images now'}
+        </button>
+      </div>
+      <ErrorNote error={data.error || scan.error || unack.error} />
+      {c && (
+        <div className="card pad section row" style={{ gap: 18 }}>
+          <span><strong>{c.open}</strong> open</span>
+          <span><strong>{c.withFix}</strong> with a fix available</span>
+          <span><strong>{c.waitingUpstream}</strong> waiting for a fix upstream</span>
+          <span><strong>{c.acknowledged}</strong> acknowledged</span>
+          {c.dueForReview > 0 && <Badge kind="warn">{c.dueForReview} due for review</Badge>}
+          <span className="row" style={{ gap: 6 }}>
+            {(['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'] as Severity[]).filter((s) => c.bySeverity[s]).map((s) => (
+              <Badge key={s} kind={SEV_KIND[s]}>{c.bySeverity[s]} {s.toLowerCase()}</Badge>
+            ))}
+          </span>
+        </div>
+      )}
+      <div className="tabs">
+        {(['open', 'acknowledged', 'resolved'] as View[]).map((v) => (
+          <button key={v} className={view === v ? 'active' : ''} onClick={() => setView(v)}>{v[0].toUpperCase() + v.slice(1)}</button>
+        ))}
+      </div>
+      {data.data && !groups.length && <div className="card empty">{view === 'open' ? 'No open findings.' : 'Nothing here.'}</div>}
+      <div className="stack">
+        {groups.map(([k, list]) => {
+          const [targetId, subject] = k.split('|');
+          const counts = list.reduce<Record<string, number>>((a, f) => ({ ...a, [f.severity]: (a[f.severity] ?? 0) + 1 }), {});
+          const open = expanded.has(k) || groups.length === 1;
+          return (
+            <div className="card" key={k}>
+              <div className="row between" style={{ padding: '9px 14px', cursor: 'pointer' }} onClick={() => toggle(k)}>
+                <div className="row">
+                  <strong>{subject || targetName(targetId)}</strong>
+                  <span className="muted small">{subject ? `container on ${targetName(targetId)}` : SOURCE[list[0].source] ?? list[0].source}</span>
+                  {(['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'UNKNOWN'] as Severity[]).filter((s) => counts[s]).map((s) => (
+                    <Badge key={s} kind={SEV_KIND[s]}>{counts[s]} {s.toLowerCase()}</Badge>
+                  ))}
+                  <span className="small muted">{list.filter((f) => f.fixAvailable).length} with fix</span>
+                </div>
+                <span className="muted small">{open ? 'Hide' : 'Show'}</span>
+              </div>
+              {open && (
+                <div className="table-wrap">
+                  <table className="small">
+                    <thead>
+                      <tr><th>Severity</th><th>Vulnerability</th><th>Package</th><th>Installed</th><th>Fixed in</th><th>First seen</th><th /></tr>
+                    </thead>
+                    <tbody>
+                      {list.map((f) => (
+                        <tr key={f.id}>
+                          <td><SevBadge s={f.severity} /></td>
+                          <td>
+                            <span className="mono">{f.vulnId}</span>
+                            {f.title && <div className="faint">{f.title}</div>}
+                            {f.ackReason && <div className="faint">Acknowledged: {f.ackReason}{f.reviewAt ? ` (review ${formatDate(f.reviewAt)})` : ''}</div>}
+                          </td>
+                          <td className="mono">{f.pkg}</td>
+                          <td className="mono">{f.installedVersion ?? '–'}</td>
+                          <td className="mono">{f.fixedVersion ?? <span className="faint">no fix yet</span>}</td>
+                          <td className="nowrap">{view === 'resolved' ? <>resolved <TimeAgo value={f.resolvedAt} /></> : <TimeAgo value={f.firstSeenAt} />}</td>
+                          <td className="right nowrap">
+                            {view === 'open' && !f.fixAvailable && <button className="small" onClick={() => setAcking(f)}>Acknowledge</button>}
+                            {view === 'acknowledged' && (
+                              <button className="small" onClick={() => unack.run(() => api.post(`/api/findings/${f.id}/unacknowledge`)).then(data.reload)}>Reopen</button>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      {acking && <AckDialog finding={acking} onClose={() => setAcking(null)} onDone={() => { setAcking(null); data.reload(); }} />}
+    </>
+  );
+}
+
+function AckDialog({ finding, onClose, onDone }: { finding: Finding; onClose: () => void; onDone: () => void }) {
+  const [reason, setReason] = useState('');
+  const [review, setReview] = useState('');
+  const { busy, error, run } = useAction();
+  const save = async () => {
+    const body = { reason, reviewAt: review ? new Date(review + 'T09:00:00').toISOString() : null };
+    if (await run(() => api.post(`/api/findings/${finding.id}/acknowledge`, body))) onDone();
+  };
+  return (
+    <Modal title={`Acknowledge ${finding.vulnId}`} onClose={onClose} footer={
+      <>
+        <button onClick={onClose}>Cancel</button>
+        <button className="primary" onClick={save} disabled={busy || reason.trim().length < 5}>Acknowledge</button>
+      </>
+    }>
+      <ErrorNote error={error} />
+      <p className="small muted">
+        There is no fix for this yet. Acknowledging moves it out of the open view; it stays on record and comes back on the review date.
+      </p>
+      <div className="field">
+        <label>Reason (required)</label>
+        <textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why this is acceptable for now" style={{ fontFamily: 'inherit' }} />
+      </div>
+      <div className="field">
+        <label>Review on (optional)</label>
+        <input type="date" value={review} onChange={(e) => setReview(e.target.value)} />
+      </div>
+    </Modal>
+  );
+}

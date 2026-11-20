@@ -362,3 +362,43 @@ its row and keeps its original first-seen date, so its deadline does not restart
 the helper.** Searching (`IUpdateSearcher.Search`) works from a remote session and
 returns KB, MSRC severity, categories and CVE ids. Installing does not work from a
 remote session, which is what the permanent helper of item 7 is for.
+
+## Vulnerability findings (item 5)
+
+**D-054 The scanner is an interface; Trivy 0.76.2 is the implementation, and a
+version mismatch refuses to scan.** `VulnScanner` (`server/src/scanner/types.ts`)
+has one implementation, `TrivyScanner`. The version and checksum are pinned in the
+Dockerfile (D-018); at run time the scanner reports its version and scans are
+refused with a clear error if it differs from `PINNED_TRIVY_VERSION`, so an
+unreviewed binary never produces findings. In development the same pinned binary
+runs from the production image through `docker run` (`LIMINAL_TRIVY_PATH`).
+
+**D-055 Images are scanned from the registry by digest, in the core.** Trivy is
+given `registry/repository@sha256:...` of the running image (`--image-src remote`)
+and the Docker host's platform. Nothing is pulled onto Docker hosts and no target
+is contacted, so scanning does not go through an executor. Each digest is scanned
+at most once per 24 hours (`image_scans`), and the result is mapped to every
+container running it. Images without a registry digest (local builds) and
+private-registry images are reported as not scanned rather than guessed. A future
+relay could take over scanning for images only reachable inside its zone.
+
+**D-056 Host findings come from pending security updates, not from a second
+scanner.** As the brief requires, the package manager is the primary signal for
+hosts. Windows Update supplies CVE ids (one finding per CVE, package = KB); dnf
+supplies advisories with severity; apt supplies neither, so the finding is the
+security update itself (`security-update:<package>`). Every host finding has a
+fix available by construction. Scanning installed host packages for unfixed CVEs
+(for example Trivy on a copy of the dpkg database) is a possible later addition.
+
+**D-057 One severity scale.** Trivy's CRITICAL/HIGH/MEDIUM/LOW/UNKNOWN; MSRC and
+Red Hat "Important" map to HIGH and "Moderate" to MEDIUM. apt security updates
+carry no severity and show as UNKNOWN rather than an invented one.
+
+**D-058 Only findings without a fix can be acknowledged.** A reason of at least a
+few words is required and stored with the user id; a review date is optional. An
+acknowledged finding leaves the open view until its review date, then returns as
+"due for review" (the weekly mail lists these, item 9). A finding with a fix is
+handled by patching or by excluding the target from its ring with a reason (item
+6), not by acknowledging it. Findings are never deleted: resolved ones keep their
+resolved date, and a finding that reappears is reopened with its original
+first-seen date and acknowledgement.
