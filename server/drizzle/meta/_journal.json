@@ -43,6 +43,13 @@
       "when": 1795205196548,
       "tag": "0005_silly_wallow",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795205649459,
+      "tag": "0006_slim_bloodscream",
+      "breakpoints": true
     }
   ]
 }

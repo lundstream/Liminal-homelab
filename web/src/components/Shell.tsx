@@ -9,6 +9,7 @@ import { OverviewPage } from '../pages/Overview';
 import { BRAND } from '../brand';
 import { SettingsPage } from '../pages/Settings';
 import { FindingsPage } from '../pages/Findings';
+import { RingsPage } from '../pages/Rings';
 import { ZonesProvider } from '../zones';
 
 export interface PageProps {
@@ -34,7 +35,7 @@ const ROUTES: RouteDef[] = [
   { path: '/', component: OverviewPage },
   { path: '/jobs', component: () => <Placeholder title="Jobs" /> },
   { path: '/findings', component: FindingsPage },
-  { path: '/rings', component: () => <Placeholder title="Rings" /> },
+  { path: '/rings', component: RingsPage },
   { path: '/targets', component: TargetsPage },
   { path: '/settings', component: SettingsPage },
 ];

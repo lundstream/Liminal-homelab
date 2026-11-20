@@ -127,6 +127,12 @@ export const targets = pgTable('targets', {
   facts: jsonb().$type<Record<string, unknown>>().notNull().default({}),
   lastCheckedAt: tz(),
   lastOkAt: tz(),
+  /** Ring (item 6). Null = not patched automatically. */
+  ringId: uuid().references((): AnyPgColumn => rings.id, { onDelete: 'set null' }),
+  excluded: boolean().notNull().default(false),
+  excludeReason: text(),
+  excludedBy: uuid().references(() => users.id, { onDelete: 'set null' }),
+  excludedAt: tz(),
   /** The Proxmox guest this target runs in (item 3); matched automatically unless set by hand. */
   guestItemId: uuid().references((): AnyPgColumn => inventoryItems.id, { onDelete: 'set null' }),
   guestLinkManual: boolean().notNull().default(false),
@@ -136,6 +142,26 @@ export const targets = pgTable('targets', {
   createdAt: tz().notNull().defaultNow(),
   updatedAt: tz().notNull().defaultNow(),
 }, (t) => [uniqueIndex('targets_name_uq').on(sql`lower(${t.name})`)]);
+
+// ---------------------------------------------------------------------------
+// Rings (item 6): delay, deadline, maintenance window and mode. A ring may be
+// limited to one zone (null = any zone).
+// ---------------------------------------------------------------------------
+export const rings = pgTable('rings', {
+  id: uuid().primaryKey().defaultRandom(),
+  name: text().notNull(),
+  kind: text().notNull().default('custom'),
+  description: text().notNull().default(''),
+  delayDays: integer().notNull(),
+  deadlineDays: integer().notNull(),
+  mode: text().$type<'automatic' | 'approve'>().notNull(),
+  window: jsonb().$type<{ days: number[]; start: string; durationMinutes: number }>().notNull(),
+  sortOrder: integer().notNull().default(50),
+  zoneId: uuid().references(() => zones.id, { onDelete: 'restrict' }),
+  createdAt: tz().notNull().defaultNow(),
+  updatedAt: tz().notNull().defaultNow(),
+  updatedBy: uuid().references(() => users.id, { onDelete: 'set null' }),
+}, (t) => [uniqueIndex('rings_name_uq').on(sql`lower(${t.name})`)]);
 
 // ---------------------------------------------------------------------------
 // Inventory (item 3): nodes, guests and containers found by discovery. New and
@@ -159,6 +185,10 @@ export const inventoryItems = pgTable('inventory_items', {
   isNew: boolean().notNull().default(true),
   acknowledgedAt: tz(),
   acknowledgedBy: uuid().references(() => users.id, { onDelete: 'set null' }),
+  /** Containers have their own ring (item 6); a new container has none. */
+  ringId: uuid().references((): AnyPgColumn => rings.id, { onDelete: 'set null' }),
+  excluded: boolean().notNull().default(false),
+  excludeReason: text(),
 }, (t) => [
   uniqueIndex('inventory_items_uq').on(t.targetId, t.kind, t.externalId),
   index('inventory_items_parent_idx').on(t.parentId),

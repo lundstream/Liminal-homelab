@@ -402,3 +402,42 @@ handled by patching or by excluding the target from its ring with a reason (item
 6), not by acknowledging it. Findings are never deleted: resolved ones keep their
 resolved date, and a finding that reappears is reopened with its original
 first-seen date and acknowledgement.
+
+## Rings and policy (item 6)
+
+**D-059 Default rings.** Test: delay 0 (on release), deadline 3 days, every day
+02:00 for 3 hours, automatic. Standard: delay 3, deadline 10, every day 03:00 for
+3 hours, automatic. Critical: delay 7, deadline 14, Sunday 03:00 for 4 hours,
+automatic. Hypervisor: delay 7, deadline 30, Sunday 05:00 for 3 hours, approve,
+sort order last. The deadlines leave room for at least two windows after the
+delay. They are seeded once (a `state:rings.seeded` flag), so deleting or renaming
+them sticks across restarts; they come from `DEFAULT_RINGS` in
+`server/src/policy/policy.ts`, the same definition the tests check.
+
+**D-060 Delay and deadline count from the first-seen date of each update.**
+Liminal cannot know an update's release date reliably for every package manager,
+but it knows when it first saw it (D-052). A subject is "waiting" until its
+earliest update passes the delay, "due" once any update has, and "overdue" when
+any update is past its deadline. Windows are in the server's local time (`TZ` in
+the compose file) and may run past midnight.
+
+**D-061 Policy is a pure function; the job engine consumes it.** `evaluate()`
+takes a ring, the exclusion flag, pending updates and the time, and returns the
+status, due/waiting/overdue updates, the next window and whether approval is
+needed. It touches no database or target, which keeps it unit-testable and lets
+the general job engine (item 7) use the same rule for every job type.
+
+**D-062 Containers have their own ring and never inherit one.** The brief requires
+that new items are never silently added to automatic patching. If containers
+inherited the Docker host's ring, every new container would be. So a container
+starts with no ring; giving it one also clears its "new" flag. A Docker host
+target takes no ring of its own. Liminal's own containers cannot get a ring at all.
+
+**D-063 Rings can be limited to a zone.** A ring with a zone accepts only
+subjects from that zone; a ring without one (all defaults) serves every zone. The
+zone column and selector appear only once a second zone exists (D-038).
+
+**D-064 Exclusion needs a written reason** and overrides the ring: an excluded
+target or container is never patched automatically and its updates stay pending
+and visible. "Hypervisor last" is enforced by ordering (sort order, later window)
+and, in item 7, by not running a host job while guest jobs on the same node run.

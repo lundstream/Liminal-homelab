@@ -1,7 +1,7 @@
 import { loadConfig, loadSecretKey, VERSION } from './config';
 import { createDb, runMigrations, closeDb } from './db';
 import { SecretBox } from './lib/secretbox';
-import { createLogger } from './lib/log';
+import { createLogger, errorMessage } from './lib/log';
 import { systemClock, type AppContext } from './context';
 import { buildApp } from './http/app';
 import { ensureSetupToken, userCount, pruneSessions } from './auth/sessions';
@@ -12,6 +12,7 @@ import { BRAND } from './brand';
 import { CoreExecutor } from './executors/core';
 import { createExecutorRegistry } from './executors/registry';
 import { TrivyScanner } from './scanner/trivy';
+import { seedDefaultRings } from './services/rings';
 
 async function main() {
   const cfg = loadConfig();
@@ -34,6 +35,7 @@ async function main() {
   const executors = createExecutorRegistry(db, [new CoreExecutor(base, providers)]);
   const ctx: AppContext = { ...base, executors, scanner: new TrivyScanner(cfg.trivyPath, cfg.trivyCacheDir) };
 
+  await seedDefaultRings(ctx);
   if ((await userCount(db)) === 0) {
     const token = ensureSetupToken(cfg.dataDir);
     log.warn(`No admin user yet. Open the web UI and use this setup token: ${token}`);
@@ -79,6 +81,7 @@ async function waitForDb(db: ReturnType<typeof createDb>, log: ReturnType<typeof
 }
 
 main().catch((err) => {
-  console.error('fatal:', err instanceof Error ? err.stack : err);
+  // errorMessage() keeps database query parameters (possibly secrets) out of the log.
+  console.error('fatal:', errorMessage(err));
   process.exit(1);
 });

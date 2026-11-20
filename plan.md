@@ -18,7 +18,7 @@ anything consciously left for later.
 | 5 | 17 | Zones, executors and the trust model | done |
 | 6 | 4 | State collection | done |
 | 7 | 5 | Vulnerability findings | done |
-| 8 | 6 | Rings and policy (general job engine groundwork) | not started |
+| 8 | 6 | Rings and policy (general job engine groundwork) | done |
 | 9 | 7 | Job engine and patching of Linux and Windows guests (Windows job runner) | not started |
 | 10 | 8 | Container updates | not started |
 | 11 | 16 | Scheduled jobs: scripts and software installation | not started |
@@ -176,14 +176,22 @@ docs/brief.md and docs/brief-amendment.md; where they differ, the amendment wins
 - Deferred: unfixed CVEs on hosts (scanning installed packages), private registry
   credentials for scans.
 
-### 6. Rings and policy: not started
-Every target (and container) belongs to a ring. Defaults: Test (patch on
-release), Standard (delay 3 days), Critical (delay 7 days), Hypervisor (last;
-item 10). Each ring has a maintenance window, a patch deadline and a mode
-(automatic or approve); automatic by default except Hypervisor. Targets can be
-excluded with a reason. Amendment: the policy feeds a general job engine where
-patching is one job type; a job has a type, a target selection, a schedule and
-the standard step chain.
+### 6. Rings and policy: done
+- `rings` table (delay, deadline, mode, maintenance window, sort order, optional
+  zone); default rings seeded once (D-059).
+- Membership: targets and containers each get a ring; containers never inherit
+  (D-062); Docker hosts take none; exclusion with a required reason (D-064).
+- Pure policy function (`server/src/policy/policy.ts`): windows (weekly, daily,
+  across midnight), delay and deadline from first-seen dates (D-060), statuses
+  no ring / excluded / up to date / waiting / due / overdue, approval flag (D-061).
+- `/api/policy` evaluates every target and container; Rings page shows the rings,
+  an edit form, and the membership table with ring select, status, pending count,
+  next window, deadline and exclude/include.
+- Tests: windows, delays, deadlines, statuses and defaults (pure); seeding,
+  membership, container ring clearing "new", Docker host refused, exclusion
+  reason, approve/automatic switch, validation, zone-limited rings (service).
+- Hand-off to item 7: the job engine creates jobs for "due" subjects inside their
+  window (approval first when the ring says so) and treats patching as one job type.
 
 ### 7. Job engine and patching of Linux and Windows guests: not started
 General engine (amendment): jobs and every step persisted in Postgres, resumable

@@ -15,6 +15,7 @@ import { CoreExecutor } from '../executors/core';
 import { createExecutorRegistry } from '../executors/registry';
 import type { Executor } from '../executors/types';
 import { FakeScanner } from './fake-scanner';
+import { seedDefaultRings } from '../services/rings';
 
 export const TEST_DATABASE_URL =
   process.env.LIMINAL_TEST_DATABASE_URL ?? 'postgres://liminal:liminal@localhost:5435/liminal_test';
@@ -70,6 +71,7 @@ export async function createTestContext(overrides: Partial<Config> = {}, extraEx
   const base = { cfg, db, box: new SecretBox(crypto.randomBytes(32)), log, clock };
   const core = new CoreExecutor(base, createProviderRegistry({ fakes: 'always', world }));
   const scanner = new FakeScanner();
+  await seedDefaultRings(base);
   return {
     ...base,
     world,
