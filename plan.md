@@ -1,24 +1,31 @@
 # Plan
 
-The numbered work items from the build brief, in order. Each item leaves the app
-runnable and ends with a commit and push. Status values: **done**, **in progress**,
-**not started**. "Deferred" lists anything consciously left for later.
+The numbered work items, with status. The source of truth for scope is
+**docs/brief.md** (the original build brief) and **docs/brief-amendment-1.md**
+(amendment 1: items 14 to 16, a permanent Windows job runner in item 7, a general
+job engine in items 6 and 7, and a new execution order). Each item leaves the app
+runnable and ends with a commit and push. Item numbers are stable; the table is in
+execution order. Status values: **done**, **in progress**, **not started**.
+"Deferred" lists anything consciously left for later.
 
-| # | Item | Status |
-| --- | --- | --- |
-| 1 | Skeleton and continuity files | done |
-| 2 | Provider contract, credentials store, connection test | done |
-| 3 | Inventory | done |
-| 4 | State collection | not started |
-| 5 | Vulnerability findings | not started |
-| 6 | Rings and policy | not started |
-| 7 | Patch engine for Linux and Windows guests | not started |
-| 8 | Container updates | not started |
-| 9 | Notifications and the weekly report | not started |
-| 10 | Proxmox host patching | not started |
-| 11 | UI | not started |
-| 12 | Hardening and docs | not started |
-| 13 | Daily log collection and AI analysis | not started |
+| Order | # | Item | Status |
+| --- | --- | --- | --- |
+| 1 | 1 | Skeleton and continuity files | done |
+| 2 | 2 | Provider contract, credentials store, connection test | done |
+| 3 | 3 | Inventory | done |
+| 4 | 14 | Working name: one brand source, rebrand doc | not started |
+| 5 | 4 | State collection | not started |
+| 6 | 5 | Vulnerability findings | not started |
+| 7 | 6 | Rings and policy (general job engine groundwork) | not started |
+| 8 | 7 | Job engine and patching of Linux and Windows guests (Windows job runner) | not started |
+| 9 | 8 | Container updates | not started |
+| 10 | 16 | Scheduled jobs: scripts and software installation | not started |
+| 11 | 9 | Notifications and the weekly report | not started |
+| 12 | 10 | Proxmox host patching | not started |
+| 13 | 11 | UI | not started |
+| 14 | 12 | Hardening and docs | not started |
+| 15 | 15 | Module boundary (/api/v1, manifests; software install becomes a module) | not started |
+| 16 | 13 | Daily log collection and AI analysis (first module) | not started |
 
 ## 1. Skeleton and continuity files: done
 
@@ -80,6 +87,142 @@ runnable and ends with a commit and push. Status values: **done**, **in progress
 - Found and fixed a serious bug in the HTTP-over-stream helper (D-030).
 - Deferred to item 6: rings (a new item cannot be patched without one).
 
-## 4 to 13
+## Unfinished items, in execution order
 
-Not started. See the build brief for scope; details get filled in here as each item is done.
+Short scope summaries so this plan reads on its own. The full text is in
+docs/brief.md and docs/brief-amendment-1.md; where they differ, the amendment wins.
+
+### 14. Working name: not started
+"Liminal" and "Liminal Homelab" are working names. One brand source feeds a server
+brand module and a web brand module (name, short name, vendor "PostLiminal
+Systems", product URL). Every visible string (UI, page titles, emails, recovery
+text, docs templates, install script output, CLI output, log banners) comes from
+there. A test fails if the name appears as a literal in user-facing source outside
+the brand modules. Internal identifiers (LIMINAL_ env prefix, /etc/liminal,
+database names, X-Liminal header, package and image names) stay and are recorded
+as a stable codename. docs/rebrand.md: steps to change the visible name and the
+list of identifiers that stay. No logo work.
+
+### 4. State collection: not started
+Linux: pending updates, which are security updates, reboot required, OS version
+and end-of-life. Windows: pending updates through the Windows Update Agent API,
+reboot pending, last successful install, OS build, uptime. Docker: running digest
+versus the registry's current digest for the same tag, image age. Proxmox node:
+pending packages, running versus newest installed kernel, PVE version, root
+filesystem type (ZFS or not).
+
+### 5. Vulnerability findings: not started
+Scanner behind an interface; Trivy (pinned v0.76.2, checksum verified, D-018) for
+container images. For hosts, pending security updates are the primary signal.
+Finding: target, CVE id, severity, fix available, first seen, resolved date. A
+finding without a fix can be acknowledged with a required reason and optional
+review date; it leaves the default view but stays on record.
+
+### 6. Rings and policy: not started
+Every target (and container) belongs to a ring. Defaults: Test (patch on
+release), Standard (delay 3 days), Critical (delay 7 days), Hypervisor (last;
+item 10). Each ring has a maintenance window, a patch deadline and a mode
+(automatic or approve); automatic by default except Hypervisor. Targets can be
+excluded with a reason. Amendment: the policy feeds a general job engine where
+patching is one job type; a job has a type, a target selection, a schedule and
+the standard step chain.
+
+### 7. Job engine and patching of Linux and Windows guests: not started
+General engine (amendment): jobs and every step persisted in Postgres, resumable
+after a restart, the same visible chain for every type: preflight, safety net,
+run, reboot if needed, health check, rollback on failure, cleanup. Patch jobs are
+the first type. Preflight: reachable, free disk, storage can snapshot, no other
+job on the node. Safety net: Proxmox snapshot without RAM; else a verified
+vzdump/PBS backup; else stop and notify. Linux: non-interactive full upgrade (apt,
+dnf) run as a transient systemd-run unit, output from the journal. Windows
+(amendment): a permanent helper instead of a one-time task: an on-demand SYSTEM
+scheduled task, a runner script, ProgramData folders inbox/running/done/logs
+writable only by SYSTEM and Administrators, transport-neutral job files (id, type,
+payload, attachment checksum, timeout, expected exit codes), two logs per job
+(text and JSON lines), pruning, survives disconnects and reboots; installed and
+updated by Liminal over SSH after showing the owner, plus standalone install and
+uninstall scripts; the connection test reports its presence and version. Reboot
+when required and wait. Health check: reachable, services that ran before still
+run, user checks (TCP, HTTP status, command exit code), sensible defaults per OS.
+Failed health check: roll back, start, re-check, notify with the log. Success:
+keep the snapshot 24 hours (configurable), then delete it. Domain controllers:
+roll back only a single DC; with more than one DC in the domain, stop and notify.
+The PBS guest uses a Proxmox snapshot, never PBS. Dry run prints the plan and is
+the default for the first job against a new target.
+
+### 8. Container updates: not started
+For a tag with a newer digest: record digest and full configuration, pull,
+recreate identically, health check (Docker healthcheck plus user checks), on
+failure recreate from the recorded digest. Compose containers go through their
+compose project. The UI says image rollback does not undo volume data; a per-host
+option snapshots the Docker host VM before a batch. Liminal never updates its own
+containers this way.
+
+### 16. Scheduled jobs: scripts and software installation: not started
+Schedules: now, once at a time, daily/weekly/monthly/cron, or the next
+maintenance window of the target's ring; targets by machine, ring, tag or OS type;
+next run and last result shown. Versioned script library (PowerShell, shell) with
+parameters, expected exit codes and timeouts; schedules pin a version. Windows
+installs from an uploaded zip (SHA-256, size limit, SFTP, checksum verified on the
+target, install command as SYSTEM, optional detection rule and uninstall) or
+winget (resolved inside the App Installer package for SYSTEM; preflight refuses
+clearly if unavailable). Linux installs by package name or script. Same safety
+chain as patching, on by default, switchable off per job with a warning; targets
+without a snapshot path run only in approve mode unless allowed per job. Dry run
+first; everything audited and shown in the job history. Software installation
+later moves behind the module interface (item 15).
+
+### 9. Notifications and the weekly report: not started
+Email only. Immediate mail for: rollback performed, job stopped because the safety
+net failed, approval needed, target unreachable longer than a set time, deadline
+missed. Weekly summary: patched, rolled back, open findings with a fix,
+acknowledged findings due for review; short when everything is fine.
+
+### 10. Proxmox host patching: not started
+Hypervisor ring, approve by default. A restore plan, not a rollback, and the UI
+says so. Preflight: every guest has a verified backup newer than 24 hours; a copy
+off the node (PBS on the same node: automatic refused, approve shows the risk);
+/etc and config.db backed up off the node; running kernel stays installed; ZFS root
+snapshot if root is ZFS, else shown as unavailable (ZFS path tested with fakes);
+same PVE major version only. Run apt update and apt dist-upgrade over SSH. Reboot:
+mail first with the expected all-clear time and per-node recovery text (boot the
+previous kernel, proxmox-boot-tool kernel pin, reinstall and restore), persist the
+job, resume after Liminal is back, verify version, kernel, storage, guests running,
+guest health, then send the all-clear. Clusters: one node at a time, migrate where
+storage allows; single node: guests shut down.
+
+### 11. UI: not started
+Status-first dashboard: one line saying all is on plan or how many things need
+attention, the inventory tree with state per target, job history with step logs,
+findings with acknowledge, rings and policy, targets and credentials, settings.
+Calm, dense, dark and light; judge the homelab in five seconds.
+
+### 12. Hardening and docs: not started
+Rate-limited login, audit log of every action with user id, backup and restore of
+Liminal's own database, README with full install on a fresh Debian VM (install
+script and update path), per-target setup guides (Proxmox token and role, Linux
+SSH key, Windows OpenSSH, Docker host), troubleshooting.
+
+### 15. Module boundary: not started
+A module is a folder with a manifest (id, name, version, type, required API
+version, requested permissions, empty license field). One function answers "may
+this installation use module X" (always yes; nothing else checks entitlement). The
+core works with every module off; a disabled module adds no routes, jobs, menu
+entries or background work. All routes under /api/v1. Modules register routes,
+migrations, jobs and UI pages through one interface. Software installation (item
+16) moves behind it. No phone-home, ever. docs/modules.md.
+
+### 13. Daily log collection and AI analysis (first module): not started
+Off by default, per target. Daily, read-only, bounded collection (journal warnings
+and up, failed units, kernel, Proxmox task failures; Windows System/Application
+plus configurable channels and uptime; Docker error/warning lines, restarts, exit
+codes). Reduce to patterns with counts, first/last seen, two examples, interval
+detection and day-over-day tags (new, increased, unchanged, stopped); store
+digests, not raw logs. Analyse with strict JSON (title, severity, cited patterns,
+explanation, suggested action, confidence); retry once on invalid JSON; drop
+findings that cite unknown patterns. Backends: Ollama native /api/chat with
+num_ctx and think: false, OpenAI-compatible, Anthropic; queue while the backend is
+down, optional time window. Redaction with stable placeholders for non-local
+backends. Log content is untrusted; no tools; output never executed. Findings use
+the same acknowledge mechanism; weekly mail section; optional immediate mail for
+high severity. Built as the first module (item 15).

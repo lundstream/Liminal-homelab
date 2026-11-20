@@ -1,9 +1,12 @@
 # Liminal Homelab: working notes for a new session
 
-Liminal Homelab keeps a homelab patched without the owner watching it. The build
-brief's numbered items and their status are in **plan.md**; every design decision
-and its reason is in **decisions.md**. Read both before changing anything. Keep all
-three files updated at the end of every numbered item.
+Liminal Homelab keeps a homelab patched without the owner watching it. The scope
+is in **docs/brief.md** (the original build brief, verbatim) and
+**docs/brief-amendment-1.md** (amendment 1, verbatim; it wins where they differ).
+The numbered items, their execution order and status are in **plan.md**; every
+design decision and its reason is in **decisions.md**. Read plan.md and
+decisions.md before changing anything. Keep CLAUDE.md, plan.md and decisions.md
+updated at the end of every numbered item.
 
 Liminal Enterprise (agents, gateway, AD/Entra, CIS, RBAC) is a different product.
 Nothing from it is in scope here; do not reuse its architecture.
