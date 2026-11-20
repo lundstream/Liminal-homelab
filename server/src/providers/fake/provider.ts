@@ -1,11 +1,14 @@
 import type {
-  Access, ApplyResult, CheckLine, CollectedLogs, CollectLogsOptions, ConnectionTest, DiscoveredItem, DiscoveryResult,
-  HealthCheckDef, HealthResult, JobIO, Provider, SafetyNet, TargetKind, TargetState,
+  Access, ApplyResult, CheckLine, CollectedLogs, CollectLogsOptions, ConnectionTest, ContainerState, DiscoveredItem, DiscoveryResult,
+  HealthCheckDef, HealthResult, JobIO, Provider, SafetyNet, StateOptions, TargetKind, TargetState,
 } from '../types';
 import { NotImplementedYet } from '../types';
 import { idKey } from '../common';
 import { familiarName, parseImageRef } from '../../lib/image-ref';
 import { SELF_LABEL } from '../docker-inventory';
+import { containerUpdates } from '../docker-state';
+import { lifecycleFor, windowsServerProduct } from '../../lib/eol';
+import { compareVersions } from '../../lib/version';
 import { fakeName, type FakeWorld } from './world';
 
 /** Fake implementation of the provider contract, backed by a FakeWorld. */
@@ -100,8 +103,62 @@ export class FakeProvider implements Provider {
     }
     return { items: [] };
   }
-  async getState(_a: Access): Promise<TargetState> {
-    throw new NotImplementedYet('Fake state');
+  async getState(a: Access, opts: StateOptions): Promise<TargetState> {
+    const h = this.hostFor(a);
+    this.world.record(`${this.kind}:getState:${h.name}${opts.refreshPackageLists ? ':refresh' : ''}`);
+    if (!h.reachable) throw new Error('Connection refused');
+    if (h.stateError) throw new Error(h.stateError);
+    const now = new Date();
+    if (this.kind === 'docker') {
+      const containers: ContainerState[] = h.containers.map((c) => {
+        const ref = parseImageRef(c.image);
+        const registryDigest = this.world.registry.get(c.image) ?? c.digest;
+        return {
+          name: c.name,
+          image: familiarName(ref, false),
+          tag: ref.tag ?? 'latest',
+          runningDigest: c.digest,
+          registryDigest,
+          updateAvailable: c.digest ? registryDigest !== c.digest : null,
+          imageCreated: c.imageCreated,
+          imageAgeDays: Math.floor((now.getTime() - new Date(c.imageCreated).getTime()) / 86400_000),
+          compose: c.compose ?? null,
+          self: c.labels?.[SELF_LABEL] === 'true',
+        };
+      });
+      return {
+        collectedAt: now.toISOString(), reachable: true, packageManager: null, pendingUpdates: containerUpdates(containers),
+        rebootRequired: null, containers, warnings: [], registryCheckedAt: opts.checkRegistries ? now.toISOString() : null,
+      };
+    }
+    const eolId = this.kind === 'proxmox' ? 'proxmox-ve' : this.kind === 'windows' ? 'windows-server' : h.os.id;
+    const eolVersion = this.kind === 'proxmox' ? String(h.proxmox?.pveVersion ?? '9').split('.')[0]
+      : this.kind === 'windows' ? (windowsServerProduct(Number((h.os.build ?? '26100').split('.')[0])) ?? '') : h.os.version;
+    const state: TargetState = {
+      collectedAt: now.toISOString(),
+      reachable: true,
+      os: { name: h.os.name, version: h.os.version, id: h.os.id, build: h.os.build ?? null, kernel: null, eol: lifecycleFor(eolId, eolVersion, now) },
+      packageManager: this.kind === 'windows' ? 'wua' : 'apt',
+      pendingUpdates: h.updates.map((u) => ({ ...u })),
+      rebootRequired: h.rebootRequired,
+      uptimeSeconds: h.uptimeSeconds,
+      lastInstallAt: h.lastInstallAt,
+      warnings: [],
+      refreshedAt: opts.refreshPackageLists ? now.toISOString() : null,
+    };
+    if (this.kind === 'proxmox' && h.proxmox) {
+      const p = h.proxmox;
+      const running = p.runningKernel ?? '';
+      const newestK = p.newestKernel ?? running;
+      state.proxmox = {
+        node: h.name, pveVersion: p.pveVersion ?? '', pveMajor: Number(String(p.pveVersion ?? '0').split('.')[0]),
+        runningKernel: running, newestKernel: newestK, kernelUpgradePending: compareVersions(newestK, running) > 0,
+        rootFsType: p.rootFsType ?? 'ext4', rootIsZfs: (p.rootFsType ?? '') === 'zfs', rootSource: p.rootSource ?? '',
+        majorUpgradeAvailable: p.majorUpgradeAvailable ?? null, removals: p.removals ?? [],
+      };
+      state.rebootRequired = h.rebootRequired || state.proxmox.kernelUpgradePending;
+    }
+    return state;
   }
   async collectLogs(_a: Access, _o: CollectLogsOptions): Promise<CollectedLogs> {
     throw new NotImplementedYet('Fake logs');

@@ -16,7 +16,7 @@ anything consciously left for later.
 | 3 | 3 | Inventory | done |
 | 4 | 14 | Working name: one brand source, rebrand doc | done |
 | 5 | 17 | Zones, executors and the trust model | done |
-| 6 | 4 | State collection | not started |
+| 6 | 4 | State collection | done |
 | 7 | 5 | Vulnerability findings | not started |
 | 8 | 6 | Rings and policy (general job engine groundwork) | not started |
 | 9 | 7 | Job engine and patching of Linux and Windows guests (Windows job runner) | not started |
@@ -133,13 +133,25 @@ docs/brief.md and docs/brief-amendment.md; where they differ, the amendment wins
 - Later items must keep using `BRAND` for emails, recovery text, install script
   and CLI output.
 
-### 4. State collection: not started
-Linux: pending updates, which are security updates, reboot required, OS version
-and end-of-life. Windows: pending updates through the Windows Update Agent API,
-reboot pending, last successful install, OS build, uptime. Docker: running digest
-versus the registry's current digest for the same tag, image age. Proxmox node:
-pending packages, running versus newest installed kernel, PVE version, root
-filesystem type (ZFS or not).
+### 4. State collection: done
+- Linux (apt, dnf): pending updates from a simulated dist-upgrade with security
+  origin, reboot required (flag file, dnf, newer kernel), OS, end-of-life.
+- Windows: Windows Update Agent search (KB, severity, CVEs), reboot pending,
+  last successful install, build, uptime, Windows Server end-of-life.
+- Docker: running digest versus the registry digest via the daemon, image age;
+  Liminal's own containers never listed as updates.
+- Proxmox node: packages, running versus newest kernel, PVE version, root
+  filesystem (ZFS or not), offered major upgrade (reported only), removals.
+- `target_states` (last good state kept on failure) and `pending_updates` with
+  first-seen dates (D-052); scheduler task every 60 minutes; refresh and registry
+  checks throttled to 6 hours (D-048); "Collect now" in the updates dialog.
+- UI: update counts, security counts, reboot, end-of-life and "newer image"
+  badges in the tree; a dialog lists pending updates with first-seen dates.
+- Tests: parsers with fixture output (apt, dnf, Proxmox, Windows, EOL, version
+  order), the state service with fakes (first seen, resolution, new version, failed
+  collection, refresh throttling), and integration tests against the real Debian
+  container (real apt-get update) and the real Docker host (real Docker Hub digest).
+- Deferred: per-node state for multi-node clusters (item 10).
 
 ### 5. Vulnerability findings: not started
 Scanner behind an interface; Trivy (pinned v0.76.2, checksum verified, D-018) for

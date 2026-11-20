@@ -1,0 +1,99 @@
+// State badges for a target (item 4) and the list of its pending updates.
+import { useState } from 'react';
+import { api } from '../api';
+import { useAction, useApi } from '../hooks';
+import { Badge, ErrorNote, Modal, TimeAgo, formatDate } from './ui';
+import type { PendingUpdateRow, StateSummary, Target } from '../types';
+
+export function StateBadges({ target, summary, onChanged }: { target: Target; summary: StateSummary | undefined; onChanged?: () => void }) {
+  const [open, setOpen] = useState(false);
+  if (!summary) return <span className="meta faint">state not collected yet</span>;
+  const s = summary.state;
+  return (
+    <>
+      {!summary.ok && <Badge kind="bad" title={summary.error ?? ''}>state failed</Badge>}
+      {s && (
+        <>
+          {summary.pending > 0 ? (
+            <button className="link small" onClick={() => setOpen(true)} title="Show pending updates">
+              {target.kind === 'docker' ? `${summary.pending} image update${summary.pending > 1 ? 's' : ''}` : `${summary.pending} update${summary.pending > 1 ? 's' : ''}`}
+              {summary.security > 0 && ` (${summary.security} security)`}
+            </button>
+          ) : (
+            <span className="meta">up to date</span>
+          )}
+          {s.rebootRequired && <Badge kind="warn">reboot needed</Badge>}
+          {s.os?.eol?.isEol && <Badge kind="bad" title={s.os.eol.note}>end of life</Badge>}
+          {s.proxmox?.majorUpgradeAvailable && <Badge kind="info" title="Major upgrades are never performed automatically">PVE {s.proxmox.majorUpgradeAvailable} available</Badge>}
+          {s.warnings.length > 0 && <Badge kind="warn" title={s.warnings.join('\n')}>{s.warnings.length} warning{s.warnings.length > 1 ? 's' : ''}</Badge>}
+        </>
+      )}
+      {open && <UpdatesDialog target={target} summary={summary} onClose={() => setOpen(false)} onChanged={onChanged} />}
+    </>
+  );
+}
+
+function UpdatesDialog({ target, summary, onClose, onChanged }: { target: Target; summary: StateSummary; onClose: () => void; onChanged?: () => void }) {
+  const list = useApi<{ updates: PendingUpdateRow[] }>(`/api/targets/${target.id}/updates`);
+  const { busy, error, run } = useAction();
+  const s = summary.state;
+  const collect = async () => {
+    if (await run(() => api.post(`/api/targets/${target.id}/collect`))) {
+      list.reload();
+      onChanged?.();
+    }
+  };
+  return (
+    <Modal title={`Pending updates: ${target.name}`} onClose={onClose} wide footer={
+      <>
+        <span className="small muted" style={{ marginRight: 'auto' }}>Collected <TimeAgo value={summary.collectedAt} /></span>
+        <button onClick={collect} disabled={busy}>{busy ? 'Collecting…' : 'Collect now'}</button>
+        <button className="primary" onClick={onClose}>Close</button>
+      </>
+    }>
+      <ErrorNote error={error || list.error} />
+      {s?.os && (
+        <dl className="kv section">
+          <dt>System</dt>
+          <dd>{s.os.name}{s.os.build ? ` (build ${s.os.build})` : ''}{s.os.kernel ? `, kernel ${s.os.kernel}` : ''}</dd>
+          {s.os.eol && (<><dt>Support</dt><dd>{s.os.eol.note}</dd></>)}
+          {s.proxmox && (<><dt>Kernel</dt><dd>running {s.proxmox.runningKernel}{s.proxmox.kernelUpgradePending ? `, ${s.proxmox.newestKernel} installed (reboot pending)` : ''}; root on {s.proxmox.rootIsZfs ? 'ZFS' : s.proxmox.rootFsType}</dd></>)}
+          {s.packageManager === 'wua' && (<><dt>Last install</dt><dd>{formatDate(s.lastInstallAt)}</dd></>)}
+        </dl>
+      )}
+      <div className="table-wrap">
+        <table className="small">
+          <thead>
+            <tr>
+              {target.kind === 'docker' ? <th>Container</th> : <th>Package / update</th>}
+              <th>Current</th>
+              <th>New</th>
+              <th>Security</th>
+              <th>First seen</th>
+            </tr>
+          </thead>
+          <tbody>
+            {list.data?.updates.map((u) => (
+              <tr key={u.id}>
+                <td>
+                  <span style={{ fontWeight: 550 }}>{u.name}</span>
+                  {u.data.title && <div className="faint">{u.data.title}</div>}
+                  {u.data.cves && u.data.cves.length > 0 && <div className="faint mono">{u.data.cves.join(', ')}</div>}
+                </td>
+                <td className="mono">{short(u.currentVersion)}</td>
+                <td className="mono">{short(u.newVersion)}</td>
+                <td>{u.security ? <Badge kind="warn">{u.severity || 'security'}</Badge> : <span className="faint">–</span>}</td>
+                <td className="nowrap"><TimeAgo value={u.firstSeenAt} /></td>
+              </tr>
+            ))}
+            {list.data && !list.data.updates.length && (
+              <tr><td colSpan={5} className="empty">Nothing pending.</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </Modal>
+  );
+}
+
+const short = (v: string | null) => (!v ? '–' : v.startsWith('sha256:') ? v.slice(7, 19) : v);

@@ -314,3 +314,51 @@ test now checks the counts.
 `executor` columns; target tests, discovery and zone moves fill them. Job steps
 (item 7) record both per step, and a job that selects targets in several zones is
 split into one part per zone, each run by that zone's executor.
+
+## State collection (item 4)
+
+**D-047 Linux pending updates come from a simulated `apt-get dist-upgrade`.**
+`apt list --upgradable` misses packages an upgrade would newly install (new kernels)
+or remove. The simulation (`apt-get -s dist-upgrade`, no root needed with
+`Debug::NoLocking`) lists exactly what a patch run will change, and its origin
+field says whether each package comes from a `-security` archive. Removals are
+kept so item 10 can check the running kernel stays installed. dnf uses
+`check-update` joined with `updateinfo list --security` (advisory and severity).
+
+**D-048 Package lists and registries are refreshed less often than state is
+read.** State is collected every 60 minutes, but `apt-get update` / `dnf --refresh`
+runs at most every 6 hours and registry digests are asked for at most every 6
+hours (settings `state.refreshHours`, `state.registryCheckHours`). The registry
+limit protects against Docker Hub's anonymous pull limits. The core decides when
+and stamps the times with its own clock; between checks the last registry answer
+is reused for an unchanged running image.
+
+**D-049 Reboot required = flag file, dnf's verdict, or a newer installed kernel.**
+Debian does not always create `/var/run/reboot-required`, so a kernel in /boot
+newer than the running one also counts. LXC guests have no kernels in /boot and
+rely on the flag file.
+
+**D-050 Registry digests are fetched through the Docker daemon.** `GET
+/distribution/{ref}/json` on the Docker host returns the digest the registry serves
+for the tag, using the host's own registry credentials. Liminal needs no registry
+client and no registry secrets. The comparison is against the image's RepoDigest
+for the same repository; locally built images have none and are reported as
+"not checked".
+
+**D-051 End-of-life data is a static table in the code** (`server/src/lib/eol.ts`),
+reviewed when releases change. No network lookups (no cloud dependency). Dates are
+the end of free security support: Debian including community LTS, Ubuntu standard
+support (not paid ESM), Windows Server extended support. Unknown systems are
+reported as "no end-of-life data" instead of guessed.
+
+**D-052 Every pending update has a first-seen date.** `pending_updates` holds one
+row per (target, subject, package or KB or container, new version). Ring delays and
+deadlines (item 6) count from `firstSeenAt`. A newer version of the same package is
+a new row with a new date. Updates no longer reported are resolved; a failed
+collection resolves nothing. An update that comes back (after a rollback) reopens
+its row and keeps its original first-seen date, so its deadline does not restart.
+
+**D-053 The Windows Update Agent API is searched over SSH; installing waits for
+the helper.** Searching (`IUpdateSearcher.Search`) works from a remote session and
+returns KB, MSRC severity, categories and CVE ids. Installing does not work from a
+remote session, which is what the permanent helper of item 7 is for.

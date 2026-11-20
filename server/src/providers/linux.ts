@@ -1,10 +1,11 @@
 // Linux guests (VMs and LXC) over SSH with a key.
 import type {
   Access, ApplyResult, CheckLine, CollectedLogs, CollectLogsOptions, ConnectionTest, DiscoveryResult,
-  HealthCheckDef, HealthResult, JobIO, Provider, SafetyNet, TargetState,
+  HealthCheckDef, HealthResult, JobIO, Provider, SafetyNet, StateOptions, TargetState,
 } from './types';
 import { NotImplementedYet } from './types';
-import { failedTest, finishTest, openSsh, parseKv, defaultSshTarget } from './common';
+import { failedTest, finishTest, openSsh, parseKv, defaultSshTarget, withSsh } from './common';
+import { buildLinuxState, linuxStateScript } from './linux-state';
 
 export const LINUX_PROBE = `
 set +e
@@ -68,8 +69,14 @@ export class LinuxProvider implements Provider {
     return { items: [] };
   }
 
-  async getState(_a: Access): Promise<TargetState> {
-    throw new NotImplementedYet('Linux state collection');
+  async getState(a: Access, opts: StateOptions): Promise<TargetState> {
+    return withSsh(a, async (ssh) => {
+      const res = await ssh.exec(linuxStateScript(opts.refreshPackageLists), { timeoutMs: 15 * 60_000, maxBytes: 8 * 1024 * 1024 });
+      const now = new Date();
+      const { state } = buildLinuxState(res.stdout, now);
+      if (opts.refreshPackageLists) state.refreshedAt = now.toISOString();
+      return state;
+    });
   }
 
   async collectLogs(_a: Access, _o: CollectLogsOptions): Promise<CollectedLogs> {

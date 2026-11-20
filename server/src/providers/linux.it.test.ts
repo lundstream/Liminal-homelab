@@ -35,6 +35,14 @@ test('real sshd: host key needs trust, then the probe passes', { skip: !enabled 
   assert.equal(second.facts.packageManager, 'apt');
   assert.equal(second.facts.privilege, 'ok');
 
+  const state = await p.getState(access, { refreshPackageLists: true, checkRegistries: false, previous: null });
+  assert.equal(state.packageManager, 'apt');
+  assert.equal(state.os?.id, 'debian');
+  assert.equal(state.os?.eol?.isEol, false);
+  assert.ok(Array.isArray(state.pendingUpdates));
+  assert.equal(state.warnings.filter((w) => /could not be refreshed|apt reported/.test(w)).length, 0, state.warnings.join('; '));
+  console.log(`  real Debian container: ${state.pendingUpdates.length} pending (${state.pendingUpdates.filter((u) => u.security).length} security), reboot ${state.rebootRequired}`);
+
   access.known.ssh['127.0.0.1:2222'] = 'SHA256:somethingelse';
   const changed = await p.testConnection(access);
   assert.equal(changed.ok, false);

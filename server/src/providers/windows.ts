@@ -1,10 +1,11 @@
 // Windows Server guests over OpenSSH running PowerShell.
 import type {
   Access, ApplyResult, CheckLine, CollectedLogs, CollectLogsOptions, ConnectionTest, DiscoveryResult,
-  HealthCheckDef, HealthResult, JobIO, Provider, SafetyNet, TargetState,
+  HealthCheckDef, HealthResult, JobIO, Provider, SafetyNet, StateOptions, TargetState,
 } from './types';
 import { NotImplementedYet } from './types';
-import { failedTest, finishTest, openSsh, defaultSshTarget } from './common';
+import { failedTest, finishTest, openSsh, defaultSshTarget, withSsh } from './common';
+import { buildWindowsState, WINDOWS_STATE_SCRIPT, type WindowsStateRaw } from './windows-state';
 import { emitJson, runPowerShellJson } from '../transport/powershell';
 import { BRAND } from '../brand';
 
@@ -83,8 +84,12 @@ export class WindowsProvider implements Provider {
     return { items: [] };
   }
 
-  async getState(_a: Access): Promise<TargetState> {
-    throw new NotImplementedYet('Windows state collection');
+  async getState(a: Access, _opts: StateOptions): Promise<TargetState> {
+    return withSsh(a, async (ssh) => {
+      // A Windows Update search can take minutes on a server that has not searched for a while.
+      const raw = await runPowerShellJson<WindowsStateRaw>(ssh, WINDOWS_STATE_SCRIPT, { timeoutMs: 15 * 60_000 });
+      return buildWindowsState(raw, new Date());
+    });
   }
 
   async collectLogs(_a: Access, _o: CollectLogsOptions): Promise<CollectedLogs> {

@@ -2,6 +2,7 @@ import type { AppContext } from './context';
 import { createScheduler, type PeriodicTask } from './services/scheduler';
 import { discoverAll } from './services/inventory';
 import { getSetting } from './services/settings';
+import { collectAllStates } from './services/state';
 
 export interface Background {
   stop(): Promise<void>;
@@ -17,6 +18,15 @@ export function periodicTasks(): PeriodicTask[] {
         const results = await discoverAll(ctx);
         const failed = results.filter((r) => !r.ok);
         if (failed.length) ctx.log.warn('discovery failed for some targets', { failed: failed.map((f) => f.error) });
+      },
+    },
+    {
+      name: 'state',
+      intervalMs: async (ctx) => (await getSetting(ctx, 'state.intervalMinutes')) * 60_000,
+      run: async (ctx) => {
+        const results = await collectAllStates(ctx);
+        const failed = results.filter((r) => !r.ok);
+        if (failed.length) ctx.log.warn('state collection failed for some targets', { failed: failed.map((f) => f.error) });
       },
     },
   ];

@@ -41,4 +41,13 @@ test('real Docker host over SSH: test and discover', { skip: !enabled && 'set LI
   assert.ok(whoami);
   assert.equal((whoami.data.compose as { service: string }).service, 'whoami');
   assert.equal((whoami.data.compose as { workingDir: string }).workingDir, '/opt/demo');
+
+  // Registry check through the daemon (needs internet access to Docker Hub).
+  const state = await p.getState(access, { refreshPackageLists: false, checkRegistries: true, previous: null });
+  const webState = state.containers?.find((c) => c.name === 'web');
+  assert.ok(webState);
+  assert.match(String(webState.registryDigest), /^sha256:[0-9a-f]{64}$/, webState.error);
+  assert.equal(typeof webState.updateAvailable, 'boolean');
+  assert.ok((webState.imageAgeDays ?? -1) >= 0);
+  console.log(`  real registry: nginx:1.27-alpine running ${webState.runningDigest?.slice(7, 19)} registry ${webState.registryDigest?.slice(7, 19)} update=${webState.updateAvailable}`);
 });

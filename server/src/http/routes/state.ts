@@ -1,0 +1,19 @@
+import type { FastifyInstance } from 'fastify';
+import type { AppContext } from '../../context';
+import { collectNow, openUpdates, stateSummaries } from '../../services/state';
+import { getTargetRow } from '../../services/targets';
+
+const idParam = { type: 'object', required: ['id'], properties: { id: { type: 'string', format: 'uuid' } } } as const;
+
+export async function stateRoutes(app: FastifyInstance, ctx: AppContext) {
+  app.get('/api/state', async () => ({ states: await stateSummaries(ctx) }));
+
+  app.get<{ Params: { id: string } }>('/api/targets/:id/updates', { schema: { params: idParam } }, async (req) => {
+    await getTargetRow(ctx, req.params.id);
+    return { updates: await openUpdates(ctx, req.params.id) };
+  });
+
+  app.post<{ Params: { id: string } }>('/api/targets/:id/collect', { schema: { params: idParam } }, async (req) => ({
+    result: await collectNow(ctx, req.user!.id, req.params.id),
+  }));
+}

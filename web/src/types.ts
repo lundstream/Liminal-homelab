@@ -98,6 +98,53 @@ export interface InventoryTreeData {
   counts: { new: number; vanished: number };
 }
 
+export interface ContainerState {
+  name: string;
+  image: string;
+  tag: string;
+  runningDigest: string | null;
+  registryDigest: string | null;
+  updateAvailable: boolean | null;
+  imageAgeDays: number | null;
+  error?: string;
+}
+
+export interface TargetStateData {
+  collectedAt: string;
+  os?: { name: string; version: string; build?: string | null; kernel?: string | null; eol: { isEol: boolean; date: string | null; note: string } | null };
+  packageManager?: string | null;
+  rebootRequired: boolean | null;
+  uptimeSeconds?: number | null;
+  lastInstallAt?: string | null;
+  proxmox?: { pveVersion: string; runningKernel: string; newestKernel: string | null; kernelUpgradePending: boolean; rootFsType: string; rootIsZfs: boolean; majorUpgradeAvailable: string | null };
+  containers?: ContainerState[];
+  warnings: string[];
+}
+
+export interface StateSummary {
+  targetId: string;
+  attemptedAt: string;
+  ok: boolean;
+  error: string | null;
+  collectedAt: string | null;
+  state: TargetStateData | null;
+  pending: number;
+  security: number;
+  oldestPendingSince: string | null;
+}
+
+export interface PendingUpdateRow {
+  id: string;
+  subject: string;
+  name: string;
+  currentVersion: string | null;
+  newVersion: string;
+  security: boolean;
+  severity: string | null;
+  data: { advisories?: string[]; cves?: string[]; title?: string | null };
+  firstSeenAt: string;
+}
+
 export const KIND_LABEL: Record<TargetKind, string> = {
   proxmox: 'Proxmox node',
   linux: 'Linux',

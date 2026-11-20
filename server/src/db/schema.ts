@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm';
 import {
   pgTable, uuid, text, timestamp, jsonb, index, uniqueIndex, bigserial, integer, boolean, type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
-import type { TargetKind, TargetSettings } from '../providers/types';
+import type { TargetKind, TargetSettings, TargetState } from '../providers/types';
 
 const tz = () => timestamp({ withTimezone: true });
 
@@ -162,6 +162,40 @@ export const inventoryItems = pgTable('inventory_items', {
 }, (t) => [
   uniqueIndex('inventory_items_uq').on(t.targetId, t.kind, t.externalId),
   index('inventory_items_parent_idx').on(t.parentId),
+]);
+
+// ---------------------------------------------------------------------------
+// State (item 4): the last collected state per target, and every pending update
+// with the date it was first seen (ring delays and deadlines count from there).
+// ---------------------------------------------------------------------------
+export const targetStates = pgTable('target_states', {
+  targetId: uuid().primaryKey().references((): AnyPgColumn => targets.id, { onDelete: 'cascade' }),
+  /** Last attempt, successful or not. */
+  attemptedAt: tz().notNull(),
+  ok: boolean().notNull(),
+  error: text(),
+  /** Last successful state; kept when a later attempt fails. */
+  state: jsonb().$type<TargetState>(),
+  collectedAt: tz(),
+});
+
+export const pendingUpdates = pgTable('pending_updates', {
+  id: uuid().primaryKey().defaultRandom(),
+  targetId: uuid().notNull().references((): AnyPgColumn => targets.id, { onDelete: 'cascade' }),
+  /** '' for the target itself; the container name for container images. */
+  subject: text().notNull().default(''),
+  name: text().notNull(),
+  newVersion: text().notNull().default(''),
+  currentVersion: text(),
+  security: boolean().notNull().default(false),
+  severity: text(),
+  data: jsonb().$type<{ advisories?: string[]; cves?: string[]; title?: string | null }>().notNull().default({}),
+  firstSeenAt: tz().notNull(),
+  lastSeenAt: tz().notNull(),
+  resolvedAt: tz(),
+}, (t) => [
+  uniqueIndex('pending_updates_uq').on(t.targetId, t.subject, t.name, t.newVersion),
+  index('pending_updates_open_idx').on(t.targetId).where(sql`${t.resolvedAt} is null`),
 ]);
 
 // ---------------------------------------------------------------------------

@@ -7,6 +7,10 @@ import { settings } from '../db/schema';
 export const DEFAULTS = {
   'inventory.intervalMinutes': 60,
   'state.intervalMinutes': 60,
+  /** Package lists (apt-get update, dnf --refresh) are refreshed at most this often. */
+  'state.refreshHours': 6,
+  /** Registries are asked for new digests at most this often (Docker Hub rate limits). */
+  'state.registryCheckHours': 6,
 } as const satisfies Record<string, unknown>;
 
 export type SettingKey = keyof typeof DEFAULTS;

@@ -1,8 +1,9 @@
 // Docker hosts: the Docker Engine API reached over SSH.
 import type {
   Access, ApplyResult, CheckLine, CollectedLogs, CollectLogsOptions, ConnectionTest, DiscoveryResult,
-  HealthCheckDef, HealthResult, JobIO, Provider, SafetyNet, TargetState,
+  HealthCheckDef, HealthResult, JobIO, Provider, SafetyNet, StateOptions, TargetState,
 } from './types';
+import { collectDockerState } from './docker-state';
 import { NotImplementedYet } from './types';
 import { failedTest, finishTest, openSsh, defaultSshTarget, withSsh } from './common';
 import { DockerApi } from '../transport/docker-api';
@@ -52,8 +53,8 @@ export class DockerProvider implements Provider {
     return withSsh(a, async (ssh) => ({ items: await discoverDocker(new DockerApi(ssh, a.target.settings.dockerSocket)) }));
   }
 
-  async getState(_a: Access): Promise<TargetState> {
-    throw new NotImplementedYet('Docker state collection');
+  async getState(a: Access, opts: StateOptions): Promise<TargetState> {
+    return withSsh(a, (ssh) => collectDockerState(new DockerApi(ssh, a.target.settings.dockerSocket), opts, new Date()));
   }
 
   async collectLogs(_a: Access, _o: CollectLogsOptions): Promise<CollectedLogs> {

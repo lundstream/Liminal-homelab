@@ -3,7 +3,7 @@
 // provider call with decrypted credentials.
 import type { AppContext } from '../context';
 import type { ProviderRegistry } from '../providers/registry';
-import type { Access, CollectLogsOptions, HealthCheckDef, JobIO, Provider, SafetyNet } from '../providers/types';
+import type { Access, CollectLogsOptions, HealthCheckDef, JobIO, Provider, SafetyNet, StateOptions } from '../providers/types';
 import { credentialForUse } from '../services/credentials';
 import { loadKnown } from '../services/trust';
 import { generateKeyPair } from '../lib/sshkeys';
@@ -43,9 +43,9 @@ export class CoreExecutor implements Executor {
     return provider.discover(access);
   }
 
-  async getState(ref: TargetRef) {
+  async getState(ref: TargetRef, opts: StateOptions) {
     const { provider, access } = await this.open(ref);
-    return provider.getState(access);
+    return provider.getState(access, opts);
   }
 
   async collectLogs(ref: TargetRef, opts: CollectLogsOptions) {

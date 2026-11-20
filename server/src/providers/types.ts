@@ -126,14 +126,20 @@ export interface OsInfo {
 }
 
 export interface ProxmoxNodeState {
+  node: string;
   pveVersion: string;
   pveMajor: number;
   runningKernel: string;
   newestKernel: string | null;
+  /** A newer kernel is installed than the one running: a reboot is pending. */
   kernelUpgradePending: boolean;
   rootFsType: string;
   rootIsZfs: boolean;
   rootSource: string;
+  /** pve-manager candidate from apt, when it is a newer major version (reported, never applied). */
+  majorUpgradeAvailable: string | null;
+  /** Packages a dist-upgrade would remove. */
+  removals: string[];
 }
 
 export interface ContainerState {
@@ -150,6 +156,15 @@ export interface ContainerState {
   error?: string;
 }
 
+/** What core asks for when collecting state (it tracks when each was last done). */
+export interface StateOptions {
+  /** Refresh package lists first (apt-get update / dnf --refresh). */
+  refreshPackageLists: boolean;
+  /** Ask registries for current digests; otherwise reuse `previous` (Docker Hub limits). */
+  checkRegistries: boolean;
+  previous: TargetState | null;
+}
+
 export interface TargetState {
   collectedAt: string;
   reachable: boolean;
@@ -163,6 +178,10 @@ export interface TargetState {
   proxmox?: ProxmoxNodeState;
   containers?: ContainerState[];
   warnings: string[];
+  /** Set when the package lists were refreshed in this collection. */
+  refreshedAt?: string | null;
+  /** Set when registries were asked for digests in this collection. */
+  registryCheckedAt?: string | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -262,7 +281,7 @@ export interface Provider {
   readonly kind: TargetKind;
   testConnection(a: Access): Promise<ConnectionTest>;
   discover(a: Access): Promise<DiscoveryResult>;
-  getState(a: Access): Promise<TargetState>;
+  getState(a: Access, opts: StateOptions): Promise<TargetState>;
   collectLogs(a: Access, opts: CollectLogsOptions): Promise<CollectedLogs>;
   prepareSafetyNet(a: Access, io: JobIO): Promise<SafetyNet>;
   applyUpdates(a: Access, io: JobIO): Promise<ApplyResult>;

@@ -1,8 +1,10 @@
 // The one tree: Proxmox node > guest > targets running in it > containers.
+import { createContext, useContext } from 'react';
 import { api } from '../api';
+import { StateBadges } from './TargetState';
 import { useAction } from '../hooks';
 import { Badge, ErrorNote, StatusBadge, TimeAgo } from './ui';
-import { KIND_LABEL, type InventoryItem, type InventoryTreeData, type TreeTarget } from '../types';
+import { KIND_LABEL, type InventoryItem, type InventoryTreeData, type StateSummary, type Target, type TreeTarget } from '../types';
 import { BRAND } from '../brand';
 
 function ItemFlags({ item, onChange }: { item: InventoryItem; onChange: () => void }) {
@@ -33,6 +35,17 @@ function ItemFlags({ item, onChange }: { item: InventoryItem; onChange: () => vo
 
 const shortDigest = (d: unknown) => (typeof d === 'string' ? d.replace('sha256:', '').slice(0, 12) : 'local build');
 
+const StatesCtx = createContext<Map<string, StateSummary>>(new Map());
+
+function ContainerUpdate({ hostTargetId, name }: { hostTargetId: string; name: string }) {
+  const states = useContext(StatesCtx);
+  const c = states.get(hostTargetId)?.state?.containers?.find((x) => x.name === name);
+  if (!c) return null;
+  if (c.updateAvailable) return <Badge kind="warn" title={`registry ${c.registryDigest?.slice(7, 19)}`}>newer image</Badge>;
+  if (c.error) return <Badge title={c.error}>not checked</Badge>;
+  return c.imageAgeDays !== null ? <span className="meta faint">image {c.imageAgeDays} d old</span> : null;
+}
+
 function Containers({ items, onChange }: { items: InventoryItem[]; onChange: () => void }) {
   if (!items.length) return null;
   return (
@@ -46,6 +59,7 @@ function Containers({ items, onChange }: { items: InventoryItem[]; onChange: () 
             {c.data.compose ? <Badge title="Updated through its compose project">compose: {String((c.data.compose as { project: string }).project)}</Badge> : null}
             {c.data.self ? <Badge kind="accent" title={`${BRAND.shortName} never updates its own containers`}>{BRAND.shortName}</Badge> : null}
             {c.data.state !== 'running' && <Badge kind="warn">{String(c.data.state)}</Badge>}
+            <ContainerUpdate hostTargetId={c.targetId} name={c.name} />
             <ItemFlags item={c} onChange={onChange} />
           </div>
         </li>
@@ -65,6 +79,7 @@ function TargetRows({ list, onChange }: { list: TreeTarget[]; onChange: () => vo
             <span className="meta">{KIND_LABEL[target.kind]} target</span>
             <StatusBadge status={target.status} title={target.statusMessage} />
             {target.kind === 'docker' && <span className="meta">{containers.length} container{containers.length === 1 ? '' : 's'}</span>}
+            <TargetStateCell target={target} onChange={onChange} />
           </div>
           <Containers items={containers} onChange={onChange} />
         </li>
@@ -73,7 +88,20 @@ function TargetRows({ list, onChange }: { list: TreeTarget[]; onChange: () => vo
   );
 }
 
-export function InventoryTree({ data, onChange }: { data: InventoryTreeData; onChange: () => void }) {
+function TargetStateCell({ target, onChange }: { target: Target; onChange: () => void }) {
+  const states = useContext(StatesCtx);
+  return <StateBadges target={target} summary={states.get(target.id)} onChanged={onChange} />;
+}
+
+export function InventoryTree({ data, states, onChange }: { data: InventoryTreeData; states: Map<string, StateSummary>; onChange: () => void }) {
+  return (
+    <StatesCtx.Provider value={states}>
+      <Tree data={data} onChange={onChange} />
+    </StatesCtx.Provider>
+  );
+}
+
+function Tree({ data, onChange }: { data: InventoryTreeData; onChange: () => void }) {
   const { busy, error, run } = useAction();
   const discover = () => run(() => api.post('/api/inventory/discover', {})).then(onChange);
 
@@ -106,6 +134,7 @@ export function InventoryTree({ data, onChange }: { data: InventoryTreeData; onC
                   <span className="name">{n.item.name}</span>
                   <span className="meta">Proxmox node · {String(n.item.data.status ?? '')}{n.item.data.ip ? ` · ${String(n.item.data.ip)}` : ''}</span>
                   <StatusBadge status={h.target.status} title={h.target.statusMessage} />
+                  <TargetStateCell target={h.target} onChange={onChange} />
                   <span className="meta">discovered <TimeAgo value={h.target.lastDiscoveryAt as string | null} /></span>
                   <ItemFlags item={n.item} onChange={onChange} />
                 </div>

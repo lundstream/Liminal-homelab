@@ -2,10 +2,12 @@
 // and guest power; SSH to the node for package upgrades and host checks.
 import type {
   Access, ApplyResult, CheckLine, CollectedLogs, CollectLogsOptions, ConnectionTest, DiscoveryResult,
-  HealthCheckDef, HealthResult, JobIO, Provider, SafetyNet, TargetState,
+  HealthCheckDef, HealthResult, JobIO, Provider, SafetyNet, StateOptions, TargetState,
 } from './types';
 import { NotImplementedYet } from './types';
-import { failedTest, finishTest, knownTls, openSsh, parseKv } from './common';
+import { failedTest, finishTest, knownTls, openSsh, parseKv, withSsh } from './common';
+import { linuxStateScript } from './linux-state';
+import { buildProxmoxState } from './proxmox-state';
 import { ProxmoxApi } from '../transport/proxmox-api';
 import { discoverProxmox } from './proxmox-inventory';
 
@@ -104,8 +106,17 @@ export class ProxmoxProvider implements Provider {
     return { items: await discoverProxmox(apiFor(a)) };
   }
 
-  async getState(_a: Access): Promise<TargetState> {
-    throw new NotImplementedYet('Proxmox state collection');
+  async getState(a: Access, opts: StateOptions): Promise<TargetState> {
+    if (!a.sshCredential) {
+      throw new Error('No SSH key set for this Proxmox node: package and kernel state need SSH');
+    }
+    return withSsh(a, async (ssh) => {
+      const res = await ssh.exec(linuxStateScript(opts.refreshPackageLists), { timeoutMs: 15 * 60_000, maxBytes: 8 * 1024 * 1024 });
+      const now = new Date();
+      const state = buildProxmoxState(res.stdout, now);
+      if (opts.refreshPackageLists) state.refreshedAt = now.toISOString();
+      return state;
+    });
   }
 
   async collectLogs(_a: Access, _o: CollectLogsOptions): Promise<CollectedLogs> {

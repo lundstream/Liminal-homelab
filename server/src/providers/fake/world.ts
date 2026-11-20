@@ -1,7 +1,7 @@
 // An in-memory homelab for tests and UI development. Every real provider has a
 // fake twin here; behaviour is scripted per host (unreachable, bad auth, failing
 // health check after an update, storage without snapshots, ...).
-import type { TargetKind } from '../types';
+import type { PendingUpdate, ProxmoxNodeState, TargetKind } from '../types';
 
 export interface FakeContainer {
   name: string;
@@ -28,6 +28,14 @@ export interface FakeHost {
   /** Missing permissions make the connection test fail at the permission stage. */
   missingPrivileges: string[];
   containers: FakeContainer[];
+  /** State the fake reports (item 4). */
+  os: { id: string; version: string; name: string; build?: string };
+  updates: PendingUpdate[];
+  rebootRequired: boolean;
+  uptimeSeconds: number;
+  lastInstallAt: string | null;
+  proxmox: Partial<ProxmoxNodeState> | null;
+  stateError: string | null;
 }
 
 export interface FakeGuest {
@@ -68,11 +76,23 @@ export class FakeWorld {
         facts: {},
         missingPrivileges: [],
         containers: [],
+        os: kind === 'windows'
+          ? { id: 'windows', version: '10.0.26100', name: 'Microsoft Windows Server 2025 Standard', build: '26100.4061' }
+          : { id: 'debian', version: '13', name: 'Debian GNU/Linux 13 (trixie)' },
+        updates: [],
+        rebootRequired: false,
+        uptimeSeconds: 86400 * 12,
+        lastInstallAt: null,
+        proxmox: kind === 'proxmox' ? { pveVersion: '9.0.11', runningKernel: '6.14.11-4-pve', newestKernel: '6.14.11-4-pve', rootFsType: 'ext4', rootSource: '/dev/mapper/pve-root' } : null,
+        stateError: null,
       };
       this.hosts.set(name, h);
     }
     return h;
   }
+
+  /** Registry digests by image reference ("nginx:1.27"); missing = same as running. */
+  readonly registry = new Map<string, string>();
 
   guest(vmid: number): FakeGuest {
     const g = this.cluster.guests.find((x) => x.vmid === vmid);
@@ -116,10 +136,27 @@ export function seedDemoWorld(world: FakeWorld) {
   const docker = world.host('docker01');
   const now = Date.now();
   const days = (n: number) => new Date(now - n * 86400_000).toISOString();
+  const pkg = (name: string, from: string, to: string, security = false): PendingUpdate => ({ name, currentVersion: from, newVersion: to, security, severity: null });
+  world.host('pbs').updates = [pkg('proxmox-backup-server', '4.0.14-1', '4.0.18-1'), pkg('libssl3t64', '3.5.1-1', '3.5.4-1~deb13u1', true)];
+  world.host('docker01').updates = [
+    pkg('openssh-server', '1:10.0p1-7', '1:10.0p1-7+deb13u1', true),
+    pkg('libc6', '2.41-12', '2.41-12+deb13u1', true),
+    pkg('docker-ce', '5:29.9.1-1~debian.13~trixie', '5:29.9.2-1~debian.13~trixie'),
+  ];
+  world.host('docker01').rebootRequired = true;
+  world.host('dc01').updates = [
+    { name: 'KB5068861', currentVersion: null, newVersion: 'KB5068861', security: true, severity: 'Critical', advisories: ['KB5068861'], cves: ['CVE-2026-20151', 'CVE-2026-20177'], title: '2026-11 Cumulative Update for Microsoft server operating system version 24H2 (KB5068861)' },
+  ];
+  world.host('dc01').lastInstallAt = new Date(Date.now() - 32 * 86400_000).toISOString();
+  world.host('pve').updates = [pkg('proxmox-kernel-6.14.11-5-pve-signed', '', '6.14.11-5', true), pkg('pve-manager', '9.0.11', '9.0.15')];
+  world.host('pve').proxmox = { pveVersion: '9.0.11', runningKernel: '6.14.11-4-pve', newestKernel: '6.14.11-4-pve', rootFsType: 'ext4', rootSource: '/dev/mapper/pve-root' };
   docker.containers = [
     { name: 'portainer', image: 'portainer/portainer-ce:2.21.4', imageId: digest('portainer-img'), digest: digest('portainer-2.21.4'), state: 'running', created: days(40), imageCreated: days(60) },
     { name: 'nginx-proxy', image: 'nginx:1.27', imageId: digest('nginx-img'), digest: digest('nginx-1.27-a'), state: 'running', created: days(30), imageCreated: days(35), compose: { project: 'proxy', service: 'nginx', workingDir: '/opt/proxy', configFiles: ['/opt/proxy/compose.yaml'] } },
     { name: 'homeassistant', image: 'ghcr.io/home-assistant/home-assistant:stable', imageId: digest('ha-img'), digest: digest('ha-stable-a'), state: 'running', created: days(12), imageCreated: days(14), compose: { project: 'ha', service: 'homeassistant', workingDir: '/opt/ha', configFiles: ['/opt/ha/compose.yaml'] } },
     { name: 'uptime-kuma', image: 'louislam/uptime-kuma:1', imageId: digest('kuma-img'), digest: digest('kuma-1-a'), state: 'running', created: days(90), imageCreated: days(120) },
   ];
+  // Newer images published upstream for two of them.
+  world.registry.set('nginx:1.27', digest('nginx-1.27-b'));
+  world.registry.set('ghcr.io/home-assistant/home-assistant:stable', digest('ha-stable-b'));
 }

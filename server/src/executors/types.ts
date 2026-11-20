@@ -7,7 +7,7 @@
 // executor that holds them.
 import type {
   ApplyResult, CollectedLogs, CollectLogsOptions, ConnectionTest, DiscoveryResult, HealthCheckDef,
-  HealthResult, JobIO, SafetyNet, TargetInfo, TargetState,
+  HealthResult, JobIO, SafetyNet, StateOptions, TargetInfo, TargetState,
 } from '../providers/types';
 
 /** What core tells an executor about a target. No secrets, only references. */
@@ -34,7 +34,7 @@ export interface Executor {
   readonly label: string;
   testConnection(ref: TargetRef): Promise<ConnectionTest>;
   discover(ref: TargetRef): Promise<DiscoveryResult>;
-  getState(ref: TargetRef): Promise<TargetState>;
+  getState(ref: TargetRef, opts: StateOptions): Promise<TargetState>;
   collectLogs(ref: TargetRef, opts: CollectLogsOptions): Promise<CollectedLogs>;
   prepareSafetyNet(ref: TargetRef, io: JobIO): Promise<SafetyNet>;
   applyUpdates(ref: TargetRef, io: JobIO): Promise<ApplyResult>;
