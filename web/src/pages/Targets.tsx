@@ -47,8 +47,8 @@ function PublicKeyBlock({ cred, targetUser }: { cred: Credential; targetUser?: s
 
 // ---------------------------------------------------------------------------
 function TargetsTab() {
-  const targets = useApi<{ targets: Target[] }>('/api/targets');
-  const creds = useApi<{ credentials: Credential[] }>('/api/credentials');
+  const targets = useApi<{ targets: Target[] }>('/api/v1/targets');
+  const creds = useApi<{ credentials: Credential[] }>('/api/v1/credentials');
   const zones = useZones();
   const [editing, setEditing] = useState<Target | 'new' | null>(null);
   const [testing, setTesting] = useState<Target | null>(null);
@@ -182,9 +182,9 @@ function TargetForm(props: {
   const [hostSnapshot, setHostSnapshot] = useState(!!t?.settings.snapshotHostBeforeBatch);
   // Off by default: new containers get no ring unless the owner picks one here (item 18a).
   const [newContainerRing, setNewContainerRing] = useState(t?.settings.newContainerRingId ?? '');
-  const rings = useApi<{ rings: Array<{ id: string; name: string; zoneId: string | null }> }>(kind === 'docker' ? '/api/rings' : null);
+  const rings = useApi<{ rings: Array<{ id: string; name: string; zoneId: string | null }> }>(kind === 'docker' ? '/api/v1/rings' : null);
   const [guestLink, setGuestLink] = useState<string>(t?.guestLinkManual ? String(t.guestItemId ?? '') : 'auto');
-  const guests = useApi<{ guests: Array<{ id: string; name: string; kind: string; data: Record<string, unknown> }> }>(t && t.kind !== 'proxmox' ? '/api/inventory/guests' : null);
+  const guests = useApi<{ guests: Array<{ id: string; name: string; kind: string; data: Record<string, unknown> }> }>(t && t.kind !== 'proxmox' ? '/api/v1/inventory/guests' : null);
   const { busy, error, run } = useAction();
 
   const inZone = props.credentials.filter((c) => c.zoneId === zoneId);
@@ -209,17 +209,17 @@ function TargetForm(props: {
           sshCredentialId: kind === 'proxmox' ? (sshCredentialId === NEW_KEY || !sshCredentialId ? null : sshCredentialId) : null,
           ...(wantsNewKey ? { newKey: { username: newKeyUser } } : {}),
         };
-        return api.post<{ target: Target; generatedKey: Credential | null }>('/api/targets', body);
+        return api.post<{ target: Target; generatedKey: Credential | null }>('/api/v1/targets', body);
       }
       const body = {
         name, address, port: Number(port) || 22, settings,
         credentialId: credentialId || null,
         sshCredentialId: kind === 'proxmox' ? sshCredentialId || null : undefined,
       };
-      const saved = await api.patch<{ target: Target }>(`/api/targets/${t.id}`, body);
+      const saved = await api.patch<{ target: Target }>(`/api/v1/targets/${t.id}`, body);
       const wanted = guestLink === 'auto' ? null : guestLink;
       if (t.kind !== 'proxmox' && wanted !== (t.guestLinkManual ? t.guestItemId : null)) {
-        return { ...(await api.put<{ target: Target }>(`/api/targets/${t.id}/guest`, { guestItemId: wanted })), generatedKey: null };
+        return { ...(await api.put<{ target: Target }>(`/api/v1/targets/${t.id}/guest`, { guestItemId: wanted })), generatedKey: null };
       }
       return { ...saved, generatedKey: null };
     });
@@ -228,7 +228,7 @@ function TargetForm(props: {
 
   const remove = async () => {
     if (!t || !confirm(`Delete target ${t.name}? Its history stays in the audit log.`)) return;
-    const res = await run(() => api.del(`/api/targets/${t.id}`));
+    const res = await run(() => api.del(`/api/v1/targets/${t.id}`));
     if (res) props.onSaved(t, false, null);
   };
 
@@ -379,7 +379,7 @@ function MoveTargetDialog({ target, credentials, onClose, onMoved }: { target: T
 
   const move = async () => {
     const body = { zoneId, credentialId: credentialId || null, sshCredentialId: target.kind === 'proxmox' ? sshCredentialId || null : null };
-    if (await run(() => api.post(`/api/targets/${target.id}/move`, body))) onMoved();
+    if (await run(() => api.post(`/api/v1/targets/${target.id}/move`, body))) onMoved();
   };
 
   return (
@@ -426,7 +426,7 @@ function TestDialog({ target, onClose }: { target: Target; onClose: () => void }
   const started = useRef(false);
 
   const test = async () => {
-    const res = await run(() => api.post<{ result: ConnectionTest }>(`/api/targets/${target.id}/test`));
+    const res = await run(() => api.post<{ result: ConnectionTest }>(`/api/v1/targets/${target.id}/test`));
     if (res) setResult(res.result);
   };
   useEffect(() => {
@@ -437,7 +437,7 @@ function TestDialog({ target, onClose }: { target: Target; onClose: () => void }
 
   const trust = async () => {
     if (!result?.needsTrust) return;
-    const ok = await run(() => api.post('/api/trust', result.needsTrust));
+    const ok = await run(() => api.post('/api/v1/trust', result.needsTrust));
     if (ok) await test();
   };
 
@@ -490,7 +490,7 @@ function TestDialog({ target, onClose }: { target: Target; onClose: () => void }
 
 // ---------------------------------------------------------------------------
 function CredentialsTab() {
-  const creds = useApi<{ credentials: Credential[] }>('/api/credentials');
+  const creds = useApi<{ credentials: Credential[] }>('/api/v1/credentials');
   const zones = useZones();
   const [adding, setAdding] = useState(false);
   const [shown, setShown] = useState<Credential | null>(null);
@@ -499,7 +499,7 @@ function CredentialsTab() {
 
   const remove = async (c: Credential) => {
     if (!confirm(`Delete credential ${c.name}?`)) return;
-    if (await run(() => api.del(`/api/credentials/${c.id}`))) creds.reload();
+    if (await run(() => api.del(`/api/v1/credentials/${c.id}`))) creds.reload();
   };
 
   return (
@@ -575,7 +575,7 @@ function MoveCredentialDialog({ cred, onClose, onMoved }: { cred: Credential; on
   const [zoneId, setZoneId] = useState(others[0]?.id ?? '');
   const { busy, error, run } = useAction();
   const move = async () => {
-    if (await run(() => api.post(`/api/credentials/${cred.id}/move`, { zoneId }))) onMoved();
+    if (await run(() => api.post(`/api/v1/credentials/${cred.id}/move`, { zoneId }))) onMoved();
   };
   return (
     <Modal title={`Move ${cred.name} to another zone`} onClose={onClose} footer={
@@ -618,7 +618,7 @@ function CredentialForm({ onClose, onSaved }: { onClose: () => void; onSaved: (c
     const body = kind === 'ssh_key'
       ? { ...common, ...(mode === 'generate' ? { generate: true } : { privateKey, passphrase: passphrase || undefined }) }
       : { ...common, tokenSecret };
-    const res = await run(() => api.post<{ credential: Credential }>('/api/credentials', body));
+    const res = await run(() => api.post<{ credential: Credential }>('/api/v1/credentials', body));
     if (res) onSaved(res.credential);
   };
 
@@ -687,7 +687,7 @@ function CredentialForm({ onClose, onSaved }: { onClose: () => void; onSaved: (c
 
 // ---------------------------------------------------------------------------
 function TrustTab() {
-  const trust = useApi<{ identities: TrustedIdentity[] }>('/api/trust');
+  const trust = useApi<{ identities: TrustedIdentity[] }>('/api/v1/trust');
   return (
     <>
       <p className="muted small">

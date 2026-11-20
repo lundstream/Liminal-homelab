@@ -10,7 +10,7 @@ import type { Target } from '../types';
 export function PatchDialog({ target, onClose }: { target: Target; onClose: () => void }) {
   const { busy, error, run } = useAction();
   const start = async (dryRun: boolean, when: 'now' | 'window') => {
-    const res = await run(() => api.post<{ jobs: Array<{ jobId: string }> }>('/api/jobs', { type: 'patch', targetIds: [target.id], dryRun, when }));
+    const res = await run(() => api.post<{ jobs: Array<{ jobId: string }> }>('/api/v1/jobs', { type: 'patch', targetIds: [target.id], dryRun, when }));
     if (res) navigate(`/jobs/${res.jobs[0].jobId}`);
   };
   return (
@@ -36,21 +36,21 @@ interface Check {
 }
 
 export function HealthChecksDialog({ target, onClose }: { target: Target; onClose: () => void }) {
-  const list = useApi<{ checks: Check[] }>(`/api/targets/${target.id}/health-checks`);
+  const list = useApi<{ checks: Check[] }>(`/api/v1/targets/${target.id}/health-checks`);
   const [kind, setKind] = useState<'tcp' | 'http' | 'command'>('http');
   const [a, setA] = useState('');
   const [b, setB] = useState('');
   const { busy, error, run } = useAction();
   const add = async () => {
     const config = kind === 'tcp' ? { port: Number(a) } : kind === 'http' ? { url: a, expectStatus: Number(b || 200) } : { command: a, expectExit: Number(b || 0) };
-    if (await run(() => api.post(`/api/targets/${target.id}/health-checks`, { kind, config }))) {
+    if (await run(() => api.post(`/api/v1/targets/${target.id}/health-checks`, { kind, config }))) {
       setA('');
       setB('');
       list.reload();
     }
   };
   const remove = async (id: string) => {
-    if (await run(() => api.del(`/api/health-checks/${id}`))) list.reload();
+    if (await run(() => api.del(`/api/v1/health-checks/${id}`))) list.reload();
   };
   const describe = (c: Check) => (c.kind === 'tcp' ? `TCP port ${c.config.port} open` : c.kind === 'http' ? `${c.config.url} answers ${c.config.expectStatus}` : `"${c.config.command}" exits ${c.config.expectExit}`);
   return (
@@ -94,12 +94,12 @@ export function HealthChecksDialog({ target, onClose }: { target: Target; onClos
 }
 
 export function HelperDialog({ target, onClose }: { target: Target; onClose: () => void }) {
-  const info = useApi<{ version: string; folder: string; task: string; runner: string; install: string }>('/api/windows-helper');
+  const info = useApi<{ version: string; folder: string; task: string; runner: string; install: string }>('/api/v1/windows-helper');
   const { busy, error, run } = useAction();
   // The install runs as a job: its page shows every step, and a failure with the
   // exact PowerShell call, exit code and output (item 18d).
   const install = async () => {
-    const res = await run(() => api.post<{ jobId: string }>(`/api/targets/${target.id}/helper`));
+    const res = await run(() => api.post<{ jobId: string }>(`/api/v1/targets/${target.id}/helper`));
     if (res) navigate(`/jobs/${res.jobId}`);
   };
   return (

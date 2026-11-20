@@ -19,7 +19,10 @@ cd "$(dirname "$0")/.."
 . ./.env
 PORT="${LIMINAL_HTTPS_PORT:-443}"
 
-before="$(curl -fsSk "https://127.0.0.1:$PORT/api/health" 2>/dev/null | sed -n 's/.*"version":"\([^"]*\)".*/\1/p' || true)"
+version_of() { curl -fsSk "https://127.0.0.1:$PORT$1" 2>/dev/null | sed -n 's/.*"version":"\([^"]*\)".*/\1/p' || true; }
+# Versions before the API moved to /api/v1 answer on /api/health.
+before="$(version_of /api/v1/health)"
+[ -n "$before" ] || before="$(version_of /api/health)"
 echo "==> Backing up the database first"
 ./deploy/backup.sh
 echo "==> Building the image"
@@ -28,7 +31,7 @@ echo "==> Restarting"
 docker compose up -d
 
 for _ in $(seq 1 90); do
-  after="$(curl -fsSk "https://127.0.0.1:$PORT/api/health" 2>/dev/null | sed -n 's/.*"version":"\([^"]*\)".*/\1/p' || true)"
+  after="$(version_of /api/v1/health)"
   if [ -n "$after" ]; then
     echo "$BRAND_NAME updated: ${before:-unknown} -> $after"
     exit 0

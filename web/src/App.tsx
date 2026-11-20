@@ -22,7 +22,7 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
 
   const refresh = () =>
-    api.get<AuthState>('/api/auth/state').then(setState).catch((e: Error) => setError(e.message));
+    api.get<AuthState>('/api/v1/auth/state').then(setState).catch((e: Error) => setError(e.message));
 
   useEffect(() => {
     onUnauthorized(() => setState((s) => (s ? { ...s, user: null } : s)));

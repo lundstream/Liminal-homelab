@@ -1,0 +1,117 @@
+# Modules
+
+Optional features are modules. Each can be switched on and off per installation
+(Settings, Modules), and everything else works with every module switched off. A
+module that is off adds nothing: no routes, jobs, menu entries, pages or
+background work.
+
+## What a module is
+
+A folder under `server/src/modules/<id>/` with:
+
+- `manifest.json`: what the module is and what it may do;
+- `index.ts`: exports the module definition, whose `register(api)` declares
+  everything the module adds;
+- its own files, if any.
+
+It is listed in `server/src/modules/builtin.ts` so the server bundle includes it.
+Its UI pages are React components listed in `web/src/modules/index.ts` under the
+module id. Listing a module does not switch it on.
+
+### The manifest
+
+```json
+{
+  "id": "log-analysis",
+  "name": "Log analysis",
+  "version": "1.0.0",
+  "type": "analysis",
+  "description": "Collects warnings and errors once a day and asks a language model what they mean.",
+  "apiVersion": 1,
+  "permissions": ["targets.read", "targets.collectLogs", "targets.state", "findings.write", "events.emit", "mail.weekly", "net.endpoints"],
+  "license": ""
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `id` | 2 to 31 lower-case letters, digits or dashes. Also the prefix of its routes, job types, events and storage. |
+| `name`, `description` | Shown in Settings, Modules. |
+| `version` | The module's own semantic version. |
+| `type` | `analysis`, `automation` or `integration`. |
+| `apiVersion` | The module API version it was written for. A module for another version is not loaded, and Settings says why. |
+| `permissions` | What it may do; every use is checked against this list (below). |
+| `license` | Empty. Nothing reads it to decide anything. |
+
+### Permissions
+
+| Permission | Allows |
+| --- | --- |
+| `targets.read` | Listing targets: name, kind, address, zone, ring, status. Never credentials. |
+| `targets.collectLogs` | Collecting logs from a target through the zone's executor (the same connection, credential and zone rules as patching). |
+| `targets.state` | Reading what the core collected: system, kernel, uptime, pending updates, roles. |
+| `findings.write` | Reporting findings into the core's findings, shown on the Findings page with the same acknowledge mechanism. |
+| `jobs.run` | Registering job types and creating jobs, run by the core's job engine and shown in the job history. |
+| `events.emit` | Raising events (shown in the app; mailed at once only when the event asks for it). |
+| `mail.weekly` | Adding a section to the weekly mail. |
+| `net.endpoints` | HTTP requests to endpoints the owner configured for this module, and nowhere else. |
+
+Settings, Modules shows each permission in plain words before the owner switches a
+module on.
+
+## The registration interface
+
+`register(api)` receives the module API (`server/src/modules/api.ts`), the only
+part of the core a module may import:
+
+| Call | Adds |
+| --- | --- |
+| `api.route({ method, path, schema, handler })` | An HTTP route at `/api/v1/modules/<id><path>`. It needs a signed-in owner like every other route; mutating requests are audited. A handler throws `ModuleRequestError(status, message)` to answer with an error. |
+| `api.migrations([{ id, up }])` | Storage migrations, run once each, in order, at startup, recorded in `module_migrations`. `up` may add an index on a record field and change the module's records. |
+| `api.jobType({ name, title, steps, finish })` | A job type `<id>.<name>` for the core's job engine: steps, dry run, resume after restart, job history, logs, copy as text. |
+| `api.page({ path, title, nav })` | A UI page at `/m/<id>/<path>`; `nav` puts it in the main menu. |
+| `api.background({ name, intervalMs, run })` | A periodic task in the core's scheduler. |
+| `api.weeklySection(fn)` | A section in the weekly mail; one that needs attention makes the week not "all fine". |
+
+And what it can use:
+
+| | |
+| --- | --- |
+| `api.targets.list / collectLogs / facts` | Targets, logs through the executor, collected facts. |
+| `api.findings.report / resolveOthers / list` | Findings beside the core's; `report(..., { reopen: true })` clears an acknowledgement after a material change (audited). |
+| `api.store.put / get / find / remove` | The module's own JSON records, in named collections. Every query is scoped to the module by the core. |
+| `api.settings.get / set` | The module's own settings. |
+| `api.http.endpoint / request` | Requests to an endpoint the owner set (Settings or the module's page). The core adds the endpoint's key to a header the module names; the module never sees the key. Requests cannot leave the endpoint's scheme, host and port, do not follow redirects, and time out. |
+| `api.emit`, `api.createJob`, `api.audit`, `api.log`, `api.now` | Events (`<id>.<type>`), jobs of its own types, audit entries (`module.<id>.<action>`), logging, the core's clock. |
+
+## The rules
+
+- **Only through the executor.** A module reaches targets through
+  `api.targets`, which goes through the zone's executor: the same credentials,
+  zone rule (a credential is never used outside its zone) and audit as patching.
+- **No secret material.** A module never receives a credential, the secret key, a
+  key it configured for an endpoint, or a database connection.
+- **No network of its own.** Only `api.http`, only to endpoints the owner
+  configured.
+- **Enforced in the build.** `server/src/modules/boundary.test.ts` fails if a
+  module file imports anything but its own files, the module API and a few
+  harmless Node built-ins (`node:crypto`, `node:util`, `node:zlib`,
+  `node:buffer`, `node:string_decoder`), or uses `fetch`, `process`, `require`,
+  dynamic `import()`, `globalThis`, `eval` or `new Function`. Modules ship in
+  this repository and are reviewed; this is a build-time boundary, not a runtime
+  sandbox (decisions D-111).
+- **Entitlement is one function.** `mayUse(id)` in
+  `server/src/modules/entitlement.ts` answers whether this installation may use a
+  module. Today it always answers yes. Only the module host calls it (a test
+  checks), and no check, now or later, contacts anything outside the
+  installation.
+- **No phone-home of any kind** (decisions D-108).
+- **Applies at start.** Switching a module on or off takes effect when the app
+  starts again. In production, Settings, Modules has a restart button; jobs in
+  progress continue after the restart.
+
+## Removing a module
+
+Switch it off and restart. Its records stay in `module_records` (and its findings
+on the Findings page, resolved or acknowledged as they were) until removed by
+hand: `DELETE FROM module_records WHERE module_id = '<id>';`.

@@ -65,6 +65,6 @@ USER node
 EXPOSE 8443
 VOLUME ["/data"]
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
-  CMD node -e "const p=process.env.LIMINAL_TLS_CERT?require('https'):require('http');p.get({host:'127.0.0.1',port:8443,path:'/api/health',rejectUnauthorized:false},r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"
+  CMD node -e "const p=process.env.LIMINAL_TLS_CERT?require('https'):require('http');p.get({host:'127.0.0.1',port:8443,path:'/api/v1/health',rejectUnauthorized:false},r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"
 ENTRYPOINT ["/usr/bin/tini", "--"]
 CMD ["node", "server/dist/index.js"]

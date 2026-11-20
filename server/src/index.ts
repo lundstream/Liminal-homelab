@@ -14,6 +14,8 @@ import { createExecutorRegistry } from './executors/registry';
 import { TrivyScanner } from './scanner/trivy';
 import { smtpTransport } from './lib/smtp';
 import { seedDefaultRings } from './services/rings';
+import { ModuleHost } from './modules/host';
+import { BUILTIN_MODULES } from './modules/builtin';
 
 async function main() {
   const cfg = loadConfig();
@@ -34,7 +36,11 @@ async function main() {
   const base = { cfg, db, box: new SecretBox(key), log, clock: systemClock };
   // The core is the only executor today; the provider registry lives inside it.
   const executors = createExecutorRegistry(db, [new CoreExecutor(base, providers)]);
-  const ctx: AppContext = { ...base, executors, scanner: new TrivyScanner(cfg.trivyPath, cfg.trivyCacheDir), mailer: smtpTransport };
+  // The module host needs the finished context, so it is set right after.
+  const ctx: AppContext = { ...base, executors, scanner: new TrivyScanner(cfg.trivyPath, cfg.trivyCacheDir), mailer: smtpTransport, modules: undefined as unknown as ModuleHost };
+  // Modules enabled in settings are loaded now; changing that takes a restart (decisions D-109).
+  ctx.modules = new ModuleHost(ctx, BUILTIN_MODULES);
+  await ctx.modules.start();
 
   await seedDefaultRings(ctx);
   if ((await userCount(db)) === 0) {

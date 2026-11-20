@@ -19,7 +19,7 @@ import { helperFiles } from '../../lib/windows-helper-files';
 const idParam = { type: 'object', required: ['id'], properties: { id: { type: 'string', format: 'uuid' } } } as const;
 
 export async function jobRoutes(app: FastifyInstance, ctx: AppContext) {
-  app.get<{ Querystring: { status?: string; targetId?: string; limit?: number } }>('/api/jobs', {
+  app.get<{ Querystring: { status?: string; targetId?: string; limit?: number } }>('/api/v1/jobs', {
     schema: {
       querystring: {
         type: 'object',
@@ -40,7 +40,7 @@ export async function jobRoutes(app: FastifyInstance, ctx: AppContext) {
     return { jobs: rows };
   });
 
-  app.get<{ Params: { id: string }; Querystring: { afterLogId?: number } }>('/api/jobs/:id', {
+  app.get<{ Params: { id: string }; Querystring: { afterLogId?: number } }>('/api/v1/jobs/:id', {
     schema: { params: idParam, querystring: { type: 'object', properties: { afterLogId: { type: 'integer' } } } },
   }, async (req) => {
     const [job] = await ctx.db.select().from(jobs).where(eq(jobs.id, req.params.id));
@@ -55,7 +55,7 @@ export async function jobRoutes(app: FastifyInstance, ctx: AppContext) {
   });
 
   /** Manual jobs: one per target (which also splits a selection per zone). */
-  app.post<{ Body: { type: string; targetIds: string[]; containers?: string[]; dryRun?: boolean; when?: 'now' | 'window' } }>('/api/jobs', {
+  app.post<{ Body: { type: string; targetIds: string[]; containers?: string[]; dryRun?: boolean; when?: 'now' | 'window' } }>('/api/v1/jobs', {
     schema: {
       body: {
         type: 'object', required: ['type', 'targetIds'], additionalProperties: false,
@@ -116,7 +116,7 @@ export async function jobRoutes(app: FastifyInstance, ctx: AppContext) {
     return { jobs: created };
   });
 
-  app.post<{ Params: { id: string }; Body: { runNow?: boolean } }>('/api/jobs/:id/approve', {
+  app.post<{ Params: { id: string }; Body: { runNow?: boolean } }>('/api/v1/jobs/:id/approve', {
     schema: { params: idParam, body: { type: 'object', properties: { runNow: { type: 'boolean' } } } },
   }, async (req) => {
     try {
@@ -127,7 +127,7 @@ export async function jobRoutes(app: FastifyInstance, ctx: AppContext) {
     return { ok: true };
   });
 
-  app.post<{ Params: { id: string } }>('/api/jobs/:id/cancel', { schema: { params: idParam } }, async (req) => {
+  app.post<{ Params: { id: string } }>('/api/v1/jobs/:id/cancel', { schema: { params: idParam } }, async (req) => {
     try {
       await cancelJob(ctx, req.params.id);
     } catch (err) {
@@ -137,17 +137,17 @@ export async function jobRoutes(app: FastifyInstance, ctx: AppContext) {
     return { ok: true };
   });
 
-  app.get('/api/events', async () => ({
+  app.get('/api/v1/events', async () => ({
     events: await ctx.db.select().from(events).orderBy(desc(events.createdAt)).limit(200),
     pending: (await ctx.db.select({ id: events.id }).from(events).where(isNull(events.notifiedAt))).length,
   }));
 
   // ---- health checks per target -------------------------------------------
-  app.get<{ Params: { id: string } }>('/api/targets/:id/health-checks', { schema: { params: idParam } }, async (req) => ({
+  app.get<{ Params: { id: string } }>('/api/v1/targets/:id/health-checks', { schema: { params: idParam } }, async (req) => ({
     checks: await ctx.db.select().from(healthChecks).where(eq(healthChecks.targetId, req.params.id)),
   }));
 
-  app.post<{ Params: { id: string }; Body: { kind: 'tcp' | 'http' | 'command'; config: Record<string, unknown>; subject?: string } }>('/api/targets/:id/health-checks', {
+  app.post<{ Params: { id: string }; Body: { kind: 'tcp' | 'http' | 'command'; config: Record<string, unknown>; subject?: string } }>('/api/v1/targets/:id/health-checks', {
     schema: {
       params: idParam,
       body: {
@@ -176,7 +176,7 @@ export async function jobRoutes(app: FastifyInstance, ctx: AppContext) {
     return { check: row };
   });
 
-  app.delete<{ Params: { id: string } }>('/api/health-checks/:id', { schema: { params: idParam } }, async (req) => {
+  app.delete<{ Params: { id: string } }>('/api/v1/health-checks/:id', { schema: { params: idParam } }, async (req) => {
     const [row] = await ctx.db.delete(healthChecks).where(eq(healthChecks.id, req.params.id)).returning();
     if (!row) throw notFound('Health check not found');
     await audit(ctx, { userId: req.user!.id, action: 'health_check.delete', subjectType: 'target', subjectId: row.targetId, details: { kind: row.kind } });
@@ -184,7 +184,7 @@ export async function jobRoutes(app: FastifyInstance, ctx: AppContext) {
   });
 
   // ---- the Windows helper ---------------------------------------------------
-  app.get('/api/windows-helper', async () => {
+  app.get('/api/v1/windows-helper', async () => {
     const f = helperFiles();
     return {
       version: f.version,
@@ -197,7 +197,7 @@ export async function jobRoutes(app: FastifyInstance, ctx: AppContext) {
   });
 
   /** Installs or updates the helper as a job, so every step and error is in a job log (item 18d). */
-  app.post<{ Params: { id: string } }>('/api/targets/:id/helper', { schema: { params: idParam } }, async (req) => {
+  app.post<{ Params: { id: string } }>('/api/v1/targets/:id/helper', { schema: { params: idParam } }, async (req) => {
     const t = await getTargetRow(ctx, req.params.id);
     if (t.kind !== 'windows') throw badRequest('The helper is for Windows targets');
     if (await hasActiveJob(ctx, t.id)) throw conflict(`${t.name} already has an active job; install the helper when it has finished`);
@@ -207,7 +207,7 @@ export async function jobRoutes(app: FastifyInstance, ctx: AppContext) {
   });
 
   /** The whole job as plain text for copying into a ticket or a forum post; secrets redacted (item 18d). */
-  app.get<{ Params: { id: string } }>('/api/jobs/:id/log.txt', { schema: { params: idParam } }, async (req, reply) => {
+  app.get<{ Params: { id: string } }>('/api/v1/jobs/:id/log.txt', { schema: { params: idParam } }, async (req, reply) => {
     const [job] = await ctx.db.select().from(jobs).where(eq(jobs.id, req.params.id));
     if (!job) throw notFound('Job not found');
     const [target] = await ctx.db.select({ name: targets.name, kind: targets.kind, address: targets.address }).from(targets).where(eq(targets.id, job.targetId));

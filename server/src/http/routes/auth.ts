@@ -33,12 +33,12 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
     maxAge,
   });
 
-  app.get('/api/auth/state', async (req) => {
+  app.get('/api/v1/auth/state', async (req) => {
     const setupRequired = (await userCount(ctx.db)) === 0;
     return { setupRequired, user: req.user };
   });
 
-  app.post<{ Body: { token: string; username: string; password: string } }>('/api/auth/setup', {
+  app.post<{ Body: { token: string; username: string; password: string } }>('/api/v1/auth/setup', {
     schema: {
       body: {
         type: 'object',
@@ -70,7 +70,7 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
     return { user: { id: user.id, username: user.username } };
   });
 
-  app.post<{ Body: { username: string; password: string } }>('/api/auth/login', {
+  app.post<{ Body: { username: string; password: string } }>('/api/v1/auth/login', {
     schema: {
       body: {
         type: 'object',
@@ -105,14 +105,14 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
     return { user: { id: user.id, username: user.username } };
   });
 
-  app.post('/api/auth/logout', async (req, reply) => {
+  app.post('/api/v1/auth/logout', async (req, reply) => {
     await deleteSession(ctx.db, req.cookies[SESSION_COOKIE]);
     if (req.user) await audit(ctx, { userId: req.user.id, action: 'auth.logout', ip: req.ip });
     reply.clearCookie(SESSION_COOKIE, { path: '/' });
     return { ok: true };
   });
 
-  app.post<{ Body: { currentPassword: string; newPassword: string } }>('/api/auth/password', {
+  app.post<{ Body: { currentPassword: string; newPassword: string } }>('/api/v1/auth/password', {
     schema: {
       body: {
         type: 'object',

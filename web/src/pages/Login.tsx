@@ -10,7 +10,7 @@ export function LoginPage({ onDone }: { onDone: () => void }) {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    const ok = await run(() => api.post('/api/auth/login', { username, password }));
+    const ok = await run(() => api.post('/api/v1/auth/login', { username, password }));
     if (ok) onDone();
   };
 

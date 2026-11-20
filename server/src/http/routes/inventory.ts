@@ -12,16 +12,16 @@ import { badRequest } from '../errors';
 const idParam = { type: 'object', required: ['id'], properties: { id: { type: 'string', format: 'uuid' } } } as const;
 
 export async function inventoryRoutes(app: FastifyInstance, ctx: AppContext) {
-  app.get('/api/inventory', async () => inventoryTree(ctx));
+  app.get('/api/v1/inventory', async () => inventoryTree(ctx));
 
-  app.get('/api/inventory/guests', async () => ({
+  app.get('/api/v1/inventory/guests', async () => ({
     guests: await ctx.db.select({ id: inventoryItems.id, name: inventoryItems.name, kind: inventoryItems.kind, data: inventoryItems.data })
       .from(inventoryItems)
       .where(and(inArray(inventoryItems.kind, ['vm', 'lxc']), isNull(inventoryItems.vanishedAt)))
       .orderBy(inventoryItems.name),
   }));
 
-  app.post<{ Body: { targetId?: string } }>('/api/inventory/discover', {
+  app.post<{ Body: { targetId?: string } }>('/api/v1/inventory/discover', {
     schema: { body: { type: 'object', additionalProperties: false, properties: { targetId: { type: 'string', format: 'uuid' } } } },
   }, async (req) => {
     let results;
@@ -37,17 +37,17 @@ export async function inventoryRoutes(app: FastifyInstance, ctx: AppContext) {
     return { results };
   });
 
-  app.post<{ Params: { id: string } }>('/api/inventory/:id/acknowledge', { schema: { params: idParam } }, async (req) => {
+  app.post<{ Params: { id: string } }>('/api/v1/inventory/:id/acknowledge', { schema: { params: idParam } }, async (req) => {
     await acknowledgeItem(ctx, req.user!.id, req.params.id);
     return { ok: true };
   });
 
-  app.delete<{ Params: { id: string } }>('/api/inventory/:id', { schema: { params: idParam } }, async (req) => {
+  app.delete<{ Params: { id: string } }>('/api/v1/inventory/:id', { schema: { params: idParam } }, async (req) => {
     await forgetItem(ctx, req.user!.id, req.params.id);
     return { ok: true };
   });
 
-  app.put<{ Params: { id: string }; Body: { guestItemId: string | null } }>('/api/targets/:id/guest', {
+  app.put<{ Params: { id: string }; Body: { guestItemId: string | null } }>('/api/v1/targets/:id/guest', {
     schema: {
       params: idParam,
       body: {

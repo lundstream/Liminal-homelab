@@ -27,7 +27,7 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 12 | 9 | Notifications and the weekly report | done |
 | 13 | 11 | UI | done |
 | 14 | 12 | Hardening and docs (with the "first real test" guide) | done |
-| 15 | 15 | Module boundary (/api/v1, manifests; log analysis is the first module) | not started |
+| 15 | 15 | Module boundary (/api/v1, manifests; log analysis is the first module) | done |
 | 16 | 13 | Daily log collection and AI analysis (first module) | not started |
 | – | 16 | Scheduled jobs: scripts and software installation | on hold, waiting for real-machine test |
 | – | 10 | Proxmox host patching | on hold, waiting for real-machine test |
@@ -378,16 +378,24 @@ storage allows; single node: guests shut down.
   only as far as "no systemd" in the container), a browser accepting the
   self-signed certificate on a real network.
 
-### 15. Module boundary: not started
-A module is a folder with a manifest (id, name, version, type, required API
-version, requested permissions, empty license field). One function answers "may
-this installation use module X" (always yes; nothing else checks entitlement). The
-core works with every module off; a disabled module adds no routes, jobs, menu
-entries or background work. All routes under /api/v1. Modules register routes,
-migrations, jobs and UI pages through one interface. Modules reach targets only
-through the executor interface (item 17), obey the zone rules and can never read
-secret material. Software installation (item 16) moves behind it. No phone-home,
-ever. docs/modules.md.
+### 15. Module boundary: done
+- Every route under `/api/v1` (old paths 404; health at `/api/v1/health`) (D-112).
+- `server/src/modules/`: `api.ts` (the whole module interface: manifest,
+  permissions, registration calls, what a module can use), `host.ts` (validation,
+  entitlement, enable setting, migrations, route/job/task/weekly wiring, the
+  per-module API with permission checks), `entitlement.ts` (`mayUse`, always yes),
+  `records.ts` (scoped JSON storage, field indexes), `builtin.ts` (shipped modules;
+  item 13 adds the first). Web: `web/src/modules` (pages by module id), the module
+  page host at `/m/<id>/<page>`, menu entries for loaded modules, Settings, Modules
+  (manifest, permissions in plain words, on/off, restart in production) (D-109,
+  D-110).
+- Rules enforced by tests: a disabled or invalid module adds nothing; permissions
+  are checked per call; storage is scoped; endpoint keys are sealed, injected by the
+  core and never returned; requests stay on the endpoint; module code imports only
+  the module API (boundary test); only the host calls `mayUse` (D-108, D-111).
+- docs/modules.md: manifest, registration interface, rules.
+- Software installation (item 16, on hold) becomes the second module when it is
+  built; the scheduler and job engine stay in the core.
 
 ### 13. Daily log collection and AI analysis (first module): not started
 Off by default, per target. Daily, read-only, bounded collection (journal warnings

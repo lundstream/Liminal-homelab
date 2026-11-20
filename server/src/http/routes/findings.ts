@@ -8,7 +8,7 @@ import { audit } from '../../lib/audit';
 const idParam = { type: 'object', required: ['id'], properties: { id: { type: 'string', format: 'uuid' } } } as const;
 
 export async function findingRoutes(app: FastifyInstance, ctx: AppContext) {
-  app.get<{ Querystring: { view?: FindingView; targetId?: string } }>('/api/findings', {
+  app.get<{ Querystring: { view?: FindingView; targetId?: string } }>('/api/v1/findings', {
     schema: {
       querystring: {
         type: 'object',
@@ -23,7 +23,7 @@ export async function findingRoutes(app: FastifyInstance, ctx: AppContext) {
     counts: await findingCounts(ctx),
   }));
 
-  app.post<{ Params: { id: string }; Body: { reason: string; reviewAt?: string | null } }>('/api/findings/:id/acknowledge', {
+  app.post<{ Params: { id: string }; Body: { reason: string; reviewAt?: string | null } }>('/api/v1/findings/:id/acknowledge', {
     schema: {
       params: idParam,
       body: {
@@ -36,12 +36,12 @@ export async function findingRoutes(app: FastifyInstance, ctx: AppContext) {
     return { ok: true };
   });
 
-  app.post<{ Params: { id: string } }>('/api/findings/:id/unacknowledge', { schema: { params: idParam } }, async (req) => {
+  app.post<{ Params: { id: string } }>('/api/v1/findings/:id/unacknowledge', { schema: { params: idParam } }, async (req) => {
     await unacknowledgeFinding(ctx, req.user!.id, req.params.id);
     return { ok: true };
   });
 
-  app.post('/api/findings/scan', async (req) => {
+  app.post('/api/v1/findings/scan', async (req) => {
     const summary = await scanImages(ctx, { maxAgeHours: 0 });
     await audit(ctx, { userId: req.user!.id, action: 'findings.scan', details: { ...summary } });
     return { summary };

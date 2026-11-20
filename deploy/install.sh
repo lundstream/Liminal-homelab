@@ -119,7 +119,7 @@ docker compose up -d
 
 printf 'Waiting for the app to answer'
 for _ in $(seq 1 90); do
-  if curl -fsSk "https://127.0.0.1:$PORT/api/health" >/dev/null 2>&1; then ok=1; break; fi
+  if curl -fsSk "https://127.0.0.1:$PORT/api/v1/health" >/dev/null 2>&1; then ok=1; break; fi
   printf '.'; sleep 2
 done
 echo

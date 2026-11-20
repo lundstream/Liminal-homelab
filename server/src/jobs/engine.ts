@@ -28,6 +28,8 @@ export interface EventInput {
   title: string;
   body: string;
   dedupeKey?: string;
+  /** Mail at once regardless of type (modules ask for it per event). */
+  mailNow?: boolean;
 }
 
 export interface StepContext {
@@ -128,7 +130,7 @@ export async function emitEvent(ctx: AppContext, e: EventInput & { jobId?: strin
   }
   await ctx.db.insert(events).values({
     type: e.type, severity: e.severity, title: e.title, body: e.body, jobId: e.jobId ?? null, targetId: e.targetId ?? null,
-    dedupeKey: e.dedupeKey ?? null, createdAt: ctx.clock.now(),
+    dedupeKey: e.dedupeKey ?? null, createdAt: ctx.clock.now(), mailNow: !!e.mailNow,
   });
 }
 

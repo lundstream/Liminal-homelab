@@ -35,7 +35,7 @@ const readHidden = () => {
 function DryRunButton({ target, primary }: { target: { id: string; name: string }; primary?: boolean }) {
   const { busy, error, run } = useAction();
   const start = async () => {
-    const res = await run(() => api.post<{ jobs: Array<{ jobId: string }> }>('/api/jobs', { type: 'patch', targetIds: [target.id], dryRun: true, when: 'now' }));
+    const res = await run(() => api.post<{ jobs: Array<{ jobId: string }> }>('/api/v1/jobs', { type: 'patch', targetIds: [target.id], dryRun: true, when: 'now' }));
     if (res) navigate(`/jobs/${res.jobs[0].jobId}`);
   };
   return (
@@ -93,7 +93,7 @@ export function NextStepsCard({ data }: { data: OnboardingData }) {
 
 /** A short "what now" after a target passed its connection test. */
 export function NextStepHint() {
-  const data = useApi<OnboardingData>('/api/onboarding');
+  const data = useApi<OnboardingData>('/api/v1/onboarding');
   const next = data.data?.next;
   if (!data.data || !next || next.key === 'target') return null;
   return (

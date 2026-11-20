@@ -5,6 +5,7 @@ import type { Logger } from './lib/log';
 import type { ExecutorRegistry } from './executors/types';
 import type { VulnScanner } from './scanner/types';
 import type { MailTransport } from './lib/smtp';
+import type { ModuleHost } from './modules/host';
 
 /** Source of time. Injected so scheduling and job tests can control the clock. */
 export interface Clock {
@@ -29,4 +30,6 @@ export interface AppContext {
   scanner: VulnScanner;
   /** Outbound mail (SMTP in the app, a recorder in tests). */
   mailer: MailTransport;
+  /** Optional features (item 15): the modules loaded at startup. */
+  modules: ModuleHost;
 }

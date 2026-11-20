@@ -8,8 +8,9 @@ import { ringRoutes } from './rings';
 import { jobRoutes } from './jobs';
 import { notifyRoutes } from './notify';
 import { settingsRoutes } from './settings';
+import { moduleRoutes } from './modules';
 
 export type RoutePlugin = (app: FastifyInstance, ctx: AppContext) => void | Promise<void>;
 
 /** Every authenticated API route module, registered in this order. */
-export const apiRoutes: RoutePlugin[] = [targetRoutes, inventoryRoutes, stateRoutes, findingRoutes, ringRoutes, jobRoutes, notifyRoutes, settingsRoutes];
+export const apiRoutes: RoutePlugin[] = [targetRoutes, inventoryRoutes, stateRoutes, findingRoutes, ringRoutes, jobRoutes, notifyRoutes, settingsRoutes, moduleRoutes];

@@ -29,7 +29,7 @@ before(async () => {
   seedDemoWorld(ctx.world);
   app = await buildApp(ctx, { logger: false });
   const token = ensureSetupToken(ctx.cfg.dataDir);
-  const res = await app.inject({ method: 'POST', url: '/api/auth/setup', headers: { 'x-liminal': '1' }, payload: { token, username: 'owner', password: 'correct horse battery' } });
+  const res = await app.inject({ method: 'POST', url: '/api/v1/auth/setup', headers: { 'x-liminal': '1' }, payload: { token, username: 'owner', password: 'correct horse battery' } });
   cookie = String(res.headers['set-cookie']).split(';')[0];
   const [owner] = await ctx.db.select().from(users).where(eq(users.username, 'owner'));
   await addFakeTarget(ctx, owner.id, 'proxmox', 'pve');
@@ -47,7 +47,7 @@ const call = (method: 'GET' | 'POST', url: string, payload?: unknown) =>
   app.inject({ method, url, headers: { cookie, 'x-liminal': '1' }, payload: payload as object });
 
 async function startHelperJob(): Promise<string> {
-  const res = await call('POST', `/api/targets/${dc01.id}/helper`);
+  const res = await call('POST', `/api/v1/targets/${dc01.id}/helper`);
   assert.equal(res.statusCode, 200, res.body);
   await runner.drain();
   return res.json().jobId as string;
@@ -85,7 +85,7 @@ test('a failed helper install records the call, the exit code and the full outpu
     assert.equal(step.status, 'failed');
     assert.match(step.error ?? '', /exit code 1/);
 
-    const txt = await call('GET', `/api/jobs/${id}/log.txt`);
+    const txt = await call('GET', `/api/v1/jobs/${id}/log.txt`);
     assert.equal(txt.statusCode, 200);
     assert.match(String(txt.headers['content-type']), /^text\/plain/);
     assert.match(txt.body, /Type:     Windows helper install \(windows_helper\)/);
@@ -98,9 +98,9 @@ test('a failed helper install records the call, the exit code and the full outpu
 });
 
 test('a second helper job is refused while the target has an active job', async () => {
-  const first = await call('POST', `/api/targets/${dc01.id}/helper`);
+  const first = await call('POST', `/api/v1/targets/${dc01.id}/helper`);
   assert.equal(first.statusCode, 200);
-  const second = await call('POST', `/api/targets/${dc01.id}/helper`);
+  const second = await call('POST', `/api/v1/targets/${dc01.id}/helper`);
   assert.equal(second.statusCode, 409);
   await runner.drain();
 });
@@ -113,7 +113,7 @@ test('secrets stay out of the job log and its text export', async () => {
   for (const secret of ['0b9d1c3e-1111-4222-8333-444455556666', 'b3BlbnNzaC1rZXktdjE', 'hunter2hunter2']) {
     assert.equal(stored.includes(secret), false, `stored log contains ${secret}`);
   }
-  const txt = await call('GET', `/api/jobs/${anyJob.id}/log.txt`);
+  const txt = await call('GET', `/api/v1/jobs/${anyJob.id}/log.txt`);
   for (const secret of ['0b9d1c3e-1111-4222-8333-444455556666', 'b3BlbnNzaC1rZXktdjE', 'hunter2hunter2']) {
     assert.equal(txt.body.includes(secret), false, `text export contains ${secret}`);
   }

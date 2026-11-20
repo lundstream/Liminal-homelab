@@ -135,13 +135,13 @@ export async function sendPendingMail(ctx: AppContext): Promise<SendSummary> {
   const summary: SendSummary = { sent: 0, failed: 0, skipped: 0 };
   if (!pending.length) return summary;
   const failuresToo = await getSetting(ctx, 'notify.immediateJobFailures');
-  const labelOf = (type: string) => IMMEDIATE[type] ?? (failuresToo ? FAILURES[type] : undefined);
+  const labelOf = (e: { type: string; mailNow: boolean }) => IMMEDIATE[e.type] ?? (failuresToo ? FAILURES[e.type] : undefined) ?? (e.mailNow ? 'notifications from modules' : undefined);
 
-  const notMail = pending.filter((e) => !labelOf(e.type));
+  const notMail = pending.filter((e) => !labelOf(e));
   if (notMail.length) {
     await ctx.db.update(events).set({ notifiedAt: now, mailStatus: 'not_mailed' }).where(inArray(events.id, notMail.map((e) => e.id)));
   }
-  const mail = pending.filter((e) => labelOf(e.type));
+  const mail = pending.filter((e) => labelOf(e));
   if (!mail.length) return summary;
   if (!(await mailReady(ctx))) {
     // Mail not set up (or off): the events stay visible in the app, and nothing piles up for later.
@@ -154,7 +154,7 @@ export async function sendPendingMail(ctx: AppContext): Promise<SendSummary> {
   const eligible = mail.filter((e) => !e.lastMailAttemptAt || now.getTime() - e.lastMailAttemptAt.getTime() >= 60_000 * 2 ** Math.max(0, e.mailAttempts - 1));
   const groups = new Map<string, EventRow[]>();
   for (const e of eligible) {
-    const label = labelOf(e.type)!;
+    const label = labelOf(e)!;
     groups.set(label, [...(groups.get(label) ?? []), e]);
   }
   const base = await mailBaseUrl(ctx);
@@ -237,13 +237,16 @@ export async function buildWeeklyReport(ctx: AppContext, from: Date, to: Date): 
     .from(pendingUpdates).innerJoin(targets, eq(targets.id, pendingUpdates.targetId))
     .where(and(isNotNull(pendingUpdates.heldAt), isNull(pendingUpdates.resolvedAt)));
   const noRing = await noRingCounts(ctx);
+  // Sections from enabled modules (item 15); one that needs attention makes the week not fine.
+  const moduleSections = await ctx.modules.weeklySections(from, to);
 
   const counts = {
     patched: patched.length, rolledBack: rolledBack.length, failed: failed.length, openWithFix: openFix.length,
     reviewsDue: reviews.length, awaitingApproval: waiting.length, unreachable: unreachable.length, held: held.length,
     noRingTargets: noRing.targets, noRingContainers: noRing.containers,
   };
-  const fine = !rolledBack.length && !failed.length && !openFix.length && !reviews.length && !waiting.length && !unreachable.length && !held.length;
+  const fine = !rolledBack.length && !failed.length && !openFix.length && !reviews.length && !waiting.length && !unreachable.length && !held.length
+    && !moduleSections.some((s) => s.attention);
   const period = `${day(from)} to ${day(to)}`;
   const noRingLine = noRing.targets || noRing.containers
     ? `${noRing.targets} target(s) and ${noRing.containers} container(s) have no ring, so they are not patched automatically.${link('/rings')}`
@@ -282,6 +285,7 @@ export async function buildWeeklyReport(ctx: AppContext, from: Date, to: Date): 
   }
   section(`ACKNOWLEDGED FINDINGS DUE FOR REVIEW (${reviews.length})`, reviews.slice(0, 15).map((f) =>
     `- ${f.vulnId} (${f.severity.toLowerCase()}) ${f.pkg} on ${f.subject ? `${f.subject} on ` : ''}${f.targetName}: review was due ${day(f.reviewAt!)}; acknowledged because "${f.reason ?? ''}"`));
+  for (const s of moduleSections) section(`${s.title.toUpperCase()} (${s.module})`, s.lines);
   if (noRingLine) section('NOT IN A RING', [`- ${noRingLine}`]);
 
   const subjectParts = [
@@ -292,6 +296,7 @@ export async function buildWeeklyReport(ctx: AppContext, from: Date, to: Date): 
     openFix.length && `${openFix.length} open findings with a fix`,
     reviews.length && `${reviews.length} reviews due`,
     held.length && `${held.length} held back`,
+    ...moduleSections.filter((s) => s.attention).map((s) => s.title.toLowerCase()),
   ].filter(Boolean) as string[];
   return { fine, subject: `Weekly: ${subjectParts.join(', ')}`, text: out.join('\n') + '\n' + footer(base), from: from.toISOString(), to: to.toISOString(), counts };
 }

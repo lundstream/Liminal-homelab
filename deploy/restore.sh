@@ -41,7 +41,7 @@ docker compose start app
 [ -f .env ] && . ./.env
 PORT="${LIMINAL_HTTPS_PORT:-443}"
 for _ in $(seq 1 60); do
-  if curl -fsSk "https://127.0.0.1:$PORT/api/health" >/dev/null 2>&1; then
+  if curl -fsSk "https://127.0.0.1:$PORT/api/v1/health" >/dev/null 2>&1; then
     echo "$BRAND_NAME is running again with the restored data."
     exit 0
   fi

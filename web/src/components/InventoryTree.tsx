@@ -10,10 +10,10 @@ import { BRAND } from '../brand';
 
 function ItemFlags({ item, onChange }: { item: InventoryItem; onChange: () => void }) {
   const { busy, error, run } = useAction();
-  const ack = () => run(() => api.post(`/api/inventory/${item.id}/acknowledge`)).then(onChange);
+  const ack = () => run(() => api.post(`/api/v1/inventory/${item.id}/acknowledge`)).then(onChange);
   const forget = () => {
     if (confirm(`Remove ${item.name} from the inventory? It has not been seen since it vanished.`)) {
-      void run(() => api.del(`/api/inventory/${item.id}`)).then(onChange);
+      void run(() => api.del(`/api/v1/inventory/${item.id}`)).then(onChange);
     }
   };
   return (
@@ -59,7 +59,7 @@ function ContainerUpdate({ hostTargetId, name }: { hostTargetId: string; name: s
 function ContainerUpdateDialog({ hostTargetId, name, onClose }: { hostTargetId: string; name: string; onClose: () => void }) {
   const { busy, error, run } = useAction();
   const start = async (dryRun: boolean) => {
-    const res = await run(() => api.post<{ jobs: Array<{ jobId: string }> }>('/api/jobs', { type: 'container_update', targetIds: [hostTargetId], containers: [name], dryRun }));
+    const res = await run(() => api.post<{ jobs: Array<{ jobId: string }> }>('/api/v1/jobs', { type: 'container_update', targetIds: [hostTargetId], containers: [name], dryRun }));
     if (res) navigate(`/jobs/${res.jobs[0].jobId}`);
   };
   return (
@@ -135,7 +135,7 @@ export function InventoryTree({ data, states, onChange }: { data: InventoryTreeD
 
 function Tree({ data, onChange }: { data: InventoryTreeData; onChange: () => void }) {
   const { busy, error, run } = useAction();
-  const discover = () => run(() => api.post('/api/inventory/discover', {})).then(onChange);
+  const discover = () => run(() => api.post('/api/v1/inventory/discover', {})).then(onChange);
 
   const empty = !data.hypervisors.length && !data.standalone.length;
   return (

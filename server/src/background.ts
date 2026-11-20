@@ -85,7 +85,8 @@ export function periodicTasks(): PeriodicTask[] {
 export async function startBackground(ctx: AppContext): Promise<Background> {
   const runner = new JobRunner(ctx, { maxConcurrent: await getSetting(ctx, 'jobs.maxConcurrent') });
   runner.start();
-  const scheduler = createScheduler(ctx, periodicTasks());
+  // Modules add their background work only when they are loaded (item 15).
+  const scheduler = createScheduler(ctx, [...periodicTasks(), ...ctx.modules.tasks()]);
   ctx.log.info('background services started');
   return {
     runner,

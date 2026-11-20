@@ -1,6 +1,8 @@
 // Test support: a clean Postgres schema per test file (liminal_test database on
 // the dev container), a controllable clock and a memory logger.
 import { RecordingMailer } from './mailer';
+import { ModuleHost } from '../modules/host';
+import type { ModuleDefinition } from '../modules/api';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -48,7 +50,11 @@ export async function resetDatabase(db: Db) {
   await runMigrations(db);
 }
 
-export async function createTestContext(overrides: Partial<Config> = {}, extraExecutors: Executor[] = []): Promise<TestContext> {
+/**
+ * A context on a clean schema. Modules given here are known to the host; enable
+ * them with setModuleEnabled and call `ctx.modules.start()` to load them.
+ */
+export async function createTestContext(overrides: Partial<Config> = {}, extraExecutors: Executor[] = [], modules: ModuleDefinition[] = []): Promise<TestContext> {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'liminal-test-'));
   const cfg: Config = {
     env: 'test',
@@ -74,7 +80,7 @@ export async function createTestContext(overrides: Partial<Config> = {}, extraEx
   const core = new CoreExecutor(base, createProviderRegistry({ fakes: 'always', world }));
   const scanner = new FakeScanner();
   await seedDefaultRings(base);
-  return {
+  const tc = {
     ...base,
     world,
     scanner,
@@ -84,5 +90,7 @@ export async function createTestContext(overrides: Partial<Config> = {}, extraEx
       await closeDb(db);
       fs.rmSync(dataDir, { recursive: true, force: true });
     },
-  };
+  } as TestContext;
+  tc.modules = new ModuleHost(tc, modules);
+  return tc;
 }

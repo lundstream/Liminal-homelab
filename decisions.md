@@ -801,3 +801,49 @@ guides per target type (Proxmox, Linux, Windows, Docker), docs/troubleshooting.m
 sign-in lockout, the app itself) and docs/first-real-test.md (the continuation's
 guided first run on a non-critical Windows guest, with rolling back by hand). Prose
 documentation names the product as text; a rebrand edits it (docs/rebrand.md).
+
+## Module boundary (item 15)
+
+**D-108 No phone-home of any kind, now or as part of a license check.** Whether an
+installation may use a module is answered by one local function
+(`modules/entitlement.ts`, always yes today); nothing else checks entitlement (a
+test enforces it), and no future check may contact anything outside the
+installation. The manifest's license field is empty and unread. The app's only
+outbound connections are the ones the owner causes: to the targets they added, their
+SMTP server, the registries of their images, Trivy's vulnerability database, and
+module endpoints they configured.
+
+**D-109 Modules load at startup.** A module is loaded when its manifest is valid,
+`mayUse` says yes and the owner switched it on (setting `modules.enabled`).
+Switching applies at the next start: Fastify cannot remove routes, and routes that
+exist but refuse would still be routes. A disabled module therefore adds no routes,
+job types, pages, menu entries, background tasks or weekly sections. In production,
+Settings, Modules can restart the app (the process ends; Docker's restart policy
+starts it again; jobs resume at their step).
+
+**D-110 What a module touches, and how.** Every capability checks the manifest's
+permissions. Storage is JSON records in `module_records`, every query scoped to
+the module by the core; migrations are recorded steps that add expression indexes
+on record fields or change records, never raw SQL. Targets only through the zone's
+executor. The network only through endpoints the owner configured, whose keys are
+sealed and injected into a header by the core; requests cannot leave the
+endpoint's origin and do not follow redirects. Findings go into the core's
+findings table (source = module id) so they share the acknowledge mechanism; events
+and job types are prefixed with the module id; routes live under
+`/api/v1/modules/<id>`; UI pages are listed in `web/src/modules` and shown only
+while the module is loaded. Events can ask to be mailed at once (`mail_now`).
+
+**D-111 The module boundary is enforced at build time, not by a sandbox.** Modules
+ship in this repository and are reviewed with it. `modules/boundary.test.ts` fails
+if a module file imports anything but its own files, the module API and a few
+harmless Node built-ins, or uses fetch, process, require, dynamic import,
+globalThis, eval or new Function. That keeps a module away from the database,
+secrets, providers, the file system and the network, as the brief asks. Modules
+from outside, loaded at run time, would need a real sandbox (a separate process
+with no database credentials, speaking the module API over IPC); not built.
+
+**D-112 Every HTTP route is under /api/v1.** Paths from before answer 404 (JSON),
+so an old bookmark or script fails clearly. The health check moved to
+`/api/v1/health` (Docker healthcheck, install, restore and update scripts);
+`update.sh` also asks the old path, so updating an older install still prints its
+version.

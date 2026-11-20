@@ -1,0 +1,38 @@
+// What the server says about modules: manifests, which are loaded, their pages.
+import { useApi } from '../hooks';
+
+export type ModulePermission = 'targets.read' | 'targets.collectLogs' | 'targets.state' | 'findings.write' | 'jobs.run' | 'events.emit' | 'mail.weekly' | 'net.endpoints';
+
+export interface ModuleInfo {
+  manifest: {
+    id: string;
+    name: string;
+    version: string;
+    type: string;
+    description: string;
+    apiVersion: number;
+    permissions: ModulePermission[];
+    license: string;
+  };
+  enabled: boolean;
+  active: boolean;
+  entitled: boolean;
+  problem: string | null;
+  restartNeeded: boolean;
+  pages: Array<{ path: string; title: string; nav?: boolean }>;
+}
+
+export const PERMISSION_TEXT: Record<ModulePermission, string> = {
+  'targets.read': 'See the list of targets (names, kinds, addresses; never credentials)',
+  'targets.collectLogs': 'Collect logs from targets, through the same connection and zone rules as patching',
+  'targets.state': 'Read what was collected about a target: system, uptime, pending updates',
+  'findings.write': 'Report findings on the Findings page, acknowledged the same way as the others',
+  'jobs.run': 'Run jobs, shown in the job history like any other',
+  'events.emit': 'Raise notifications (in the app, and by mail when they ask for it)',
+  'mail.weekly': 'Add a section to the weekly mail',
+  'net.endpoints': 'Send data to addresses you configure for it (and nowhere else)',
+};
+
+export function useModules() {
+  return useApi<{ modules: ModuleInfo[]; canRestart: boolean }>('/api/v1/modules');
+}

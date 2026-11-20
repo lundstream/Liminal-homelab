@@ -58,14 +58,14 @@ async function notifySettings(ctx: AppContext) {
 }
 
 export async function notifyRoutes(app: FastifyInstance, ctx: AppContext) {
-  app.get('/api/settings/mail', async () => ({ mail: await getMailConfig(ctx) }));
+  app.get('/api/v1/settings/mail', async () => ({ mail: await getMailConfig(ctx) }));
 
-  app.put<{ Body: MailConfigInput }>('/api/settings/mail', { schema: { body: mailBody } }, async (req) => ({
+  app.put<{ Body: MailConfigInput }>('/api/v1/settings/mail', { schema: { body: mailBody } }, async (req) => ({
     mail: await saveMailConfig(ctx, req.user!.id, req.body),
   }));
 
   /** Sends a test mail with the saved settings; the SMTP error comes back as the message. */
-  app.post('/api/settings/mail/test', async (req) => {
+  app.post('/api/v1/settings/mail/test', async (req) => {
     try {
       const sent = await sendTestMail(ctx, req.user!.id);
       return { ok: true, response: sent.response };
@@ -74,9 +74,9 @@ export async function notifyRoutes(app: FastifyInstance, ctx: AppContext) {
     }
   });
 
-  app.get('/api/settings/notify', async () => ({ notify: await notifySettings(ctx) }));
+  app.get('/api/v1/settings/notify', async () => ({ notify: await notifySettings(ctx) }));
 
-  app.put<{ Body: NotifySettings }>('/api/settings/notify', { schema: { body: notifyBody } }, async (req) => {
+  app.put<{ Body: NotifySettings }>('/api/v1/settings/notify', { schema: { body: notifyBody } }, async (req) => {
     const uid = req.user!.id;
     await setSetting(ctx, uid, 'notify.unreachableHours', req.body.unreachableHours);
     await setSetting(ctx, uid, 'notify.weeklyDay', req.body.weeklyDay);
@@ -87,13 +87,13 @@ export async function notifyRoutes(app: FastifyInstance, ctx: AppContext) {
   });
 
   /** The weekly mail as it would look now (the last seven days), without sending it. */
-  app.get('/api/notify/weekly-preview', async () => {
+  app.get('/api/v1/notify/weekly-preview', async () => {
     const now = ctx.clock.now();
     return { report: await buildWeeklyReport(ctx, new Date(now.getTime() - 7 * 86400_000), now) };
   });
 
   /** Sends the weekly mail for the last seven days now (does not move the schedule). */
-  app.post('/api/notify/weekly-send', async (req) => {
+  app.post('/api/v1/notify/weekly-send', async (req) => {
     const now = ctx.clock.now();
     const report = await buildWeeklyReport(ctx, new Date(now.getTime() - 7 * 86400_000), now);
     try {

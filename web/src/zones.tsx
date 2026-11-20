@@ -27,7 +27,7 @@ interface ZonesState {
 const Ctx = createContext<ZonesState>({ zones: [], multi: false, reload: () => undefined, name: () => '', defaultId: null });
 
 export function ZonesProvider({ children }: { children: ReactNode }) {
-  const res = useApi<{ zones: Zone[] }>('/api/zones', { refreshMs: 60_000 });
+  const res = useApi<{ zones: Zone[] }>('/api/v1/zones', { refreshMs: 60_000 });
   const zones = res.data?.zones ?? [];
   const state: ZonesState = {
     zones,

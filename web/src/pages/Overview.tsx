@@ -10,10 +10,10 @@ import type { PageProps } from '../components/Shell';
 // Status first (item 11): the verdict and what needs attention, then first-run
 // guidance while it applies, then the inventory tree with state per target.
 export function OverviewPage(_props: PageProps) {
-  const status = useApi<{ status: StatusData }>('/api/status', { refreshMs: 30_000 });
-  const inv = useApi<InventoryTreeData>('/api/inventory', { refreshMs: 30_000 });
-  const st = useApi<{ states: StateSummary[] }>('/api/state', { refreshMs: 30_000 });
-  const onb = useApi<OnboardingData>('/api/onboarding', { refreshMs: 60_000 });
+  const status = useApi<{ status: StatusData }>('/api/v1/status', { refreshMs: 30_000 });
+  const inv = useApi<InventoryTreeData>('/api/v1/inventory', { refreshMs: 30_000 });
+  const st = useApi<{ states: StateSummary[] }>('/api/v1/state', { refreshMs: 30_000 });
+  const onb = useApi<OnboardingData>('/api/v1/onboarding', { refreshMs: 60_000 });
   const states = useMemo(() => new Map((st.data?.states ?? []).map((s) => [s.targetId, s])), [st.data]);
   const reload = () => {
     status.reload();

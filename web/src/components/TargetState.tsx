@@ -35,18 +35,18 @@ export function StateBadges({ target, summary, onChanged }: { target: Target; su
 }
 
 function UpdatesDialog({ target, summary, onClose, onChanged }: { target: Target; summary: StateSummary; onClose: () => void; onChanged?: () => void }) {
-  const list = useApi<{ updates: PendingUpdateRow[] }>(`/api/targets/${target.id}/updates`);
+  const list = useApi<{ updates: PendingUpdateRow[] }>(`/api/v1/targets/${target.id}/updates`);
   const { busy, error, run } = useAction();
   const s = summary.state;
   const collect = async () => {
-    if (await run(() => api.post(`/api/targets/${target.id}/collect`))) {
+    if (await run(() => api.post(`/api/v1/targets/${target.id}/collect`))) {
       list.reload();
       onChanged?.();
     }
   };
   const release = async (u: PendingUpdateRow) => {
     if (!confirm(`Offer ${u.name} ${short(u.newVersion)} again? It was rolled back before; the next job will try it again.`)) return;
-    if (await run(() => api.del(`/api/pending-updates/${u.id}/hold`))) {
+    if (await run(() => api.del(`/api/v1/pending-updates/${u.id}/hold`))) {
       list.reload();
       onChanged?.();
     }

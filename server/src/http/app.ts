@@ -23,7 +23,7 @@ declare module 'fastify' {
 }
 
 /** Paths under /api that work without a session. */
-const PUBLIC_API = new Set(['/api/health', '/api/auth/state', '/api/auth/login', '/api/auth/setup']);
+const PUBLIC_API = new Set(['/api/v1/health', '/api/v1/auth/state', '/api/v1/auth/login', '/api/v1/auth/setup']);
 const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 async function latestAuditId(ctx: AppContext): Promise<number> {
@@ -45,7 +45,8 @@ export async function buildApp(ctx: AppContext, opts: { logger?: boolean } = {})
   app.decorateRequest('auditMark', undefined);
 
   app.addHook('onRequest', async (req, reply) => {
-    if (!req.url.startsWith('/api/')) return;
+    // Only /api/v1 has sessions and checks; other /api paths fall through to a plain 404.
+    if (!req.url.startsWith('/api/v1/')) return;
     const url = req.url.split('?')[0];
     req.user = await resolveSession(ctx.db, req.cookies[SESSION_COOKIE], ctx.clock.now());
     // Mutating API calls must come from our own UI: SameSite=Strict cookies plus
@@ -99,11 +100,14 @@ export async function buildApp(ctx: AppContext, opts: { logger?: boolean } = {})
     return reply.code(500).send({ error: 'Internal error' });
   });
 
-  app.get('/api/health', async () => ({ ok: true, version: VERSION }));
+  app.get('/api/v1/health', async () => ({ ok: true, version: VERSION }));
 
   await authRoutes(app, ctx);
   for (const plugin of apiRoutes) await plugin(app, ctx);
+  // Routes of the modules loaded at startup, below /api/v1/modules/<id> (item 15).
+  ctx.modules.registerRoutes(app);
 
+  // Anything else under /api, including paths from before /api/v1, is not found.
   app.all('/api/*', async (_req, reply) => reply.code(404).send({ error: 'Not found' }));
 
   // Serve the built UI (production). In development Vite serves it and proxies /api.

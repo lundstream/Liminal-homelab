@@ -15,7 +15,7 @@ before(async () => {
   ctx = await createTestContext();
   app = await buildApp(ctx, { logger: false });
   const token = ensureSetupToken(ctx.cfg.dataDir);
-  const res = await app.inject({ method: 'POST', url: '/api/auth/setup', headers: { 'x-liminal': '1' }, payload: { token, username: 'owner', password: 'correct horse battery' } });
+  const res = await app.inject({ method: 'POST', url: '/api/v1/auth/setup', headers: { 'x-liminal': '1' }, payload: { token, username: 'owner', password: 'correct horse battery' } });
   cookie = String(res.headers['set-cookie']).split(';')[0];
 });
 after(async () => {
@@ -27,7 +27,7 @@ const call = (method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, payload?
   app.inject({ method, url, headers: { cookie, 'x-liminal': '1' }, payload: payload as object });
 
 test('generated SSH key: public key shown, private key sealed', async () => {
-  const res = await call('POST', '/api/credentials', { name: 'homelab key', kind: 'ssh_key', username: 'liminal', generate: true });
+  const res = await call('POST', '/api/v1/credentials', { name: 'homelab key', kind: 'ssh_key', username: 'liminal', generate: true });
   assert.equal(res.statusCode, 200, res.body);
   const cred = res.json().credential;
   assert.match(cred.publicInfo.publicKey, /^ssh-ed25519 /);
@@ -42,42 +42,42 @@ test('generated SSH key: public key shown, private key sealed', async () => {
 
 test('pasted keys are validated; public keys and junk are refused', async () => {
   const pair = generateKeyPair('test');
-  const ok = await call('POST', '/api/credentials', { name: 'pasted', kind: 'ssh_key', username: 'root', privateKey: pair.privateKey });
+  const ok = await call('POST', '/api/v1/credentials', { name: 'pasted', kind: 'ssh_key', username: 'root', privateKey: pair.privateKey });
   assert.equal(ok.statusCode, 200, ok.body);
   assert.equal(ok.json().credential.publicInfo.fingerprint, pair.fingerprint);
 
-  const pub = await call('POST', '/api/credentials', { name: 'pub', kind: 'ssh_key', username: 'root', privateKey: pair.publicKey });
+  const pub = await call('POST', '/api/v1/credentials', { name: 'pub', kind: 'ssh_key', username: 'root', privateKey: pair.publicKey });
   assert.equal(pub.statusCode, 400);
-  const junk = await call('POST', '/api/credentials', { name: 'junk', kind: 'ssh_key', username: 'root', privateKey: 'hello' });
+  const junk = await call('POST', '/api/v1/credentials', { name: 'junk', kind: 'ssh_key', username: 'root', privateKey: 'hello' });
   assert.equal(junk.statusCode, 400);
 });
 
 test('Proxmox token ids must be user@realm!name', async () => {
-  const bad = await call('POST', '/api/credentials', { name: 'pve bad', kind: 'proxmox_token', username: 'liminal', tokenSecret: 'x' });
+  const bad = await call('POST', '/api/v1/credentials', { name: 'pve bad', kind: 'proxmox_token', username: 'liminal', tokenSecret: 'x' });
   assert.equal(bad.statusCode, 400);
-  const ok = await call('POST', '/api/credentials', { name: 'pve token', kind: 'proxmox_token', username: 'liminal@pve!patch', tokenSecret: '7f0c5e8a-0000-4000-8000-000000000000' });
+  const ok = await call('POST', '/api/v1/credentials', { name: 'pve token', kind: 'proxmox_token', username: 'liminal@pve!patch', tokenSecret: '7f0c5e8a-0000-4000-8000-000000000000' });
   assert.equal(ok.statusCode, 200, ok.body);
 });
 
 async function credId(name: string): Promise<string> {
-  const list = (await call('GET', '/api/credentials')).json().credentials as Array<{ id: string; name: string }>;
+  const list = (await call('GET', '/api/v1/credentials')).json().credentials as Array<{ id: string; name: string }>;
   return list.find((c) => c.name === name)!.id;
 }
 
 test('connection test: new host key needs trust, then succeeds', async () => {
-  const created = await call('POST', '/api/targets', { name: 'web01', kind: 'linux', address: 'fake:web01', credentialId: await credId('homelab key') });
+  const created = await call('POST', '/api/v1/targets', { name: 'web01', kind: 'linux', address: 'fake:web01', credentialId: await credId('homelab key') });
   assert.equal(created.statusCode, 200, created.body);
   const id = created.json().target.id;
 
-  const first = (await call('POST', `/api/targets/${id}/test`)).json();
+  const first = (await call('POST', `/api/v1/targets/${id}/test`)).json();
   assert.equal(first.result.ok, false);
   assert.equal(first.result.needsTrust.kind, 'ssh');
   assert.equal(first.target.status, 'untrusted');
 
-  const trust = await call('POST', '/api/trust', first.result.needsTrust);
+  const trust = await call('POST', '/api/v1/trust', first.result.needsTrust);
   assert.equal(trust.statusCode, 200, trust.body);
 
-  const second = (await call('POST', `/api/targets/${id}/test`)).json();
+  const second = (await call('POST', `/api/v1/targets/${id}/test`)).json();
   assert.equal(second.result.ok, true, JSON.stringify(second.result));
   assert.equal(second.target.status, 'ok');
   assert.ok(second.target.lastOkAt);
@@ -85,34 +85,34 @@ test('connection test: new host key needs trust, then succeeds', async () => {
 
 test('connection test reports unreachable and bad authentication clearly', async () => {
   const keyId = await credId('homelab key');
-  const down = (await call('POST', '/api/targets', { name: 'down', kind: 'linux', address: 'fake:unreachable', credentialId: keyId })).json().target;
-  const res = (await call('POST', `/api/targets/${down.id}/test`)).json();
+  const down = (await call('POST', '/api/v1/targets', { name: 'down', kind: 'linux', address: 'fake:unreachable', credentialId: keyId })).json().target;
+  const res = (await call('POST', `/api/v1/targets/${down.id}/test`)).json();
   assert.equal(res.result.ok, false);
   assert.equal(res.result.stage, 'tcp');
   assert.equal(res.target.status, 'unreachable');
 
-  const bad = (await call('POST', '/api/targets', { name: 'badauth', kind: 'linux', address: 'fake:badauth', credentialId: keyId })).json().target;
-  await call('POST', '/api/trust', { kind: 'ssh', host: 'fake:badauth', port: 22, fingerprint: 'SHA256:fake-badauth' });
-  const res2 = (await call('POST', `/api/targets/${bad.id}/test`)).json();
+  const bad = (await call('POST', '/api/v1/targets', { name: 'badauth', kind: 'linux', address: 'fake:badauth', credentialId: keyId })).json().target;
+  await call('POST', '/api/v1/trust', { kind: 'ssh', host: 'fake:badauth', port: 22, fingerprint: 'SHA256:fake-badauth' });
+  const res2 = (await call('POST', `/api/v1/targets/${bad.id}/test`)).json();
   assert.equal(res2.result.stage, 'auth');
   assert.equal(res2.target.status, 'auth_failed');
   assert.match(res2.result.message, /Authentication failed/);
 });
 
 test('a Proxmox target needs a token credential; an SSH key alone is refused', async () => {
-  const wrong = await call('POST', '/api/targets', { name: 'pve', kind: 'proxmox', address: 'fake:pve', credentialId: await credId('homelab key') });
+  const wrong = await call('POST', '/api/v1/targets', { name: 'pve', kind: 'proxmox', address: 'fake:pve', credentialId: await credId('homelab key') });
   assert.equal(wrong.statusCode, 400);
-  const ok = await call('POST', '/api/targets', {
+  const ok = await call('POST', '/api/v1/targets', {
     name: 'pve', kind: 'proxmox', address: 'fake:pve', port: 22,
     credentialId: await credId('pve token'), sshCredentialId: await credId('homelab key'), settings: { apiPort: 8006 },
   });
   assert.equal(ok.statusCode, 200, ok.body);
-  const t = (await call('POST', `/api/targets/${ok.json().target.id}/test`)).json();
+  const t = (await call('POST', `/api/v1/targets/${ok.json().target.id}/test`)).json();
   assert.equal(t.result.needsTrust.kind, 'tls');
 });
 
 test('the credential list counts the targets that use each credential', async () => {
-  const list = (await call('GET', '/api/credentials')).json().credentials as Array<{ name: string; usedBy: number }>;
+  const list = (await call('GET', '/api/v1/credentials')).json().credentials as Array<{ name: string; usedBy: number }>;
   // homelab key: web01, down, badauth, and the SSH key of pve.
   assert.equal(list.find((c) => c.name === 'homelab key')!.usedBy, 4);
   assert.equal(list.find((c) => c.name === 'pve token')!.usedBy, 1);
@@ -120,7 +120,7 @@ test('the credential list counts the targets that use each credential', async ()
 });
 
 test('a credential in use cannot be deleted', async () => {
-  const res = await call('DELETE', `/api/credentials/${await credId('homelab key')}`);
+  const res = await call('DELETE', `/api/v1/credentials/${await credId('homelab key')}`);
   assert.equal(res.statusCode, 409);
   assert.match(res.json().error, /Still used by/);
 });

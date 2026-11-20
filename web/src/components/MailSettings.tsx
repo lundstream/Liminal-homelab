@@ -46,7 +46,7 @@ const DEFAULT_PORT: Record<Security, number> = { tls: 465, starttls: 587, none: 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 export function MailSection() {
-  const cfg = useApi<{ mail: MailConfig }>('/api/settings/mail');
+  const cfg = useApi<{ mail: MailConfig }>('/api/v1/settings/mail');
   const [form, setForm] = useState<MailConfig | null>(null);
   const [password, setPassword] = useState('');
   const [clearPassword, setClearPassword] = useState(false);
@@ -71,7 +71,7 @@ export function MailSection() {
       verifyTls: form.verifyTls, from: form.from, to: form.to, baseUrl: form.baseUrl,
       ...(password ? { password } : clearPassword ? { password: null } : {}),
     };
-    const res = await save.run(() => api.put<{ mail: MailConfig }>('/api/settings/mail', body));
+    const res = await save.run(() => api.put<{ mail: MailConfig }>('/api/v1/settings/mail', body));
     if (res) {
       setForm(res.mail);
       setPassword('');
@@ -82,7 +82,7 @@ export function MailSection() {
   };
   const sendTest = async () => {
     setTestResult(null);
-    const res = await test.run(() => api.post<{ response: string }>('/api/settings/mail/test'));
+    const res = await test.run(() => api.post<{ response: string }>('/api/v1/settings/mail/test'));
     if (res) setTestResult(res.response);
   };
   const plainWithPassword = form.security === 'none' && !!form.username;
@@ -171,8 +171,8 @@ export function MailSection() {
 }
 
 export function NotificationsSection() {
-  const s = useApi<{ notify: NotifySettings }>('/api/settings/notify');
-  const ev = useApi<{ events: EventRow[] }>('/api/events', { refreshMs: 30_000 });
+  const s = useApi<{ notify: NotifySettings }>('/api/v1/settings/notify');
+  const ev = useApi<{ events: EventRow[] }>('/api/v1/events', { refreshMs: 30_000 });
   const [form, setForm] = useState<NotifySettings | null>(null);
   const [preview, setPreview] = useState<{ subject: string; text: string } | null>(null);
   const [sentWeekly, setSentWeekly] = useState<string | null>(null);
@@ -185,19 +185,19 @@ export function NotificationsSection() {
   if (!form) return <div className="card pad"><h2 style={{ marginTop: 0 }}>Notifications</h2><ErrorNote error={s.error} /></div>;
 
   const submit = async () => {
-    const res = await save.run(() => api.put<{ notify: NotifySettings }>('/api/settings/notify', {
+    const res = await save.run(() => api.put<{ notify: NotifySettings }>('/api/v1/settings/notify', {
       unreachableHours: Number(form.unreachableHours), weeklyDay: Number(form.weeklyDay), weeklyHour: Number(form.weeklyHour),
       immediateJobFailures: form.immediateJobFailures,
     }));
     if (res) setForm(res.notify);
   };
   const showPreview = async () => {
-    const res = await act.run(() => api.get<{ report: { subject: string; text: string } }>('/api/notify/weekly-preview'));
+    const res = await act.run(() => api.get<{ report: { subject: string; text: string } }>('/api/v1/notify/weekly-preview'));
     if (res) setPreview(res.report);
   };
   const sendWeekly = async () => {
     setSentWeekly(null);
-    const res = await act.run(() => api.post<{ response: string }>('/api/notify/weekly-send'));
+    const res = await act.run(() => api.post<{ response: string }>('/api/v1/notify/weekly-send'));
     if (res) setSentWeekly(res.response);
   };
 

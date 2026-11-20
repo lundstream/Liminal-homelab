@@ -393,7 +393,33 @@ export const events = pgTable('events', {
   mailError: text(),
   mailAttempts: integer().notNull().default(0),
   lastMailAttemptAt: tz(),
+  /** Item 15: a module asked for this event to be mailed at once. */
+  mailNow: boolean().notNull().default(false),
 }, (t) => [index('events_pending_idx').on(t.createdAt).where(sql`${t.notifiedAt} is null`)]);
+
+// ---------------------------------------------------------------------------
+// Modules (item 15). Every module stores JSON records in collections of its own;
+// the core scopes every read and write to the module's id. Module migrations
+// (indexes, data changes) are recorded so each runs once.
+// ---------------------------------------------------------------------------
+export const moduleRecords = pgTable('module_records', {
+  id: uuid().primaryKey().defaultRandom(),
+  moduleId: text().notNull(),
+  collection: text().notNull(),
+  /** Optional unique key within the collection ("<target>:<day>"). */
+  key: text(),
+  ts: tz().notNull().defaultNow(),
+  data: jsonb().$type<Record<string, unknown>>().notNull(),
+}, (t) => [
+  uniqueIndex('module_records_key_uq').on(t.moduleId, t.collection, t.key).where(sql`${t.key} is not null`),
+  index('module_records_ts_idx').on(t.moduleId, t.collection, t.ts),
+]);
+
+export const moduleMigrations = pgTable('module_migrations', {
+  moduleId: text().notNull(),
+  migrationId: text().notNull(),
+  appliedAt: tz().notNull().defaultNow(),
+}, (t) => [uniqueIndex('module_migrations_pk').on(t.moduleId, t.migrationId)]);
 
 // ---------------------------------------------------------------------------
 // Pinned SSH host keys and TLS certificate fingerprints (trust on first use,

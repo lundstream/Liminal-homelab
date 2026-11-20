@@ -12,6 +12,8 @@ import { FindingsPage } from '../pages/Findings';
 import { RingsPage } from '../pages/Rings';
 import { JobDetailPage, JobsPage } from '../pages/Jobs';
 import { ZonesProvider } from '../zones';
+import { ModulePage } from '../pages/ModulePage';
+import { useModules } from '../modules/useModules';
 
 export interface PageProps {
   me: Me;
@@ -40,11 +42,20 @@ const ROUTES: RouteDef[] = [
   { path: '/rings', component: RingsPage },
   { path: '/targets', component: TargetsPage },
   { path: '/settings', component: SettingsPage },
+  // Pages of loaded modules (item 15).
+  { path: '/m/:module', component: ModulePage },
+  { path: '/m/:module/:page', component: ModulePage },
 ];
 
 export function Shell({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) {
   const { path } = useLocation();
   const [theme, setTheme] = useState<ThemeChoice>(loadTheme());
+  // Menu entries of loaded modules; a disabled module has none.
+  const mods = useModules();
+  const moduleNav = (mods.data?.modules ?? []).filter((m) => m.active).flatMap((m) => m.pages.filter((p) => p.nav).map((p) => ({
+    to: `/m/${m.manifest.id}${p.path ? `/${p.path}` : ''}`, label: p.title,
+  })));
+  const nav = [...NAV.slice(0, -1), ...moduleNav.map((m) => ({ ...m, match: [m.to] })), NAV[NAV.length - 1]];
 
   let page: { def: RouteDef; params: Record<string, string> } | null = null;
   for (const def of ROUTES) {
@@ -62,7 +73,7 @@ export function Shell({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) 
   };
 
   const signOut = async () => {
-    await api.post('/api/auth/logout').catch(() => undefined);
+    await api.post('/api/v1/auth/logout').catch(() => undefined);
     onSignedOut();
   };
 
@@ -73,7 +84,7 @@ export function Shell({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) 
           {BRAND.shortName}
         </Link>
         <nav className="nav">
-          {NAV.map((n) => (
+          {nav.map((n) => (
             <Link key={n.to} to={n.to} className={n.match.some((m) => matchPath(m, path)) ? 'active' : ''}>
               {n.label}
             </Link>

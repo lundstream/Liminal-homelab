@@ -139,6 +139,7 @@ Details, moving to a new VM and testing a restore: docs/backup-restore.md.
 | docs/troubleshooting.md | Connection tests, safety nets, mail, sign-in, the app itself |
 | docs/backup-restore.md | Backups, restore, moving to a new VM |
 | docs/trust-model.md | Zones, executors, what a compromise would expose |
+| docs/modules.md | Optional features: the manifest, what a module may do, the rules |
 | docs/rebrand.md | Changing the product name |
 
 ## Development

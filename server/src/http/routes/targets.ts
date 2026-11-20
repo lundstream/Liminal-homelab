@@ -42,20 +42,20 @@ export async function targetRoutes(app: FastifyInstance, ctx: AppContext) {
     },
   } as const;
 
-  app.get('/api/zones', async () => ({ zones: await listZones(ctx) }));
+  app.get('/api/v1/zones', async () => ({ zones: await listZones(ctx) }));
 
-  app.post<{ Body: ZoneInput }>('/api/zones', { schema: { body: { ...zoneBody, required: ['name'] } } },
+  app.post<{ Body: ZoneInput }>('/api/v1/zones', { schema: { body: { ...zoneBody, required: ['name'] } } },
     async (req) => ({ zone: await createZone(ctx, req.user!.id, req.body) }));
 
-  app.patch<{ Params: { id: string }; Body: Partial<ZoneInput> }>('/api/zones/:id', { schema: { params: idParam, body: zoneBody } },
+  app.patch<{ Params: { id: string }; Body: Partial<ZoneInput> }>('/api/v1/zones/:id', { schema: { params: idParam, body: zoneBody } },
     async (req) => ({ zone: await updateZone(ctx, req.user!.id, req.params.id, req.body) }));
 
-  app.delete<{ Params: { id: string } }>('/api/zones/:id', { schema: { params: idParam } }, async (req) => {
+  app.delete<{ Params: { id: string } }>('/api/v1/zones/:id', { schema: { params: idParam } }, async (req) => {
     await deleteZone(ctx, req.user!.id, req.params.id);
     return { ok: true };
   });
 
-  app.post<{ Params: { id: string }; Body: { zoneId: string; credentialId?: string | null; sshCredentialId?: string | null } }>('/api/targets/:id/move', {
+  app.post<{ Params: { id: string }; Body: { zoneId: string; credentialId?: string | null; sshCredentialId?: string | null } }>('/api/v1/targets/:id/move', {
     schema: {
       params: idParam,
       body: {
@@ -65,7 +65,7 @@ export async function targetRoutes(app: FastifyInstance, ctx: AppContext) {
     },
   }, async (req) => ({ target: await moveTarget(ctx, req.user!.id, req.params.id, req.body) }));
 
-  app.post<{ Params: { id: string }; Body: { zoneId: string } }>('/api/credentials/:id/move', {
+  app.post<{ Params: { id: string }; Body: { zoneId: string } }>('/api/v1/credentials/:id/move', {
     schema: {
       params: idParam,
       body: { type: 'object', required: ['zoneId'], additionalProperties: false, properties: { zoneId: { type: 'string', format: 'uuid' } } },
@@ -73,9 +73,9 @@ export async function targetRoutes(app: FastifyInstance, ctx: AppContext) {
   }, async (req) => ({ credential: await moveCredential(ctx, req.user!.id, req.params.id, req.body.zoneId) }));
 
   // ---- credentials --------------------------------------------------------
-  app.get('/api/credentials', async () => ({ credentials: await listCredentials(ctx) }));
+  app.get('/api/v1/credentials', async () => ({ credentials: await listCredentials(ctx) }));
 
-  app.post<{ Body: CredentialInput }>('/api/credentials', {
+  app.post<{ Body: CredentialInput }>('/api/v1/credentials', {
     schema: {
       body: {
         type: 'object',
@@ -95,7 +95,7 @@ export async function targetRoutes(app: FastifyInstance, ctx: AppContext) {
     },
   }, async (req) => ({ credential: await createCredential(ctx, req.user!.id, req.body) }));
 
-  app.patch<{ Params: { id: string }; Body: Partial<CredentialInput> }>('/api/credentials/:id', {
+  app.patch<{ Params: { id: string }; Body: Partial<CredentialInput> }>('/api/v1/credentials/:id', {
     schema: {
       params: idParam,
       body: {
@@ -113,21 +113,21 @@ export async function targetRoutes(app: FastifyInstance, ctx: AppContext) {
     },
   }, async (req) => ({ credential: await updateCredential(ctx, req.user!.id, req.params.id, req.body) }));
 
-  app.delete<{ Params: { id: string } }>('/api/credentials/:id', { schema: { params: idParam } }, async (req) => {
+  app.delete<{ Params: { id: string } }>('/api/v1/credentials/:id', { schema: { params: idParam } }, async (req) => {
     await deleteCredential(ctx, req.user!.id, req.params.id);
     return { ok: true };
   });
 
   // ---- targets ------------------------------------------------------------
-  app.get('/api/targets', async () => ({
+  app.get('/api/v1/targets', async () => ({
     targets: await ctx.db.select().from(targets).orderBy(targets.kind, targets.name),
   }));
 
-  app.get<{ Params: { id: string } }>('/api/targets/:id', { schema: { params: idParam } }, async (req) => ({
+  app.get<{ Params: { id: string } }>('/api/v1/targets/:id', { schema: { params: idParam } }, async (req) => ({
     target: await getTargetRow(ctx, req.params.id),
   }));
 
-  app.post<{ Body: TargetInput }>('/api/targets', {
+  app.post<{ Body: TargetInput }>('/api/v1/targets', {
     schema: {
       body: {
         type: 'object',
@@ -151,7 +151,7 @@ export async function targetRoutes(app: FastifyInstance, ctx: AppContext) {
     },
   }, async (req) => createTarget(ctx, req.user!.id, req.body));
 
-  app.patch<{ Params: { id: string }; Body: Partial<TargetInput> }>('/api/targets/:id', {
+  app.patch<{ Params: { id: string }; Body: Partial<TargetInput> }>('/api/v1/targets/:id', {
     schema: {
       params: idParam,
       body: {
@@ -169,12 +169,12 @@ export async function targetRoutes(app: FastifyInstance, ctx: AppContext) {
     },
   }, async (req) => ({ target: await updateTarget(ctx, req.user!.id, req.params.id, req.body) }));
 
-  app.delete<{ Params: { id: string } }>('/api/targets/:id', { schema: { params: idParam } }, async (req) => {
+  app.delete<{ Params: { id: string } }>('/api/v1/targets/:id', { schema: { params: idParam } }, async (req) => {
     await deleteTarget(ctx, req.user!.id, req.params.id);
     return { ok: true };
   });
 
-  app.post<{ Params: { id: string } }>('/api/targets/:id/test', { schema: { params: idParam } }, async (req) => {
+  app.post<{ Params: { id: string } }>('/api/v1/targets/:id/test', { schema: { params: idParam } }, async (req) => {
     const result = await testTarget(ctx, req.user!.id, req.params.id);
     // A successful test may report a host name that links the target to its guest.
     if (result.ok) await matchTargets(ctx);
@@ -182,11 +182,11 @@ export async function targetRoutes(app: FastifyInstance, ctx: AppContext) {
   });
 
   // ---- pinned identities --------------------------------------------------
-  app.get('/api/trust', async () => ({
+  app.get('/api/v1/trust', async () => ({
     identities: await ctx.db.select().from(trustedIdentities).orderBy(desc(trustedIdentities.trustedAt)),
   }));
 
-  app.post<{ Body: { kind: 'ssh' | 'tls'; host: string; port: number; fingerprint: string } }>('/api/trust', {
+  app.post<{ Body: { kind: 'ssh' | 'tls'; host: string; port: number; fingerprint: string } }>('/api/v1/trust', {
     schema: {
       body: {
         type: 'object',

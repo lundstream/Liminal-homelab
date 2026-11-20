@@ -17,13 +17,13 @@ const PASSWORD = 'correct horse battery';
 
 const post = (url: string, payload: unknown, ip = '10.0.0.1', withCookie = false) =>
   app.inject({ method: 'POST', url, remoteAddress: ip, headers: { 'x-liminal': '1', ...(withCookie ? { cookie } : {}) }, payload: payload as object });
-const login = (password: string, ip = '10.0.0.1', username = 'owner') => post('/api/auth/login', { username, password }, ip);
+const login = (password: string, ip = '10.0.0.1', username = 'owner') => post('/api/v1/auth/login', { username, password }, ip);
 
 before(async () => {
   ctx = await createTestContext();
   app = await buildApp(ctx, { logger: false });
   // A route that changes something but writes no audit entry of its own.
-  app.post('/api/test/unaudited/:thing', async () => ({ ok: true }));
+  app.post('/api/v1/test/unaudited/:thing', async () => ({ ok: true }));
   token = ensureSetupToken(ctx.cfg.dataDir);
 });
 after(async () => {
@@ -32,12 +32,12 @@ after(async () => {
 });
 
 test('guessing the setup token is cut off', async () => {
-  for (let i = 0; i < 10; i++) assert.equal((await post('/api/auth/setup', { token: `wrong-${i}`, username: 'owner', password: PASSWORD })).statusCode, 403);
-  const limited = await post('/api/auth/setup', { token, username: 'owner', password: PASSWORD });
+  for (let i = 0; i < 10; i++) assert.equal((await post('/api/v1/auth/setup', { token: `wrong-${i}`, username: 'owner', password: PASSWORD })).statusCode, 403);
+  const limited = await post('/api/v1/auth/setup', { token, username: 'owner', password: PASSWORD });
   assert.equal(limited.statusCode, 429);
   // Another address is not affected, and the window ends.
   ctx.clock.advance(15 * 60_000);
-  const ok = await post('/api/auth/setup', { token, username: 'owner', password: PASSWORD });
+  const ok = await post('/api/v1/auth/setup', { token, username: 'owner', password: PASSWORD });
   assert.equal(ok.statusCode, 200, ok.body);
   cookie = String(ok.headers['set-cookie']).split(';')[0];
 });
@@ -72,14 +72,14 @@ test('the current password cannot be guessed through the change form', async () 
   const s = await login(PASSWORD, '10.0.4.1');
   cookie = String(s.headers['set-cookie']).split(';')[0];
   for (let i = 0; i < 5; i++) {
-    assert.equal((await post('/api/auth/password', { currentPassword: 'nope', newPassword: 'another long password 1' }, '10.0.4.1', true)).statusCode, 403);
+    assert.equal((await post('/api/v1/auth/password', { currentPassword: 'nope', newPassword: 'another long password 1' }, '10.0.4.1', true)).statusCode, 403);
   }
-  assert.equal((await post('/api/auth/password', { currentPassword: PASSWORD, newPassword: 'another long password 1' }, '10.0.4.1', true)).statusCode, 429);
+  assert.equal((await post('/api/v1/auth/password', { currentPassword: PASSWORD, newPassword: 'another long password 1' }, '10.0.4.1', true)).statusCode, 429);
 });
 
 test('a change without its own audit entry still leaves one, with the user and the route', async () => {
   const before = await ctx.db.select().from(auditLog);
-  const res = await post('/api/test/unaudited/abc', {}, '10.0.4.1', true);
+  const res = await post('/api/v1/test/unaudited/abc', {}, '10.0.4.1', true);
   assert.equal(res.statusCode, 200);
   // The entry is written once the response has gone out (onResponse), so wait for it.
   let added: Array<typeof auditLog.$inferSelect> = [];
@@ -91,12 +91,12 @@ test('a change without its own audit entry still leaves one, with the user and t
   const [owner] = await ctx.db.select().from(users).where(eq(users.username, 'owner'));
   assert.equal(added[0].action, 'api.post');
   assert.equal(added[0].userId, owner.id);
-  assert.equal(added[0].subjectId, '/api/test/unaudited/:thing');
+  assert.equal(added[0].subjectId, '/api/v1/test/unaudited/:thing');
   assert.deepEqual(added[0].details, { status: 200, params: { thing: 'abc' } });
 
   // A route that writes its own entry gets no second one.
   const n = (await ctx.db.select().from(auditLog)).length;
-  const put = await app.inject({ method: 'PUT', url: '/api/settings/general', remoteAddress: '10.0.4.1', headers: { 'x-liminal': '1', cookie }, payload: { 'scan.intervalHours': 12 } });
+  const put = await app.inject({ method: 'PUT', url: '/api/v1/settings/general', remoteAddress: '10.0.4.1', headers: { 'x-liminal': '1', cookie }, payload: { 'scan.intervalHours': 12 } });
   assert.equal(put.statusCode, 200, put.body);
   await new Promise((r) => setTimeout(r, 300));
   const latest = (await ctx.db.select().from(auditLog)).slice(n);
@@ -104,7 +104,7 @@ test('a change without its own audit entry still leaves one, with the user and t
 });
 
 test('the audit log lists entries newest first, by kind, page by page', async () => {
-  const get = (q: string) => app.inject({ method: 'GET', url: `/api/audit${q}`, headers: { cookie } });
+  const get = (q: string) => app.inject({ method: 'GET', url: `/api/v1/audit${q}`, headers: { cookie } });
   const all = (await get('?limit=3')).json();
   assert.equal(all.entries.length, 3);
   assert.equal(all.more, true);
@@ -116,4 +116,11 @@ test('the audit log lists entries newest first, by kind, page by page', async ()
   assert.ok(auth.entries.every((e: { action: string }) => e.action.startsWith('auth.')));
   assert.ok(auth.entries.some((e: { username: string | null }) => e.username === 'owner'));
   assert.equal((await get('?action=bad%27')).statusCode, 400);
+});
+
+test('paths from before /api/v1 answer 404, with or without a session', async () => {
+  assert.equal((await app.inject({ method: 'GET', url: '/api/health' })).statusCode, 404);
+  assert.equal((await app.inject({ method: 'GET', url: '/api/jobs', headers: { cookie } })).statusCode, 404);
+  assert.equal((await app.inject({ method: 'POST', url: '/api/auth/login', payload: {} })).statusCode, 404);
+  assert.equal((await app.inject({ method: 'GET', url: '/api/v1/health' })).statusCode, 200);
 });

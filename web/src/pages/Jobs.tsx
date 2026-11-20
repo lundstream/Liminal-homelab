@@ -45,7 +45,7 @@ const TYPE_LABEL: Record<string, string> = { patch: 'Patch', container_update: '
 
 export function JobsPage(_props: PageProps) {
   const [filter, setFilter] = useState<'all' | 'active' | 'finished'>('all');
-  const list = useApi<{ jobs: JobListRow[] }>(`/api/jobs?status=${filter}`, { refreshMs: 10_000 });
+  const list = useApi<{ jobs: JobListRow[] }>(`/api/v1/jobs?status=${filter}`, { refreshMs: 10_000 });
   const zones = useZones();
   return (
     <>
@@ -101,7 +101,7 @@ function CopyLogButton({ jobId }: { jobId: string }) {
   const copy = async () => {
     setState('busy');
     try {
-      const text = await api.text(`/api/jobs/${jobId}/log.txt`);
+      const text = await api.text(`/api/v1/jobs/${jobId}/log.txt`);
       if (await copyText(text)) {
         setState('copied');
         setTimeout(() => setState('idle'), 2500);
@@ -118,7 +118,7 @@ function CopyLogButton({ jobId }: { jobId: string }) {
       <button onClick={copy} disabled={state === 'busy'} title="The whole job: steps, errors and log, with secrets left out">
         {state === 'copied' ? 'Copied' : state === 'error' ? 'Copy failed, try again' : 'Copy log as text'}
       </button>
-      <a className="small" href={`/api/jobs/${jobId}/log.txt`} download={`job-${jobId}.txt`}>Download</a>
+      <a className="small" href={`/api/v1/jobs/${jobId}/log.txt`} download={`job-${jobId}.txt`}>Download</a>
       {fallback !== null && (
         <Modal title="Job log as text" onClose={() => setFallback(null)} wide footer={<button className="primary" onClick={() => setFallback(null)}>Close</button>}>
           <p className="small muted">This browser did not allow copying here. Select the text below and copy it (Ctrl+A, Ctrl+C).</p>
@@ -131,7 +131,7 @@ function CopyLogButton({ jobId }: { jobId: string }) {
 
 export function JobDetailPage({ params }: PageProps) {
   const active = useRef(true);
-  const detail = useApi<JobDetail>(`/api/jobs/${params.id}`, { refreshMs: 4000 });
+  const detail = useApi<JobDetail>(`/api/v1/jobs/${params.id}`, { refreshMs: 4000 });
   const act = useAction();
   const zones = useZones();
   const j = detail.data?.job;
@@ -151,12 +151,12 @@ export function JobDetailPage({ params }: PageProps) {
         <div className="row">
           {j!.status === 'awaiting_approval' && (
             <>
-              <button className="primary" disabled={act.busy} onClick={() => act.run(() => api.post(`/api/jobs/${j!.id}/approve`, { runNow: false })).then(detail.reload)}>Approve for next window</button>
-              <button disabled={act.busy} onClick={() => act.run(() => api.post(`/api/jobs/${j!.id}/approve`, { runNow: true })).then(detail.reload)}>Approve and run now</button>
+              <button className="primary" disabled={act.busy} onClick={() => act.run(() => api.post(`/api/v1/jobs/${j!.id}/approve`, { runNow: false })).then(detail.reload)}>Approve for next window</button>
+              <button disabled={act.busy} onClick={() => act.run(() => api.post(`/api/v1/jobs/${j!.id}/approve`, { runNow: true })).then(detail.reload)}>Approve and run now</button>
             </>
           )}
           {(j!.status === 'queued' || j!.status === 'awaiting_approval') && (
-            <button className="danger" disabled={act.busy} onClick={() => act.run(() => api.post(`/api/jobs/${j!.id}/cancel`)).then(detail.reload)}>Cancel</button>
+            <button className="danger" disabled={act.busy} onClick={() => act.run(() => api.post(`/api/v1/jobs/${j!.id}/cancel`)).then(detail.reload)}>Cancel</button>
           )}
           <CopyLogButton jobId={j!.id} />
           <Link to="/jobs" className="small">All jobs</Link>

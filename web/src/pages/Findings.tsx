@@ -45,8 +45,8 @@ export function SevBadge({ s }: { s: Severity }) {
 
 export function FindingsPage(_props: PageProps) {
   const [view, setView] = useState<View>('open');
-  const data = useApi<{ findings: Finding[]; counts: Counts }>(`/api/findings?view=${view}`);
-  const targets = useApi<{ targets: Target[] }>('/api/targets');
+  const data = useApi<{ findings: Finding[]; counts: Counts }>(`/api/v1/findings?view=${view}`);
+  const targets = useApi<{ targets: Target[] }>('/api/v1/targets');
   const [acking, setAcking] = useState<Finding | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const scan = useAction();
@@ -74,7 +74,7 @@ export function FindingsPage(_props: PageProps) {
     <>
       <div className="row between">
         <h1>Findings</h1>
-        <button onClick={() => scan.run(() => api.post('/api/findings/scan')).then(data.reload)} disabled={scan.busy}>
+        <button onClick={() => scan.run(() => api.post('/api/v1/findings/scan')).then(data.reload)} disabled={scan.busy}>
           {scan.busy ? 'Scanning images…' : 'Scan images now'}
         </button>
       </div>
@@ -139,7 +139,7 @@ export function FindingsPage(_props: PageProps) {
                           <td className="right nowrap">
                             {view === 'open' && !f.fixAvailable && <button className="small" onClick={() => setAcking(f)}>Acknowledge</button>}
                             {view === 'acknowledged' && (
-                              <button className="small" onClick={() => unack.run(() => api.post(`/api/findings/${f.id}/unacknowledge`)).then(data.reload)}>Reopen</button>
+                              <button className="small" onClick={() => unack.run(() => api.post(`/api/v1/findings/${f.id}/unacknowledge`)).then(data.reload)}>Reopen</button>
                             )}
                           </td>
                         </tr>
@@ -163,7 +163,7 @@ function AckDialog({ finding, onClose, onDone }: { finding: Finding; onClose: ()
   const { busy, error, run } = useAction();
   const save = async () => {
     const body = { reason, reviewAt: review ? new Date(review + 'T09:00:00').toISOString() : null };
-    if (await run(() => api.post(`/api/findings/${finding.id}/acknowledge`, body))) onDone();
+    if (await run(() => api.post(`/api/v1/findings/${finding.id}/acknowledge`, body))) onDone();
   };
   return (
     <Modal title={`Acknowledge ${finding.vulnId}`} onClose={onClose} footer={

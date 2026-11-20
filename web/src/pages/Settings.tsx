@@ -7,9 +7,10 @@ import type { PageProps } from '../components/Shell';
 import { MailSection, NotificationsSection } from '../components/MailSettings';
 import { GeneralSettings } from '../components/GeneralSettings';
 import { AuditLog } from '../components/AuditLog';
+import { ModuleSettings } from '../components/ModuleSettings';
 
-type SettingsTab = 'notifications' | 'patching' | 'account' | 'audit';
-const TABS: Array<[SettingsTab, string]> = [['notifications', 'Mail and notifications'], ['patching', 'Patching and schedules'], ['account', 'Account and segmentation'], ['audit', 'Audit log']];
+type SettingsTab = 'notifications' | 'patching' | 'modules' | 'account' | 'audit';
+const TABS: Array<[SettingsTab, string]> = [['notifications', 'Mail and notifications'], ['patching', 'Patching and schedules'], ['modules', 'Modules'], ['account', 'Account and segmentation'], ['audit', 'Audit log']];
 
 export function SettingsPage({ me }: PageProps) {
   const [tab, setTab] = useState<SettingsTab>(() => {
@@ -36,6 +37,7 @@ export function SettingsPage({ me }: PageProps) {
       )}
       {tab === 'patching' && <GeneralSettings />}
       {tab === 'audit' && <AuditLog />}
+      {tab === 'modules' && <ModuleSettings />}
       {tab === 'account' && (
         <div className="grid2">
           <AccountSection username={me.username} />
@@ -60,7 +62,7 @@ function AccountSection({ username }: { username: string }) {
       setError('The two new passwords differ');
       return;
     }
-    const ok = await run(() => api.post('/api/auth/password', { currentPassword: current, newPassword: next }));
+    const ok = await run(() => api.post('/api/v1/auth/password', { currentPassword: current, newPassword: next }));
     if (ok) {
       setDone(true);
       setCurrent('');
@@ -103,7 +105,7 @@ function ZonesSection() {
 
   const remove = async (z: Zone) => {
     if (!confirm(`Delete zone ${z.name}?`)) return;
-    if (await run(() => api.del(`/api/zones/${z.id}`))) reload();
+    if (await run(() => api.del(`/api/v1/zones/${z.id}`))) reload();
   };
 
   return (
@@ -161,7 +163,7 @@ function ZoneForm({ zone, onClose, onSaved }: { zone: Zone | null; onClose: () =
   const { busy, error, run } = useAction();
   const save = async () => {
     const body = { name, description, tier: tier || null };
-    if (await run(() => (zone ? api.patch(`/api/zones/${zone.id}`, body) : api.post('/api/zones', body)))) onSaved();
+    if (await run(() => (zone ? api.patch(`/api/v1/zones/${zone.id}`, body) : api.post('/api/v1/zones', body)))) onSaved();
   };
   return (
     <Modal title={zone ? `Edit zone ${zone.name}` : 'New zone'} onClose={onClose} footer={

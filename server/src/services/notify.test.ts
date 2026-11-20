@@ -36,7 +36,7 @@ before(async () => {
   seedDemoWorld(ctx.world);
   app = await buildApp(ctx, { logger: false });
   const token = ensureSetupToken(ctx.cfg.dataDir);
-  const res = await app.inject({ method: 'POST', url: '/api/auth/setup', headers: { 'x-liminal': '1' }, payload: { token, username: 'owner', password: 'correct horse battery' } });
+  const res = await app.inject({ method: 'POST', url: '/api/v1/auth/setup', headers: { 'x-liminal': '1' }, payload: { token, username: 'owner', password: 'correct horse battery' } });
   cookie = String(res.headers['set-cookie']).split(';')[0];
   userId = (await ctx.db.select().from(users).where(eq(users.username, 'owner')))[0].id;
   await addFakeTarget(ctx, userId, 'proxmox', 'pve');
@@ -68,7 +68,7 @@ test('while mail is not set up, mail events are marked and never pile up for lat
 });
 
 test('the SMTP password is sealed and never returned', async () => {
-  const res = await call('PUT', '/api/settings/mail', MAIL);
+  const res = await call('PUT', '/api/v1/settings/mail', MAIL);
   assert.equal(res.statusCode, 200, res.body);
   assert.equal(res.body.includes('smtp-pass-8f2a71'), false);
   assert.equal(res.json().mail.passwordSet, true);
@@ -82,18 +82,18 @@ test('the SMTP password is sealed and never returned', async () => {
   const { password: _p, ...withoutPassword } = MAIL;
   await saveMailConfig(ctx, userId, withoutPassword);
   assert.equal((await getMailConfig(ctx)).passwordSet, true);
-  const get = await call('GET', '/api/settings/mail');
+  const get = await call('GET', '/api/v1/settings/mail');
   assert.equal(get.body.includes('smtp-pass'), false);
   assert.equal(get.body.includes('v1.'), false);
 
-  const bad = await call('PUT', '/api/settings/mail', { ...MAIL, to: ['not an address'] });
+  const bad = await call('PUT', '/api/v1/settings/mail', { ...MAIL, to: ['not an address'] });
   assert.equal(bad.statusCode, 400);
-  const none = await call('PUT', '/api/settings/mail', { ...MAIL, to: [] });
+  const none = await call('PUT', '/api/v1/settings/mail', { ...MAIL, to: [] });
   assert.equal(none.statusCode, 400);
 });
 
 test('the test mail goes out with the unsealed password; an SMTP error comes back readable', async () => {
-  const ok = await call('POST', '/api/settings/mail/test');
+  const ok = await call('POST', '/api/v1/settings/mail/test');
   assert.equal(ok.statusCode, 200, ok.body);
   assert.equal(ctx.mailer.sent.length, 1);
   const m = ctx.mailer.sent[0];
@@ -104,12 +104,12 @@ test('the test mail goes out with the unsealed password; an SMTP error comes bac
   assert.match(m.text, /http:\/\/homelab\.lan:3400\//);
 
   ctx.mailer.failNext = 1;
-  const fail = await call('POST', '/api/settings/mail/test');
+  const fail = await call('POST', '/api/v1/settings/mail/test');
   assert.equal(fail.statusCode, 400);
   assert.match(fail.json().error, /rejected the user name or password/);
 
   // The weekly preview shows the mail without sending it.
-  const preview = await call('GET', '/api/notify/weekly-preview');
+  const preview = await call('GET', '/api/v1/notify/weekly-preview');
   assert.equal(preview.statusCode, 200);
   assert.match(preview.json().report.subject, /^Weekly/);
   assert.equal(ctx.mailer.sent.length, 1);

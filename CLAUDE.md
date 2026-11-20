@@ -30,7 +30,8 @@ server/            Fastify + TypeScript API, job runner, scheduler, providers
   src/transport/   ssh, proxmox-api (pinned TLS), docker-api (over SSH), powershell
   src/executors/   executor interface, core executor, registry by zone (item 17)
   src/services/    core logic per area (credentials, targets, zones, inventory, ...)
-  src/lib/         small shared helpers (secretbox, audit, log, semaphore)
+  src/modules/     module interface (api.ts), host, entitlement, scoped storage; one folder per module (item 15)
+  src/lib/         small shared helpers (secretbox, audit, log, semaphore, smtp, redact)
   src/test/        test helpers (DB reset, fake clock)
 web/               React 18 + Vite UI (no router or UI library; see decisions)
   src/pages/       one file per page
@@ -87,7 +88,8 @@ machines. Put it in a repo-root `.env` file or the environment.
   `audit()` from `src/lib/audit.ts` for every state-changing route.
 - Secrets are sealed with `ctx.box.seal(value, context)`; the context string binds
   the ciphertext to its row (for example `credential:<id>`).
-- Mutating API calls need the `X-Liminal: 1` header (the web client sets it).
+- Every route is under `/api/v1` (module routes under `/api/v1/modules/<id>`). Mutating API
+  calls need the `X-Liminal: 1` header (the web client sets it).
 - Core logic never talks to a target directly: it calls the zone's executor
   (`ctx.executors.forZone(zoneId)`, or `executorFor(ctx, targetRow)` in
   `services/targets.ts`) with a `TargetRef`. Only `executors/core.ts` touches
@@ -95,6 +97,10 @@ machines. Put it in a repo-root `.env` file or the environment.
   rule). An import test fails if anything else imports providers or transports.
 - Every target and credential has a zone; a credential is only used inside its
   zone (docs/trust-model.md). The UI hides zones while only one exists.
+- Optional features are modules (docs/modules.md): a folder under
+  `server/src/modules/<id>/` that imports only `../api` (the boundary test fails
+  otherwise), listed in `modules/builtin.ts`, with UI pages in `web/src/modules`.
+  Modules load at startup when switched on; never call `mayUse` outside the host.
 - Correlated subqueries in `sql` templates must qualify columns by hand (D-045).
 - Job log lines and step errors go through `redactSecrets` (`src/lib/redact.ts`)
   when written, and the text export (`/api/jobs/:id/log.txt`) again (D-092). Give

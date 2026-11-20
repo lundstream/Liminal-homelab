@@ -32,28 +32,28 @@ const ringBody = {
 } as const;
 
 export async function ringRoutes(app: FastifyInstance, ctx: AppContext) {
-  app.get('/api/rings', async () => ({ rings: await listRings(ctx) }));
+  app.get('/api/v1/rings', async () => ({ rings: await listRings(ctx) }));
 
-  app.post<{ Body: RingInput }>('/api/rings', {
+  app.post<{ Body: RingInput }>('/api/v1/rings', {
     schema: { body: { ...ringBody, required: ['name', 'delayDays', 'deadlineDays', 'mode', 'window'] } },
   }, async (req) => ({ ring: await createRing(ctx, req.user!.id, req.body) }));
 
-  app.patch<{ Params: { id: string }; Body: Partial<RingInput> }>('/api/rings/:id', { schema: { params: idParam, body: ringBody } },
+  app.patch<{ Params: { id: string }; Body: Partial<RingInput> }>('/api/v1/rings/:id', { schema: { params: idParam, body: ringBody } },
     async (req) => ({ ring: await updateRing(ctx, req.user!.id, req.params.id, req.body) }));
 
-  app.delete<{ Params: { id: string } }>('/api/rings/:id', { schema: { params: idParam } }, async (req) => {
+  app.delete<{ Params: { id: string } }>('/api/v1/rings/:id', { schema: { params: idParam } }, async (req) => {
     await deleteRing(ctx, req.user!.id, req.params.id);
     return { ok: true };
   });
 
-  app.put<{ Params: { id: string }; Body: { ringId: string | null } }>('/api/targets/:id/ring', {
+  app.put<{ Params: { id: string }; Body: { ringId: string | null } }>('/api/v1/targets/:id/ring', {
     schema: { params: idParam, body: { type: 'object', required: ['ringId'], properties: { ringId: uuidOrNull } } },
   }, async (req) => {
     await setTargetRing(ctx, req.user!.id, req.params.id, req.body.ringId);
     return { ok: true };
   });
 
-  app.put<{ Params: { id: string }; Body: { excluded: boolean; reason?: string } }>('/api/targets/:id/exclusion', {
+  app.put<{ Params: { id: string }; Body: { excluded: boolean; reason?: string } }>('/api/v1/targets/:id/exclusion', {
     schema: {
       params: idParam,
       body: { type: 'object', required: ['excluded'], properties: { excluded: { type: 'boolean' }, reason: { type: 'string', maxLength: 1000 } } },
@@ -63,7 +63,7 @@ export async function ringRoutes(app: FastifyInstance, ctx: AppContext) {
     return { ok: true };
   });
 
-  app.put<{ Body: { itemIds: string[]; ringId: string | null } }>('/api/containers/ring', {
+  app.put<{ Body: { itemIds: string[]; ringId: string | null } }>('/api/v1/containers/ring', {
     schema: {
       body: {
         type: 'object', required: ['itemIds', 'ringId'],
@@ -75,7 +75,7 @@ export async function ringRoutes(app: FastifyInstance, ctx: AppContext) {
     return { ok: true };
   });
 
-  app.put<{ Params: { id: string }; Body: { excluded: boolean; reason?: string } }>('/api/containers/:id/exclusion', {
+  app.put<{ Params: { id: string }; Body: { excluded: boolean; reason?: string } }>('/api/v1/containers/:id/exclusion', {
     schema: {
       params: idParam,
       body: { type: 'object', required: ['excluded'], properties: { excluded: { type: 'boolean' }, reason: { type: 'string', maxLength: 1000 } } },
@@ -85,14 +85,14 @@ export async function ringRoutes(app: FastifyInstance, ctx: AppContext) {
     return { ok: true };
   });
 
-  app.get('/api/policy', async () => ({ subjects: await evaluateAll(ctx) }));
+  app.get('/api/v1/policy', async () => ({ subjects: await evaluateAll(ctx) }));
 
   /** Offers an update that was held back after a rollback again (item 18b). */
-  app.delete<{ Params: { id: string } }>('/api/pending-updates/:id/hold', { schema: { params: idParam } }, async (req) => {
+  app.delete<{ Params: { id: string } }>('/api/v1/pending-updates/:id/hold', { schema: { params: idParam } }, async (req) => {
     await releaseHold(ctx, req.user!.id, req.params.id);
     return { ok: true };
   });
 
   /** First-run guidance and the count of targets and containers without a ring (item 18). */
-  app.get('/api/onboarding', async () => onboarding(ctx));
+  app.get('/api/v1/onboarding', async () => onboarding(ctx));
 }

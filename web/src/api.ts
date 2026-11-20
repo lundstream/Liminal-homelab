@@ -31,7 +31,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     }
   }
   if (!res.ok) {
-    if (res.status === 401 && !path.startsWith('/api/auth/')) unauthorizedHandler?.();
+    if (res.status === 401 && !path.startsWith('/api/v1/auth/')) unauthorizedHandler?.();
     const msg = (data as { error?: string } | null)?.error ?? `Request failed (${res.status})`;
     throw new ApiError(res.status, msg, (data as { details?: unknown } | null)?.details);
   }

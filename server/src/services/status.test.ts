@@ -31,7 +31,7 @@ before(async () => {
   seedDemoWorld(ctx.world);
   app = await buildApp(ctx, { logger: false });
   const token = ensureSetupToken(ctx.cfg.dataDir);
-  const res = await app.inject({ method: 'POST', url: '/api/auth/setup', headers: { 'x-liminal': '1' }, payload: { token, username: 'owner', password: 'correct horse battery' } });
+  const res = await app.inject({ method: 'POST', url: '/api/v1/auth/setup', headers: { 'x-liminal': '1' }, payload: { token, username: 'owner', password: 'correct horse battery' } });
   cookie = String(res.headers['set-cookie']).split(';')[0];
   userId = (await ctx.db.select().from(users).where(eq(users.username, 'owner')))[0].id;
   runner = new JobRunner(ctx, { pollScale: 0 });
@@ -102,7 +102,7 @@ test('when everything has a ring, mail works and nothing failed, the homelab is 
   assert.equal(s.onPlan, true);
   assert.ok(s.facts.upToDate >= 1);
 
-  const res = await call('GET', '/api/status');
+  const res = await call('GET', '/api/v1/status');
   assert.equal(res.statusCode, 200);
   assert.equal(res.json().status.onPlan, true);
 });
@@ -145,16 +145,16 @@ test('an unreachable target and a job waiting for approval show up', async () =>
 });
 
 test('general settings: read, save, and a readable refusal out of range', async () => {
-  const get = await call('GET', '/api/settings/general');
+  const get = await call('GET', '/api/v1/settings/general');
   assert.equal(get.statusCode, 200);
   assert.equal(get.json().values['patch.snapshotRetentionHours'], 24);
-  const put = await call('PUT', '/api/settings/general', { 'patch.snapshotRetentionHours': 48, 'patch.backupStorage': 'pbs-main' });
+  const put = await call('PUT', '/api/v1/settings/general', { 'patch.snapshotRetentionHours': 48, 'patch.backupStorage': 'pbs-main' });
   assert.equal(put.statusCode, 200, put.body);
   assert.equal(put.json().values['patch.snapshotRetentionHours'], 48);
   assert.equal(put.json().values['patch.backupStorage'], 'pbs-main');
-  const bad = await call('PUT', '/api/settings/general', { 'jobs.maxConcurrent': 50 });
+  const bad = await call('PUT', '/api/v1/settings/general', { 'jobs.maxConcurrent': 50 });
   assert.equal(bad.statusCode, 400);
   assert.match(bad.json().error, /^Jobs at the same time: enter a number from 1 to 8$/);
-  const badStorage = await call('PUT', '/api/settings/general', { 'patch.backupStorage': 'rm -rf /' });
+  const badStorage = await call('PUT', '/api/v1/settings/general', { 'patch.backupStorage': 'rm -rf /' });
   assert.equal(badStorage.statusCode, 400);
 });

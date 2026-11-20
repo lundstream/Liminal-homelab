@@ -76,9 +76,9 @@ export function PolicyBadge({ e }: { e: Evaluation }) {
 }
 
 export function RingsPage(_props: PageProps) {
-  const rings = useApi<{ rings: Ring[] }>('/api/rings');
-  const policy = useApi<{ subjects: Subject[] }>('/api/policy', { refreshMs: 60_000 });
-  const targets = useApi<{ targets: Target[] }>('/api/targets');
+  const rings = useApi<{ rings: Ring[] }>('/api/v1/rings');
+  const policy = useApi<{ subjects: Subject[] }>('/api/v1/policy', { refreshMs: 60_000 });
+  const targets = useApi<{ targets: Target[] }>('/api/v1/targets');
   const zones = useZones();
   const [editing, setEditing] = useState<Ring | 'new' | null>(null);
   const [excluding, setExcluding] = useState<Subject | null>(null);
@@ -91,10 +91,10 @@ export function RingsPage(_props: PageProps) {
   const hostName = (id: string) => targets.data?.targets.find((t) => t.id === id)?.name ?? '';
   const setRing = (s: Subject, ringId: string) =>
     act.run(() => (s.subjectType === 'target'
-      ? api.put(`/api/targets/${s.id}/ring`, { ringId: ringId || null })
-      : api.put('/api/containers/ring', { itemIds: [s.id], ringId: ringId || null }))).then(reload);
+      ? api.put(`/api/v1/targets/${s.id}/ring`, { ringId: ringId || null })
+      : api.put('/api/v1/containers/ring', { itemIds: [s.id], ringId: ringId || null }))).then(reload);
   const include = (s: Subject) =>
-    act.run(() => api.put(s.subjectType === 'target' ? `/api/targets/${s.id}/exclusion` : `/api/containers/${s.id}/exclusion`, { excluded: false })).then(reload);
+    act.run(() => api.put(s.subjectType === 'target' ? `/api/v1/targets/${s.id}/exclusion` : `/api/v1/containers/${s.id}/exclusion`, { excluded: false })).then(reload);
 
   const ringsFor = (s: Subject) => (rings.data?.rings ?? []).filter((r) => !r.zoneId || r.zoneId === s.zoneId);
   const subjects = [...(policy.data?.subjects ?? [])].sort((a, b) => Number(b.subjectType === 'target') - Number(a.subjectType === 'target') || a.name.localeCompare(b.name));
@@ -187,7 +187,7 @@ function ExcludeDialog({ subject, onClose, onDone }: { subject: Subject; onClose
   const [reason, setReason] = useState('');
   const { busy, error, run } = useAction();
   const save = async () => {
-    const path = subject.subjectType === 'target' ? `/api/targets/${subject.id}/exclusion` : `/api/containers/${subject.id}/exclusion`;
+    const path = subject.subjectType === 'target' ? `/api/v1/targets/${subject.id}/exclusion` : `/api/v1/containers/${subject.id}/exclusion`;
     if (await run(() => api.put(path, { excluded: true, reason }))) onDone();
   };
   return (
@@ -227,10 +227,10 @@ function RingForm({ ring, onClose, onSaved }: { ring: Ring | null; onClose: () =
       window: { days, start, durationMinutes: Math.round(Number(hours) * 60) },
       ...(zones.multi ? { zoneId: zoneId || null } : {}),
     };
-    if (await run(() => (ring ? api.patch(`/api/rings/${ring.id}`, body) : api.post('/api/rings', body)))) onSaved();
+    if (await run(() => (ring ? api.patch(`/api/v1/rings/${ring.id}`, body) : api.post('/api/v1/rings', body)))) onSaved();
   };
   const remove = async () => {
-    if (ring && confirm(`Delete ring ${ring.name}?`) && (await run(() => api.del(`/api/rings/${ring.id}`)))) onSaved();
+    if (ring && confirm(`Delete ring ${ring.name}?`) && (await run(() => api.del(`/api/v1/rings/${ring.id}`)))) onSaved();
   };
 
   return (

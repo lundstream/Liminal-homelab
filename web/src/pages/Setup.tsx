@@ -16,7 +16,7 @@ export function SetupPage({ onDone }: { onDone: () => void }) {
       setError('The two passwords differ');
       return;
     }
-    const ok = await run(() => api.post('/api/auth/setup', { token, username, password }));
+    const ok = await run(() => api.post('/api/v1/auth/setup', { token, username, password }));
     if (ok) onDone();
   };
 

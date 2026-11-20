@@ -25,7 +25,7 @@ const FIELDS: Array<{ key: string; label: string; hint?: string; group: 'patch' 
 ];
 
 export function GeneralSettings() {
-  const data = useApi<General>('/api/settings/general');
+  const data = useApi<General>('/api/v1/settings/general');
   const [form, setForm] = useState<Record<string, string>>({});
   const [saved, setSaved] = useState(false);
   const { busy, error, run } = useAction();
@@ -39,7 +39,7 @@ export function GeneralSettings() {
     setSaved(false);
     const body: Record<string, number | string> = {};
     for (const f of FIELDS) body[f.key] = f.key === 'patch.backupStorage' ? form[f.key].trim() : Number(form[f.key]);
-    if (await run(() => api.put('/api/settings/general', body))) {
+    if (await run(() => api.put('/api/v1/settings/general', body))) {
       setSaved(true);
       data.reload();
     }

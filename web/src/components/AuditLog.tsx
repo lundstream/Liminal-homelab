@@ -41,7 +41,7 @@ export function AuditLog() {
       const q = new URLSearchParams();
       if (kind) q.set('action', kind);
       if (before) q.set('before', String(before));
-      const res = await api.get<{ entries: Entry[]; more: boolean }>(`/api/audit?${q}`);
+      const res = await api.get<{ entries: Entry[]; more: boolean }>(`/api/v1/audit?${q}`);
       setEntries((prev) => (before ? [...prev, ...res.entries] : res.entries));
       setMore(res.more);
     } catch (err) {

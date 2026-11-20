@@ -48,7 +48,7 @@ async function general(ctx: AppContext) {
 
 export async function settingsRoutes(app: FastifyInstance, ctx: AppContext) {
   /** The audit log, newest first, 100 at a time (item 12). `action` filters by prefix ("auth.", "job."). */
-  app.get<{ Querystring: { before?: number; action?: string; limit?: number } }>('/api/audit', {
+  app.get<{ Querystring: { before?: number; action?: string; limit?: number } }>('/api/v1/audit', {
     schema: {
       querystring: {
         type: 'object', additionalProperties: false,
@@ -70,9 +70,9 @@ export async function settingsRoutes(app: FastifyInstance, ctx: AppContext) {
     return { entries: rows.slice(0, limit), more: rows.length > limit };
   });
 
-  app.get('/api/settings/general', async () => general(ctx));
+  app.get('/api/v1/settings/general', async () => general(ctx));
 
-  app.put<{ Body: Record<string, unknown> }>('/api/settings/general', {
+  app.put<{ Body: Record<string, unknown> }>('/api/v1/settings/general', {
     schema: { body: { type: 'object', additionalProperties: false, properties: Object.fromEntries([...NUMERIC.map((k) => [k, { type: 'integer' }]), ['patch.backupStorage', { type: 'string', maxLength: 100 }]]) } },
   }, async (req) => {
     const changed: Record<string, unknown> = {};
