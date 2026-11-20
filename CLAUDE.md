@@ -2,7 +2,8 @@
 
 Liminal Homelab keeps a homelab patched without the owner watching it. The scope
 is in **docs/brief.md** (the original build brief, verbatim) and
-**docs/brief-amendment-1.md** (amendment 1, verbatim; it wins where they differ).
+**docs/brief-amendment.md** (the current amendment, verbatim; it replaced an earlier
+amendment and wins where it differs from the brief).
 The numbered items, their execution order and status are in **plan.md**; every
 design decision and its reason is in **decisions.md**. Read plan.md and
 decisions.md before changing anything. Keep CLAUDE.md, plan.md and decisions.md

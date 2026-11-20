@@ -1,12 +1,13 @@
 # Plan
 
 The numbered work items, with status. The source of truth for scope is
-**docs/brief.md** (the original build brief) and **docs/brief-amendment-1.md**
-(amendment 1: items 14 to 16, a permanent Windows job runner in item 7, a general
-job engine in items 6 and 7, and a new execution order). Each item leaves the app
-runnable and ends with a commit and push. Item numbers are stable; the table is in
-execution order. Status values: **done**, **in progress**, **not started**.
-"Deferred" lists anything consciously left for later.
+**docs/brief.md** (the original build brief) and **docs/brief-amendment.md** (the
+current amendment, which replaced an earlier one: items 14 to 17, a permanent
+Windows job runner in item 7, a general job engine in items 6 and 7, zones and
+executors, and a new execution order). Each item leaves the app runnable and ends
+with a commit and push. Item numbers are stable; the table is in execution order.
+Status values: **done**, **in progress**, **not started**. "Deferred" lists
+anything consciously left for later.
 
 | Order | # | Item | Status |
 | --- | --- | --- | --- |
@@ -14,18 +15,19 @@ execution order. Status values: **done**, **in progress**, **not started**.
 | 2 | 2 | Provider contract, credentials store, connection test | done |
 | 3 | 3 | Inventory | done |
 | 4 | 14 | Working name: one brand source, rebrand doc | done |
-| 5 | 4 | State collection | not started |
-| 6 | 5 | Vulnerability findings | not started |
-| 7 | 6 | Rings and policy (general job engine groundwork) | not started |
-| 8 | 7 | Job engine and patching of Linux and Windows guests (Windows job runner) | not started |
-| 9 | 8 | Container updates | not started |
-| 10 | 16 | Scheduled jobs: scripts and software installation | not started |
-| 11 | 9 | Notifications and the weekly report | not started |
-| 12 | 10 | Proxmox host patching | not started |
-| 13 | 11 | UI | not started |
-| 14 | 12 | Hardening and docs | not started |
-| 15 | 15 | Module boundary (/api/v1, manifests; software install becomes a module) | not started |
-| 16 | 13 | Daily log collection and AI analysis (first module) | not started |
+| 5 | 17 | Zones, executors and the trust model | not started |
+| 6 | 4 | State collection | not started |
+| 7 | 5 | Vulnerability findings | not started |
+| 8 | 6 | Rings and policy (general job engine groundwork) | not started |
+| 9 | 7 | Job engine and patching of Linux and Windows guests (Windows job runner) | not started |
+| 10 | 8 | Container updates | not started |
+| 11 | 16 | Scheduled jobs: scripts and software installation | not started |
+| 12 | 9 | Notifications and the weekly report | not started |
+| 13 | 10 | Proxmox host patching | not started |
+| 14 | 11 | UI | not started |
+| 15 | 12 | Hardening and docs | not started |
+| 16 | 15 | Module boundary (/api/v1, manifests; software install becomes a module) | not started |
+| 17 | 13 | Daily log collection and AI analysis (first module) | not started |
 
 ## 1. Skeleton and continuity files: done
 
@@ -90,7 +92,27 @@ execution order. Status values: **done**, **in progress**, **not started**.
 ## Unfinished items, in execution order
 
 Short scope summaries so this plan reads on its own. The full text is in
-docs/brief.md and docs/brief-amendment-1.md; where they differ, the amendment wins.
+docs/brief.md and docs/brief-amendment.md; where they differ, the amendment wins.
+
+### 17. Zones, executors and the trust model: not started
+Every target and credential belongs to exactly one zone; a new installation has
+one automatic zone and shows nothing about zones until a second exists (then zone
+selection appears on targets, credentials, rings and job history). Zone: name,
+description, optional tier label. A credential is only ever used against targets
+in its own zone, enforced in one place in core on every use, with no switch to
+turn it off; moving a target or credential between zones is explicit, audited,
+breaks bindings and requires a new connection test. Each zone has an executor
+that opens connections and runs job steps; today the only implementation is the
+core itself, behind an interface that all provider and transport calls go
+through, proven by a fake executor in tests. The credential store records which
+executor holds the secret (today always the core), ready for credentials whose
+private part lives only on a remote executor. Jobs spanning zones are split per
+zone; audit and job history record zone and executor per step. Generated SSH keys
+are per target by default. Principle: managed machines never connect to the core;
+inbound is only the admin UI (and later mTLS relays). docs/trust-model.md: zones,
+the no-crossing rule, executors, what the core holds, blast radius of a core or
+zone compromise, recommended network layout, the multi-VLAN warning, and how a
+future relay must be placed. No relays now.
 
 ### 14. Working name: done
 - `brand.json` (name, short name, vendor "PostLiminal Systems", URL) feeds
@@ -140,7 +162,8 @@ dnf) run as a transient systemd-run unit, output from the journal. Windows
 (amendment): a permanent helper instead of a one-time task: an on-demand SYSTEM
 scheduled task, a runner script, ProgramData folders inbox/running/done/logs
 writable only by SYSTEM and Administrators, transport-neutral job files (id, type,
-payload, attachment checksum, timeout, expected exit codes), two logs per job
+payload, attachment checksum, timeout, expected exit codes; deliverable later by a
+relay or fetched over HTTPS by a client, not built now), two logs per job
 (text and JSON lines), pruning, survives disconnects and reboots; installed and
 updated by Liminal over SSH after showing the owner, plus standalone install and
 uninstall scripts; the connection test reports its presence and version. Reboot
@@ -162,7 +185,7 @@ containers this way.
 
 ### 16. Scheduled jobs: scripts and software installation: not started
 Schedules: now, once at a time, daily/weekly/monthly/cron, or the next
-maintenance window of the target's ring; targets by machine, ring, tag or OS type;
+maintenance window of the target's ring; targets by machine, ring, tag, zone or OS type;
 next run and last result shown. Versioned script library (PowerShell, shell) with
 parameters, expected exit codes and timeouts; schedules pin a version. Windows
 installs from an uploaded zip (SHA-256, size limit, SFTP, checksum verified on the
@@ -211,8 +234,10 @@ version, requested permissions, empty license field). One function answers "may
 this installation use module X" (always yes; nothing else checks entitlement). The
 core works with every module off; a disabled module adds no routes, jobs, menu
 entries or background work. All routes under /api/v1. Modules register routes,
-migrations, jobs and UI pages through one interface. Software installation (item
-16) moves behind it. No phone-home, ever. docs/modules.md.
+migrations, jobs and UI pages through one interface. Modules reach targets only
+through the executor interface (item 17), obey the zone rules and can never read
+secret material. Software installation (item 16) moves behind it. No phone-home,
+ever. docs/modules.md.
 
 ### 13. Daily log collection and AI analysis (first module): not started
 Off by default, per target. Daily, read-only, bounded collection (journal warnings
