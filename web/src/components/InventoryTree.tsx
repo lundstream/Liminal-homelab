@@ -3,6 +3,7 @@ import { api } from '../api';
 import { useAction } from '../hooks';
 import { Badge, ErrorNote, StatusBadge, TimeAgo } from './ui';
 import { KIND_LABEL, type InventoryItem, type InventoryTreeData, type TreeTarget } from '../types';
+import { BRAND } from '../brand';
 
 function ItemFlags({ item, onChange }: { item: InventoryItem; onChange: () => void }) {
   const { busy, error, run } = useAction();
@@ -43,7 +44,7 @@ function Containers({ items, onChange }: { items: InventoryItem[]; onChange: () 
             <span className="meta mono">{String(c.data.image)}</span>
             <span className="meta mono" title={String(c.data.digest ?? '')}>{shortDigest(c.data.digest)}</span>
             {c.data.compose ? <Badge title="Updated through its compose project">compose: {String((c.data.compose as { project: string }).project)}</Badge> : null}
-            {c.data.self ? <Badge kind="accent" title="Liminal never updates its own containers">Liminal</Badge> : null}
+            {c.data.self ? <Badge kind="accent" title={`${BRAND.shortName} never updates its own containers`}>{BRAND.shortName}</Badge> : null}
             {c.data.state !== 'running' && <Badge kind="warn">{String(c.data.state)}</Badge>}
             <ItemFlags item={c} onChange={onChange} />
           </div>

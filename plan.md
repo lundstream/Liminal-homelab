@@ -13,7 +13,7 @@ execution order. Status values: **done**, **in progress**, **not started**.
 | 1 | 1 | Skeleton and continuity files | done |
 | 2 | 2 | Provider contract, credentials store, connection test | done |
 | 3 | 3 | Inventory | done |
-| 4 | 14 | Working name: one brand source, rebrand doc | not started |
+| 4 | 14 | Working name: one brand source, rebrand doc | done |
 | 5 | 4 | State collection | not started |
 | 6 | 5 | Vulnerability findings | not started |
 | 7 | 6 | Rings and policy (general job engine groundwork) | not started |
@@ -92,16 +92,18 @@ execution order. Status values: **done**, **in progress**, **not started**.
 Short scope summaries so this plan reads on its own. The full text is in
 docs/brief.md and docs/brief-amendment-1.md; where they differ, the amendment wins.
 
-### 14. Working name: not started
-"Liminal" and "Liminal Homelab" are working names. One brand source feeds a server
-brand module and a web brand module (name, short name, vendor "PostLiminal
-Systems", product URL). Every visible string (UI, page titles, emails, recovery
-text, docs templates, install script output, CLI output, log banners) comes from
-there. A test fails if the name appears as a literal in user-facing source outside
-the brand modules. Internal identifiers (LIMINAL_ env prefix, /etc/liminal,
-database names, X-Liminal header, package and image names) stay and are recorded
-as a stable codename. docs/rebrand.md: steps to change the visible name and the
-list of identifiers that stay. No logo work.
+### 14. Working name: done
+- `brand.json` (name, short name, vendor "PostLiminal Systems", URL) feeds
+  `server/src/brand.ts`, `web/src/brand.ts`, the page title in `web/index.html`
+  (Vite plugin) and `deploy/lib/brand.sh` for script output.
+- Every existing visible string moved to the brand modules (log banner, hints and
+  errors, UI header, login and setup, page title, inventory badge).
+- `server/src/brand.test.ts` fails on a literal name in user-facing source outside
+  the brand modules (verified to catch a planted literal).
+- `docs/rebrand.md`: the steps and the list of internal identifiers that stay
+  (D-037). Logo removed: header is plain text, favicon is a neutral check mark.
+- Later items must keep using `BRAND` for emails, recovery text, install script
+  and CLI output.
 
 ### 4. State collection: not started
 Linux: pending updates, which are security updates, reboot required, OS version

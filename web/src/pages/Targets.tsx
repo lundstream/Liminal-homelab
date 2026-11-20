@@ -4,6 +4,7 @@ import { useAction, useApi } from '../hooks';
 import { Badge, CheckList, CopyButton, ErrorNote, Modal, StatusBadge, TimeAgo, formatDate } from '../components/ui';
 import { KIND_LABEL, type ConnectionTest, type Credential, type Target, type TargetKind, type TrustedIdentity } from '../types';
 import type { PageProps } from '../components/Shell';
+import { BRAND } from '../brand';
 
 type Tab = 'targets' | 'credentials' | 'trust';
 
@@ -35,7 +36,7 @@ function TargetsTab() {
     <>
       <div className="row between section">
         <p className="muted small" style={{ margin: 0 }}>
-          Liminal connects out to each target; nothing is installed on them. Add the Proxmox node first, then the guests.
+          {BRAND.shortName} connects out to each target; nothing is installed on them. Add the Proxmox node first, then the guests.
         </p>
         <button className="primary" onClick={() => setEditing('new')} disabled={!creds.data?.credentials.length}>
           Add target

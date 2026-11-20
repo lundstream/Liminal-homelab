@@ -219,3 +219,29 @@ workstation's own Docker, so container updates (item 8) can be exercised without
 touching anything real. Its Alpine sshd refuses stream-local forwarding, so it
 exercises the `dial-stdio` fallback; the socket forward is the normal path on
 Debian hosts.
+
+## Working name (item 14)
+
+**D-036 The visible product name comes from `brand.json`, through one brand
+module per side.** "Liminal" and "Liminal Homelab" are working names (another
+company sells security software under that name). `brand.json` (name, short name,
+vendor "PostLiminal Systems", URL) feeds `server/src/brand.ts`, `web/src/brand.ts`,
+the `%BRAND_NAME%` placeholder in `web/index.html` (a small Vite plugin) and
+`deploy/lib/brand.sh` for scripts. Both bundles embed it at build time, so the
+running app needs no extra file. `server/src/brand.test.ts` scans user-facing
+source (server, web, deploy scripts; comments and tests excluded) and fails on a
+literal name outside the brand modules. Prose documentation keeps the name as
+text and is updated by search at a rebrand (docs/rebrand.md); the brief files are
+historical and never rewritten. Visual identity is plain text: the "L" mark was
+replaced by a neutral check-mark favicon and the header shows the short name as text.
+
+**D-037 Internal identifiers keep the codename "liminal" and are never renamed.**
+The `LIMINAL_` environment prefix, `/etc/liminal`, `/opt/liminal-homelab`, the
+database, role and test database names, compose project and image names, the
+`homelab.liminal.self` label, the `X-Liminal` header, the `liminal_session`
+cookie, the `liminal-theme` storage key, npm package names, the PowerShell output
+marker, Windows helper names and SSH key comments. Users do not normally see them;
+renaming them would break existing installations (env files, paths, database,
+browser sessions, labels on running containers) for no gain. The complete list is
+in docs/rebrand.md, and the brand test allows exactly `X-Liminal` and `LIMINAL_*`
+in user-facing source.

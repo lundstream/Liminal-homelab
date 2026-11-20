@@ -4,6 +4,7 @@
 import crypto from 'node:crypto';
 import type { Duplex } from 'node:stream';
 import ssh2 from 'ssh2';
+import { BRAND } from '../brand';
 
 const { Client, utils } = ssh2;
 
@@ -68,7 +69,7 @@ export function classifySshError(err: unknown): SshError {
   const msg = e?.message ?? String(err);
   if (e?.code === 'ENOTFOUND' || e?.code === 'EAI_AGAIN') return new SshError('dns', `Host name could not be resolved (${msg})`);
   if (e?.code === 'ECONNREFUSED') return new SshError('tcp', 'Connection refused: nothing listens on that port, or a firewall rejects it');
-  if (e?.code === 'EHOSTUNREACH' || e?.code === 'ENETUNREACH') return new SshError('tcp', 'Host unreachable from Liminal');
+  if (e?.code === 'EHOSTUNREACH' || e?.code === 'ENETUNREACH') return new SshError('tcp', `Host unreachable from ${BRAND.shortName}`);
   if (e?.code === 'ETIMEDOUT' || /Timed out while waiting for handshake/i.test(msg)) return new SshError('timeout', 'Timed out connecting: the host is down or a firewall drops the traffic');
   if (e?.code === 'ECONNRESET') return new SshError('tcp', 'Connection reset by the remote host');
   if (e?.level === 'client-authentication' || /authentication methods failed/i.test(msg)) {

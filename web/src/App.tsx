@@ -3,6 +3,9 @@ import { api, onUnauthorized } from './api';
 import { LoginPage } from './pages/Login';
 import { SetupPage } from './pages/Setup';
 import { Shell } from './components/Shell';
+import { BRAND } from './brand';
+
+document.title = BRAND.name;
 
 export interface Me {
   id: string;
@@ -29,7 +32,7 @@ export function App() {
   if (error) {
     return (
       <div className="auth-wrap">
-        <div className="alert bad">Cannot reach the Liminal server: {error}</div>
+        <div className="alert bad">Cannot reach the {BRAND.shortName} server: {error}</div>
       </div>
     );
   }

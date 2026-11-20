@@ -1,6 +1,7 @@
 import { sshConnect, SshError, type SshSession } from '../transport/ssh';
 import { ProxmoxApiError } from '../transport/proxmox-api';
 import type { Access, CheckLine, ConnectionTest, Credential, KnownIdentities } from './types';
+import { BRAND } from '../brand';
 
 export const idKey = (host: string, port: number) => `${host.trim().toLowerCase()}:${port}`;
 
@@ -49,8 +50,8 @@ export async function withSsh<T>(a: Access, fn: (ssh: SshSession) => Promise<T>,
 }
 
 const HINTS: Record<string, string> = {
-  dns: 'Check the address. Liminal resolves names through the DNS of its own VM.',
-  tcp: 'Check that the service runs and that no firewall blocks Liminal.',
+  dns: `Check the address. ${BRAND.shortName} resolves names through the DNS of its own VM.`,
+  tcp: `Check that the service runs and that no firewall blocks ${BRAND.shortName}.`,
   timeout: 'The machine may be off, or a firewall drops packets silently.',
   auth: 'Add the public key to the user\'s authorized_keys (Windows administrators: C:\\ProgramData\\ssh\\administrators_authorized_keys).',
   hostkey: 'Compare the fingerprint with the machine (ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub) before trusting it.',

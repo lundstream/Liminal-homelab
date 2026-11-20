@@ -6,6 +6,7 @@ import type {
 import { NotImplementedYet } from './types';
 import { failedTest, finishTest, openSsh, defaultSshTarget } from './common';
 import { emitJson, runPowerShellJson } from '../transport/powershell';
+import { BRAND } from '../brand';
 
 const WINDOWS_PROBE = `
 $os = Get-CimInstance Win32_OperatingSystem
@@ -64,7 +65,7 @@ export class WindowsProvider implements Provider {
       checks.push({
         name: 'Windows Update service',
         ok: p.wuaStartType !== 'Disabled',
-        detail: p.wuaStartType === 'Disabled' ? 'wuauserv is disabled; Liminal cannot install updates' : `wuauserv start type: ${p.wuaStartType ?? 'unknown'}`,
+        detail: p.wuaStartType === 'Disabled' ? `wuauserv is disabled; ${BRAND.shortName} cannot install updates` : `wuauserv start type: ${p.wuaStartType ?? 'unknown'}`,
       });
       checks.push({ name: 'Scheduled tasks', ok: p.scheduledTasks, detail: p.scheduledTasks ? 'Available (updates install through a one-time SYSTEM task)' : 'ScheduledTasks module missing' });
       if (p.domainRole >= 4) {

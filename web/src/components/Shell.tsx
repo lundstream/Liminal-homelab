@@ -6,6 +6,7 @@ import type { Me } from '../App';
 import { Placeholder } from '../pages/Placeholder';
 import { TargetsPage } from '../pages/Targets';
 import { OverviewPage } from '../pages/Overview';
+import { BRAND } from '../brand';
 
 export interface PageProps {
   me: Me;
@@ -63,7 +64,7 @@ export function Shell({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) 
     <>
       <header className="topbar">
         <Link to="/" className="brand">
-          <img src="/favicon.svg" alt="" /> Liminal
+          {BRAND.shortName}
         </Link>
         <nav className="nav">
           {NAV.map((n) => (

@@ -68,6 +68,10 @@ machines. Put it in a repo-root `.env` file or the environment.
 - Imports without file extensions (`moduleResolution: Bundler`); the server is
   bundled by esbuild (`server/build.mjs`) and typechecked by `tsc --noEmit`.
 - Drizzle uses `casing: 'snake_case'`: camelCase in TypeScript, snake_case in SQL.
+- Never write the product name in user-facing text: use `BRAND.name` /
+  `BRAND.shortName` from `server/src/brand.ts` or `web/src/brand.ts` (fed by
+  `brand.json`); scripts source `deploy/lib/brand.sh`. `server/src/brand.test.ts`
+  enforces it. Internal identifiers keep the codename (docs/rebrand.md).
 - Every action or acknowledgement stores a user id (`null` = the system). Use
   `audit()` from `src/lib/audit.ts` for every state-changing route.
 - Secrets are sealed with `ctx.box.seal(value, context)`; the context string binds

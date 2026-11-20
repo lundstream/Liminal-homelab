@@ -8,11 +8,12 @@ import { ensureSetupToken, userCount, pruneSessions } from './auth/sessions';
 import { startBackground } from './background';
 import { createProviderRegistry } from './providers/registry';
 import { seedDemoWorld } from './providers/fake/world';
+import { BRAND } from './brand';
 
 async function main() {
   const cfg = loadConfig();
   const log = createLogger('liminal');
-  log.info(`Liminal Homelab ${VERSION} starting`, { env: cfg.env });
+  log.info(`${BRAND.name} ${VERSION} starting`, { env: cfg.env });
 
   const key = loadSecretKey(cfg);
   const db = createDb(cfg.databaseUrl);

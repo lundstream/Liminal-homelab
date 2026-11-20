@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { api } from '../api';
 import { useAction } from '../hooks';
+import { BRAND } from '../brand';
 
 export function LoginPage({ onDone }: { onDone: () => void }) {
   const [username, setUsername] = useState('');
@@ -16,9 +17,7 @@ export function LoginPage({ onDone }: { onDone: () => void }) {
   return (
     <div className="auth-wrap">
       <form className="card pad auth-card" onSubmit={submit}>
-        <h1>
-          <img src="/favicon.svg" alt="" width={22} height={22} /> Liminal Homelab
-        </h1>
+        <h1>{BRAND.name}</h1>
         {error && <div className="alert bad">{error}</div>}
         <div className="field">
           <label htmlFor="u">Username</label>
