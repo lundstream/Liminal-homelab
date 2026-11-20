@@ -6,6 +6,7 @@ import { systemClock, type AppContext } from './context';
 import { buildApp } from './http/app';
 import { ensureSetupToken, userCount, pruneSessions } from './auth/sessions';
 import { startBackground } from './background';
+import { createProviderRegistry } from './providers/registry';
 
 async function main() {
   const cfg = loadConfig();
@@ -18,7 +19,8 @@ async function main() {
   await runMigrations(db);
   log.info('database migrations applied');
 
-  const ctx: AppContext = { cfg, db, box: new SecretBox(key), log, clock: systemClock };
+  const providers = createProviderRegistry({ fakes: cfg.devFakes ? 'by-address' : 'off' });
+  const ctx: AppContext = { cfg, db, box: new SecretBox(key), log, clock: systemClock, providers };
 
   if ((await userCount(db)) === 0) {
     const token = ensureSetupToken(cfg.dataDir);

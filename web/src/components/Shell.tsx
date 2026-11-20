@@ -4,6 +4,7 @@ import { Link, matchPath, useLocation } from '../router';
 import { applyTheme, loadTheme, type ThemeChoice } from '../theme';
 import type { Me } from '../App';
 import { Placeholder } from '../pages/Placeholder';
+import { TargetsPage } from '../pages/Targets';
 
 export interface PageProps {
   me: Me;
@@ -29,7 +30,7 @@ const ROUTES: RouteDef[] = [
   { path: '/jobs', component: () => <Placeholder title="Jobs" /> },
   { path: '/findings', component: () => <Placeholder title="Findings" /> },
   { path: '/rings', component: () => <Placeholder title="Rings" /> },
-  { path: '/targets', component: () => <Placeholder title="Targets" /> },
+  { path: '/targets', component: TargetsPage },
   { path: '/settings', component: () => <Placeholder title="Settings" /> },
 ];
 

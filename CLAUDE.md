@@ -19,6 +19,9 @@ server/            Fastify + TypeScript API, job runner, scheduler, providers
   drizzle/         generated SQL migrations (commit these)
   src/http/        Fastify app, routes/ (one file per area)
   src/auth/        password hashing, sessions, setup token
+  src/providers/   provider contract (types.ts), linux/windows/docker/proxmox, fake/
+  src/transport/   ssh, proxmox-api (pinned TLS), docker-api (over SSH), powershell
+  src/services/    core logic per area (credentials, targets, ...)
   src/lib/         small shared helpers (secretbox, audit, log, semaphore)
   src/test/        test helpers (DB reset, fake clock)
 web/               React 18 + Vite UI (no router or UI library; see decisions)
@@ -43,6 +46,9 @@ docker-compose.dev.yml  dev Postgres only (port 5435)
 | Build | `npm run build` (web/dist + server/dist) |
 | New migration | edit `server/src/db/schema.ts`, then `npm run db:generate` |
 | Production image | `docker build -t liminal-homelab:local .` |
+| Real Linux test target | `docker build -t liminal-dev-linux-target deploy/dev/test-target` then `docker compose -f docker-compose.dev.yml --profile targets up -d` (sshd on 127.0.0.1:2222, user `liminal`) |
+| SSH integration test | `LIMINAL_IT_SSH=1 npm test` (needs the test target) |
+| UI check in a real browser | `scripts/lib/cdp.mjs` (headless Edge driver: `launch()`, `goto`, `fill(label, value)`, `click(text)`, `screenshot`) |
 
 First run in dev: the API prints a setup token (also in `.dev/data/setup-token`);
 the UI asks for it to create the admin. Dev secrets live in `.dev/` (git-ignored):

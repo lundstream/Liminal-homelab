@@ -99,3 +99,78 @@ published asset fails the build instead of shipping. Trivy's March 2026 release
 compromise (v0.69.4 was pulled) is the reason the version is pinned, not floating,
 and the reason upgrades are a deliberate edit to two lines here and in the
 Dockerfile.
+
+## Providers, credentials and connections (item 2)
+
+**D-019 One provider contract for every target type** (`server/src/providers/types.ts`):
+`testConnection`, `discover`, `getState`, `collectLogs`, `prepareSafetyNet`,
+`applyUpdates`, `healthCheck`, `rollback`. Core code builds an `Access` object
+(target, decrypted credential, pinned identities, and for guests the hypervisor
+placement) and calls the provider; it never opens a connection itself. Methods
+whose work item is not built yet throw `NotImplementedYet`. `testConnection` is the
+one addition to the seven methods the brief names; it is needed before any target
+can be trusted.
+
+**D-020 Guests reach their hypervisor through `GuestPlacement.ops`, not directly.**
+A Linux or Windows guest's safety net is a Proxmox snapshot. Rather than letting
+the Linux provider call the Proxmox API, core resolves the guest's node and VM id
+and hands the guest provider a narrow `HypervisorOps` interface implemented by the
+Proxmox provider. The guest provider decides what to do; the hypervisor provider
+decides how.
+
+**D-021 Trust on first use, confirmed by the owner, stored per host and port.**
+The first connection to an SSH host or a Proxmox API stops with the observed
+fingerprint; the owner compares it and confirms. A changed fingerprint stops every
+connection until it is confirmed again, with a warning that it may be an attack.
+Pins live in `trusted_identities` keyed by (kind, host, port), not on the target,
+because one Proxmox target exposes several nodes. Confirming is audited.
+
+**D-022 Proxmox TLS is verified by certificate fingerprint on our own TLS socket.**
+Proxmox ships a self-signed cluster CA, so normal CA verification fails. Disabling
+verification would send the API token to anyone in the middle. Liminal opens the
+TLS connection itself, checks the SHA-256 fingerprint after the handshake, and
+only then sends the HTTP request (with the token) over that socket. A renewed
+certificate needs one confirmation.
+
+**D-023 SSH keys only; Liminal can generate them.** No password authentication for
+targets. Generating an ed25519 key inside Liminal means the private key never
+exists anywhere else; the UI shows the public key to paste into `authorized_keys`.
+Pasted keys are parsed and their fingerprint shown, so a wrong paste fails at save
+time, not at the first patch.
+
+**D-024 Docker Engine API over SSH without the docker CLI on Liminal.** Liminal
+opens an SSH stream-local forward to `/var/run/docker.sock` and speaks HTTP over it;
+if the server forbids stream-local forwarding it falls back to
+`docker system dial-stdio` (what `docker -H ssh://` does). The API version is
+negotiated down to the daemon's and capped at the newest version tested.
+
+**D-025 PowerShell scripts travel on stdin behind a short encoded bootstrap.**
+Windows OpenSSH runs commands through cmd.exe (8191-character limit) and quoting
+PowerShell through cmd is fragile. A fixed `-EncodedCommand` bootstrap sets UTF-8
+and executes whatever arrives on stdin, so scripts of any length run unchanged.
+JSON results are printed after a marker line so module banners cannot break parsing.
+
+**D-026 Connection tests check privileges, not only reachability.** Linux: root or
+passwordless sudo and a supported package manager. Windows: administrator, Windows
+Update service not disabled, ScheduledTasks module present, domain controller role
+flagged. Docker: the socket answers and containers can be listed. Proxmox: token
+accepted, every required privilege present on `/` (`/access/permissions`), nodes
+visible, then SSH to the node with root or sudo. A missing required privilege fails
+the test; optional ones are warnings.
+
+**D-027 Fake providers are selected by address in development only.** With
+`LIMINAL_DEV_FAKES=1` (refused in production), addresses starting with `fake:` use
+the in-memory `FakeWorld`. Tests use a registry where every target is fake. This
+keeps one code path for core logic while letting the UI and the job engine run
+without machines.
+
+**D-028 Errors are logged through `errorMessage()`, never as raw objects.** Drizzle
+puts query parameters in its error messages; logging them could leak secrets
+(found during item 2 when a failed insert logged a sealed credential). Database
+errors log only the database's own message.
+
+**D-029 A dev-only sshd container is the real Linux target for integration tests.**
+`deploy/dev/test-target` (Debian, sshd, passwordless sudo) runs under the compose
+profile `targets` on port 2222. `LIMINAL_IT_SSH=1 npm test` runs the real Linux
+provider against it. It exercised host key trust, the probe, and a changed host
+key.

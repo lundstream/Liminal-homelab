@@ -8,6 +8,13 @@
       "when": 1795201174846,
       "tag": "0000_late_thunderbolt_ross",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795201919193,
+      "tag": "0001_grey_karnak",
+      "breakpoints": true
     }
   ]
 }

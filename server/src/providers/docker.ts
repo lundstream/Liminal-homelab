@@ -1,0 +1,77 @@
+// Docker hosts: the Docker Engine API reached over SSH.
+import type {
+  Access, ApplyResult, CheckLine, CollectedLogs, CollectLogsOptions, ConnectionTest, DiscoveryResult,
+  HealthCheckDef, HealthResult, JobIO, Provider, SafetyNet, TargetState,
+} from './types';
+import { NotImplementedYet } from './types';
+import { failedTest, finishTest, openSsh, defaultSshTarget } from './common';
+import { DockerApi } from '../transport/docker-api';
+
+export class DockerProvider implements Provider {
+  readonly kind = 'docker' as const;
+
+  async testConnection(a: Access): Promise<ConnectionTest> {
+    const { host, port } = defaultSshTarget(a);
+    const checks: CheckLine[] = [];
+    const facts: ConnectionTest['facts'] = {};
+    let ssh;
+    try {
+      ssh = await openSsh(a);
+    } catch (err) {
+      return failedTest(err, host, port, checks, facts);
+    }
+    try {
+      checks.push({ name: 'SSH', ok: true, detail: `Host key ${ssh.hostKey}` });
+      const docker = new DockerApi(ssh, a.target.settings.dockerSocket);
+      let v;
+      try {
+        v = await docker.connect();
+      } catch (err) {
+        checks.push({ name: 'Docker API', ok: false, detail: (err as Error).message });
+        return finishTest(checks, facts, '');
+      }
+      Object.assign(facts, { dockerVersion: v.version, apiVersion: v.apiVersion, os: v.os, arch: v.arch, access: v.mode });
+      checks.push({ name: 'Docker API', ok: true, detail: `Docker ${v.version} (API ${v.apiVersion}) via ${v.mode === 'socket' ? 'forwarded socket' : 'docker system dial-stdio'}` });
+      try {
+        const containers = await docker.json<unknown[]>('GET', '/containers/json?all=1');
+        facts.containers = containers.length;
+        checks.push({ name: 'List containers', ok: true, detail: `${containers.length} container(s)` });
+      } catch (err) {
+        checks.push({ name: 'List containers', ok: false, detail: (err as Error).message });
+      }
+      return finishTest(checks, facts, `Connected to Docker ${v.version}`);
+    } catch (err) {
+      return failedTest(err, host, port, checks, facts);
+    } finally {
+      ssh.close();
+    }
+  }
+
+  async discover(_a: Access): Promise<DiscoveryResult> {
+    throw new NotImplementedYet('Docker discovery');
+  }
+
+  async getState(_a: Access): Promise<TargetState> {
+    throw new NotImplementedYet('Docker state collection');
+  }
+
+  async collectLogs(_a: Access, _o: CollectLogsOptions): Promise<CollectedLogs> {
+    throw new NotImplementedYet('Docker log collection');
+  }
+
+  async prepareSafetyNet(_a: Access, _io: JobIO): Promise<SafetyNet> {
+    throw new NotImplementedYet('Container safety net');
+  }
+
+  async applyUpdates(_a: Access, _io: JobIO): Promise<ApplyResult> {
+    throw new NotImplementedYet('Container updates');
+  }
+
+  async healthCheck(_a: Access, _c: HealthCheckDef[], _io: JobIO): Promise<HealthResult> {
+    throw new NotImplementedYet('Container health check');
+  }
+
+  async rollback(_a: Access, _n: SafetyNet, _io: JobIO): Promise<void> {
+    throw new NotImplementedYet('Container rollback');
+  }
+}

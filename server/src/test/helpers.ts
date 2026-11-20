@@ -9,6 +9,8 @@ import { SecretBox } from '../lib/secretbox';
 import { createMemoryLogger } from '../lib/log';
 import type { AppContext, Clock } from '../context';
 import type { Config } from '../config';
+import { FakeWorld } from '../providers/fake/world';
+import { createProviderRegistry } from '../providers/registry';
 
 export const TEST_DATABASE_URL =
   process.env.LIMINAL_TEST_DATABASE_URL ?? 'postgres://liminal:liminal@localhost:5435/liminal_test';
@@ -28,6 +30,7 @@ export class FakeClock implements Clock {
 
 export interface TestContext extends AppContext {
   clock: FakeClock;
+  world: FakeWorld;
   log: ReturnType<typeof createMemoryLogger>;
   close(): Promise<void>;
 }
@@ -58,12 +61,15 @@ export async function createTestContext(overrides: Partial<Config> = {}): Promis
   await resetDatabase(db);
   const log = createMemoryLogger();
   const clock = new FakeClock();
+  const world = new FakeWorld();
   return {
     cfg,
     db,
     box: new SecretBox(crypto.randomBytes(32)),
     log,
     clock,
+    world,
+    providers: createProviderRegistry({ fakes: 'always', world }),
     async close() {
       await closeDb(db);
       fs.rmSync(dataDir, { recursive: true, force: true });

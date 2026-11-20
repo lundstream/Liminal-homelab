@@ -49,7 +49,19 @@ function safeJson(v: unknown): string {
   }
 }
 
+/**
+ * An error message that is safe to log. Database errors from Drizzle embed the
+ * query parameters (which may hold secrets) in their message; only the database's
+ * own error text is kept.
+ */
 export function errorMessage(err: unknown): string {
-  if (err instanceof Error) return err.message;
+  if (err instanceof Error) {
+    if (err.name === 'DrizzleQueryError' || err.message.startsWith('Failed query:')) {
+      const cause = (err as Error & { cause?: unknown }).cause;
+      const firstLine = err.message.split('\n')[0].slice(0, 200);
+      return `Database error: ${cause instanceof Error ? cause.message : 'query failed'} (${firstLine})`;
+    }
+    return err.message;
+  }
   return String(err);
 }

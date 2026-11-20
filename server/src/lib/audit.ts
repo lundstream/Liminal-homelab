@@ -1,5 +1,6 @@
 import type { AppContext } from '../context';
 import { auditLog } from '../db/schema';
+import { errorMessage } from './log';
 
 export interface AuditEntry {
   /** null when the system acted on its own (scheduler, job runner). */
@@ -23,6 +24,6 @@ export async function audit(ctx: Pick<AppContext, 'db' | 'log'>, e: AuditEntry):
     });
   } catch (err) {
     // The audit log must never break the action itself, but a failure is loud.
-    ctx.log.error('audit write failed', { action: e.action, err: (err as Error).message });
+    ctx.log.error('audit write failed', { action: e.action, err: errorMessage(err) });
   }
 }

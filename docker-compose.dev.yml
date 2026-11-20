@@ -17,5 +17,17 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
+  # A real Linux target for exercising the SSH providers (profile "targets"):
+  #   docker build -t liminal-dev-linux-target deploy/dev/test-target
+  #   docker compose -f docker-compose.dev.yml --profile targets up -d
+  # The integration test writes its public key to .dev/test-target/authorized_keys.
+  linux-target:
+    profiles: ["targets"]
+    image: liminal-dev-linux-target
+    ports:
+      - "127.0.0.1:2222:22"
+    volumes:
+      - ./.dev/test-target:/keys:ro
+
 volumes:
   dev-db:

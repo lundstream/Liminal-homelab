@@ -1,0 +1,131 @@
+// Small shared UI pieces.
+import { useEffect, useState, type ReactNode } from 'react';
+
+export function Modal(props: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') props.onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [props.onClose]);
+  return (
+    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && props.onClose()}>
+      <div className="card modal" role="dialog" aria-modal="true" aria-label={props.title} style={props.wide ? { maxWidth: 820 } : undefined}>
+        <header>
+          <h2>{props.title}</h2>
+          <button className="link" onClick={props.onClose} aria-label="Close">
+            ✕
+          </button>
+        </header>
+        <div className="body">{props.children}</div>
+        {props.footer && <footer>{props.footer}</footer>}
+      </div>
+    </div>
+  );
+}
+
+const STATUS: Record<string, { cls: string; label: string }> = {
+  ok: { cls: 'ok', label: 'OK' },
+  warning: { cls: 'warn', label: 'Warning' },
+  untrusted: { cls: 'warn', label: 'Confirm identity' },
+  unreachable: { cls: 'bad', label: 'Unreachable' },
+  auth_failed: { cls: 'bad', label: 'Sign-in failed' },
+  error: { cls: 'bad', label: 'Error' },
+  unknown: { cls: '', label: 'Not tested' },
+};
+
+export function StatusBadge({ status, title }: { status: string; title?: string | null }) {
+  const s = STATUS[status] ?? { cls: '', label: status };
+  return (
+    <span className={`badge ${s.cls}`} title={title ?? undefined}>
+      {s.label}
+    </span>
+  );
+}
+
+export function Badge({ kind = '', children, title }: { kind?: string; children: ReactNode; title?: string }) {
+  return (
+    <span className={`badge ${kind}`} title={title}>
+      {children}
+    </span>
+  );
+}
+
+export function timeAgo(value: string | Date | null | undefined): string {
+  if (!value) return 'never';
+  const d = typeof value === 'string' ? new Date(value) : value;
+  const s = Math.round((Date.now() - d.getTime()) / 1000);
+  const future = s < 0;
+  const a = Math.abs(s);
+  let txt: string;
+  if (a < 60) txt = `${a}s`;
+  else if (a < 3600) txt = `${Math.round(a / 60)} min`;
+  else if (a < 86400) txt = `${Math.round(a / 3600)} h`;
+  else txt = `${Math.round(a / 86400)} d`;
+  return future ? `in ${txt}` : `${txt} ago`;
+}
+
+export function TimeAgo({ value }: { value: string | Date | null | undefined }) {
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setTick((t) => t + 1), 30_000);
+    return () => clearInterval(id);
+  }, []);
+  if (!value) return <span className="faint">never</span>;
+  const d = typeof value === 'string' ? new Date(value) : value;
+  return <span title={d.toLocaleString()}>{timeAgo(d)}</span>;
+}
+
+export function formatDate(value: string | Date | null | undefined): string {
+  if (!value) return '–';
+  const d = typeof value === 'string' ? new Date(value) : value;
+  return d.toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+export function CopyButton({ text, label = 'Copy' }: { text: string; label?: string }) {
+  const [done, setDone] = useState(false);
+  return (
+    <button
+      className="small"
+      type="button"
+      onClick={() => {
+        void navigator.clipboard?.writeText(text).then(() => {
+          setDone(true);
+          setTimeout(() => setDone(false), 1500);
+        });
+      }}
+    >
+      {done ? 'Copied' : label}
+    </button>
+  );
+}
+
+export interface CheckLine {
+  name: string;
+  ok: boolean;
+  detail: string;
+  warning?: boolean;
+}
+
+export function CheckList({ checks }: { checks: CheckLine[] }) {
+  if (!checks.length) return null;
+  return (
+    <table className="small">
+      <tbody>
+        {checks.map((c, i) => (
+          <tr key={i}>
+            <td style={{ width: 26 }}>{c.ok ? <span style={{ color: 'var(--ok)' }}>✓</span> : c.warning ? <span style={{ color: 'var(--warn)' }}>!</span> : <span style={{ color: 'var(--bad)' }}>✕</span>}</td>
+            <td className="nowrap" style={{ fontWeight: 550 }}>{c.name}</td>
+            <td>{c.detail}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+export function ErrorNote({ error }: { error: string | null | undefined }) {
+  if (!error) return null;
+  return <div className="alert bad">{error}</div>;
+}

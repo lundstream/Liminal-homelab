@@ -9,6 +9,7 @@ import { resolveSession, SESSION_COOKIE, type SessionUser } from '../auth/sessio
 import { authRoutes } from './routes/auth';
 import { apiRoutes } from './routes';
 import { HttpError } from './errors';
+import { errorMessage } from '../lib/log';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -61,8 +62,8 @@ export async function buildApp(ctx: AppContext, opts: { logger?: boolean } = {})
     if (err instanceof HttpError) return reply.code(err.status).send({ error: err.message, details: err.details });
     if (err.validation) return reply.code(400).send({ error: err.message });
     if (err.statusCode && err.statusCode < 500) return reply.code(err.statusCode).send({ error: err.message });
-    req.log.error(err);
-    ctx.log.error('unhandled request error', { url: req.url, err: err.message });
+    // Never log the raw error object: database errors carry query parameters.
+    ctx.log.error('unhandled request error', { method: req.method, url: req.url.split('?')[0], err: errorMessage(err) });
     return reply.code(500).send({ error: 'Internal error' });
   });
 

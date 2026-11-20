@@ -1,0 +1,278 @@
+// The provider contract. Every target type (Proxmox node, Linux, Windows, Docker
+// host) implements it; core logic (jobs, scheduler, routes) only talks to targets
+// through these methods. This is one of the two seams kept clean for later
+// products (decisions.md D-019).
+
+export type TargetKind = 'proxmox' | 'linux' | 'windows' | 'docker';
+export const TARGET_KINDS: TargetKind[] = ['proxmox', 'linux', 'windows', 'docker'];
+
+export interface TargetSettings {
+  /** Proxmox: API port (default 8006). */
+  apiPort?: number;
+  /** Proxmox: SSH port of the node (default 22). */
+  sshPort?: number;
+  /** Docker: socket path on the host (default /var/run/docker.sock). */
+  dockerSocket?: string;
+  /** Docker: snapshot the Docker host VM before a container batch (item 8). */
+  snapshotHostBeforeBatch?: boolean;
+  /** Free-form role hints used by checks and reports ("dc", "pbs", "docker"). */
+  roles?: string[];
+}
+
+export interface TargetInfo {
+  id: string;
+  name: string;
+  kind: TargetKind;
+  address: string;
+  /** SSH port for linux/windows/docker; unused for proxmox (see settings). */
+  port: number;
+  settings: TargetSettings;
+}
+
+/** Pinned identities, keyed "host:port". Trusting one is an explicit owner action. */
+export interface KnownIdentities {
+  ssh: Record<string, string>;
+  tls: Record<string, string>;
+}
+
+export type Credential =
+  | { kind: 'ssh_key'; id: string; username: string; privateKey: string; passphrase?: string }
+  | { kind: 'proxmox_token'; id: string; tokenId: string; secret: string };
+
+/** Everything a provider needs to reach one target. Built by core, never by providers. */
+export interface Access {
+  target: TargetInfo;
+  credential: Credential;
+  known: KnownIdentities;
+  /** Proxmox only: the SSH key used for package upgrades on the node. */
+  sshCredential?: Credential;
+  /** Guests only: where the target runs, for snapshots and backups (item 7). */
+  guest?: GuestPlacement;
+}
+
+// ---------------------------------------------------------------------------
+// Connection test (item 2)
+// ---------------------------------------------------------------------------
+export interface CheckLine {
+  name: string;
+  ok: boolean;
+  detail: string;
+  /** A warning does not fail the test but is shown to the owner. */
+  warning?: boolean;
+}
+
+export interface NeedsTrust {
+  kind: 'ssh' | 'tls';
+  host: string;
+  port: number;
+  fingerprint: string;
+  /** True when a different identity is pinned (possible attack or reinstall). */
+  changed: boolean;
+}
+
+export interface ConnectionTest {
+  ok: boolean;
+  message: string;
+  /** Where it failed: dns, tcp, timeout, hostkey, tls, auth, permission, command, api. */
+  stage?: string;
+  hint?: string;
+  checks: CheckLine[];
+  facts: Record<string, string | number | boolean | null>;
+  /** An identity the owner has to confirm before the test can continue. */
+  needsTrust?: NeedsTrust;
+}
+
+// ---------------------------------------------------------------------------
+// Inventory (item 3)
+// ---------------------------------------------------------------------------
+export type InventoryKind = 'node' | 'vm' | 'lxc' | 'container';
+
+export interface DiscoveredItem {
+  kind: InventoryKind;
+  /** Stable within the target: node name, "node/vmid", or container name. */
+  externalId: string;
+  name: string;
+  parentExternalId?: string;
+  data: Record<string, unknown>;
+}
+
+export interface DiscoveryResult {
+  items: DiscoveredItem[];
+}
+
+// ---------------------------------------------------------------------------
+// State (item 4)
+// ---------------------------------------------------------------------------
+export interface PendingUpdate {
+  /** Package name, KB article or image reference. */
+  name: string;
+  currentVersion?: string | null;
+  newVersion?: string | null;
+  security: boolean;
+  severity?: string | null;
+  advisories?: string[];
+  cves?: string[];
+  title?: string | null;
+}
+
+export interface OsInfo {
+  name: string;
+  version: string;
+  id?: string;
+  codename?: string | null;
+  build?: string | null;
+  kernel?: string | null;
+  eol: { isEol: boolean; date: string | null; note: string } | null;
+}
+
+export interface ProxmoxNodeState {
+  pveVersion: string;
+  pveMajor: number;
+  runningKernel: string;
+  newestKernel: string | null;
+  kernelUpgradePending: boolean;
+  rootFsType: string;
+  rootIsZfs: boolean;
+  rootSource: string;
+}
+
+export interface ContainerState {
+  name: string;
+  image: string;
+  tag: string;
+  runningDigest: string | null;
+  registryDigest: string | null;
+  updateAvailable: boolean | null;
+  imageCreated: string | null;
+  imageAgeDays: number | null;
+  compose: { project: string; service: string; workingDir: string | null; configFiles: string[] } | null;
+  self: boolean;
+  error?: string;
+}
+
+export interface TargetState {
+  collectedAt: string;
+  reachable: boolean;
+  os?: OsInfo;
+  packageManager?: 'apt' | 'dnf' | 'wua' | null;
+  pendingUpdates: PendingUpdate[];
+  rebootRequired: boolean | null;
+  uptimeSeconds?: number | null;
+  /** Windows: last successful update install. */
+  lastInstallAt?: string | null;
+  proxmox?: ProxmoxNodeState;
+  containers?: ContainerState[];
+  warnings: string[];
+}
+
+// ---------------------------------------------------------------------------
+// Logs (item 13)
+// ---------------------------------------------------------------------------
+export interface LogLine {
+  source: string;
+  ts: string | null;
+  level: string | null;
+  text: string;
+}
+
+export interface CollectLogsOptions {
+  since: Date;
+  until: Date;
+  maxLines: number;
+  maxBytes: number;
+  timeoutMs: number;
+  windowsChannels?: string[];
+}
+
+export interface CollectedLogs {
+  lines: LogLine[];
+  truncated: boolean;
+  facts: Record<string, string | number | boolean | null>;
+}
+
+// ---------------------------------------------------------------------------
+// Patching (items 7, 8, 10)
+// ---------------------------------------------------------------------------
+
+/** What a provider step can use while a job runs. Survives restarts via `memo`. */
+export interface JobIO {
+  jobId: string;
+  dryRun: boolean;
+  /** 1 on the first run of a step; higher when a step is re-entered after a restart. */
+  attempt: number;
+  /** Job parameters chosen when the job was created. */
+  params: Record<string, unknown>;
+  /** Persisted scratch space shared by all steps of the job. */
+  memo: Record<string, unknown>;
+  saveMemo(): Promise<void>;
+  log(line: string): Promise<void>;
+  now(): Date;
+  sleep(ms: number): Promise<void>;
+}
+
+export interface SafetyNet {
+  kind: 'snapshot' | 'backup' | 'image' | 'restore_plan';
+  description: string;
+  ref: Record<string, unknown>;
+}
+
+export interface ApplyResult {
+  changed: boolean;
+  rebootRequired: boolean;
+  summary: string;
+  details?: Record<string, unknown>;
+}
+
+export type HealthCheckDef =
+  | { id?: string; kind: 'tcp'; host?: string; port: number; timeoutMs?: number }
+  | { id?: string; kind: 'http'; url: string; expectStatus: number; timeoutMs?: number; insecureTls?: boolean }
+  | { id?: string; kind: 'command'; command: string; expectExit: number; timeoutMs?: number };
+
+export interface HealthResult {
+  ok: boolean;
+  checks: CheckLine[];
+}
+
+/** Hypervisor operations a guest's provider may use for its safety net. */
+export interface GuestPlacement {
+  hypervisorTargetId: string;
+  node: string;
+  vmid: number;
+  type: 'qemu' | 'lxc';
+  ops: HypervisorOps;
+}
+
+export interface HypervisorOps {
+  canSnapshot(node: string, type: 'qemu' | 'lxc', vmid: number): Promise<{ ok: boolean; reason: string }>;
+  createSnapshot(node: string, type: 'qemu' | 'lxc', vmid: number, name: string, description: string): Promise<void>;
+  rollbackSnapshot(node: string, type: 'qemu' | 'lxc', vmid: number, name: string): Promise<void>;
+  deleteSnapshot(node: string, type: 'qemu' | 'lxc', vmid: number, name: string): Promise<void>;
+  listSnapshots(node: string, type: 'qemu' | 'lxc', vmid: number): Promise<Array<{ name: string; description: string; snaptime: number | null }>>;
+  backupGuest(node: string, vmid: number, opts: { storage?: string; notes: string }): Promise<{ ok: boolean; volid: string | null; storage: string; log: string }>;
+  guestStatus(node: string, type: 'qemu' | 'lxc', vmid: number): Promise<'running' | 'stopped' | 'unknown'>;
+  startGuest(node: string, type: 'qemu' | 'lxc', vmid: number): Promise<void>;
+  /** Other guests on the node: used to detect a second domain controller, etc. */
+  listGuests(node: string): Promise<Array<{ vmid: number; type: 'qemu' | 'lxc'; name: string; status: string }>>;
+}
+
+// ---------------------------------------------------------------------------
+// The contract
+// ---------------------------------------------------------------------------
+export interface Provider {
+  readonly kind: TargetKind;
+  testConnection(a: Access): Promise<ConnectionTest>;
+  discover(a: Access): Promise<DiscoveryResult>;
+  getState(a: Access): Promise<TargetState>;
+  collectLogs(a: Access, opts: CollectLogsOptions): Promise<CollectedLogs>;
+  prepareSafetyNet(a: Access, io: JobIO): Promise<SafetyNet>;
+  applyUpdates(a: Access, io: JobIO): Promise<ApplyResult>;
+  healthCheck(a: Access, checks: HealthCheckDef[], io: JobIO): Promise<HealthResult>;
+  rollback(a: Access, net: SafetyNet, io: JobIO): Promise<void>;
+}
+
+/** Thrown by contract methods whose work item is not built yet. */
+export class NotImplementedYet extends Error {
+  constructor(what: string) {
+    super(`${what} is not available in this version`);
+  }
+}
