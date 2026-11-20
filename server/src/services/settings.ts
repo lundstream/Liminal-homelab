@@ -21,6 +21,13 @@ export const DEFAULTS = {
   'jobs.maxConcurrent': 2,
   /** How often due policy is turned into jobs. */
   'policy.intervalMinutes': 5,
+  /** Item 9: a target whose state could not be collected for this long is mailed as unreachable. */
+  'notify.unreachableHours': 4,
+  /** Weekly summary: day of the week (0 = Sunday) and hour, server time. */
+  'notify.weeklyDay': 1,
+  'notify.weeklyHour': 8,
+  /** Also mail at once when a job fails or stops for a reason other than its safety net. */
+  'notify.immediateJobFailures': false,
 } as const satisfies Record<string, unknown>;
 
 export type SettingKey = keyof typeof DEFAULTS;

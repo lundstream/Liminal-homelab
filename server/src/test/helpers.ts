@@ -1,5 +1,6 @@
 // Test support: a clean Postgres schema per test file (liminal_test database on
 // the dev container), a controllable clock and a memory logger.
+import { RecordingMailer } from './mailer';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -37,6 +38,7 @@ export interface TestContext extends AppContext {
   clock: FakeClock;
   world: FakeWorld;
   scanner: FakeScanner;
+  mailer: RecordingMailer;
   log: ReturnType<typeof createMemoryLogger>;
   close(): Promise<void>;
 }
@@ -76,6 +78,7 @@ export async function createTestContext(overrides: Partial<Config> = {}, extraEx
     ...base,
     world,
     scanner,
+    mailer: new RecordingMailer(),
     executors: createExecutorRegistry(db, [core, ...extraExecutors]),
     async close() {
       await closeDb(db);

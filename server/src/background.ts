@@ -6,6 +6,7 @@ import { collectAllStates } from './services/state';
 import { scanImages } from './services/findings';
 import { JobRunner } from './jobs/engine';
 import { cleanupSafetyNets, planPolicyJobs } from './jobs/planner';
+import { detectEvents, maybeSendWeekly, sendPendingMail } from './services/notify';
 import './jobs/types';
 
 export interface Background {
@@ -48,6 +49,25 @@ export function periodicTasks(): PeriodicTask[] {
       run: async (ctx) => {
         const planned = await planPolicyJobs(ctx);
         if (planned.length) ctx.log.info('policy created jobs', { count: planned.length });
+      },
+    },
+    {
+      // Item 9: unreachable targets and missed deadlines become events.
+      name: 'notify-detect',
+      intervalMs: () => 5 * 60_000,
+      run: async (ctx) => {
+        await detectEvents(ctx);
+      },
+    },
+    {
+      // Item 9: mail pending events, and the weekly summary when its slot has come.
+      name: 'notify-mail',
+      intervalMs: () => 60_000,
+      run: async (ctx) => {
+        const s = await sendPendingMail(ctx);
+        if (s.sent) ctx.log.info('notification mail sent', { events: s.sent });
+        const weekly = await maybeSendWeekly(ctx);
+        if (weekly) ctx.log.info('weekly mail sent', { fine: weekly.fine });
       },
     },
     {

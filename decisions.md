@@ -659,3 +659,63 @@ errors, every log line). The job page copies that text with one click (Clipboard
 API, or a hidden textarea on plain HTTP where the API does not exist, or a dialog
 to copy by hand if the browser refuses) and offers it as a download. Job summaries
 keep only the first line of an error; the full text stays in the error.
+
+## Notifications and the weekly report (item 9)
+
+**D-093 Dependencies are pinned to exact releases at least two weeks old.** The
+lockfile had resolved `nodemailer` (^10.6.1, D-015) to a release published the same
+day. A same-day release of a widely used package is the window in which a hijacked
+publish does its damage, and nothing used the package yet, so it is now pinned to
+exactly 10.3.1 (published 2026-10-29). New dependencies and version bumps follow the
+same rule: an exact version, published at least two weeks earlier. The dev mail
+server image is pinned the same way (`axllent/mailpit:v1.33.0`). `npm audit` reports
+only the known esbuild advisory inside the dev-only drizzle-kit.
+
+**D-094 Mail settings live in one settings row; the password is sealed.** Host,
+port, security (`tls` = implicit TLS, `starttls` = required STARTTLS, `none` = no
+TLS for a LAN relay), user, sender, recipients and the app address used for links.
+The password is sealed with the app key, bound to `setting:mail.smtp`, and the API
+only reports whether one is set; saving without a password keeps it. Certificate
+verification is on by default and can be turned off for a LAN relay with its own
+certificate; `none` with a login shows a warning. One SMTP connection per mail
+(mail is rare), plain text only, an `Auto-Submitted` header, file and URL access
+turned off in the mail composer, bodies passed through `redactSecrets`. SMTP errors
+become a sentence with the server's answer (refused, timeout, DNS, certificate,
+security mode not matching the port, wrong login, refused address); checked against
+a real SMTP server.
+
+**D-095 What is mailed at once, and what happens when mail fails.** The brief's
+list: rollback performed, job stopped because the safety net failed (plus the
+domain-controller rule, which stops a job for the same reason: no safe rollback),
+approval needed, target unreachable longer than the set time, deadline missed.
+Other failed or stopped jobs are in the weekly mail, or mailed at once if the owner
+turns that on. Events of one kind found in the same run go out as one mail. A failed
+send is retried after 1, 2, 4, 8 and 16 minutes, then given up, logged and shown as
+failed under Settings. While mail is not set up or turned off, events are marked
+`mail off` and never mailed later, so setting up mail does not send a backlog.
+
+**D-096 Unreachable means state collection has failed for longer than the set
+time.** State collection already reaches every target hourly; a target whose
+collection has failed since its last success for more than `notify.unreachableHours`
+(default 4) gets one event per outage (the dedupe key holds the time of the last
+success). No separate probe loop: it would add connections without telling the
+owner more.
+
+**D-097 A deadline is missed when the policy says overdue.** One event per subject
+(target or container) and earliest deadline, saying why it is late: approval mode,
+or the next window.
+
+**D-098 The weekly summary.** Sent on a set day and hour in server time (the same
+clock as maintenance windows), covering the seven days before that moment: needs
+attention now (approvals waiting, unreachable targets, held-back versions), rolled
+back, failed or stopped, patched, open findings with a fix (counted by severity, the
+first 15 listed), acknowledged findings whose review date has passed, and what has
+no ring. When nothing needs attention it is a few lines that say so (`Weekly: all
+fine`). The first slot after install is not sent (no mail about a week the app did
+not watch), a slot more than two days late is skipped, a failed send is retried
+every 15 minutes. Settings has a preview and a send-now button.
+
+**D-099 Real SMTP in development.** `docker-compose.dev.yml` has a mailpit service
+(profile `mail`) with STARTTLS on a generated self-signed certificate and one login;
+`LIMINAL_IT_SMTP=1` runs the real-SMTP test (delivery with STARTTLS and AUTH, the
+error text of each usual mistake, and an event mailed end to end).

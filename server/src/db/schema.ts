@@ -385,8 +385,14 @@ export const events = pgTable('events', {
   title: text().notNull(),
   body: text().notNull(),
   createdAt: tz().notNull().defaultNow(),
+  /** Set once the notifier has handled the event (mailed, skipped or given up). */
   notifiedAt: tz(),
   dedupeKey: text(),
+  /** Item 9: sent, failed, not_mailed (not a mail event), mail_off (mail not set up or off). */
+  mailStatus: text().$type<'sent' | 'failed' | 'not_mailed' | 'mail_off'>(),
+  mailError: text(),
+  mailAttempts: integer().notNull().default(0),
+  lastMailAttemptAt: tz(),
 }, (t) => [index('events_pending_idx').on(t.createdAt).where(sql`${t.notifiedAt} is null`)]);
 
 // ---------------------------------------------------------------------------

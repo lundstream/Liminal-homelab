@@ -60,6 +60,8 @@ docker-compose.dev.yml  dev Postgres only (port 5435)
 | SSH integration test | `LIMINAL_IT_SSH=1 npm test` (needs the test target) |
 | Real Trivy test | `LIMINAL_IT_TRIVY=1 npm test` (needs the production image `liminal-homelab:local`; runs the pinned Trivy through `docker run`) |
 | Real Trivy in dev | in `.env`: `LIMINAL_TRIVY_PATH=docker run --rm -u 0 -v liminal-dev-trivy-cache:/cache --entrypoint /usr/local/bin/trivy liminal-homelab:local` and `LIMINAL_TRIVY_CACHE=/cache` |
+| Real SMTP server (dev) | `docker compose -f docker-compose.dev.yml --profile mail up -d` (mailpit: SMTP 127.0.0.1:1025 with STARTTLS on a self-signed certificate, login `homelab` / `dev-smtp-password`; inbox at http://127.0.0.1:8025). In Settings, Mail: host 127.0.0.1, port 1025, STARTTLS, certificate verification off |
+| Real SMTP test | `LIMINAL_IT_SMTP=1 npm test` (needs mailpit) |
 | UI check in a real browser | `scripts/lib/cdp.mjs` (headless Edge driver: `launch()`, `goto`, `fill(label, value)`, `click(text)`, `screenshot`) |
 
 First run in dev: the API prints a setup token (also in `.dev/data/setup-token`);
@@ -99,6 +101,12 @@ machines. Put it in a repo-root `.env` file or the environment.
   jobs, so their errors land in a job log (D-089).
 - A rolled-back version is held (`pending_updates.held_at`); never reintroduce a
   "do not retry after rollback" check on the whole package (D-087).
+- Things that should reach the owner become rows in `events` (`emitEvent`); the
+  notifier decides what is mailed (`services/notify.ts`). Mail goes out only through
+  `sendMail` (`services/mail.ts`), which redacts the body; `ctx.mailer` is a
+  recorder in tests (D-095).
+- Pin dependencies and dev images to exact versions published at least two weeks
+  earlier (D-093).
 - Tests use `node:test` + `tsx`; DB tests call `createTestContext()`.
 
 ## Rules from the brief

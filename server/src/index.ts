@@ -12,6 +12,7 @@ import { BRAND } from './brand';
 import { CoreExecutor } from './executors/core';
 import { createExecutorRegistry } from './executors/registry';
 import { TrivyScanner } from './scanner/trivy';
+import { smtpTransport } from './lib/smtp';
 import { seedDefaultRings } from './services/rings';
 
 async function main() {
@@ -33,7 +34,7 @@ async function main() {
   const base = { cfg, db, box: new SecretBox(key), log, clock: systemClock };
   // The core is the only executor today; the provider registry lives inside it.
   const executors = createExecutorRegistry(db, [new CoreExecutor(base, providers)]);
-  const ctx: AppContext = { ...base, executors, scanner: new TrivyScanner(cfg.trivyPath, cfg.trivyCacheDir) };
+  const ctx: AppContext = { ...base, executors, scanner: new TrivyScanner(cfg.trivyPath, cfg.trivyCacheDir), mailer: smtpTransport };
 
   await seedDefaultRings(ctx);
   if ((await userCount(db)) === 0) {

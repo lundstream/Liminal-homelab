@@ -24,7 +24,7 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 9 | 7 | Job engine and patching of Linux and Windows guests (Windows job runner) | done |
 | 10 | 8 | Container updates | done |
 | 11 | 18 | Small additions: default container ring, holds after rollback, first-run guidance, diagnostics | done |
-| 12 | 9 | Notifications and the weekly report | not started |
+| 12 | 9 | Notifications and the weekly report | done |
 | 13 | 11 | UI | not started |
 | 14 | 12 | Hardening and docs (with the "first real test" guide) | not started |
 | 15 | 15 | Module boundary (/api/v1, manifests; log analysis is the first module) | not started |
@@ -299,11 +299,30 @@ without a snapshot path run only in approve mode unless allowed per job. Dry run
 first; everything audited and shown in the job history. Software installation
 later moves behind the module interface (item 15).
 
-### 9. Notifications and the weekly report: not started
-Email only. Immediate mail for: rollback performed, job stopped because the safety
-net failed, approval needed, target unreachable longer than a set time, deadline
-missed. Weekly summary: patched, rolled back, open findings with a fix,
-acknowledged findings due for review; short when everything is fine.
+### 9. Notifications and the weekly report: done
+- Mail settings under Settings: SMTP host, port, security (TLS, STARTTLS, none),
+  login, sender, recipients, app address for links; password sealed and never
+  returned; certificate verification on by default; test mail with the server's
+  answer or a readable error (D-094). `nodemailer` pinned to an exact, three-week-old
+  release (D-093).
+- Immediate mail (`services/notify.ts`, background task every minute): rollback
+  performed, job stopped without a safety net (and the DC rule), approval needed,
+  target unreachable longer than a set time (default 4 h), deadline missed; other
+  failures optional. Grouped per kind, retried with backoff, then given up and
+  logged; nothing piles up while mail is off (D-095 to D-097).
+- Weekly summary on a set day and hour: needs attention, rolled back, failed or
+  stopped, patched, open findings with a fix, reviews due, no ring; a few lines when
+  all is fine. Preview and send now in Settings; recent events with their mail
+  status (D-098).
+- Tests (recording transport): sealed password, test mail, grouping and redaction,
+  retry and give-up, mail off, unreachable and deadline once per occurrence, weekly
+  slot, fine and not-fine reports, once per slot. Real: SMTP against the dev mailpit
+  (STARTTLS with a self-signed certificate, AUTH, every usual error, an event mailed
+  end to end; `LIMINAL_IT_SMTP=1`), and the settings page in headless Edge sending a
+  test mail to mailpit (D-099).
+- Not verified: delivery through a public mail provider (only the dev mailpit).
+- Deferred to item 11: the settings pages get their final layout. Item 12 documents
+  mail setup in the README.
 
 ### 10. Proxmox host patching: on hold, waiting for real-machine test
 Do not start until the owner reports results from the real-machine test (see item 16).

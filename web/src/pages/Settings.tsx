@@ -4,6 +4,7 @@ import { useAction } from '../hooks';
 import { ErrorNote, Modal } from '../components/ui';
 import { useZones, type Zone } from '../zones';
 import type { PageProps } from '../components/Shell';
+import { MailSection, NotificationsSection } from '../components/MailSettings';
 
 export function SettingsPage({ me }: PageProps) {
   return (
@@ -12,6 +13,8 @@ export function SettingsPage({ me }: PageProps) {
       <div className="grid2">
         <AccountSection username={me.username} />
         <ZonesSection />
+        <MailSection />
+        <NotificationsSection />
       </div>
     </>
   );

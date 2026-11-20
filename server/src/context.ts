@@ -4,6 +4,7 @@ import type { SecretBox } from './lib/secretbox';
 import type { Logger } from './lib/log';
 import type { ExecutorRegistry } from './executors/types';
 import type { VulnScanner } from './scanner/types';
+import type { MailTransport } from './lib/smtp';
 
 /** Source of time. Injected so scheduling and job tests can control the clock. */
 export interface Clock {
@@ -26,4 +27,6 @@ export interface AppContext {
   executors: ExecutorRegistry;
   /** The vulnerability scanner for container images (Trivy by default). */
   scanner: VulnScanner;
+  /** Outbound mail (SMTP in the app, a recorder in tests). */
+  mailer: MailTransport;
 }
