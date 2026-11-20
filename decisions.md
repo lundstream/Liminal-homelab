@@ -719,3 +719,33 @@ every 15 minutes. Settings has a preview and a send-now button.
 (profile `mail`) with STARTTLS on a generated self-signed certificate and one login;
 `LIMINAL_IT_SMTP=1` runs the real-SMTP test (delivery with STARTTLS and AUTH, the
 error text of each usual mistake, and an event mailed end to end).
+
+## UI (item 11)
+
+**D-100 The overview starts with one verdict, computed by the server.**
+`GET /api/status` returns "on plan" or the list of things that need the owner, each
+with a severity, one line of detail and where to look. Critical: updates rolled back
+or jobs failed or stopped in the last seven days and not followed by a successful job
+of the same kind on the same target; targets that cannot be reached (connection test
+or state collection). Warning: jobs waiting for approval, past the deadline, versions
+held back, guests without a safety net (not linked to a VM), targets or containers
+without a ring, critical or high findings with a fix, acknowledged findings due for
+review, systems past end of life, mail not set up. On plan means none of these;
+medium and low findings and newly discovered items are shown on their own pages and
+do not break it. Under the verdict, one line of facts (targets, containers, up to
+date, waiting, due and the next window, running jobs, when state was last checked,
+the last patch job). An empty install says there is nothing to watch yet. The
+first-run checklist (D-088) follows while it applies, then the inventory tree.
+
+**D-101 What is on hold is labelled, never pretended.** Scheduled jobs (item 16) and
+Proxmox host patching (item 10) appear only as "not in this version": a dashed card
+at the end of the overview, a line under the job list, a muted label on each Proxmox
+node in the tree (its updates are shown, not applied), and notes on the settings
+page. No disabled buttons, empty pages or settings for them.
+
+**D-102 Settings in three tabs.** Mail and notifications; patching and schedules
+(safety-net retention, backup storage, jobs at the same time, and every interval,
+each with its allowed range and default, refused with a readable message outside
+it); account and segmentation. Intervals apply on the scheduler's next tick; jobs
+at the same time after a restart, which the page says. Checked in both themes and
+at 390 px width: no horizontal page scroll, wide tables scroll inside their card.

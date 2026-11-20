@@ -1,3 +1,4 @@
+import { computeStatus } from '../../services/status';
 import type { FastifyInstance } from 'fastify';
 import type { AppContext } from '../../context';
 import { collectNow, openUpdates, stateSummaries } from '../../services/state';
@@ -7,6 +8,9 @@ const idParam = { type: 'object', required: ['id'], properties: { id: { type: 's
 
 export async function stateRoutes(app: FastifyInstance, ctx: AppContext) {
   app.get('/api/state', async () => ({ states: await stateSummaries(ctx) }));
+
+  /** The overview's verdict: on plan, or what needs attention (item 11). */
+  app.get('/api/status', async () => ({ status: await computeStatus(ctx) }));
 
   app.get<{ Params: { id: string } }>('/api/targets/:id/updates', { schema: { params: idParam } }, async (req) => {
     await getTargetRow(ctx, req.params.id);

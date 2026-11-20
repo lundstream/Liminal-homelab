@@ -168,6 +168,7 @@ function Tree({ data, onChange }: { data: InventoryTreeData; onChange: () => voi
                   <StatusBadge status={h.target.status} title={h.target.statusMessage} />
                   <TargetStateCell target={h.target} onChange={onChange} />
                   <span className="meta">discovered <TimeAgo value={h.target.lastDiscoveryAt as string | null} /></span>
+                  <span className="meta faint" title="Updates of the node itself are reported here but not applied: host patching is planned, not built yet">host patching: not in this version</span>
                   <ItemFlags item={n.item} onChange={onChange} />
                 </div>
                 <ul className="tree">

@@ -117,6 +117,7 @@ main { max-width: 1280px; margin: 0 auto; padding: 20px 16px 60px; }
 .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .row.between { justify-content: space-between; }
 .stack { display: flex; flex-direction: column; gap: 10px; }
+.stack-cards { display: flex; flex-direction: column; gap: 16px; }
 .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
 .muted { color: var(--muted); }
 .faint { color: var(--faint); }
@@ -124,19 +125,6 @@ main { max-width: 1280px; margin: 0 auto; padding: 20px 16px 60px; }
 .right { text-align: right; }
 .nowrap { white-space: nowrap; }
 .empty { padding: 28px 16px; text-align: center; color: var(--muted); }
-
-/* ---- status line ---- */
-.statusline {
-  display: flex; align-items: center; gap: 12px; padding: 14px 16px; margin-bottom: 16px;
-  border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface); font-size: 15px;
-}
-.statusline .dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
-.statusline.ok { border-color: color-mix(in srgb, var(--ok) 35%, var(--border)); }
-.statusline.ok .dot { background: var(--ok); }
-.statusline.attention { border-color: color-mix(in srgb, var(--warn) 45%, var(--border)); background: var(--warn-soft); }
-.statusline.attention .dot { background: var(--warn); }
-.statusline.bad { border-color: color-mix(in srgb, var(--bad) 45%, var(--border)); background: var(--bad-soft); }
-.statusline.bad .dot { background: var(--bad); }
 
 /* ---- tables ---- */
 table { width: 100%; border-collapse: collapse; }
@@ -231,8 +219,30 @@ dl.kv dd { margin: 0; }
 .modal .body { padding: 14px 16px; }
 .modal footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--border); }
 
+/* ---- status first (item 11) ---- */
+.status { padding: 14px 16px 12px; margin-bottom: 14px; border-left: 4px solid var(--ok); }
+.status.attention { border-left-color: var(--warn); }
+.status.critical { border-left-color: var(--bad); }
+.status.empty { border-left-color: var(--border-strong); }
+.status.empty .status-dot { background: var(--faint); }
+.status-head { display: flex; align-items: center; gap: 10px; }
+.status-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--ok); flex: none; }
+.status.attention .status-dot { background: var(--warn); }
+.status.critical .status-dot { background: var(--bad); }
+.status-verdict { font-size: 19px; margin: 0; }
+.status-facts { margin: 6px 0 0 22px; }
+.attention-list { list-style: none; margin: 12px 0 0; padding: 0; border-top: 1px solid var(--border); }
+.attention-list > li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.attention-list .sev { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--warn); margin-right: 8px; vertical-align: 1px; }
+.attention-list li.critical .sev { background: var(--bad); }
+
+.attention-list > li:last-child { border-bottom: 0; }
+.not-yet { background: transparent; box-shadow: none; border-style: dashed; }
+
 @media (max-width: 640px) {
   main { padding: 14px 12px 40px; }
+  .status-facts { margin-left: 0; }
+  .attention-list > li { align-items: flex-start; }
   .brand { margin-right: 4px; }
   .nav a { padding: 10px 7px; }
   th, td { padding: 6px 7px; }

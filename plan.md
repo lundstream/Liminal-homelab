@@ -25,7 +25,7 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 10 | 8 | Container updates | done |
 | 11 | 18 | Small additions: default container ring, holds after rollback, first-run guidance, diagnostics | done |
 | 12 | 9 | Notifications and the weekly report | done |
-| 13 | 11 | UI | not started |
+| 13 | 11 | UI | done |
 | 14 | 12 | Hardening and docs (with the "first real test" guide) | not started |
 | 15 | 15 | Module boundary (/api/v1, manifests; log analysis is the first module) | not started |
 | 16 | 13 | Daily log collection and AI analysis (first module) | not started |
@@ -321,7 +321,7 @@ later moves behind the module interface (item 15).
   end to end; `LIMINAL_IT_SMTP=1`), and the settings page in headless Edge sending a
   test mail to mailpit (D-099).
 - Not verified: delivery through a public mail provider (only the dev mailpit).
-- Deferred to item 11: the settings pages get their final layout. Item 12 documents
+- Settings layout done in item 11. Item 12 documents
   mail setup in the README.
 
 ### 10. Proxmox host patching: on hold, waiting for real-machine test
@@ -338,11 +338,22 @@ job, resume after Liminal is back, verify version, kernel, storage, guests runni
 guest health, then send the all-clear. Clusters: one node at a time, migrate where
 storage allows; single node: guests shut down.
 
-### 11. UI: not started
-Status-first dashboard: one line saying all is on plan or how many things need
-attention, the inventory tree with state per target, job history with step logs,
-findings with acknowledge, rings and policy, targets and credentials, settings.
-Calm, dense, dark and light; judge the homelab in five seconds.
+### 11. UI: done
+- Status first: `GET /api/status` (`services/status.ts`) gives one verdict, "on plan"
+  or "N things need attention", with a list of items (severity, one line, where to
+  look) and a line of facts; the overview shows it first, then the first-run
+  checklist while it applies, then the inventory tree (D-100).
+- On-hold features labelled "not in this version" on the overview, the job list,
+  each Proxmox node and the settings page; nothing pretends to exist (D-101).
+- Settings in tabs, with the patching and schedule settings now editable
+  (`/api/settings/general`, ranges and readable refusals) (D-102).
+- Already there from earlier items and kept: job history with step logs and copy as
+  text, findings with acknowledge, rings and policy, targets and credentials, light
+  and dark theme.
+- Checked in headless Edge: every page in light and dark at 1360 px and at 390 px
+  (no horizontal page scroll), the status card, the patching tab saving and refusing
+  out-of-range values. Tests: empty install, missing rings and mail, on plan, a
+  rollback that clears after a later success, unreachable and approval, settings.
 
 ### 12. Hardening and docs: not started
 Rate-limited login, audit log of every action with user id, backup and restore of

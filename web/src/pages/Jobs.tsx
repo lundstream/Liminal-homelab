@@ -77,6 +77,10 @@ export function JobsPage(_props: PageProps) {
           </tbody>
         </table>
       </div>
+      <p className="small faint" style={{ marginTop: 10 }}>
+        Patch jobs, container updates and Windows helper installs. Scheduled jobs (scripts and software installation on a schedule) and
+        Proxmox host patching are not in this version.
+      </p>
     </>
   );
 }

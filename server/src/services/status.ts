@@ -1,0 +1,213 @@
+// The status-first overview (item 11): one verdict for the whole homelab, either
+// "on plan" or the list of things that need the owner, each with where to look.
+// Computed from the data every time; nothing here is stored.
+import { and, desc, eq, gte, inArray, isNotNull, isNull, lte } from 'drizzle-orm';
+import type { AppContext } from '../context';
+import { findings, inventoryItems, jobs, pendingUpdates, targets, targetStates } from '../db/schema';
+import { evaluateAll } from './rings';
+import { noRingCounts } from './onboarding';
+import { unreachableTargets } from './notify';
+import { mailReady } from './mail';
+
+export interface AttentionItem {
+  key: string;
+  severity: 'critical' | 'warning';
+  title: string;
+  detail: string;
+  link: string;
+}
+
+export interface StatusFacts {
+  targets: number;
+  containers: number;
+  /** Subjects (targets and containers in a ring) with nothing pending. */
+  upToDate: number;
+  /** Subjects whose updates wait for their ring delay. */
+  waiting: number;
+  /** Subjects whose updates run in the next window. */
+  due: number;
+  nextWindow: string | null;
+  jobsActive: number;
+  lastJob: { id: string; status: string; targetName: string | null; finishedAt: string } | null;
+  lastCollectedAt: string | null;
+  findingsWithFix: number;
+}
+
+export interface Status {
+  onPlan: boolean;
+  items: AttentionItem[];
+  facts: StatusFacts;
+}
+
+const DAY = 86400_000;
+const PATCH_TYPES = ['patch', 'container_update'];
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const names = (list: string[], max = 4) => list.slice(0, max).join(', ') + (list.length > max ? ` and ${list.length - max} more` : '');
+
+export async function computeStatus(ctx: AppContext): Promise<Status> {
+  const now = ctx.clock.now();
+  const items: AttentionItem[] = [];
+
+  // Jobs that went wrong in the last week and were not followed by a success.
+  const recent = await ctx.db.select({
+    id: jobs.id, type: jobs.type, status: jobs.status, dryRun: jobs.dryRun, targetId: jobs.targetId, subject: jobs.subject,
+    finishedAt: jobs.finishedAt, summary: jobs.summary, targetName: targets.name,
+  }).from(jobs).leftJoin(targets, eq(targets.id, jobs.targetId))
+    .where(and(isNotNull(jobs.finishedAt), gte(jobs.finishedAt, new Date(now.getTime() - 7 * DAY))))
+    .orderBy(desc(jobs.finishedAt));
+  const later = (j: (typeof recent)[number]) => recent.some((o) => o.targetId === j.targetId && o.subject === j.subject && o.type === j.type
+    && o.status === 'succeeded' && !o.dryRun && o.id !== j.id && o.finishedAt! >= j.finishedAt!);
+  const who = (j: (typeof recent)[number]) => `${j.subject ? `${j.subject} on ` : ''}${j.targetName ?? 'a removed target'}`;
+  const rolledBack = recent.filter((j) => j.status === 'rolled_back' && !later(j));
+  if (rolledBack.length) {
+    items.push({
+      key: 'rolled_back', severity: 'critical', link: rolledBack.length === 1 ? `/jobs/${rolledBack[0].id}` : '/jobs',
+      title: `${plural(rolledBack.length, 'update')} rolled back this week`,
+      detail: `${names(rolledBack.map(who))}. The safety net was restored; the versions that failed are held back.`,
+    });
+  }
+  const failed = recent.filter((j) => (j.status === 'failed' || j.status === 'stopped') && !later(j));
+  if (failed.length) {
+    items.push({
+      key: 'failed', severity: 'critical', link: failed.length === 1 ? `/jobs/${failed[0].id}` : '/jobs',
+      title: `${plural(failed.length, 'job')} failed or stopped this week`,
+      detail: failed.slice(0, 3).map((j) => `${who(j)}: ${j.summary ?? j.status}`).join(' · '),
+    });
+  }
+
+  // Targets that cannot be reached, by connection test or by state collection.
+  const all = await ctx.db.select().from(targets);
+  const broken = all.filter((t) => ['unreachable', 'auth_failed', 'error', 'untrusted'].includes(t.status));
+  const unreachable = (await unreachableTargets(ctx)).filter((u) => !broken.some((b) => b.id === u.id));
+  if (broken.length || unreachable.length) {
+    const list = [
+      ...broken.map((t) => `${t.name} (${t.status === 'untrusted' ? 'identity to confirm' : t.status.replace('_', ' ')})`),
+      ...unreachable.map((u) => `${u.name} (no answer since ${u.since.toISOString().slice(0, 16).replace('T', ' ')} UTC)`),
+    ];
+    items.push({
+      key: 'unreachable', severity: 'critical', link: '/targets',
+      title: `${plural(list.length, 'target')} cannot be reached`,
+      detail: `${names(list)}. Nothing is patched there until it answers.`,
+    });
+  }
+
+  const waitingApproval = await ctx.db.select({ id: jobs.id, subject: jobs.subject, targetName: targets.name })
+    .from(jobs).leftJoin(targets, eq(targets.id, jobs.targetId)).where(eq(jobs.status, 'awaiting_approval'));
+  if (waitingApproval.length) {
+    items.push({
+      key: 'approval', severity: 'warning', link: waitingApproval.length === 1 ? `/jobs/${waitingApproval[0].id}` : '/jobs',
+      title: `${plural(waitingApproval.length, 'job')} waiting for your approval`,
+      detail: names(waitingApproval.map((w) => `${w.subject ? `${w.subject} on ` : ''}${w.targetName ?? ''}`)),
+    });
+  }
+
+  // Policy: overdue, held, and what is planned.
+  const subjects = await evaluateAll(ctx);
+  const hostName = new Map(all.map((t) => [t.id, t.name]));
+  const label = (s: (typeof subjects)[number]) => (s.subjectType === 'container' ? `${s.name} on ${hostName.get(s.targetId) ?? ''}` : s.name);
+  const overdue = subjects.filter((s) => s.evaluation.status === 'overdue');
+  if (overdue.length) {
+    items.push({
+      key: 'overdue', severity: 'warning', link: '/rings',
+      title: `${plural(overdue.length, 'target or container', 'targets or containers')} past the patch deadline`,
+      detail: names(overdue.map(label)),
+    });
+  }
+  const held = await ctx.db.select({ name: pendingUpdates.name, subject: pendingUpdates.subject, targetName: targets.name })
+    .from(pendingUpdates).innerJoin(targets, eq(targets.id, pendingUpdates.targetId))
+    .where(and(isNotNull(pendingUpdates.heldAt), isNull(pendingUpdates.resolvedAt)));
+  if (held.length) {
+    items.push({
+      key: 'held', severity: 'warning', link: '/',
+      title: `${plural(held.length, 'update')} held back after a rollback`,
+      detail: `${names(held.map((h) => `${h.name} on ${h.subject ? `${h.subject} on ` : ''}${h.targetName}`))}. Newer versions are offered as usual; release a hold under the target's updates.`,
+    });
+  }
+
+  // Guests that would stop at the safety net.
+  const unlinked = all.filter((t) => (t.kind === 'linux' || t.kind === 'windows') && !t.excluded && !t.guestItemId);
+  if (unlinked.length) {
+    items.push({
+      key: 'no_safety_net', severity: 'warning', link: '/targets',
+      title: `${plural(unlinked.length, 'guest')} without a safety net`,
+      detail: `${names(unlinked.map((t) => t.name))} ${unlinked.length === 1 ? 'is' : 'are'} not linked to a Proxmox VM, so a patch job stops before changing anything.`,
+    });
+  }
+
+  const noRing = await noRingCounts(ctx);
+  if (noRing.targets || noRing.containers) {
+    const parts = [noRing.targets ? plural(noRing.targets, 'target') : '', noRing.containers ? plural(noRing.containers, 'container') : ''].filter(Boolean);
+    items.push({
+      key: 'no_ring', severity: 'warning', link: '/rings',
+      title: `${parts.join(' and ')} without a ring`,
+      detail: 'Listed and checked, but never patched automatically.',
+    });
+  }
+
+  // Findings.
+  const fixable = await ctx.db.select({ severity: findings.severity }).from(findings)
+    .where(and(isNull(findings.resolvedAt), isNull(findings.ackAt), eq(findings.fixAvailable, true)));
+  const serious = fixable.filter((f) => f.severity === 'CRITICAL' || f.severity === 'HIGH').length;
+  if (serious) {
+    items.push({
+      key: 'findings', severity: 'warning', link: '/findings',
+      title: `${plural(serious, 'critical or high finding', 'critical or high findings')} with a fix`,
+      detail: 'Patching fixes most of them; acknowledge the others with a reason.',
+    });
+  }
+  const reviews = await ctx.db.select({ id: findings.id }).from(findings)
+    .where(and(isNull(findings.resolvedAt), isNotNull(findings.ackAt), isNotNull(findings.reviewAt), lte(findings.reviewAt, now)));
+  if (reviews.length) {
+    items.push({
+      key: 'reviews', severity: 'warning', link: '/findings',
+      title: `${plural(reviews.length, 'acknowledged finding')} due for review`,
+      detail: 'Their review date has passed.',
+    });
+  }
+
+  const states = await ctx.db.select({ targetId: targetStates.targetId, state: targetStates.state, collectedAt: targetStates.collectedAt }).from(targetStates);
+  const eol = states.filter((s) => s.state?.os?.eol?.isEol).map((s) => hostName.get(s.targetId) ?? '').filter(Boolean);
+  if (eol.length) {
+    items.push({
+      key: 'eol', severity: 'warning', link: '/',
+      title: `${plural(eol.length, 'system')} past end of life`,
+      detail: `${names(eol)}: no more security updates from the vendor.`,
+    });
+  }
+
+  if (all.length && !(await mailReady(ctx))) {
+    items.push({
+      key: 'mail', severity: 'warning', link: '/settings',
+      title: 'Mail is not set up',
+      detail: 'Rollbacks, stopped jobs and approvals are only shown here until it is.',
+    });
+  }
+
+  // Facts for the line under the verdict.
+  const containers = await ctx.db.select({ id: inventoryItems.id }).from(inventoryItems)
+    .where(and(eq(inventoryItems.kind, 'container'), isNull(inventoryItems.vanishedAt)));
+  const inRing = subjects.filter((s) => s.ringId && !s.excluded);
+  const due = inRing.filter((s) => s.evaluation.status === 'due' || s.evaluation.status === 'overdue');
+  const nextWindow = due.map((s) => s.evaluation.nextWindowStart).filter((d): d is Date => !!d).sort((a, b) => a.getTime() - b.getTime())[0] ?? null;
+  const active = await ctx.db.select({ id: jobs.id }).from(jobs).where(inArray(jobs.status, ['queued', 'running', 'waiting']));
+  const last = recent.find((j) => PATCH_TYPES.includes(j.type) && !j.dryRun) ?? null;
+  const collected = states.map((s) => s.collectedAt).filter((d): d is Date => !!d).sort((a, b) => b.getTime() - a.getTime())[0] ?? null;
+
+  items.sort((a, b) => (a.severity === b.severity ? 0 : a.severity === 'critical' ? -1 : 1));
+  return {
+    onPlan: items.length === 0,
+    items,
+    facts: {
+      targets: all.length,
+      containers: containers.length,
+      upToDate: inRing.filter((s) => s.evaluation.status === 'up_to_date').length,
+      waiting: inRing.filter((s) => s.evaluation.status === 'waiting').length,
+      due: due.length,
+      nextWindow: nextWindow?.toISOString() ?? null,
+      jobsActive: active.length,
+      lastJob: last ? { id: last.id, status: last.status, targetName: last.targetName, finishedAt: last.finishedAt!.toISOString() } : null,
+      lastCollectedAt: collected?.toISOString() ?? null,
+      findingsWithFix: fixable.length,
+    },
+  };
+}

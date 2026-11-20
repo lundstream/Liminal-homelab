@@ -52,21 +52,6 @@ function StepAction({ step, data }: { step: OnboardingStep; data: OnboardingData
   return <Link to={step.link} className="btn small primary">{label}</Link>;
 }
 
-/** The "no ring" line: shown whenever something has no ring, onboarding or not. */
-export function NoRingNotice({ data }: { data: OnboardingData }) {
-  const { targets, containers, targetNames } = data.noRing;
-  if (!targets && !containers) return null;
-  const parts = [targets ? `${targets} target${targets > 1 ? 's' : ''}` : '', containers ? `${containers} container${containers > 1 ? 's' : ''}` : ''].filter(Boolean);
-  return (
-    <div className="alert warn row between" style={{ gap: 12 }}>
-      <span title={targetNames.join(', ')}>
-        <strong>{parts.join(' and ')} without a ring.</strong> They are listed and checked but never patched automatically.
-      </span>
-      <Link to="/rings" className="btn small">Assign rings</Link>
-    </div>
-  );
-}
-
 /** The checklist card on the overview, until every step is done (or the owner hides it). */
 export function NextStepsCard({ data }: { data: OnboardingData }) {
   const [hidden, setHidden] = useState(readHidden);

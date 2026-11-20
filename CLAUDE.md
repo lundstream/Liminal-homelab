@@ -107,6 +107,9 @@ machines. Put it in a repo-root `.env` file or the environment.
   recorder in tests (D-095).
 - Pin dependencies and dev images to exact versions published at least two weeks
   earlier (D-093).
+- Anything the owner must act on belongs in the overview's verdict: add it to
+  `computeStatus` (`services/status.ts`), with a link to where it is fixed (D-100).
+  Features on hold are labelled "not in this version", never stubbed (D-101).
 - Tests use `node:test` + `tsx`; DB tests call `createTestContext()`.
 
 ## Rules from the brief

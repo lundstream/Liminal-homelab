@@ -1,0 +1,86 @@
+// The top of the overview (item 11): one verdict for the whole homelab, the
+// facts under it, and what needs attention, each with where to look.
+import { Link } from '../router';
+import { TimeAgo, formatDate } from './ui';
+
+export interface AttentionItem {
+  key: string;
+  severity: 'critical' | 'warning';
+  title: string;
+  detail: string;
+  link: string;
+}
+
+export interface StatusData {
+  onPlan: boolean;
+  items: AttentionItem[];
+  facts: {
+    targets: number;
+    containers: number;
+    upToDate: number;
+    waiting: number;
+    due: number;
+    nextWindow: string | null;
+    jobsActive: number;
+    lastJob: { id: string; status: string; targetName: string | null; finishedAt: string } | null;
+    lastCollectedAt: string | null;
+    findingsWithFix: number;
+  };
+}
+
+export function StatusSummary({ data }: { data: StatusData }) {
+  const f = data.facts;
+  const critical = data.items.some((i) => i.severity === 'critical');
+  const empty = f.targets === 0;
+  const verdict = empty ? 'Nothing to watch yet: add your Proxmox node or a first machine under Targets.'
+    : data.onPlan ? 'Everything is on plan.' : `${data.items.length} ${data.items.length === 1 ? 'thing needs' : 'things need'} attention.`;
+  const facts = [
+    `${f.targets} target${f.targets === 1 ? '' : 's'}`,
+    `${f.containers} container${f.containers === 1 ? '' : 's'}`,
+    f.upToDate ? `${f.upToDate} up to date` : '',
+    f.waiting ? `${f.waiting} waiting for their ring delay` : '',
+    f.due ? `${f.due} due${f.nextWindow ? `, next window ${formatDate(f.nextWindow)}` : ''}` : '',
+    f.jobsActive ? `${f.jobsActive} job${f.jobsActive === 1 ? '' : 's'} running` : '',
+  ].filter(Boolean);
+  return (
+    <section className={`status card ${empty ? 'empty' : data.onPlan ? 'on-plan' : critical ? 'critical' : 'attention'}`} aria-label="Status">
+      <div className="status-head">
+        <span className="status-dot" aria-hidden="true" />
+        <h1 className="status-verdict">{verdict}</h1>
+      </div>
+      <p className="status-facts small muted">
+        {facts.join(' · ')}
+        {f.lastCollectedAt && <> · checked <TimeAgo value={f.lastCollectedAt} /></>}
+        {f.lastJob && (
+          <> · last patch job <Link to={`/jobs/${f.lastJob.id}`}>{f.lastJob.status.replace('_', ' ')}</Link> <TimeAgo value={f.lastJob.finishedAt} /></>
+        )}
+      </p>
+      {data.items.length > 0 && (
+        <ul className="attention-list">
+          {data.items.map((i) => (
+            <li key={i.key} className={i.severity}>
+              <div>
+                <strong><span className="sev" aria-hidden="true" />{i.title}</strong>
+                <div className="small muted" style={{ marginLeft: 16 }}>{i.detail}</div>
+              </div>
+              <Link to={i.link} className="btn small">Open</Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** The two features that are planned but held back: labelled, not pretended. */
+export function NotYetAvailable() {
+  return (
+    <section className="card pad section not-yet" aria-label="Not in this version">
+      <h3 style={{ marginTop: 0 }}>Not in this version</h3>
+      <ul className="small muted" style={{ margin: 0, paddingLeft: 18 }}>
+        <li><strong>Scheduled jobs</strong> (scripts and software installation on a schedule): planned, not built yet.</li>
+        <li><strong>Proxmox host patching</strong>: node updates are shown, but not applied; planned, not built yet.</li>
+      </ul>
+    </section>
+  );
+}
