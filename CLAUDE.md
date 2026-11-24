@@ -11,7 +11,9 @@ verification, preflight and the first real test, the live job view, history on t
 overview, competition material in Swedish under docs/competition; the owner is away,
 so unclear points take the safer reading and a decision). What has been verified for
 real and what only against fakes is in **docs/verification-log.md**; add to it
-whenever something is checked against a real service.
+whenever something is checked against a real service. **docs/competition/** is the
+owner's SweClockers entry material, in Swedish (no dashes as punctuation): keep it
+true and traceable; tokens.md and bidrag-utkast.md have lines marked for the owner.
 The numbered items, their execution order and status are in **plan.md**; every
 design decision and its reason is in **decisions.md**. Read plan.md and
 decisions.md before changing anything. Keep CLAUDE.md, plan.md and decisions.md

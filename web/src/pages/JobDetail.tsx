@@ -149,7 +149,7 @@ function Headline({ d, now }: { d: JobDetail; now: number }) {
       title = `Rolled back: ${target} is back in its earlier state and healthy`;
       text = `${outcome.cause === 'apply' ? 'Installing the updates failed' : outcome.cause === 'reboot' ? 'The machine did not come back from its reboot' : 'After the update the health check failed'}${outcome.failedChecks.length ? ` (${outcome.failedChecks.join('; ')})` : ''}. ` +
         `The app ${container ? `restored ${net}` : `rolled ${job.targetName} back to ${net}, started it`} and checked it again: it is healthy. ` +
-        `The versions it tried are held back and not tried again on their own; newer ones are offered as usual.${container ? ' Data inside volumes is not undone.' : ''}`;
+        `${container ? 'The image it tried is held back and not tried again on its own; a newer image is offered as usual. Data inside volumes is not undone.' : 'The versions it tried are held back and not tried again on their own; newer ones are offered as usual.'}`;
       break;
     case 'rolled_back_unhealthy':
       cls = 'critical';
@@ -196,7 +196,12 @@ function SafetyNetLine({ d }: { d: JobDetail }) {
       <span className="safety-label">Safety net</span>
       <span><strong className="mono">{what}</strong>{n.takenAt ? <>, taken {at(n.takenAt)}</> : null}</span>
       <span className="small muted">
-        {n.deletedAt ? `deleted ${formatDate(n.deletedAt)} after its retention` : n.keptUntil ? `kept until ${formatDate(n.keptUntil)}` : n.kind === 'image' ? 'the old container is kept until the new one is healthy' : 'kept by the storage\'s own retention'}
+        {n.deletedAt ? `deleted ${formatDate(n.deletedAt)} after its retention`
+          : n.keptUntil ? `kept until ${formatDate(n.keptUntil)}`
+          : n.kind !== 'image' ? 'kept by the storage\'s own retention'
+          : job.status === 'rolled_back' ? 'used to put the container back'
+          : job.status === 'succeeded' ? 'the old container was removed once the new one was healthy'
+          : 'the old container is kept until the new one is healthy'}
         {n.hostSnapshot ? `; also host snapshot ${n.hostSnapshot}` : ''}
       </span>
     </div>

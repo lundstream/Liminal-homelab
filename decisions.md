@@ -1110,3 +1110,22 @@ open; otherwise when the logs were last read and that nothing needs the owner; o
 no machine is switched on yet. The tone is a word as well as a colour ("urgent",
 "needs a look", "note", "all clear").
 
+## Competition material (item 23)
+
+**D-137 The competition texts are Swedish, traceable, and the screenshots are the
+dev database as it is.** docs/competition/ holds process.md (timeline from `git log`,
+"Det som gick fel" with each problem's decision id, commit or verification-log line),
+verktyg.md (versions from the lockfile; the model named by every commit's
+Co-Authored-By line), tokens.md (the first session's measured numbers as the owner
+gave them, a marked line for this session), bidrag-utkast.md (331 words) and
+screens/. No dashes are used as punctuation in the Swedish texts; a small script
+checked that and the word count. The screenshots were taken of the dev database as it
+stood after items 19 to 22, rather than of a clean demo database: it holds the fake
+homelab and also the real jobs against the dev containers (a real 8-package upgrade,
+a real container rollback), and staging a cleaner set would have meant inventing a
+history. screens/README.md says, per picture, what is real and what is demo data,
+and that the pictures show the dev user name and the LAN address of the owner's
+model server, for the owner to decide before publishing. The log analysis module was
+switched on for the screenshots and off again afterwards, so a dev run does not call
+the model on its own.
+

@@ -43,7 +43,7 @@ function plan(shot) {
     case 'rings': return { url: '/rings', wait: 'Rings', name: 'rings' };
     case 'targets': return { url: '/targets', wait: 'Add target', name: 'targets' };
     case 'settings': return { url: '/settings', wait: 'Settings', name: 'settings' };
-    case 'logs': return { url: '/m/log-analysis', wait: 'Backend', name: 'log-analysis' };
+    case 'logs': return { url: '/m/log-analysis', wait: 'Machines', name: 'log-analysis' };
     case 'preflight': return { url: '/targets', wait: 'Add target', name: `preflight-${a}`, preflight: a };
     default: throw new Error(`unknown shot ${shot}`);
   }

@@ -1,0 +1,97 @@
+# Verktyg, modeller, bibliotek och tjänster
+
+Allt som använts för att bygga och köra Liminal Homelab, och vad det användes till.
+Versionerna för biblioteken är de som låsfilen (`package-lock.json`) installerar;
+intervallen står i `package.json`, `server/package.json` och `web/package.json`.
+
+## AI
+
+| Verktyg | Vad det användes till |
+| --- | --- |
+| Claude Code (Anthropic) | Agentverktyget som läste uppdragen, skrev all kod, alla tester och all dokumentation, körde kommandon, tester och webbläsarkontroller och gjorde varje commit. I session 2 kördes det som tillägg i VS Code. |
+| Claude Opus 5.5 (Anthropic) | Modellen bakom Claude Code i båda sessionerna. Varje commit bär raden `Co-Authored-By: Claude Opus 5.5`. |
+| ccusage | Räknade tokenförbrukningen för sessionerna ur Claude Codes egna loggar (se `tokens.md`). |
+| Ollama på ägarens nätverk, med modellerna qwen2.5:14b och qwen3-vl:8b | Provkörning av loggmodulen: appen skickar ett sammandrag av loggar och får fynd tillbaka. Bara modeller som redan fanns på servern användes; inget laddades ner eller ändrades. qwen2.5:14b användes i båda sessionerna, qwen3-vl:8b i session 1 (`plan.md`, punkt 13). |
+
+Loggmodulen kan också använda Anthropics Messages API (standardmodell
+`claude-opus-5-5`) och tjänster med OpenAI-kompatibelt API. De har bara provats mot en
+låtsasserver i testerna; ingen nyckel har använts.
+
+## Utvecklingsmiljö
+
+| Verktyg | Vad det användes till |
+| --- | --- |
+| Windows 11 | Ägarens arbetsstation, där allt byggdes. |
+| Visual Studio Code | Redigeraren som Claude Code kördes i (session 2). |
+| Node.js 22 (22.14.0 på arbetsstationen) och npm med workspaces | Kör server, tester och byggen; `server` och `web` är två workspaces. |
+| PowerShell 7 och Git Bash | Kommandon på arbetsstationen. |
+| Git och GitHub | Versionshantering; en commit och push efter varje färdig punkt. |
+| Docker Desktop (Docker 29.9.2) | Utvecklingsdatabasen och testmaskinerna i `docker-compose.dev.yml`. |
+| Microsoft Edge, huvudlöst, via Chrome DevTools Protocol | Kontroll av gränssnittet i en riktig webbläsare och alla skärmbilder (`scripts/lib/cdp.mjs`, `scripts/shoot.mjs`), utan något extra bibliotek. |
+
+## Bibliotek i appen
+
+Servern:
+
+| Bibliotek | Version | Vad det används till |
+| --- | --- | --- |
+| fastify | 5.12.8 | Webbservern och API:t. |
+| @fastify/cookie | 11.1.5 | Sessionskakan. |
+| @fastify/static | 10.1.12 | Levererar det byggda gränssnittet. |
+| drizzle-orm | 0.45.4 | Databasfrågor och schema. |
+| pg | 8.23.1 | Anslutningen till Postgres. |
+| ssh2 | 1.17.0 | SSH till Linux, Windows, Docker och Proxmox, utan agent på maskinerna. |
+| nodemailer | 10.3.1 | E-post via ägarens SMTP-server. |
+
+Gränssnittet:
+
+| Bibliotek | Version | Vad det används till |
+| --- | --- | --- |
+| react | 18.3.1 | Gränssnittet. |
+| react-dom | 18.3.1 | Gränssnittet i webbläsaren. |
+
+Inget gränssnittsbibliotek, ingen CSS-ram och inga typsnitt från nätet: en egen liten
+router och handskriven CSS med ljust och mörkt tema.
+
+För utveckling och bygge:
+
+| Bibliotek | Version | Vad det används till |
+| --- | --- | --- |
+| typescript | 7.0.2 | Typkontroll av server och gränssnitt. |
+| tsx | 4.23.15 | Kör TypeScript direkt i utveckling och tester. |
+| esbuild | 0.28.2 | Paketerar servern till en fil. |
+| drizzle-kit | 0.31.11 | Skapar databasmigreringar ur schemat. |
+| vite | 8.3.8 | Utvecklingsserver och bygge av gränssnittet. |
+| @vitejs/plugin-react | 6.3.0 | React i Vite. |
+| @types/node, @types/pg, @types/ssh2, @types/nodemailer, @types/react, @types/react-dom | 22.20.5, 8.23.1, 1.15.6, 8.0.2, 18.3.31, 18.3.7 | Typer för TypeScript. |
+
+Testerna använder Nodes inbyggda testkörare (`node:test`), inget extra ramverk.
+
+## Containeravbilder och program
+
+| Avbild eller program | Vad det används till |
+| --- | --- |
+| node:22-trixie-slim | Basen för appens egen avbild. |
+| debian:trixie-slim | Steget i bygget som hämtar och kontrollerar Trivy. |
+| Trivy 0.76.2 | Sårbarhetsskanning av containeravbilder; versionen och kontrollsummorna är låsta. |
+| postgres:18-alpine | Databasen, i produktion och utveckling. |
+| docker:29-dind | Testvärd för Docker (Docker i Docker med SSH), bara i utveckling. |
+| debian:trixie-slim och debian:trixie-20261005-slim | Testmaskin för Linux med SSH, bara i utveckling; den daterade avbilden ger riktiga paket att uppgradera. |
+| axllent/mailpit v1.33.0 | En riktig SMTP-server att skicka testmejl till, bara i utveckling. |
+| debian:trixie | Installationstestet av `deploy/install.sh` på en ny Debian. |
+| koalaman/shellcheck v0.10.0 | Granskning av skalskripten. |
+| nginx:1.27-alpine, nginx:mainline-alpine, busybox:1.36, busybox:1.37, traefik/whoami:v1.10 | Demoavbilder i testvärden för lyckade och avsiktligt trasiga containeruppdateringar. |
+
+## Det appen arbetar mot
+
+| System | Hur |
+| --- | --- |
+| Proxmox VE | REST-API med API-token och fastlåst TLS-certifikat: inventering, ögonblicksbilder, backup, återställning, start av gäster. |
+| Proxmox Backup Server | Som lagring för backup när en gäst inte kan ta ögonblicksbilder. |
+| Linux (Debian, Ubuntu; Fedora och RHEL-familjen) | SSH med nyckel; apt eller dnf. |
+| Windows Server | Den inbyggda OpenSSH-servern och PowerShell; Windows Update Agent via en liten hjälpare som körs som SYSTEM. |
+| Docker Engine | Dockers API över SSH, och `docker compose` för compose-projekt. |
+| Containerregister (till exempel Docker Hub) | Via Docker-värden, för att se om en nyare avbild finns. |
+| SMTP | Ägarens egen e-postserver. |
+| Trivys sårbarhetsdatabas | Hämtas av Trivy vid skanning. |
+| En språkmodell (Ollama, OpenAI-kompatibel eller Anthropic) | Bara loggmodulen, bara om ägaren slår på den, och bara mot den adress ägaren anger. |

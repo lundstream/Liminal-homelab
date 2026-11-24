@@ -36,7 +36,7 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 18 | 20 | Preflight and the first real test | done |
 | 19 | 21 | The job view shows the run live | done |
 | 20 | 22 | The overview shows history and the log analysis | done |
-| 21 | 23 | Competition material (docs/competition, Swedish) | not started |
+| 21 | 23 | Competition material (docs/competition, Swedish) | done |
 | – | 16 | Scheduled jobs: scripts and software installation | on hold, waiting for real-machine test |
 | – | 10 | Proxmox host patching | on hold, waiting for real-machine test |
 
@@ -523,9 +523,15 @@ storage allows; single node: guests shut down.
   module cards (loaded, disabled, failing, the permission), the log analysis card
   before and after a finding. Browser: the overview in light, dark and at 390 px.
 
-### 23. Competition material: not started
-docs/competition/ in Swedish: process.md (dated timeline from git log, "Det som gick
-fel" with real problems and their decision ids or commits), verktyg.md (every tool,
-model, library and service), tokens.md (the first session's measured numbers, a
-marked line for this session's), screens/ (demo-data screenshots in light and dark
-with a README saying so), bidrag-utkast.md (at most 400 words).
+### 23. Competition material: done
+docs/competition/ in Swedish (D-137): process.md (timeline from git log for both
+sessions; "Det som gick fel" with every problem traced to its decision, commit or
+verification-log line, including the twelve found in item 19 and Claude's own
+disturbed scenario B run), verktyg.md (AI, development tools, every library with its
+locked version, container images, what the app works against), tokens.md (session 1:
+352 424 839 tokens, about 109 USD at list price within a subscription; cache reads
+explained; a marked line for this session), bidrag-utkast.md (331 words), screens/
+(16 screenshots in light and dark: overview, a succeeded job, a rolled-back job and a
+rolled-back container, findings, rings, the log analysis page, a preflight; README
+saying what is real and what is demo data). The log analysis module is off again;
+with it off, the overview shows no card (checked in the browser).

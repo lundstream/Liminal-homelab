@@ -314,6 +314,11 @@ async function logsOn() {
   const r = await put('/api/v1/modules/log-analysis/enabled', { enabled: true });
   say('log analysis switched on; restart needed:', r.restartNeeded);
 }
+async function logsOff() {
+  await login();
+  const r = await put('/api/v1/modules/log-analysis/enabled', { enabled: false });
+  say('log analysis switched off; restart needed:', r.restartNeeded);
+}
 async function logs() {
   await login();
   const tags = await (await fetch(`${OLLAMA}/api/tags`)).json();
@@ -422,7 +427,7 @@ async function jobText() {
 }
 
 const cmd = process.argv[2];
-const run = { linux, docker, compose, stop: stopNoSafetyNet, mail, log: jobText, 'logs-on': logsOn, logs, trust, preflight, 'scenario-b': scenarioB, start, discover, release }[cmd];
+const run = { linux, docker, compose, stop: stopNoSafetyNet, mail, log: jobText, 'logs-on': logsOn, 'logs-off': logsOff, logs, trust, preflight, 'scenario-b': scenarioB, start, discover, release }[cmd];
 if (!run) {
   console.error('usage: node scripts/verify-dev.mjs linux|docker|stop|mail|log <job id>');
   process.exit(2);
