@@ -6,7 +6,12 @@ is in **docs/brief.md** (the original build brief, verbatim) and
 amendment and wins where it differs from the brief) and **docs/brief-continuation-1.md**
 (item 18, the current order, and items 16 and 10 on hold until the owner has tested
 the Windows helper and the Proxmox safety-net calls on real machines; do not build on
-those two until then).
+those two until then) and **docs/brief-continuation-2.md** (items 19 to 23: real
+verification, preflight and the first real test, the live job view, history on the
+overview, competition material in Swedish under docs/competition; the owner is away,
+so unclear points take the safer reading and a decision). What has been verified for
+real and what only against fakes is in **docs/verification-log.md**; add to it
+whenever something is checked against a real service.
 The numbered items, their execution order and status are in **plan.md**; every
 design decision and its reason is in **decisions.md**. Read plan.md and
 decisions.md before changing anything. Keep CLAUDE.md, plan.md and decisions.md
@@ -55,7 +60,8 @@ docker-compose.dev.yml  dev Postgres only (port 5435)
 | Build | `npm run build` (web/dist + server/dist) |
 | New migration | edit `server/src/db/schema.ts`, then `npm run db:generate` |
 | Production image | `docker build -t liminal-homelab:local .` |
-| Real Linux test target | `docker build -t liminal-dev-linux-target deploy/dev/test-target` then `docker compose -f docker-compose.dev.yml --profile targets up -d` (sshd on 127.0.0.1:2222, user `liminal`) |
+| Real Linux test target | `docker build -t liminal-dev-linux-target deploy/dev/test-target` then `docker compose -f docker-compose.dev.yml --profile targets up -d` (sshd on 127.0.0.1:2222, user `liminal`). For real packages to upgrade, build with `--build-arg BASE=debian:trixie-20261005-slim` (an older dated Debian 13); `up -d --force-recreate linux-target` resets it (new host key: confirm it again) |
+| Real paths through the API | with `npm run dev` running: `node scripts/verify-dev.mjs linux` (dev Debian: dry run, real patch job), `docker` and `compose` (a good and a broken container update), `stop` (no safety net), `mail` (every mail type), `logs-on` then restart, `logs <machine>` (log analysis with the LAN Ollama), `log <job id>` (a job as text). `node scripts/read-mailpit.mjs <ISO time>` prints the mails since then |
 | Real Docker test host | `docker build -t liminal-dev-docker-target deploy/dev/docker-target`, same compose profile (Docker-in-Docker + sshd on 127.0.0.1:2223). Demo containers: `docker exec liminal-homelab-dev-docker-target-1 docker run -d --name web nginx:1.27-alpine`, and `deploy/dev/docker-target/demo-compose.yaml` copied to `/opt/demo/compose.yaml`, then `docker compose up -d` there (use `MSYS_NO_PATHCONV=1` in Git Bash) |
 | Demo homelab in the UI | put `LIMINAL_DEV_FAKES=1` in a repo-root `.env`, restart `npm run dev`, add targets with addresses `fake:pve` (Proxmox), `fake:docker01`, `fake:dc01`, `fake:pbs` |
 | SSH integration test | `LIMINAL_IT_SSH=1 npm test` (needs the test target) |
@@ -111,6 +117,10 @@ machines. Put it in a repo-root `.env` file or the environment.
   jobs, so their errors land in a job log (D-089).
 - A rolled-back version is held (`pending_updates.held_at`); never reintroduce a
   "do not retry after rollback" check on the whole package (D-087).
+- A step that finds a problem the chain handles itself (a failing health check)
+  returns `{ kind: 'done', failed: '<what failed>' }`: it reads as failed and the job
+  goes on to the rollback (D-122). Long output on a target is followed by byte offset
+  (`runDetached`, D-121), never by a tail window.
 - Things that should reach the owner become rows in `events` (`emitEvent`); the
   notifier decides what is mailed (`services/notify.ts`). Mail goes out only through
   `sendMail` (`services/mail.ts`), which redacts the body; `ctx.mailer` is a

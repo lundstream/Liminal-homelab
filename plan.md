@@ -6,7 +6,10 @@ current amendment, which replaced an earlier one: items 14 to 17, a permanent
 Windows job runner in item 7, a general job engine in items 6 and 7, zones and
 executors) and **docs/brief-continuation-1.md** (item 18, the current order, and
 items 16 and 10 on hold until the owner has tested the Windows helper and the
-Proxmox snapshot, backup and restore calls on real machines). Each item leaves the
+Proxmox snapshot, backup and restore calls on real machines) and
+**docs/brief-continuation-2.md** (items 19 to 23: real verification, preflight and
+the first real test, the live job view, history on the overview, and the competition
+material; the owner runs the first real test himself). Each item leaves the
 app runnable and ends with a commit and push. Item numbers are stable; the table
 is in execution order. Status values: **done**, **in progress**, **not started**,
 **on hold**. "Deferred" lists anything consciously left for later.
@@ -29,6 +32,11 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 14 | 12 | Hardening and docs (with the "first real test" guide) | done |
 | 15 | 15 | Module boundary (/api/v1, manifests; log analysis is the first module) | done |
 | 16 | 13 | Daily log collection and AI analysis (first module) | done |
+| 17 | 19 | Real verification with what is available locally | done |
+| 18 | 20 | Preflight and the first real test | not started |
+| 19 | 21 | The job view shows the run live | not started |
+| 20 | 22 | The overview shows history and the log analysis | not started |
+| 21 | 23 | Competition material (docs/competition, Swedish) | not started |
 | – | 16 | Scheduled jobs: scripts and software installation | on hold, waiting for real-machine test |
 | – | 10 | Proxmox host patching | on hold, waiting for real-machine test |
 
@@ -423,3 +431,63 @@ storage allows; single node: guests shut down.
 - Not verified for real: the Anthropic and OpenAI-compatible backends (fake server
   only: no key used), journald on a real VM, Windows event logs, Proxmox task
   failures from a real node.
+
+### 19. Real verification with what is available locally: done
+- Rebuilt the dev targets (the Linux one on an older Debian 13 base, so a real upgrade
+  has 8 real packages) and the production image; ran every integration test: SSH
+  (7), SMTP (3), Trivy (219 findings in nginx:1.27-alpine), Ollama with `qwen2.5:14b`
+  on the owner's LAN server (read-only inference, model already there).
+- Through the HTTP API (`scripts/verify-dev.mjs`): the dev Debian target added with
+  its own key and a changed host key confirmed, a dry run, a real patch job (8
+  updates installed, healthy; fake snapshot, D-120); the dev Docker host with a good
+  and a deliberately broken update, both as plain containers and as compose services
+  (previous image and identical configuration back, digest held, "Offer again"
+  releases it); a stop without a safety net on a real unlinked target; the planner in
+  approve mode; the log analysis module with the real model.
+- Every mail type once in mailpit, read (`scripts/read-mailpit.mjs`).
+- Defects found and fixed, each with a test: the live log froze past 30 KB of output,
+  apt's "N upgraded" got lost, dpkg progress smeared (D-121); the health check that
+  triggered a rollback read as succeeded, the container's check after a restore logged
+  nothing, "X failed: X failed" (D-122); "exited" without an exit code (D-123); an
+  older backup could pass for the safety net (D-124, found by reading the code);
+  "unreachable for 4 hours" counted the app's own downtime (D-125, migration 0011);
+  mail wording: a doubled full stop, a held container's full digest, a module's mail
+  linking to Targets (D-126).
+- docs/verification-log.md: every check with date, target, result and real or fake,
+  and the list of what is still verified only against fakes (all of Proxmox, all of
+  Windows, a real Linux rollback, Linux with systemd and a real reboot, dnf, planner
+  jobs on real targets).
+
+### 20. Preflight and the first real test: not started
+A read-only preflight per target (API route and an action in Targets, shown with the
+CheckList component, run as a job where CLAUDE.md requires it): Proxmox API with
+pinned TLS, the token's privileges for snapshot, rollback, backup and restore (each
+missing one named), snapshot-capable storage, free space, guest agent; Linux sudo for
+the commands a patch run uses, package manager not locked, free disk, reboot
+possible; Windows helper and its version, the transport, the update service; Docker
+socket over SSH, compose where used. docs/first-real-test.md rewritten as a complete
+guide for three scenarios on disposable machines (Linux VM success, Linux VM with a
+deliberately failing health check and the automatic rollback, Windows Server VM),
+each with prerequisites, clicks, what to see, what to capture and what to do if it
+fails.
+
+### 21. The job view shows the run live: not started
+Steps and log update without a reload (no new dependency); the active step marked,
+elapsed time per step and for the job; the safety net (snapshot or backup name and
+time) on its own line near the top; a rollback reads as one story with a plain header
+saying the machine is back to its earlier state; reduced motion respected; light and
+dark; checked in a real browser against the dev Linux target and the fake homelab.
+
+### 22. The overview shows history and the log analysis: not started
+A 14-day activity strip (patches, rollbacks, held versions, new findings, approvals),
+each mark linking to its job or finding, never colour alone; a card with the log
+analysis module's latest finding and suggested action, contributed by the module
+through the module interface (core does not import it), shown only while the module
+is on. Tests for the data behind both and a browser check.
+
+### 23. Competition material: not started
+docs/competition/ in Swedish: process.md (dated timeline from git log, "Det som gick
+fel" with real problems and their decision ids or commits), verktyg.md (every tool,
+model, library and service), tokens.md (the first session's measured numbers, a
+marked line for this session's), screens/ (demo-data screenshots in light and dark
+with a README saying so), bidrag-utkast.md (at most 400 words).

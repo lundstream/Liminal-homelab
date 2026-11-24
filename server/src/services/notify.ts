@@ -39,6 +39,18 @@ const DAY = 86400_000;
 const when = (d: Date) => new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(d);
 const day = (d: Date) => new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).format(d);
 const indent = (s: string, pad = '  ') => s.split('\n').map((l) => (l ? pad + l : l)).join('\n');
+/** A sentence that may already end with a full stop, ending with exactly one (item 19: "attack.."). */
+const sentence = (s: string) => `${s.trim().replace(/[.\s]+$/, '')}.`;
+
+/** One held-back version as the owner reads it: a package version, or a container's short image digest. */
+export function heldLine(h: { name: string; version: string | null; subject: string; targetName: string }): string {
+  const version = String(h.version ?? '');
+  if (h.subject) {
+    const digest = version.startsWith('sha256:') ? `image ${version.slice(7, 19)}` : `image ${version}`;
+    return `${h.subject} on ${h.targetName}: ${digest}`;
+  }
+  return `${h.name} ${version} on ${h.targetName}`;
+}
 
 // ---------------------------------------------------------------------------
 // Detection: conditions that are not job results become events here.
@@ -57,11 +69,13 @@ export async function unreachableTargets(ctx: AppContext): Promise<UnreachableTa
   const now = ctx.clock.now();
   const rows = await ctx.db.select({
     id: targets.id, name: targets.name, lastOkAt: targets.lastOkAt, ok: targetStates.ok, collectedAt: targetStates.collectedAt, error: targetStates.error,
+    failingSince: targetStates.failingSince,
   }).from(targets).innerJoin(targetStates, eq(targetStates.targetId, targets.id)).where(isNotNull(targets.lastOkAt));
   const out: UnreachableTarget[] = [];
   for (const r of rows) {
     if (r.ok) continue;
-    const since = r.collectedAt ?? r.lastOkAt!;
+    // From the first failure the app saw, so its own downtime is not an outage (item 19).
+    const since = r.failingSince ?? r.collectedAt ?? r.lastOkAt!;
     if (now.getTime() - since.getTime() > hours * 3600_000) out.push({ id: r.id, name: r.name, since, error: r.error });
   }
   return out;
@@ -73,7 +87,7 @@ export async function detectEvents(ctx: AppContext): Promise<void> {
     await emitEvent(ctx, {
       type: 'target_unreachable', severity: 'critical', targetId: t.id,
       title: `${t.name}: unreachable for more than ${hours} hours`,
-      body: `Nothing could be collected from ${t.name} since ${when(t.since)}. Last error: ${t.error ?? 'unknown'}. ` +
+      body: `Nothing could be collected from ${t.name} since ${when(t.since)}. Last error: ${sentence(t.error ?? 'unknown')} ` +
         'Updates, rollbacks and findings for this target wait until it answers again.',
       // One mail per outage: the key changes once the target has answered again.
       dedupeKey: `unreachable:${t.id}:${t.since.toISOString()}`,
@@ -104,9 +118,12 @@ export async function detectEvents(ctx: AppContext): Promise<void> {
 
 type EventRow = typeof events.$inferSelect;
 
-function eventText(e: EventRow, base: string): string {
+export function eventText(e: EventRow, base: string): string {
   const lines = [e.title, '', e.body, ''];
+  // A module's events ("<module id>.<type>") link to the module's page (item 19).
+  const moduleId = /^([a-z0-9-]+)\./.exec(e.type)?.[1];
   if (base && e.jobId) lines.push(`Job: ${base}/jobs/${e.jobId}`);
+  else if (base && moduleId) lines.push(`Details: ${base}/m/${moduleId}`);
   else if (base && e.targetId) lines.push(`Targets: ${base}/targets`);
   lines.push(`Time: ${when(e.createdAt)}`);
   return lines.join('\n');
@@ -271,7 +288,7 @@ export async function buildWeeklyReport(ctx: AppContext, from: Date, to: Date): 
   const attention: string[] = [];
   for (const w of waiting) attention.push(`- Waiting for your approval: ${who(w)}${link(`/jobs/${w.id}`)}`);
   for (const u of unreachable) attention.push(`- Unreachable since ${when(u.since)}: ${u.name}`);
-  for (const h of held) attention.push(`- Held back after a rollback: ${h.name} ${h.version} on ${h.subject ? `${h.subject} on ` : ''}${h.targetName}`);
+  for (const h of held) attention.push(`- Held back after a rollback: ${heldLine(h)}`);
   section('NEEDS ATTENTION', attention);
   section(`ROLLED BACK (${rolledBack.length})`, rolledBack.map((j) => `- ${who(j)}: ${j.summary ?? ''}${link(`/jobs/${j.id}`)}`));
   section(`FAILED OR STOPPED (${failed.length})`, failed.map((j) => `- ${who(j)}: ${j.summary ?? j.status}${link(`/jobs/${j.id}`)}`));

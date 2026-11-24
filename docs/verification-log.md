@@ -1,0 +1,152 @@
+# Verification log
+
+What has been checked, against what, and whether that was a real service or a
+fake. Newest session first. "Real" means the app's own code talked to a real
+program over the network (sshd, the Docker daemon, apt, an SMTP server, Trivy, an
+Ollama server). "Fake" means the in-memory fake providers (`LIMINAL_DEV_FAKES=1`,
+`server/src/providers/fake/`) or a stub of an API in a test.
+
+Nothing in this log touched the owner's real Proxmox node, VMs or Windows
+machines. The only real targets are the dev containers from
+`docker-compose.dev.yml`: `linux-target` (Debian 13 with sshd, no systemd) and
+`docker-target` (Docker-in-Docker with sshd), plus `mailpit` for mail. The one
+exception is read-only inference on the owner's LAN Ollama (192.168.1.100) with a
+model that was already there (`qwen2.5:14b`); nothing was pulled or changed.
+
+How to repeat it: `scripts/verify-dev.mjs` drives the running dev API over HTTP
+(`linux`, `docker`, `compose`, `stop`, `mail`, `logs-on`, `logs`, `log <job id>`),
+and `scripts/read-mailpit.mjs <since>` prints the mails mailpit received.
+
+## 2026-11-24, item 19 (brief continuation 2)
+
+### Setup
+
+| Check | Against | Result | Real or fake |
+| --- | --- | --- | --- |
+| Build `liminal-dev-linux-target` with `--build-arg BASE=debian:trixie-20261005-slim` (an older Debian 13 base, so a real upgrade has real packages to install: libc6, apt, zlib1g, liblzma5, tzdata, base-files, libapt-pkg7.0, libc-bin; 4 of them from the security archive) | Docker on the workstation | built | real |
+| Build `liminal-dev-docker-target` and the production image `liminal-homelab:local` | Docker on the workstation | built | real |
+| `docker compose -f docker-compose.dev.yml --profile targets --profile mail up -d` | dev containers | running | real |
+
+### Integration tests
+
+| Check | Against | Result | Real or fake |
+| --- | --- | --- | --- |
+| `LIMINAL_IT_SSH=1`: real container update and restore of a canary (`docker-update.it`), test and discover a Docker host (`docker.it`), apt accepts the hold file (`linux-holds.it`), detached `apt-get dist-upgrade` (8 packages upgraded) with resume, probe and health (`linux-patch.it`), host key trust and probe (`linux.it`), log collection without journald and from Docker containers (`logs.it`) | dev Debian and Docker-in-Docker containers | 7 passed (run twice: before and after the fixes below) | real |
+| `LIMINAL_IT_SMTP=1` (`mail.it`): STARTTLS with AUTH, the usual mistakes as sentences, an event mailed end to end | mailpit | 3 passed | real |
+| `LIMINAL_IT_TRIVY=1` (`trivy.it`): the pinned Trivy 0.76.2 from the production image scans `nginx:1.27-alpine` by digest | Trivy in `liminal-homelab:local`, Docker Hub, the Trivy database | passed: 219 findings (3 critical, 67 high, 103 medium, 46 low), all with a fix | real |
+| `LIMINAL_IT_OLLAMA=http://192.168.1.100:11434 LIMINAL_IT_OLLAMA_MODEL=qwen2.5:14b` (`logs.it`): one analysis of a synthetic digest through Ollama's native API | the owner's LAN Ollama, model already present | passed: 14.7 s, 2 findings, none dropped | real (read-only inference) |
+| `npm test` (the whole suite, after the fixes) | test database, fakes | 184 passed, 0 failed, 12 skipped (the opt-in integration tests above) | fake |
+
+### Through the real API (HTTP, as the UI does it)
+
+| Check | Against | Result | Real or fake |
+| --- | --- | --- | --- |
+| Add the Linux target `it19-debian` (127.0.0.1:2222) with its own new key; install the key; the connection test stops on the changed host key (the container was recreated), the key is confirmed, the test passes (warning: no systemd) | dev Debian container | as expected | real |
+| Link `it19-debian` by hand to guest 104 of the fake Proxmox node `fake:pve`, so a patch job has a safety net to take | fake Proxmox | linked | fake (the snapshot is fake; everything on the target is real) |
+| Collect state | dev Debian container | 8 pending updates, 4 of them security | real |
+| Dry run | dev Debian container | succeeded; plan written; nothing changed | real |
+| Real patch job, followed to the end | dev Debian container (fake snapshot) | succeeded: "Installed 8 updates; healthy"; afterwards no pending updates and `apt-get -s dist-upgrade` lists 0 packages | real apply and health check |
+| Same again after the fixes (container recreated) | dev Debian container | succeeded; every line of apt's output in the job log, including "8 upgraded, ..." | real |
+| Patch job on the real but unlinked target `debian-dev` | dev Debian container | stopped in preflight: no safety net; event `safety_net_failed` | real |
+| Add the Docker host `it19-dind` (127.0.0.1:2223); changed host key confirmed; discover; collect | dev Docker-in-Docker | 5 containers; 2 with a newer image in the registry | real |
+| `demo-web` (nginx, its tag moved on): dry run, then real update | dev Docker-in-Docker, Docker Hub | succeeded; new image; environment, labels and restart policy kept; old container removed | real |
+| `demo-broken`: a container whose configuration only starts on BusyBox 1.36, tagged `busybox:1.37` with the 1.37 image in the registry; real update | dev Docker-in-Docker, Docker Hub | the new container exits with code 3; after 4 checks the job restores the original container; status "rolled back; healthy again"; same image id and identical configuration as before; the 1.37 digest is held back | real |
+| Same again after the fixes, including "Offer again" on the held digest first | dev Docker-in-Docker | the hold was released, the update tried again, rolled back again and held again; the log now names the exit code and the container's last output, the health step reads as failed, the check after the restore is logged | real |
+| Compose project `it19` (services `web` and `broken`, the same two cases) through compose: dry run, real update of `web`, real update of `broken` | dev Docker-in-Docker, Docker Hub | `web` updated through `docker compose pull` and `up -d --no-deps`; `broken` restored through compose on the recorded image (tag pointed back, `--pull never`), identical configuration, digest held | real |
+| Container update of a container that does not exist | dev Docker-in-Docker | stopped in preflight, event `preflight_failed` | real |
+| Planner in approve mode: a temporary ring in approve mode with an open window, the fake `docker01` in it | planner and notifier, fake target | the planner created a job waiting for approval within 5 minutes; event `approval_needed`; the job was cancelled and the ring removed afterwards | real planner, fake target |
+| Log analysis module: switch on, set the endpoint and model, test the backend, run three demo machines | the owner's LAN Ollama (`qwen2.5:14b`), fake demo logs | backend test answered in 7.2 s; docker01: 2 high findings (disk I/O errors, pending sectors); pve: 1 medium, 1 low; dc01: 1 medium, 1 low | real model, fake logs |
+
+### Mail, each type once, read in mailpit
+
+| Mail | How it was triggered | Result | Real or fake trigger |
+| --- | --- | --- | --- |
+| Test mail | Settings, Mail, Send test (API) | delivered, readable | real |
+| Update rolled back | the real `demo-broken` and `it19-broken-1` rollbacks | delivered, with the job link and the volume warning | real |
+| Job stopped: no safety net | the real job on unlinked `debian-dev` | delivered, says how to fix it | real |
+| Job stopped in preflight (optional failure mail, switched on for one job and back) | the real job for a missing container | delivered | real |
+| Waiting for approval | the planner, see above | delivered, with the job link | real planner, fake target |
+| Deadline missed | the notifier, fake `docker01` and `nginx-proxy` past their deadlines | delivered | fake target |
+| Unreachable for more than 4 hours | the notifier, after the recreated dev containers changed their host keys | delivered, but it was a false alarm: see defect 8 | real |
+| Job stopped: domain controller rule | event inserted into the dev database with the text the engine writes; the rule itself needs two domain controllers and is covered by the fake test `more than one DC in the domain` | delivered | inserted event |
+| Log analysis: high finding (module, mailed at once) | event inserted with the text of the real qwen2.5:14b finding; the model rated every new finding medium or low, and the module mails only a new, reopened or grown high finding | delivered; the link pointed to Targets: see defect 11 | inserted event |
+| Weekly summary | the scheduled slot, and Settings, Send now (API) | delivered twice; needs attention, rolled back, failed or stopped, patched, findings with a fix, no ring | real |
+| Job failed (optional) | not triggered for real: no real job failed outside the rollback chain | same template as the optional preflight mail | fake test only |
+
+### Defects found and fixed
+
+Each fix has a test that fails without it.
+
+1. **The live job log froze on large upgrades.** The detached run was polled as the
+   last 30 KB of output, counted in lines; once the output passed 30 KB the line
+   count stopped growing and nothing more was logged until the end. A month of
+   updates on a real VM produces more than that. Now the output is read by byte
+   offset, every line once, in order, and the offset survives a restart (D-121).
+   Test: `providers/linux-detached.test.ts`.
+2. **"N upgraded" fell out of the window.** apt prints its count near the start, so on
+   a large upgrade the step summary became "done" and the log said "Nothing was
+   installed". The summary lines are now taken from the whole output (D-121). Test:
+   `linuxApply reads "N upgraded" from the whole output`.
+3. **dpkg progress smeared into one long line** ("(Reading database ... 5%(Reading
+   database ... 10%..."). Carriage-return progress is reduced to what it finally
+   showed (D-121). Test: `dpkg progress written with carriage returns`.
+4. **The health check that found the problem read as "succeeded".** It finished
+   "done" so that the chain could go on to the rollback, so the job page showed a
+   green tick on the step that failed. A step can now finish as failed and still let
+   the chain continue; its error names every failed check (D-122). Tests: assertions
+   in `jobs.test.ts` and `container.test.ts`.
+5. **The container's "Health check after restore" logged nothing.** It now logs every
+   check like the first health check (D-122). Test: `container.test.ts`.
+6. **"Running: exited" said too little.** The line now names the exit code and
+   Docker's error, and the log carries the container's last output (D-123). Test:
+   `providers/docker-update.test.ts`.
+7. **An older backup could pass for the safety net** (found by reading the Proxmox
+   code next to the API's behaviour, not by a run: there is no Proxmox here). After
+   vzdump ended OK, the newest backup of the guest on the storage was taken as proof,
+   without checking that this task made it. If the new archive was not listed, an
+   older one counted, and a rollback would restore it. Now only a backup created
+   after the task started (by the node's clock, read from the task id) counts
+   (D-124). Test: `providers/proxmox-ops.test.ts`, against a stub of the API.
+8. **"Unreachable for more than 4 hours" counted the app's own downtime.** After four
+   days with the dev app stopped, the first failed collection mailed at once. The
+   outage now starts at the first failed attempt after a success (new column
+   `target_states.failing_since`, migration 0011) (D-125). Test: `time the app itself
+   was down does not count`.
+9. **"... treat this as an attack.." in the unreachable mail**: a doubled full stop
+   after an error that ends with one. Test: same test.
+10. **A held-back container in the weekly mail** repeated its name and printed the
+    full 64-character digest. Now "demo-broken on it19-dind: image a7dbc319b143".
+    Test: `a held-back version reads as ...`.
+11. **A module's mail linked to Targets.** It now links to the module's page. Test:
+    `a module's event links to the module's page`.
+12. **"Preflight failed: Preflight failed: ..."** in job logs and summaries. The step
+    is named once. Test: assertion in `the app never updates its own containers`.
+
+### Still verified only against fakes or stubs
+
+Honestly, after this session:
+
+- **Proxmox, all of it.** Snapshot create, check, rollback and delete; the snapshot
+  capability check; backup to PBS or other storage and its verification; restore;
+  starting and stopping guests; task logs and API tracing; the privilege check of
+  the connection test. Only fakes and API stubs. The Linux job above took a fake
+  snapshot; its apply and health check were real.
+- **Windows, all of it.** The helper install, Windows Update through the helper,
+  reboot and resume, health checks, PowerShell error text, the KB allowlist for
+  holds. The scripts parse cleanly; none has run on a Windows Server.
+- **A real Linux rollback.** No real snapshot was rolled back, so "the machine is back
+  to its earlier state" has only been shown by the fake hypervisor.
+- **Linux with systemd.** The dev container has no systemd: the `systemd-run` path,
+  the journal as job output, the "services that ran before still run" check, a real
+  reboot and the wait for the target to come back were not exercised for real. Only
+  the `setsid` path ran.
+- **dnf** (Fedora, RHEL family): unit tests only.
+- **Planner jobs on real targets.** Real targets ran manual jobs; the planner ran
+  against a fake target.
+- **Log analysis**: the Anthropic and OpenAI-compatible backends (fake server only),
+  journald on a VM, Windows event logs and Proxmox task failures from a real node.
+  The model is real; the logs it read were the demo templates.
+- **Mail through a public provider**: only mailpit.
+- **The domain-controller rule and the module's high-finding mail**: their mails went
+  through the real SMTP path, but their triggers ran only in fake tests.
+- **Items 16 and 10** (scheduled jobs, Proxmox host patching) are on hold and not built.

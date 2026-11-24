@@ -14,11 +14,68 @@ const SUDO = 'SUDO=""; [ "$(id -u)" != 0 ] && SUDO="sudo -n"';
 
 export const jobKey = (jobId: string, step: string) => `${jobId.replace(/-/g, '').slice(0, 16)}-${step}`;
 
+/** At most this much output is read per poll. */
+const MAX_CHUNK = 65_536;
+/** Output past this many bytes stays on the target instead of in the job log. */
+const MAX_LOGGED = 2 * 1024 * 1024;
+/** Lines anywhere in the output that sum a run up: apt's "N upgraded, ...", dnf's sections and "Complete!". */
+const SUMMARY_RE = '^[0-9]+ upgraded|^(Upgraded|Installed|Removed):|^Complete!';
+
 export interface DetachedStatus {
   state: 'not_started' | 'running' | 'done';
   rc: number | null;
-  output: string;
-  systemd: boolean;
+  /** Bytes of output so far. */
+  size: number;
+  /** Summary lines from the whole output (apt prints its count first, so a tail misses it). */
+  summary: string[];
+  /** The last 3000 bytes of output, for error messages. */
+  tail: string;
+  /** Output from the requested byte offset, at most MAX_CHUNK bytes. */
+  chunk: Buffer;
+}
+
+/** Parses the poll answer; tail and chunk travel base64-encoded, so their bytes and offsets are exact. */
+export function parseDetachedPoll(stdout: string): DetachedStatus {
+  const sec: Record<string, string[]> = {};
+  let cur = '';
+  for (const line of stdout.split('\n')) {
+    const m = /^##(\w+)$/.exec(line);
+    if (m) {
+      cur = m[1];
+      sec[cur] = [];
+    } else if (cur) sec[cur].push(line);
+  }
+  const text = (k: string) => (sec[k] ?? []).join('\n').trim();
+  const b64 = (k: string) => Buffer.from((sec[k] ?? []).join('').trim(), 'base64');
+  const rcText = text('rc');
+  return {
+    state: (text('state') || 'not_started') as DetachedStatus['state'],
+    rc: rcText ? Number(rcText) : null,
+    size: Number(text('size')) || 0,
+    summary: (sec.summary ?? []).map((l) => l.trim()).filter(Boolean),
+    tail: b64('tail64').toString('utf8'),
+    chunk: b64('chunk64'),
+  };
+}
+
+/** A line that progress output rewrote with carriage returns, reduced to what it finally showed. */
+export function cleanProgress(line: string): string {
+  if (!line.includes('\r')) return line.trimEnd();
+  const parts = line.split('\r').filter((p) => p.trim());
+  return (parts.at(-1) ?? '').trimEnd();
+}
+
+/**
+ * The complete lines in a chunk of output, and how many bytes they took. A line cut
+ * at the chunk's end waits for the next poll, unless the run is over (or one line
+ * fills the whole chunk).
+ */
+export function consumeChunk(chunk: Buffer, final: boolean): { lines: string[]; bytes: number } {
+  const lastNl = chunk.lastIndexOf(0x0a);
+  const bytes = final || (lastNl < 0 && chunk.length >= MAX_CHUNK) ? chunk.length : lastNl + 1;
+  const text = chunk.subarray(0, bytes).toString('utf8');
+  const lines = text.split('\n').map(cleanProgress).filter((l) => l.trim());
+  return { lines, bytes };
 }
 
 /** Starts `command` detached unless this key already started (idempotent on resume). */
@@ -53,34 +110,51 @@ fi
   if (res.code !== 0) throw new Error(`Could not start the job on the target: ${(res.stderr || res.stdout).trim().slice(0, 400)}`);
 }
 
-export async function pollDetached(ssh: SshSession, key: string): Promise<DetachedStatus> {
+/**
+ * Reads the run's state and its output from a byte offset. Output is the log file
+ * (setsid) or the unit's journal copied to a file (systemd), so offsets are stable.
+ */
+export async function pollDetached(ssh: SshSession, key: string, offset = 0): Promise<DetachedStatus> {
   const dir = `${JOB_ROOT}/${key}`;
   const res = await ssh.exec(`sh -c ${shq(`
 ${SUDO}
 if [ ! -f ${dir}/started ]; then echo "##state"; echo not_started; exit 0; fi
 echo "##state"; if [ -f ${dir}/rc ]; then echo done; else echo running; fi
 echo "##rc"; cat ${dir}/rc 2>/dev/null
-echo "##output"
-if [ -f ${dir}/output.log ]; then tail -c 30000 ${dir}/output.log;
-else $SUDO journalctl -u liminal-${key} -o cat --no-pager 2>/dev/null | tail -c 30000; fi
-`)}`, { timeoutMs: 60_000, maxBytes: 64 * 1024 });
-  const sections: Record<string, string> = {};
-  let cur = '';
-  for (const line of res.stdout.split('\n')) {
-    const m = /^##(\w+)$/.exec(line);
-    if (m) {
-      cur = m[1];
-      sections[cur] = '';
-    } else if (cur) sections[cur] += line + '\n';
-  }
-  const state = (sections.state ?? '').trim() as DetachedStatus['state'];
-  const rcText = (sections.rc ?? '').trim();
-  return { state: state || 'not_started', rc: rcText ? Number(rcText) : null, output: sections.output ?? '', systemd: !/output\.log/.test(res.stdout) };
+out=${dir}/output.log
+if [ ! -f "$out" ]; then out=${dir}/journal.log; $SUDO sh -c "journalctl -u liminal-${key} -o cat --no-pager > $out 2>/dev/null"; fi
+echo "##size"; wc -c < "$out" 2>/dev/null || echo 0
+echo "##summary"; grep -E '${SUMMARY_RE}' "$out" 2>/dev/null | tail -n 5
+echo "##tail64"; tail -c 3000 "$out" 2>/dev/null | base64 | tr -d '\\n'; echo
+echo "##chunk64"; tail -c +${Math.max(0, Math.floor(offset)) + 1} "$out" 2>/dev/null | head -c ${MAX_CHUNK} | base64 | tr -d '\\n'; echo
+`)}`, { timeoutMs: 60_000, maxBytes: 256 * 1024 });
+  return parseDetachedPoll(res.stdout);
 }
 
-/** Runs a command detached and waits for it, resuming after a restart of the app. */
-export async function runDetached(ssh: () => Promise<SshSession>, io: JobIO, key: string, command: string, opts: { timeoutMs: number; pollMs?: number }): Promise<{ rc: number; output: string }> {
+/** Writes lines to the job log in batches that fit one log entry. */
+async function logLines(io: JobIO, lines: string[]) {
+  let batch: string[] = [];
+  let size = 0;
+  for (const l of lines) {
+    if (batch.length && (batch.length >= 200 || size + l.length > 15_000)) {
+      await io.log(batch.join('\n'));
+      batch = [];
+      size = 0;
+    }
+    batch.push(l);
+    size += l.length + 1;
+  }
+  if (batch.length) await io.log(batch.join('\n'));
+}
+
+/**
+ * Runs a command detached and waits for it, resuming after a restart of the app.
+ * Every line of output reaches the job log once, in order, while it runs (item 19:
+ * a tail-based poll stopped logging once the output passed 30 KB).
+ */
+export async function runDetached(ssh: () => Promise<SshSession>, io: JobIO, key: string, command: string, opts: { timeoutMs: number; pollMs?: number }): Promise<{ rc: number; tail: string; summary: string[] }> {
   const memoKey = `detached:${key}`;
+  const offsetKey = `detachedOffset:${key}`;
   if (!io.memo[memoKey]) {
     const s = await ssh();
     try {
@@ -95,13 +169,14 @@ export async function runDetached(ssh: () => Promise<SshSession>, io: JobIO, key
     await io.log(`Resuming: polling the job started at ${io.memo[memoKey]}`);
   }
   const started = new Date(String(io.memo[memoKey])).getTime();
-  let lastLen = 0;
+  // Where the log has got to; kept in the memo so a restarted app neither repeats nor skips lines.
+  let offset = Number(io.memo[offsetKey] ?? 0);
   for (;;) {
     let st: DetachedStatus | null = null;
     try {
       const s = await ssh();
       try {
-        st = await pollDetached(s, key);
+        st = await pollDetached(s, key, offset);
       } finally {
         s.close();
       }
@@ -109,14 +184,26 @@ export async function runDetached(ssh: () => Promise<SshSession>, io: JobIO, key
       await io.log(`Poll failed (will retry): ${(err as Error).message}`);
     }
     if (st) {
-      const lines = st.output.split('\n');
-      if (lines.length > lastLen + 1) {
-        const fresh = lines.slice(Math.max(lastLen, lines.length - 40), -1).filter((l) => l.trim());
-        if (fresh.length) await io.log(fresh.join('\n'));
-        lastLen = lines.length;
-      }
-      if (st.state === 'done') return { rc: st.rc ?? -1, output: st.output };
       if (st.state === 'not_started') throw new Error('The job is not on the target any more (was the machine reset?)');
+      if (offset >= MAX_LOGGED) {
+        offset = Math.max(offset, st.size);
+      } else if (st.chunk.length) {
+        const final = st.state === 'done' && offset + st.chunk.length >= st.size;
+        const { lines, bytes } = consumeChunk(st.chunk, final);
+        await logLines(io, lines);
+        offset += bytes;
+        if (offset >= MAX_LOGGED) {
+          await io.log(`The output passed ${MAX_LOGGED / 1024 / 1024} MB; the rest stays on the target in ${JOB_ROOT}/${key}`);
+          offset = Math.max(offset, st.size);
+        }
+      }
+      io.memo[offsetKey] = offset;
+      await io.saveMemo();
+      if (st.state === 'done') {
+        // Read whatever output is left before returning, without waiting between reads.
+        if (offset < st.size && st.chunk.length) continue;
+        return { rc: st.rc ?? -1, tail: st.tail, summary: st.summary };
+      }
     }
     if (io.now().getTime() - started > opts.timeoutMs) throw new Error(`Timed out after ${Math.round(opts.timeoutMs / 60_000)} minutes`);
     await io.sleep(opts.pollMs ?? 10_000);
@@ -167,14 +254,15 @@ export async function linuxApply(ssh: () => Promise<SshSession>, io: JobIO, pack
   if (holds.length) await io.log(`Held back in this run: ${holds.map((x) => `${x.name} ${x.version}`).join(', ')}`);
   const cmd = packageManager === 'apt' ? `${h.before} && ${APT_UPGRADE}` : `${DNF_UPGRADE}${h.dnfArgs}`;
   await io.log(`Running: ${cmd}`);
-  const { rc, output } = await runDetached(ssh, io, key, cmd, { timeoutMs: 3 * 3600_000 });
-  if (rc !== 0) throw new Error(`The package manager exited with ${rc}: ${output.trim().split('\n').slice(-5).join(' | ')}`);
+  const { rc, tail, summary } = await runDetached(ssh, io, key, cmd, { timeoutMs: 3 * 3600_000 });
+  if (rc !== 0) throw new Error(`The package manager exited with ${rc}: ${tail.split('\n').map(cleanProgress).filter((l) => l.trim()).slice(-5).join(' | ')}`);
   const s = await ssh();
   try {
     const r = await s.exec(`sh -c ${shq(REBOOT_CHECK)}`, { timeoutMs: 120_000 });
     const rebootRequired = parseKv(r.stdout).reboot === 'yes';
-    const changed = /\b(\d+) upgraded|Upgraded:|Installed:/.test(output) && !/^0 upgraded, 0 newly installed/m.test(output);
-    return { changed, rebootRequired, summary: output.trim().split('\n').filter((l) => /upgraded|Complete!/.test(l)).pop() ?? 'done' };
+    const text = summary.join('\n');
+    const changed = /\b(\d+) upgraded|Upgraded:|Installed:/.test(text) && !/^0 upgraded, 0 newly installed/m.test(text);
+    return { changed, rebootRequired, summary: summary.filter((l) => /upgraded|Complete!/.test(l)).pop() ?? 'done' };
   } finally {
     s.close();
   }

@@ -165,6 +165,12 @@ const reboot: StepDef = {
   },
 };
 
+/** One line naming every check that failed, for a failed health step's error. */
+export function unhealthyText(res: HealthResult): string {
+  const bad = res.checks.filter((c) => !c.ok && !c.warning);
+  return `Unhealthy: ${bad.length ? bad.map((c) => `${c.name}: ${c.detail}`).join('; ') : 'a check failed'}`;
+}
+
 async function runHealth(s: StepContext, memoKey: string): Promise<HealthResult | 'wait'> {
   const res = await s.executor.healthCheck(s.ref, await healthChecksFor(s), s.io);
   for (const c of res.checks) await s.io.log(`${c.ok ? 'ok' : 'FAILED'}: ${c.name}: ${c.detail}`);
@@ -182,7 +188,8 @@ const health: StepDef = {
     const res = await runHealth(s, 'health');
     if (res === 'wait') return { kind: 'wait', ms: minutes(1), reason: 'health check failed, checking again in a minute' };
     if (!res.ok) s.io.memo.unhealthy = true;
-    return { kind: 'done', output: { ok: res.ok, checks: res.checks } };
+    // A failed check is this step's finding, not an error: the chain goes on to the rollback.
+    return { kind: 'done', output: { ok: res.ok, checks: res.checks }, failed: res.ok ? undefined : unhealthyText(res) };
   },
 };
 
@@ -217,7 +224,7 @@ const recheck: StepDef = {
     }
     const res = await runHealth(s, 'recheck');
     if (res === 'wait') return { kind: 'wait', ms: minutes(1), reason: 'health check after rollback failed, checking again' };
-    return { kind: 'done', output: { ok: res.ok, checks: res.checks } };
+    return { kind: 'done', output: { ok: res.ok, checks: res.checks }, failed: res.ok ? undefined : `Still not healthy after the rollback. ${unhealthyText(res)}` };
   },
 };
 

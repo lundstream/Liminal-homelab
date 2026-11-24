@@ -9,7 +9,7 @@ import { holdUpdates } from '../services/rings';
 import type { HealthResult, SafetyNet } from '../providers/types';
 import { StopJob } from '../providers/guest-safety';
 import { registerJobType, type StepDef } from './engine';
-import { healthChecksFor } from './patch';
+import { healthChecksFor, unhealthyText } from './patch';
 import { getSetting } from '../services/settings';
 import { collectTargetState } from '../services/state';
 
@@ -101,7 +101,7 @@ const health: StepDef = {
     if (!res.ok && s.attempt < 4) return { kind: 'wait', ms: 30_000, reason: 'the container is not healthy yet, checking again' };
     s.io.memo.health = res;
     if (!res.ok) s.io.memo.unhealthy = true;
-    return { kind: 'done', output: { ok: res.ok, checks: res.checks } };
+    return { kind: 'done', output: { ok: res.ok, checks: res.checks }, failed: res.ok ? undefined : unhealthyText(res) };
   },
 };
 
@@ -123,9 +123,11 @@ const recheck: StepDef = {
   when: (m) => !!m.rolledBack,
   async run(s) {
     const res = await s.executor.healthCheck(s.ref, await healthChecksFor(s), s.io);
+    // Logged like the first check, so the log tells the whole story (item 19).
+    for (const c of res.checks) await s.io.log(`${c.ok ? 'ok' : 'FAILED'}: ${c.name}: ${c.detail}`);
     if (!res.ok && s.attempt < 4) return { kind: 'wait', ms: 30_000, reason: 'waiting for the restored container' };
     s.io.memo.recheck = res;
-    return { kind: 'done', output: { ok: res.ok, checks: res.checks } };
+    return { kind: 'done', output: { ok: res.ok, checks: res.checks }, failed: res.ok ? undefined : `Still not healthy after the restore. ${unhealthyText(res)}` };
   },
 };
 

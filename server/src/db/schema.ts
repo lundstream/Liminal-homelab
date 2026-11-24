@@ -207,6 +207,12 @@ export const targetStates = pgTable('target_states', {
   /** Last successful state; kept when a later attempt fails. */
   state: jsonb().$type<TargetState>(),
   collectedAt: tz(),
+  /**
+   * First failed attempt since the last success; null while collection works.
+   * "Unreachable for N hours" counts from here, so time the app itself was down is
+   * not counted as an outage (item 19).
+   */
+  failingSince: tz(),
 });
 
 export const pendingUpdates = pgTable('pending_updates', {

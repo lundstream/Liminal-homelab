@@ -4,7 +4,7 @@ import { and, eq } from 'drizzle-orm';
 import { createTestContext, type TestContext } from '../test/helpers';
 import { addFakeTarget, seedUser } from '../test/fixtures';
 import { seedDemoWorld } from '../providers/fake/world';
-import { events, inventoryItems, jobs, rings, safetyNets, targets } from '../db/schema';
+import { events, inventoryItems, jobLogs, jobs, jobSteps, rings, safetyNets, targets } from '../db/schema';
 import { discoverAll } from '../services/inventory';
 import { collectAllStates, openUpdates } from '../services/state';
 import { setContainerRings } from '../services/rings';
@@ -69,6 +69,14 @@ test('a broken image is rolled back to the recorded digest and not retried', asy
   const ev = await ctx.db.select().from(events).where(eq(events.jobId, j.id));
   assert.equal(ev[0].type, 'rollback_performed');
   assert.match(ev[0].body, /Data changes inside volumes are not undone/);
+  // Item 19: the failed health check is a failed step, and the check after the
+  // restore writes its result to the log like the first one does.
+  const st = Object.fromEntries((await ctx.db.select().from(jobSteps).where(eq(jobSteps.jobId, j.id))).map((s) => [s.key, s]));
+  assert.equal(st.health.status, 'failed');
+  assert.match(String(st.health.error), /Docker healthcheck: unhealthy/);
+  assert.equal(st.recheck.status, 'succeeded');
+  const recheckLog = await ctx.db.select().from(jobLogs).where(and(eq(jobLogs.jobId, j.id), eq(jobLogs.seq, st.recheck.seq)));
+  assert.ok(recheckLog.some((l) => /^ok: Docker healthcheck: healthy/.test(l.message)), recheckLog.map((l) => l.message).join('\n'));
 
   // The planner does not try the same digest again.
   await collectAllStates(ctx);
@@ -89,6 +97,10 @@ test('the app never updates its own containers', async () => {
   const done = await runToEnd(j.id);
   assert.equal(done.status, 'stopped');
   assert.match(String(done.summary), /never updates its own containers/);
+  // Item 19: the log names the step once, not "Preflight failed: Preflight failed: ...".
+  const lines = (await ctx.db.select().from(jobLogs).where(eq(jobLogs.jobId, j.id))).map((l) => l.message);
+  assert.ok(lines.some((l) => /^Preflight failed: Not this app/.test(l)), lines.join('\n'));
+  assert.ok(!lines.some((l) => /Preflight failed: Preflight failed/.test(l)), lines.join('\n'));
 });
 
 test('optional host snapshot before a batch, recorded for cleanup', async () => {

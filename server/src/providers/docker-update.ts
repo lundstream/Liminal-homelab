@@ -9,6 +9,7 @@ import type { ApplyResult, CheckLine, HealthCheckDef, HealthResult, JobIO, Safet
 import { composeInfo, SELF_LABEL, type ContainerSummary, type ImageInspect } from './docker-inventory';
 import { familiarName, parseImageRef } from '../lib/image-ref';
 import { runRemoteChecks } from './health';
+import { demuxDockerLogs } from './logs';
 
 interface ContainerInspect {
   Id: string;
@@ -17,8 +18,24 @@ interface ContainerInspect {
   Config: Record<string, unknown> & { Image: string; Labels?: Record<string, string> | null; Env?: string[] | null; Healthcheck?: unknown };
   HostConfig: Record<string, unknown>;
   NetworkSettings: { Networks: Record<string, { Aliases?: string[] | null; IPAMConfig?: unknown; Links?: unknown; NetworkID?: string }> };
-  State: { Running: boolean; Status: string; RestartCount?: number; Health?: { Status: string } };
+  State: ContainerStateInfo;
   RestartCount?: number;
+}
+
+export interface ContainerStateInfo {
+  Running: boolean;
+  Status: string;
+  ExitCode?: number;
+  Error?: string;
+  RestartCount?: number;
+  Health?: { Status: string };
+}
+
+/** "running", or how it ended: "exited (exit code 3)" (item 19: "exited" alone said too little). */
+export function runningDetail(st: ContainerStateInfo): string {
+  if (st.Running) return st.Status;
+  const code = typeof st.ExitCode === 'number' ? ` (exit code ${st.ExitCode})` : '';
+  return `${st.Status}${code}${st.Error ? `: ${st.Error}` : ''}`;
 }
 
 const OLD_SUFFIX = '-liminal-old';
@@ -183,7 +200,14 @@ export async function containerHealth(api: DockerApi, host: string, name: string
   const c = await findContainer(api, name);
   const lines: CheckLine[] = [];
   if (!c) return { ok: false, checks: [{ name: 'Container', ok: false, detail: 'gone' }] };
-  lines.push({ name: 'Running', ok: c.State.Running, detail: c.State.Status });
+  lines.push({ name: 'Running', ok: c.State.Running, detail: runningDetail(c.State) });
+  if (!c.State.Running) {
+    // The container's own last words usually say why it stopped.
+    const last = await api.raw('GET', `/containers/${encodeURIComponent(name)}/logs?stdout=1&stderr=1&tail=5`, undefined, { timeoutMs: 20_000 })
+      .then((r) => demuxDockerLogs(r.body).trim().split('\n').filter((l) => l.trim()).slice(-3).join(' | '))
+      .catch(() => '');
+    if (last) await io.log(`Last output of ${name}: ${last}`);
+  }
   const restarts = c.RestartCount ?? c.State.RestartCount ?? 0;
   lines.push({ name: 'Not restarting', ok: restarts <= Number(io.memo.restartsBefore ?? 0) + 1, detail: `${restarts} restart(s)` });
   if (c.State.Health) {

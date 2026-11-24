@@ -114,6 +114,13 @@ test('failed health check: roll back, start, check again, tell the owner', async
   assert.deepEqual(await eventsOf(j.id), ['rollback_performed']);
   const [net] = await ctx.db.select().from(safetyNets).where(eq(safetyNets.jobId, j.id));
   assert.ok(net.expiresAt.getTime() - net.createdAt.getTime() >= 7 * 86400_000 - 120_000, 'kept longer after trouble');
+  // Item 19: the step that found the problem reads as failed, and says what failed.
+  const st = await steps(j.id);
+  assert.equal(st.health, 'failed', 'the health check that triggered the rollback is not a success');
+  assert.equal(st.rollback, 'succeeded');
+  assert.equal(st.recheck, 'succeeded');
+  const [hs] = await ctx.db.select().from(jobSteps).where(and(eq(jobSteps.jobId, j.id), eq(jobSteps.key, 'health')));
+  assert.match(String(hs.error), /Services: Not running any more: nginx\.service/);
 });
 
 test('no snapshot and no backup: the job stops before changing anything', async () => {

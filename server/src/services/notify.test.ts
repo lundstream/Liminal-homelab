@@ -3,7 +3,7 @@
 // missed deadlines detected once per occurrence, and the weekly summary.
 import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { eq } from 'drizzle-orm';
+import { desc, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { createTestContext, type TestContext } from '../test/helpers';
 import { addFakeTarget } from '../test/fixtures';
@@ -17,7 +17,7 @@ import { collectAllStates } from './state';
 import { setTargetRing } from './rings';
 import { setSetting } from './settings';
 import { getMailConfig, saveMailConfig, type MailConfigInput } from './mail';
-import { buildWeeklyReport, detectEvents, maybeSendWeekly, sendPendingMail, weeklySlot } from './notify';
+import { buildWeeklyReport, detectEvents, eventText, heldLine, maybeSendWeekly, sendPendingMail, weeklySlot } from './notify';
 import type { TargetRow } from './targets';
 
 let ctx: TestContext;
@@ -192,6 +192,50 @@ test('an unreachable target is mailed once per outage, after the configured time
   assert.ok(ctx.mailer.sent.some((m) => /docker01: unreachable for more than 4 hours/.test(m.subject)));
   ctx.world.host('docker01').reachable = true;
   await collectAllStates(ctx);
+});
+
+test('time the app itself was down does not count as the target being unreachable', async () => {
+  // Item 19: after four days without the app, the first failed collection mailed
+  // "unreachable for more than 4 hours" although the failure was minutes old.
+  await setSetting(ctx, userId, 'notify.unreachableHours', 4);
+  await collectAllStates(ctx);
+  ctx.clock.advance(3 * 86400_000);
+  // The real error text ends with a full stop; the mail must not end up with two.
+  ctx.world.host('docker01').stateError = 'Host key changed: if the machine was reinstalled, confirm the new key; otherwise treat this as an attack.';
+  await collectAllStates(ctx);
+  await detectEvents(ctx);
+  const count = async () => (await ctx.db.select().from(events).where(eq(events.type, 'target_unreachable'))).length;
+  const before = await count();
+  ctx.clock.advance(3 * 3600_000);
+  await collectAllStates(ctx);
+  await detectEvents(ctx);
+  assert.equal(await count(), before, 'three hours of failing is not yet four');
+  ctx.clock.advance(90 * 60_000);
+  await collectAllStates(ctx);
+  await detectEvents(ctx);
+  assert.equal(await count(), before + 1);
+  const [ev] = await ctx.db.select().from(events).where(eq(events.type, 'target_unreachable')).orderBy(desc(events.createdAt)).limit(1);
+  assert.match(ev.body, /treat this as an attack\. Updates, rollbacks/);
+  assert.doesNotMatch(ev.body, /\.\./);
+  ctx.world.host('docker01').stateError = null;
+  await collectAllStates(ctx);
+});
+
+test('a held-back version reads as a package version or a short image digest', () => {
+  assert.equal(heldLine({ name: 'libc6', version: '2.41-12+deb13u5', subject: '', targetName: 'web01' }), 'libc6 2.41-12+deb13u5 on web01');
+  assert.equal(heldLine({ name: 'demo-broken', version: 'sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec', subject: 'demo-broken', targetName: 'dind' }),
+    'demo-broken on dind: image a7dbc319b143');
+});
+
+test("a module's event links to the module's page, a job's to the job, others to Targets", () => {
+  const base = 'https://homelab.lan';
+  const ev = (type: string, jobId: string | null) => ({
+    id: 'e', type, severity: 'critical', jobId, targetId: 't', title: 'T', body: 'B', createdAt: new Date(), notifiedAt: null,
+    dedupeKey: null, mailStatus: null, mailError: null, mailAttempts: 0, lastMailAttemptAt: null, mailNow: true,
+  }) as Parameters<typeof eventText>[0];
+  assert.match(eventText(ev('log-analysis.high_finding', null), base), /\nDetails: https:\/\/homelab\.lan\/m\/log-analysis\n/);
+  assert.match(eventText(ev('rollback_performed', 'j1'), base), /\nJob: https:\/\/homelab\.lan\/jobs\/j1\n/);
+  assert.match(eventText(ev('target_unreachable', null), base), /\nTargets: https:\/\/homelab\.lan\/targets\n/);
 });
 
 test('a missed deadline is mailed once per deadline', async () => {

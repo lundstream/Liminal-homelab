@@ -916,3 +916,68 @@ finding not reported again is resolved. Optional immediate mail for a new or
 reopened finding the model rates high (`mail_now` event, deduplicated per day); the
 weekly mail lists new and increased, unacknowledged findings; the overview counts
 high findings from modules as needing attention.
+
+## Real verification (item 19, brief continuation 2)
+
+**D-120 How the real paths were verified without the owner's machines.** Through the
+HTTP API only, as the UI does it (`scripts/verify-dev.mjs`), against the dev
+containers. The Linux patch job needs a safety net, and the dev Linux container has
+no hypervisor, so `it19-debian` was linked by hand to a guest of the fake Proxmox
+node: the snapshot is fake, everything on the target (SSH, apt, the detached run, the
+health check) is real. The Linux target image is built from an older dated Debian 13
+image (`BASE=debian:trixie-20261005-slim`), so a real dist-upgrade has real packages
+to install. The broken container update uses no extra registry image (the brief
+allows no new dependencies, and a local registry would be one more image to trust):
+a container whose own command only starts on BusyBox 1.36 runs under the tag
+`busybox:1.37`, so the registry's real 1.37 image breaks it, exactly as an
+incompatible upstream release would. Two triggers that cannot happen here (two
+domain controllers; a high log finding the model chose not to give) were inserted as
+events to check their mail, and the log says so. Results and what is still only
+fake-tested: docs/verification-log.md.
+
+**D-121 Detached output is followed by byte offset.** The poll used to read the last
+30 KB of output and count lines; past 30 KB the count stopped growing and the log
+froze, and apt's "N upgraded" line (printed first) fell out of the window. Now each
+poll returns the state, the exit code, the output size, the summary lines grepped
+from the whole output, the last 3000 bytes for error messages, and up to 64 KB from
+the job's offset; the last two travel base64-encoded so byte offsets are exact. Only
+complete lines are logged until the run is over; carriage-return progress (dpkg) is
+reduced to its final state; the offset is kept in the job memo, so a restarted app
+neither repeats nor skips lines. Under systemd the unit's journal is copied to a file
+in the job directory on each poll, so offsets are stable there too. Past 2 MB the
+rest stays on the target and the log says where.
+
+**D-122 A step can finish as failed and still let the chain continue.** A health
+check that finds a problem is not an error (the chain handles it with the rollback),
+so it used to finish as "succeeded", and the job page showed a green tick on the step
+that failed. `StepOutcome` `done` takes `failed: <text>`: the step is stored as
+failed with that text as its error, a warning line is logged, and the next step
+runs. Health checks and the checks after a rollback or restore use it; the
+container's check after a restore now logs its lines like the first check. The engine
+names a failing step once ("Preflight failed: ...", not twice).
+
+**D-123 A stopped container says how it ended.** The health line is "exited (exit
+code 3)" plus Docker's own error if it has one, and the last three lines the container
+printed are logged with it.
+
+**D-124 A backup counts as the safety net only if this task made it.** After vzdump
+ended OK, the code took the newest backup of the guest on the storage as proof. If
+the new archive was not listed, an older backup passed, and a rollback would have
+restored it. Now only a backup whose creation time is at or after the task's start
+counts. The start time comes from the task id (the fifth field of a UPID, hex
+seconds, the node's own clock), so clock drift between the app and the node does not
+matter; if the id cannot be read, the app's clock minus five minutes is used. Found by
+reading the code, not by a run; tested against a stub of the API.
+
+**D-125 "Unreachable" counts from the first failed collection, not the last
+success.** With the app stopped for four days, the first failed collection after it
+started mailed "unreachable for more than 4 hours" at once. `target_states` has
+`failing_since`, set on the first failure after a success and cleared on success.
+Migration 0011 sets it to the last attempt for targets failing at upgrade time: at
+worst one real alarm comes up to the set hours late after an upgrade, never a false
+one.
+
+**D-126 Mail wording found in mailpit.** An error that ends with a full stop is not
+given a second one. A held-back container in the weekly mail reads "demo-broken on
+it19-dind: image a7dbc319b143" (short digest, name once). An event from a module links
+to the module's page (`/m/<id>`), a job's event to the job, other events to Targets.

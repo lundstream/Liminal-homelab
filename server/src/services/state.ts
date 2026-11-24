@@ -1,7 +1,7 @@
 // State collection (item 4): asks each target's executor for its state, keeps
 // the last good state, and tracks every pending update with the date it was
 // first seen. A failed collection never resolves anything.
-import { and, eq, isNull, isNotNull, inArray } from 'drizzle-orm';
+import { and, eq, isNull, isNotNull, inArray, sql } from 'drizzle-orm';
 import type { AppContext } from '../context';
 import { pendingUpdates, targets, targetStates } from '../db/schema';
 import type { PendingUpdate, TargetState } from '../providers/types';
@@ -85,13 +85,17 @@ export async function collectTargetState(ctx: AppContext, row: TargetRow, opts: 
     state.registryCheckedAt = stateOpts.checkRegistries ? now.toISOString() : (previous?.registryCheckedAt ?? null);
   } catch (err) {
     const error = errorMessage(err);
-    await ctx.db.insert(targetStates).values({ targetId: row.id, attemptedAt: now, ok: false, error })
-      .onConflictDoUpdate({ target: targetStates.targetId, set: { attemptedAt: now, ok: false, error } });
+    // The outage starts at the first failed attempt after a success, not at the last success.
+    await ctx.db.insert(targetStates).values({ targetId: row.id, attemptedAt: now, ok: false, error, failingSince: now })
+      .onConflictDoUpdate({
+        target: targetStates.targetId,
+        set: { attemptedAt: now, ok: false, error, failingSince: sql`coalesce(${targetStates.failingSince}, ${now.toISOString()}::timestamptz)` },
+      });
     return { targetId: row.id, ok: false, error, newUpdates: 0, resolved: 0 };
   }
 
-  await ctx.db.insert(targetStates).values({ targetId: row.id, attemptedAt: now, ok: true, error: null, state, collectedAt: now })
-    .onConflictDoUpdate({ target: targetStates.targetId, set: { attemptedAt: now, ok: true, error: null, state, collectedAt: now } });
+  await ctx.db.insert(targetStates).values({ targetId: row.id, attemptedAt: now, ok: true, error: null, state, collectedAt: now, failingSince: null })
+    .onConflictDoUpdate({ target: targetStates.targetId, set: { attemptedAt: now, ok: true, error: null, state, collectedAt: now, failingSince: null } });
   // Container updates are keyed by container; host updates by package.
   const sync = await syncPendingUpdates(ctx, row.id, state.pendingUpdates, now, row.kind === 'docker' ? (u) => u.name : () => '');
   // Host findings follow the pending security updates (item 5); image findings come from scans.

@@ -5,6 +5,17 @@ import type { HypervisorOps } from './types';
 
 const enc = encodeURIComponent;
 
+/**
+ * When a task started, by the node's clock: the fifth field of a UPID
+ * ("UPID:node:pid:pstart:starttime:type:id:user:") is the start time in hex seconds.
+ */
+export function upidStartTime(upid: string): number | null {
+  const parts = upid.split(':');
+  if (parts[0] !== 'UPID' || parts.length < 6) return null;
+  const n = parseInt(parts[4], 16);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
 /** Waits for a Proxmox task; on failure the error carries the task id, exit status and log. */
 async function task(api: ProxmoxApi, node: string, upid: string, what: string, timeoutMs = 30 * 60_000) {
   const r = await api.waitTask(node, upid, { timeoutMs });
@@ -55,15 +66,27 @@ export function proxmoxOps(api: ProxmoxApi): HypervisorOps {
       const st = storages.find((s) => s.id === opts.storage);
       const params: Record<string, string | number> = { vmid, storage: opts.storage, mode: 'snapshot', 'notes-template': opts.notes };
       if (st?.type !== 'pbs') params.compress = 'zstd';
+      // Our own clock, five minutes early, only if the task id cannot be read.
+      const fallbackStart = Math.floor(Date.now() / 1000) - 300;
       const upid = await api.post<string>(`/nodes/${enc(node)}/vzdump`, params);
+      const startedAt = upidStartTime(upid) ?? fallbackStart;
       const r = await api.waitTask(node, upid, { timeoutMs: 4 * 3600_000, pollMs: 5000 });
       const log = await api.taskLog(node, upid, 200).catch(() => '');
       if (!r.ok) return { ok: false, volid: null, storage: opts.storage, log };
-      // Verify the backup exists on the storage, not only that the task said OK.
+      // Verify the backup exists on the storage, not only that the task said OK, and that
+      // it is the one this task made: an older backup of the guest must never pass for it,
+      // because a rollback restores whatever is named here (item 19).
       const content = await api.get<Array<{ volid: string; ctime: number; vmid?: number }>>(`/nodes/${enc(node)}/storage/${enc(opts.storage)}/content`, { content: 'backup', vmid });
-      const newest = content.filter((c) => c.vmid === undefined || c.vmid === vmid).sort((a, b) => b.ctime - a.ctime)[0];
+      const ours = content
+        .filter((c) => (c.vmid === undefined || Number(c.vmid) === vmid) && c.ctime >= startedAt - 5)
+        .sort((a, b) => b.ctime - a.ctime)[0];
       void type;
-      return { ok: !!newest, volid: newest?.volid ?? null, storage: opts.storage, log };
+      if (!ours) {
+        const older = content.filter((c) => c.vmid === undefined || Number(c.vmid) === vmid).sort((a, b) => b.ctime - a.ctime)[0];
+        const note = `No backup made by this task was found on ${opts.storage}${older ? ` (the newest there is ${older.volid}, made before this task started)` : ''}.`;
+        return { ok: false, volid: null, storage: opts.storage, log: `${log}\n${note}` };
+      }
+      return { ok: true, volid: ours.volid, storage: opts.storage, log };
     },
     async restoreBackup(node, type, vmid, volid) {
       if ((await this.guestStatus(node, type, vmid)) === 'running') {

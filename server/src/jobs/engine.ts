@@ -18,7 +18,12 @@ export type JobRow = typeof jobs.$inferSelect;
 export type StepRow = typeof jobSteps.$inferSelect;
 
 export type StepOutcome =
-  | { kind: 'done'; output?: Record<string, unknown> }
+  /**
+   * `failed`: the step ran and found a problem the chain handles itself (a health
+   * check that triggers the rollback). The step reads as failed, with this text as
+   * its error, and the job goes on to the next step (item 19).
+   */
+  | { kind: 'done'; output?: Record<string, unknown>; failed?: string }
   | { kind: 'skip'; reason: string }
   | { kind: 'wait'; ms: number; reason: string };
 
@@ -332,7 +337,9 @@ export class JobRunner {
       const message = redactSecrets(errorMessage(err));
       await io.saveMemo();
       await this.ctx.db.update(jobSteps).set({ status: 'failed', finishedAt: this.ctx.clock.now(), error: message }).where(eq(jobSteps.id, row.id));
-      await jobLog(this.ctx, job.id, row.seq, `${step.title} failed: ${message}`, 'error');
+      // "Preflight failed: Preflight failed: ..." reads badly; name the step only once.
+      const named = message.startsWith(`${step.title} failed`) ? message : `${step.title} failed: ${message}`;
+      await jobLog(this.ctx, job.id, row.seq, named, 'error');
       if (err instanceof StopJob) {
         await sctx.emit({ type: err.eventType, severity: 'critical', title: `${target.name}: job stopped`, body: message });
         await this.finish(job.id, 'stopped', firstLine(message), message);
@@ -343,8 +350,8 @@ export class JobRunner {
         await io.saveMemo();
         return true;
       }
-      await sctx.emit({ type: 'job_failed', severity: 'warning', title: `${target.name}: ${def.title} failed`, body: `${step.title} failed: ${message}` });
-      await this.finish(job.id, 'failed', `${step.title} failed: ${firstLine(message)}`, message);
+      await sctx.emit({ type: 'job_failed', severity: 'warning', title: `${target.name}: ${def.title} failed`, body: named });
+      await this.finish(job.id, 'failed', firstLine(named), message);
       return false;
     }
 
@@ -356,11 +363,14 @@ export class JobRunner {
       if (attempt === 1 || attempt % 10 === 0) await jobLog(this.ctx, job.id, row.seq, `Waiting: ${out.reason}`);
       return false;
     }
+    const failed = out.kind === 'done' && out.failed ? redactSecrets(out.failed) : null;
     await this.ctx.db.update(jobSteps).set({
-      status: out.kind === 'skip' ? 'skipped' : 'succeeded',
+      status: out.kind === 'skip' ? 'skipped' : failed ? 'failed' : 'succeeded',
       finishedAt: this.ctx.clock.now(),
       output: out.kind === 'skip' ? { reason: out.reason } : (out.output ?? null),
+      ...(failed ? { error: failed } : {}),
     }).where(eq(jobSteps.id, row.id));
+    if (failed) await jobLog(this.ctx, job.id, row.seq, `${step.title} found a problem: ${failed}`, 'warn');
     return true;
   }
 }
