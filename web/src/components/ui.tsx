@@ -136,18 +136,27 @@ export interface CheckLine {
   ok: boolean;
   detail: string;
   warning?: boolean;
+  /** What to change, and where (item 20). Shown under a failed or warning line. */
+  fix?: string;
 }
 
+/** Checks with a mark that is never colour alone (✓, !, ✕ plus a hidden word for screen readers). */
 export function CheckList({ checks }: { checks: CheckLine[] }) {
   if (!checks.length) return null;
   return (
-    <table className="small">
+    <table className="small checklist">
       <tbody>
         {checks.map((c, i) => (
-          <tr key={i}>
-            <td style={{ width: 26 }}>{c.ok ? <span style={{ color: 'var(--ok)' }}>✓</span> : c.warning ? <span style={{ color: 'var(--warn)' }}>!</span> : <span style={{ color: 'var(--bad)' }}>✕</span>}</td>
+          <tr key={i} className={c.ok ? '' : c.warning ? 'is-warn' : 'is-bad'}>
+            <td style={{ width: 26 }}>
+              {c.ok ? <span style={{ color: 'var(--ok)' }}>✓</span> : c.warning ? <span style={{ color: 'var(--warn)' }}>!</span> : <span style={{ color: 'var(--bad)' }}>✕</span>}
+              <span className="sr-only">{c.ok ? 'passed' : c.warning ? 'warning' : 'failed'}</span>
+            </td>
             <td className="nowrap" style={{ fontWeight: 550 }}>{c.name}</td>
-            <td>{c.detail}</td>
+            <td>
+              {c.detail}
+              {!c.ok && c.fix && <div className="fix"><strong>Change:</strong> {c.fix}</div>}
+            </td>
           </tr>
         ))}
       </tbody>

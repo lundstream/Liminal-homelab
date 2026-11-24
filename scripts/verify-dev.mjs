@@ -333,6 +333,53 @@ async function logs() {
   }
 }
 
+/**
+ * Scenario B of docs/first-real-test.md on the dev Debian target: the marker check
+ * passes before the update and fails after it, so the job rolls back. The dev
+ * target's snapshot is fake, so the check after the rollback fails here too: the
+ * container is not really put back (expected; a real snapshot would put it back).
+ */
+async function scenarioB() {
+  await login();
+  const t = (await get('/api/v1/targets')).targets.find((x) => x.name === 'it19-debian');
+  const sh = (cmd) => execFileSync('docker', ['exec', '-u', 'liminal', 'liminal-homelab-dev-linux-target-1', 'sh', '-c', cmd], { encoding: 'utf8' }).trim();
+  sh('sudo touch /var/tmp/before-patch');
+  say(`marker made; the check now exits ${sh('test /var/lib/dpkg/status -ot /var/tmp/before-patch; echo $?')} (0 expected)`);
+  const { check } = await post(`/api/v1/targets/${t.id}/health-checks`, { kind: 'command', config: { command: 'test /var/lib/dpkg/status -ot /var/tmp/before-patch', expectExit: 0 } });
+  try {
+    await post(`/api/v1/targets/${t.id}/collect`);
+    const job = await runJob({ type: 'patch', targetIds: [t.id], dryRun: false, when: 'now' });
+    say(`after the job the check exits ${sh('test /var/lib/dpkg/status -ot /var/tmp/before-patch; echo $?')} (1: a package was installed)`);
+    return job;
+  } finally {
+    await call('DELETE', `/api/v1/health-checks/${check.id}`);
+    sh('sudo rm -f /var/tmp/before-patch');
+  }
+}
+
+/** Confirms a changed host key and tests again, for targets named on the command line (after a container was recreated). */
+async function trust() {
+  await login();
+  const all = (await get('/api/v1/targets')).targets;
+  for (const name of process.argv.slice(3)) {
+    const t = all.find((x) => x.name === name);
+    if (!t) throw new Error(`no target named ${name}`);
+    await testWithTrust(t.id);
+  }
+}
+
+/** Runs the read-only preflight and prints its lines (item 20). */
+async function preflight() {
+  await login();
+  const all = (await get('/api/v1/targets')).targets;
+  for (const name of process.argv.slice(3)) {
+    const t = all.find((x) => x.name === name);
+    const { result } = await post(`/api/v1/targets/${t.id}/preflight`);
+    say(`${name}: ${result.summary}`);
+    for (const c of result.checks) say(`   ${c.ok ? 'ok  ' : c.warning ? 'warn' : 'FAIL'} ${c.name}: ${c.detail}${!c.ok && c.fix ? `\n        change: ${c.fix}` : ''}`);
+  }
+}
+
 /** Prints a job's text export (what "Copy log as text" copies). */
 async function jobText() {
   await login();
@@ -341,7 +388,7 @@ async function jobText() {
 }
 
 const cmd = process.argv[2];
-const run = { linux, docker, compose, stop: stopNoSafetyNet, mail, log: jobText, 'logs-on': logsOn, logs }[cmd];
+const run = { linux, docker, compose, stop: stopNoSafetyNet, mail, log: jobText, 'logs-on': logsOn, logs, trust, preflight, 'scenario-b': scenarioB }[cmd];
 if (!run) {
   console.error('usage: node scripts/verify-dev.mjs linux|docker|stop|mail|log <job id>');
   process.exit(2);

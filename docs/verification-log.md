@@ -17,6 +17,23 @@ How to repeat it: `scripts/verify-dev.mjs` drives the running dev API over HTTP
 (`linux`, `docker`, `compose`, `stop`, `mail`, `logs-on`, `logs`, `log <job id>`),
 and `scripts/read-mailpit.mjs <since>` prints the mails mailpit received.
 
+## 2026-11-24, item 20 (preflight and the first real test)
+
+| Check | Against | Result | Real or fake |
+| --- | --- | --- | --- |
+| Preflight of `it19-debian` through the API and in the browser | dev Debian container, fake Proxmox for the guest part | 1 thing to fix: "Reboot possible" fails, because it is a Docker container; sudo, package manager, free space real and passed; the guest part (privileges on `/vms/104`, snapshot, storage, agent) passed against the fake node | real (target), fake (Proxmox) |
+| Preflight of `it19-dind` through the API | dev Docker-in-Docker | found the compose project `demo` whose file `/opt/demo/compose.yaml` is gone (the host's root file system had been recreated, its containers kept on the volume): a real problem an update would have hit | real |
+| `LIMINAL_IT_SSH=1` `readiness.it`: the Linux readiness script and the Docker readiness against the dev containers | dev containers | passed; the Debian container's package database, job folder, apt preferences and sudoers are byte for byte the same afterwards | real |
+| First run of that test | dev Debian container | failed: the script said "wsl container", because under Docker Desktop `systemd-detect-virt` (even with `-c`) reports WSL. Fixed: `/.dockerenv` and `/run/.containerenv` are checked first (D-128) | real |
+| Scenario B's check (docs/first-real-test.md) through the API: marker, command check, real patch job | dev Debian container (8 real packages), fake snapshot | the check exited 0 before the job and 1 after the install; the health step failed after three tries and the rollback ran; the check after the rollback failed too, because the fake snapshot does not put the container back (on a real VM the snapshot holds the older package database, and the check passes) | real check and apply, fake rollback |
+| First run of scenario B | as above | ended "Roll back failed: snapshot ... not found": my own edit restarted the dev API during the job, and the fake hypervisor keeps its snapshots in memory. Not a product defect; run again without edits | fake |
+| The guide's first way to get a pending update (downgrade tzdata to an older version apt knows) | dev Debian 13 | apt knew only one tzdata version: dropped from the guide (D-130) | real |
+| Preflight tests through the HTTP route (11) and the read-only Proxmox calls (stub) | fake homelab, stub | passed | fake |
+
+Still only against fakes or stubs for item 20: every Proxmox line of the preflight
+(privileges per path, snapshot capability, storage status, guest agent), and the
+whole Windows preflight.
+
 ## 2026-11-24, item 19 (brief continuation 2)
 
 ### Setup

@@ -239,6 +239,14 @@ dl.kv dd { margin: 0; }
 .attention-list > li:last-child { border-bottom: 0; }
 .not-yet { background: transparent; box-shadow: none; border-style: dashed; }
 
+/* ---- check lists with fixes (item 20) ---- */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.checklist .fix { margin-top: 4px; padding: 5px 8px; border-radius: 4px; background: var(--surface-2); color: var(--text); overflow-wrap: anywhere; }
+.checklist tr.is-bad .fix { background: var(--bad-soft); }
+.checklist tr.is-warn .fix { background: var(--warn-soft); }
+.checklist .fix strong { font-weight: 600; }
+.preflight-head { display: flex; gap: 10px; align-items: baseline; margin-bottom: 10px; }
+
 @media (max-width: 640px) {
   main { padding: 14px 12px 40px; }
   .status-facts { margin-left: 0; }

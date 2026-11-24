@@ -1,10 +1,11 @@
 // Windows Server guests over OpenSSH running PowerShell.
 import type {
   Access, ApplyResult, CheckLine, CollectedLogs, CollectLogsOptions, ConnectionTest, DiscoveryResult,
-  HealthCheckDef, HealthResult, JobIO, ProbeResult, Provider, SafetyNet, StateOptions, TargetState,
+  HealthCheckDef, HealthResult, JobIO, ProbeResult, Provider, ReadinessOptions, SafetyNet, StateOptions, TargetState,
 } from './types';
 import { guestNetPreflight, guestRollback, guestSafetyNet } from './guest-safety';
-import { helperFiles, helperStatus, installHelper, windowsApply, windowsHealth, windowsPreflight, windowsProbe, windowsReboot } from './windows-patch';
+import { helperFiles, helperStatus, installHelper, windowsApply, windowsHealth, windowsPreflight, windowsProbe, windowsReadiness, windowsReboot } from './windows-patch';
+import { safetyNetReadiness } from './readiness';
 import { collectWindowsLogs } from './logs';
 import { failedTest, finishTest, openSsh, defaultSshTarget, withSsh } from './common';
 import { buildWindowsState, WINDOWS_STATE_SCRIPT, type WindowsStateRaw } from './windows-state';
@@ -118,6 +119,11 @@ export class WindowsProvider implements Provider {
     }
     lines.push(await guestNetPreflight(a, io));
     return lines;
+  }
+
+  async readiness(a: Access, opts: ReadinessOptions): Promise<CheckLine[]> {
+    const lines = await withSsh(a, (ssh) => windowsReadiness(ssh, a.target.address));
+    return [...lines, ...await safetyNetReadiness(a, opts)];
   }
 
   async prepareSafetyNet(a: Access, io: JobIO): Promise<SafetyNet> {

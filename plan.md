@@ -33,7 +33,7 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 15 | 15 | Module boundary (/api/v1, manifests; log analysis is the first module) | done |
 | 16 | 13 | Daily log collection and AI analysis (first module) | done |
 | 17 | 19 | Real verification with what is available locally | done |
-| 18 | 20 | Preflight and the first real test | not started |
+| 18 | 20 | Preflight and the first real test | done |
 | 19 | 21 | The job view shows the run live | not started |
 | 20 | 22 | The overview shows history and the log analysis | not started |
 | 21 | 23 | Competition material (docs/competition, Swedish) | not started |
@@ -458,18 +458,33 @@ storage allows; single node: guests shut down.
   Windows, a real Linux rollback, Linux with systemd and a real reboot, dnf, planner
   jobs on real targets).
 
-### 20. Preflight and the first real test: not started
-A read-only preflight per target (API route and an action in Targets, shown with the
-CheckList component, run as a job where CLAUDE.md requires it): Proxmox API with
-pinned TLS, the token's privileges for snapshot, rollback, backup and restore (each
-missing one named), snapshot-capable storage, free space, guest agent; Linux sudo for
-the commands a patch run uses, package manager not locked, free disk, reboot
-possible; Windows helper and its version, the transport, the update service; Docker
-socket over SSH, compose where used. docs/first-real-test.md rewritten as a complete
-guide for three scenarios on disposable machines (Linux VM success, Linux VM with a
-deliberately failing health check and the automatic rollback, Windows Server VM),
-each with prerequisites, clicks, what to see, what to capture and what to do if it
-fails.
+### 20. Preflight and the first real test: done
+- Read-only preflight: `POST /api/v1/targets/:id/preflight` and **Preflight** on every
+  row in Targets. It runs the connection test first (reused, not repeated), then the
+  provider's new `readiness` through the zone's executor; a request, not a job,
+  because it changes nothing (D-127). Every failed line says what to change and where
+  (`fix`, shown by CheckList as "Change: ..."); "Next: dry run" when all passed.
+- Checks (D-128): Proxmox privileges on the paths each operation uses, each missing
+  one named with its purpose and the `pveum` line; snapshot capability; free space on
+  the guest's storages and the backup storage; the QEMU guest agent. Linux sudo per
+  command, locks and package processes, `dpkg --audit`, free space, reboot possible
+  (a container cannot). Windows helper version, task and folders, the Windows Update
+  API, free space. Docker compose projects (gone or unreadable files), free space.
+- Found for real: container detection needed `/.dockerenv` (Docker Desktop reports
+  "wsl"), and the dev Docker host had a compose project whose file was gone.
+- Deleting a safety-net snapshot that is already gone succeeds (D-129).
+- docs/first-real-test.md rewritten: preflight and dry run first; scenario A (Linux VM
+  success), B (the same VM with a read-only health check that fails after any package
+  install, so the rollback runs), C (Windows Server: helper, patch, reboot), each with
+  prerequisites, clicks, what to see, what to capture and what to do if it fails
+  (D-130). Scenario B's check verified on the dev Debian target through the API.
+- Tests: the preflight through the HTTP route on the fake homelab (ready; missing
+  privileges named with the fix; no snapshot with and without a backup storage; the
+  backup server; guest agent off; not linked and a busy package manager; Windows
+  helper; Docker and Proxmox; a failed connection), guest disk parsing, the Linux
+  answer parser, the read-only Proxmox calls against a stub, the idempotent delete;
+  real (`LIMINAL_IT_SSH=1`): the Linux and Docker readiness against the dev containers,
+  proving nothing changed. Browser: the dialog in light and dark.
 
 ### 21. The job view shows the run live: not started
 Steps and log update without a reload (no new dependency); the active step marked,

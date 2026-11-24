@@ -4,7 +4,7 @@
 import type { AppContext } from '../context';
 import type { ProviderRegistry } from '../providers/registry';
 import type {
-  Access, CollectLogsOptions, HealthCheckDef, HypervisorOps, JobIO, Provider, SafetyNet, StateOptions,
+  Access, CollectLogsOptions, HealthCheckDef, HypervisorOps, JobIO, Provider, ReadinessOptions, SafetyNet, StateOptions,
 } from '../providers/types';
 import { credentialForUse } from '../services/credentials';
 import { loadKnown } from '../services/trust';
@@ -98,6 +98,11 @@ export class CoreExecutor implements Executor {
   async preflight(ref: TargetRef, io: JobIO) {
     const { provider, access } = await this.open(ref);
     return provider.preflight(access, io);
+  }
+
+  async readiness(ref: TargetRef, opts: ReadinessOptions) {
+    const { provider, access } = await this.open(ref);
+    return provider.readiness(access, opts);
   }
 
   async reboot(ref: TargetRef, io: JobIO) {

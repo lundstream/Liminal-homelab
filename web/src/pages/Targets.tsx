@@ -6,7 +6,7 @@ import { KIND_LABEL, type ConnectionTest, type Credential, type Target, type Tar
 import type { PageProps } from '../components/Shell';
 import { BRAND } from '../brand';
 import { useZones, ZoneSelect } from '../zones';
-import { HealthChecksDialog, HelperDialog, PatchDialog } from '../components/TargetActions';
+import { HealthChecksDialog, HelperDialog, PatchDialog, PreflightDialog } from '../components/TargetActions';
 import { NextStepHint } from '../components/NextSteps';
 
 type Tab = 'targets' | 'credentials' | 'trust';
@@ -54,7 +54,7 @@ function TargetsTab() {
   const [testing, setTesting] = useState<Target | null>(null);
   const [installKey, setInstallKey] = useState<{ target: Target; key: Credential } | null>(null);
   const [moving, setMoving] = useState<Target | null>(null);
-  const [action, setAction] = useState<{ kind: 'patch' | 'checks' | 'helper'; target: Target } | null>(null);
+  const [action, setAction] = useState<{ kind: 'patch' | 'checks' | 'helper' | 'preflight'; target: Target } | null>(null);
 
   const reloadAll = () => {
     targets.reload();
@@ -104,6 +104,7 @@ function TargetsTab() {
                   {t.kind !== 'proxmox' && <><button className="small" onClick={() => setAction({ kind: 'checks', target: t })}>Checks</button>{' '}</>}
                   {t.kind === 'windows' && <><button className="small" onClick={() => setAction({ kind: 'helper', target: t })}>Helper</button>{' '}</>}
                   <button className="small" onClick={() => setTesting(t)}>Test</button>{' '}
+                  <button className="small" onClick={() => setAction({ kind: 'preflight', target: t })} title="Read-only: will a patch job work here? Changes nothing">Preflight</button>{' '}
                   <button className="small" onClick={() => setEditing(t)}>Edit</button>
                   {zones.multi && <>{' '}<button className="small" onClick={() => setMoving(t)}>Move</button></>}
                 </td>
@@ -146,6 +147,7 @@ function TargetsTab() {
       {action?.kind === 'patch' && <PatchDialog target={action.target} onClose={() => setAction(null)} />}
       {action?.kind === 'checks' && <HealthChecksDialog target={action.target} onClose={() => setAction(null)} />}
       {action?.kind === 'helper' && <HelperDialog target={action.target} onClose={() => { setAction(null); targets.reload(); }} />}
+      {action?.kind === 'preflight' && <PreflightDialog target={action.target} onClose={() => { setAction(null); targets.reload(); }} />}
     </>
   );
 }

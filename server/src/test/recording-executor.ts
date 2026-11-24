@@ -55,6 +55,10 @@ export class RecordingExecutor implements Executor {
     this.note('preflight', ref);
     throw new NotImplementedYet('recorder preflight');
   }
+  async readiness(ref: TargetRef): Promise<never> {
+    this.note('readiness', ref);
+    throw new NotImplementedYet('recorder readiness');
+  }
   async reboot(ref: TargetRef): Promise<never> {
     this.note('reboot', ref);
     throw new NotImplementedYet('recorder reboot');

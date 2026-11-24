@@ -1,10 +1,11 @@
 // Docker hosts: the Docker Engine API reached over SSH.
 import type {
   Access, ApplyResult, CheckLine, CollectedLogs, CollectLogsOptions, ConnectionTest, DiscoveryResult,
-  HealthCheckDef, HealthResult, JobIO, ProbeResult, Provider, SafetyNet, StateOptions, TargetState,
+  HealthCheckDef, HealthResult, JobIO, ProbeResult, Provider, ReadinessOptions, SafetyNet, StateOptions, TargetState,
 } from './types';
 import { collectDockerState } from './docker-state';
-import { containerHealth, dockerPreflight, finishContainer, recordContainer, restoreContainer, updateContainer } from './docker-update';
+import { containerHealth, dockerPreflight, dockerReadiness, finishContainer, recordContainer, restoreContainer, updateContainer } from './docker-update';
+import { safetyNetReadiness } from './readiness';
 import { guestNetPreflight, guestSafetyNet } from './guest-safety';
 import type { SshSession } from '../transport/ssh';
 import { NotImplementedYet } from './types';
@@ -86,6 +87,13 @@ export class DockerProvider implements Provider {
     }
     // Optional manual fallback: a snapshot of the Docker host VM before the batch.
     if (io.params.hostSnapshot) lines.push(await guestNetPreflight(a, { ...io, memo: { ...io.memo, allowBackup: false } }));
+    return lines;
+  }
+
+  /** Read-only: compose where the host uses it, free space for images, and the optional host snapshot. */
+  async readiness(a: Access, opts: ReadinessOptions): Promise<CheckLine[]> {
+    const lines = await withSsh(a, (ssh) => dockerReadiness(ssh, this.api(a, ssh), a.target.address));
+    if (a.target.settings.snapshotHostBeforeBatch) lines.push(...await safetyNetReadiness(a, { ...opts, allowBackup: false }));
     return lines;
   }
 

@@ -180,6 +180,65 @@ ${emitJson('[ordered]@{ freeGb = [math]::Round($c.FreeSpace / 1GB, 1); services 
   ];
 }
 
+interface WinReadiness {
+  freeGb: number;
+  wuaStart: string | null;
+  wuaApi: boolean;
+  wuaError: string | null;
+  taskState: string | null;
+  missingFolders: string[];
+  rebootPending: boolean;
+}
+
+/**
+ * The owner's read-only preflight (item 20): the helper, its task and folders, the
+ * Windows Update API, free space. Reads only; creating the update session object
+ * starts nothing.
+ */
+export async function windowsReadiness(ssh: SshSession, host: string): Promise<CheckLine[]> {
+  const r = await runPowerShellJson<WinReadiness>(ssh, `
+$c = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='C:'"
+$wu = Get-Service wuauserv -ErrorAction SilentlyContinue
+$api = $false; $apiError = $null
+try { $s = New-Object -ComObject Microsoft.Update.Session; $null = $s.CreateUpdateSearcher(); $api = $true } catch { $apiError = $_.Exception.Message }
+$t = Get-ScheduledTask -TaskName 'LiminalHelper' -TaskPath '\\Liminal\\' -ErrorAction SilentlyContinue
+$missing = @('bin','inbox','running','done','logs' | Where-Object { -not (Test-Path "${ROOT}\\$_") })
+$rp = [bool](Test-Path 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Component Based Servicing\\RebootPending')
+${emitJson('[ordered]@{ freeGb = [math]::Round($c.FreeSpace / 1GB, 1); wuaStart = $(if ($wu) { [string]$wu.StartType } else { $null }); wuaApi = $api; wuaError = $apiError; taskState = $(if ($t) { [string]$t.State } else { $null }); missingFolders = $missing; rebootPending = $rp }')}
+`, { timeoutMs: 120_000, label: 'Windows preflight (read only)' });
+  const status = await helperStatus(ssh);
+  const bundled = helperFiles().version;
+  const missing = Array.isArray(r.missingFolders) ? r.missingFolders : r.missingFolders ? [r.missingFolders as unknown as string] : [];
+  const lines: CheckLine[] = [];
+  const helperOk = status.installed && status.version === bundled && !missing.length;
+  lines.push({
+    name: 'Windows helper', ok: helperOk,
+    detail: !status.installed ? 'Not installed: Windows does not allow installing updates from a remote session, the helper does it'
+      : status.version !== bundled ? `Version ${status.version} installed, ${bundled} expected`
+      : missing.length ? `Version ${status.version}, but folders are missing: ${missing.join(', ')}` : `Version ${status.version}`,
+    fix: helperOk ? undefined : 'Targets > this target > Helper > Install (it shows the scripts first and runs as a job).',
+  });
+  if (status.installed) {
+    const usable = r.taskState === 'Ready' || r.taskState === 'Running';
+    lines.push({
+      name: 'Helper task', ok: usable,
+      detail: r.taskState ? `\\Liminal\\LiminalHelper is ${r.taskState}` : 'The scheduled task is missing',
+      fix: usable ? undefined : r.taskState === 'Disabled' ? `On ${host}: Task Scheduler, task \\Liminal\\LiminalHelper > Enable` : 'Targets > this target > Helper > Install again.',
+    });
+  }
+  const startOk = r.wuaStart !== 'Disabled' && r.wuaStart !== null;
+  lines.push({
+    name: 'Windows Update service', ok: startOk && r.wuaApi,
+    detail: !startOk ? `wuauserv is ${r.wuaStart ?? 'missing'}` : r.wuaApi ? `wuauserv start type ${r.wuaStart}; the Windows Update API answers` : `The Windows Update API could not be created: ${r.wuaError ?? 'unknown error'}`,
+    fix: startOk && r.wuaApi ? undefined : `On ${host}, in an administrator PowerShell: Set-Service wuauserv -StartupType Manual; then check that no policy disables Windows Update (gpresult /h report.html).`,
+  });
+  lines.push({
+    name: 'Free space on C:', ok: r.freeGb >= 5, detail: `${r.freeGb} GB free, 5 GB needed${r.rebootPending ? '; a reboot is already pending' : ''}`,
+    fix: r.freeGb >= 5 ? undefined : `On ${host}: free space on C: (Disk Cleanup with "Clean up system files", or Dism /Online /Cleanup-Image /StartComponentCleanup).`,
+  });
+  return lines;
+}
+
 export async function windowsReboot(ssh: SshSession): Promise<void> {
   await ssh.exec('shutdown.exe /r /t 5 /c "Restart after updates (homelab patching)"', { timeoutMs: 20_000 }).catch(() => undefined);
 }

@@ -51,6 +51,51 @@ test('an older backup of the guest does not count as the safety net', async () =
   assert.match(r.log, /no backup made by this task was found on nas/i);
 });
 
+test('read-only calls for the preflight: permissions per path, storage status, the guest agent', async () => {
+  const calls: string[] = [];
+  const stub = {
+    setTrace() {},
+    async get(path: string, params?: Record<string, string>) {
+      calls.push(`GET ${path}${params?.path ? `?path=${params.path}` : ''}`);
+      if (path === '/access/permissions') return { [String(params?.path)]: { 'VM.Audit': 1, 'VM.Snapshot': 1, 'VM.Backup': 0 } };
+      if (path.endsWith('/storage/gone/status')) throw Object.assign(new Error('Proxmox API 500: storage \'gone\' does not exist'), { status: 500 });
+      if (path.endsWith('/status')) return { type: 'lvmthin', total: 1000, avail: 400, active: 1 };
+      if (path.endsWith('/agent/info')) throw new Error('Proxmox API 500: QEMU guest agent is not running');
+      return {};
+    },
+  };
+  const ops = proxmoxOps(stub as unknown as ProxmoxApi);
+  assert.deepEqual(await ops.permissions('/vms/104'), { 'VM.Audit': true, 'VM.Snapshot': true, 'VM.Backup': false });
+  assert.deepEqual(await ops.storageStatus('pve', 'local-lvm'), { type: 'lvmthin', totalBytes: 1000, availBytes: 400, active: true });
+  assert.equal(await ops.storageStatus('pve', 'gone'), null);
+  assert.deepEqual(await ops.agentAnswers('pve', 104), { ok: false, reason: 'Proxmox API 500: QEMU guest agent is not running' });
+  assert.ok(calls.every((c) => c.startsWith('GET ')), 'only GET requests');
+  assert.ok(calls.includes('GET /access/permissions?path=/vms/104'));
+});
+
+test('deleting a snapshot that was already removed by hand succeeds without a call', async () => {
+  const calls: string[] = [];
+  const stub = {
+    setTrace() {},
+    async get(path: string) {
+      calls.push(`GET ${path}`);
+      return path.endsWith('/snapshot') ? [{ name: 'current' }, { name: 'before-test' }] : {};
+    },
+    async del(path: string) {
+      calls.push(`DELETE ${path}`);
+      return UPID;
+    },
+    async waitTask() {
+      return { ok: true, exitstatus: 'OK' };
+    },
+  };
+  const ops = proxmoxOps(stub as unknown as ProxmoxApi);
+  await ops.deleteSnapshot('pve', 'qemu', 104, 'liminal_0123456789ab');
+  assert.ok(!calls.some((c) => c.startsWith('DELETE')), 'gone already: no delete call');
+  await ops.deleteSnapshot('pve', 'qemu', 104, 'before-test');
+  assert.ok(calls.includes('DELETE /nodes/pve/qemu/104/snapshot/before-test'));
+});
+
 test('the backup this task made is found, next to older ones', async () => {
   const mine = 'nas:backup/vzdump-qemu-104-2026_11_24-21_00_05.vma.zst';
   const { api: a } = api([

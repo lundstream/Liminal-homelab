@@ -1,9 +1,11 @@
 // Linux guests (VMs and LXC) over SSH with a key.
 import type {
   Access, ApplyResult, CheckLine, CollectedLogs, CollectLogsOptions, ConnectionTest, DiscoveryResult,
-  HealthCheckDef, HealthResult, JobIO, ProbeResult, Provider, SafetyNet, StateOptions, TargetState,
+  HealthCheckDef, HealthResult, JobIO, ProbeResult, Provider, ReadinessOptions, SafetyNet, StateOptions, TargetState,
 } from './types';
 import { guestNetPreflight, guestRollback, guestSafetyNet } from './guest-safety';
+import { LINUX_READINESS_SCRIPT, linuxReadinessLines, safetyNetReadiness } from './readiness';
+import { shq } from '../transport/ssh';
 import { linuxApply, linuxHealth, linuxPreflight, linuxProbe, linuxReboot } from './linux-patch';
 import { collectLinuxLogs } from './logs';
 import { failedTest, finishTest, openSsh, parseKv, defaultSshTarget, withSsh } from './common';
@@ -94,6 +96,14 @@ export class LinuxProvider implements Provider {
     }
     lines.push(await guestNetPreflight(a, io));
     return lines;
+  }
+
+  async readiness(a: Access, opts: ReadinessOptions): Promise<CheckLine[]> {
+    const lines = await withSsh(a, async (ssh) => {
+      const res = await ssh.exec(`sh -c ${shq(LINUX_READINESS_SCRIPT)}`, { timeoutMs: 60_000 });
+      return linuxReadinessLines(res.stdout, a.target.address);
+    });
+    return [...lines, ...await safetyNetReadiness(a, opts)];
   }
 
   async prepareSafetyNet(a: Access, io: JobIO): Promise<SafetyNet> {

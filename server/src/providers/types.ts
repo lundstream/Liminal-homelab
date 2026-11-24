@@ -61,6 +61,8 @@ export interface CheckLine {
   detail: string;
   /** A warning does not fail the test but is shown to the owner. */
   warning?: boolean;
+  /** For a failed or warning line: what to change, and where (item 20). */
+  fix?: string;
 }
 
 export interface NeedsTrust {
@@ -279,6 +281,25 @@ export interface HypervisorOps {
   startGuest(node: string, type: 'qemu' | 'lxc', vmid: number): Promise<void>;
   /** Other guests on the node: used to detect a second domain controller, etc. */
   listGuests(node: string): Promise<Array<{ vmid: number; type: 'qemu' | 'lxc'; name: string; status: string }>>;
+  // Read-only, for the target preflight (item 20).
+  /** The token's effective privileges on one ACL path ("/vms/104", "/storage/pbs"). */
+  permissions(path: string): Promise<Record<string, boolean>>;
+  /** The guest's configuration (disks, agent option). */
+  guestConfig(node: string, type: 'qemu' | 'lxc', vmid: number): Promise<Record<string, unknown>>;
+  /** Size and free space of a storage on a node; null when the node does not have it. */
+  storageStatus(node: string, storage: string): Promise<{ type: string; totalBytes: number; availBytes: number; active: boolean } | null>;
+  /** Whether the QEMU guest agent answers. */
+  agentAnswers(node: string, vmid: number): Promise<{ ok: boolean; reason: string }>;
+}
+
+/** What the read-only target preflight is told besides the target itself (item 20). */
+export interface ReadinessOptions {
+  /** Proxmox targets: the guests linked to targets, whose safety net is checked. */
+  guests?: Array<{ node: string; vmid: number; type: 'qemu' | 'lxc'; name: string }>;
+  /** The backup storage set in Settings, if any (the fallback safety net). */
+  backupStorage?: string | null;
+  /** The target's role allows a backup as its safety net (not for the backup server itself). */
+  allowBackup?: boolean;
 }
 
 /** Up or down, and for how long (to see that a reboot really happened). */
@@ -303,6 +324,11 @@ export interface Provider {
   rollback(a: Access, net: SafetyNet, io: JobIO): Promise<void>;
   /** Target-specific preflight checks (free disk, helper present, ...). Additions to the brief's seven (D-065). */
   preflight(a: Access, io: JobIO): Promise<CheckLine[]>;
+  /**
+   * The owner's read-only preflight (item 20): will a patch job work here? Checks
+   * what the connection test does not (that one runs first); changes nothing.
+   */
+  readiness(a: Access, opts: ReadinessOptions): Promise<CheckLine[]>;
   reboot(a: Access, io: JobIO): Promise<void>;
   probe(a: Access): Promise<ProbeResult>;
   /** Proxmox providers only: snapshot, backup and power operations on guests. */

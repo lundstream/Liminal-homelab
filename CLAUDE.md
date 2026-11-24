@@ -74,6 +74,7 @@ docker-compose.dev.yml  dev Postgres only (port 5435)
 | Install test (fresh Debian 13) | `docker volume create liminal-install-test-docker` then `docker run --rm --privileged -v liminal-install-test-docker:/var/lib/docker -v <repo>:/src:ro debian:trixie bash /src/deploy/dev/install-test/run.sh` (installs Docker, the app, re-runs, backup, restore, update; ends with `ALL INSTALL CHECKS PASSED`; remove the volume afterwards) |
 | Shell lint | `docker run --rm -v <repo>:/mnt -w /mnt koalaman/shellcheck:v0.10.0 -x deploy/*.sh` |
 | UI check in a real browser | `scripts/lib/cdp.mjs` (headless Edge driver: `launch()`, `goto`, `fill(label, value)`, `click(text)`, `screenshot`) |
+| Screenshots of the dev UI | `node scripts/shoot.mjs <out dir> overview job:<id>[:<name>] findings rings targets logs preflight:<target name> --theme both` (signs in, waits for a landmark, captures the whole page, fails on console errors) |
 
 First run in dev: the API prints a setup token (also in `.dev/data/setup-token`);
 the UI asks for it to create the admin. Dev secrets live in `.dev/` (git-ignored):
@@ -117,6 +118,10 @@ machines. Put it in a repo-root `.env` file or the environment.
   jobs, so their errors land in a job log (D-089).
 - A rolled-back version is held (`pending_updates.held_at`); never reintroduce a
   "do not retry after rollback" check on the whole package (D-087).
+- The owner's preflight (`POST /api/v1/targets/:id/preflight`, provider `readiness`)
+  only reads: GET calls to Proxmox, scripts that list, test or print. Anything that
+  would change a target belongs in a job instead (D-127, D-128). A check line that
+  fails says what to change and where in `fix`; CheckList shows it.
 - A step that finds a problem the chain handles itself (a failing health check)
   returns `{ kind: 'done', failed: '<what failed>' }`: it reads as failed and the job
   goes on to the rollback (D-122). Long output on a target is followed by byte offset

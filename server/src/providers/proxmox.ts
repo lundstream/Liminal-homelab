@@ -2,9 +2,10 @@
 // and guest power; SSH to the node for package upgrades and host checks.
 import type {
   Access, ApplyResult, CheckLine, CollectedLogs, CollectLogsOptions, ConnectionTest, DiscoveryResult,
-  HealthCheckDef, HealthResult, HypervisorOps, JobIO, ProbeResult, Provider, SafetyNet, StateOptions, TargetState,
+  HealthCheckDef, HealthResult, HypervisorOps, JobIO, ProbeResult, Provider, ReadinessOptions, SafetyNet, StateOptions, TargetState,
 } from './types';
 import { proxmoxOps } from './proxmox-ops';
+import { guestReadiness } from './readiness';
 import { NotImplementedYet } from './types';
 import { bound, collectLinuxLogs, collectProxmoxTaskFailures } from './logs';
 import { failedTest, finishTest, knownTls, openSsh, parseKv, withSsh } from './common';
@@ -151,6 +152,26 @@ export class ProxmoxProvider implements Provider {
 
   async preflight(_a: Access, _io: JobIO): Promise<CheckLine[]> {
     throw new NotImplementedYet('Proxmox host preflight (item 10)');
+  }
+
+  /**
+   * The owner's read-only preflight of a Proxmox target (item 20): the safety net of
+   * every guest that is linked to a target. The connection test already checked the
+   * API, the pinned TLS certificate and the privileges on "/"; this checks them on
+   * the paths the snapshot, rollback, backup and restore actually use.
+   */
+  async readiness(a: Access, opts: ReadinessOptions): Promise<CheckLine[]> {
+    const ops = this.hypervisorOps(a);
+    const guests = opts.guests ?? [];
+    if (!guests.length) {
+      return [{
+        name: 'Guests to patch', ok: true, warning: true, detail: 'No guest is linked to a Linux or Windows target yet, so there is no safety net to check',
+        fix: 'Add each guest as a Linux or Windows target in Targets. It links to its VM by address or host name, or by hand: Edit > Runs in Proxmox guest.',
+      }];
+    }
+    const lines: CheckLine[] = [];
+    for (const g of guests) lines.push(...await guestReadiness(ops, g, { backupStorage: opts.backupStorage, allowBackup: true, prefix: `${g.name}: ` }));
+    return lines;
   }
 
   async reboot(_a: Access, _io: JobIO): Promise<void> {

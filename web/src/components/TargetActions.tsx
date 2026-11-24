@@ -1,11 +1,75 @@
 // Owner actions on a target: start a patch job, edit health checks, install the
 // Windows helper (after showing exactly what will be installed).
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { useAction, useApi } from '../hooks';
-import { ErrorNote, Modal } from './ui';
+import { Badge, CheckList, ErrorNote, Modal, formatDate, type CheckLine } from './ui';
 import { navigate } from '../router';
 import type { Target } from '../types';
+
+interface PreflightResult {
+  ok: boolean;
+  connection: { ok: boolean; message: string; hint?: string; checks: CheckLine[]; needsTrust?: unknown };
+  checks: CheckLine[];
+  summary: string;
+  at: string;
+}
+
+/**
+ * The read-only preflight (item 20): the connection test, then whether a patch job
+ * will work here, each failed line with what to change and where. Changes nothing.
+ */
+export function PreflightDialog({ target, onClose }: { target: Target; onClose: () => void }) {
+  const [result, setResult] = useState<PreflightResult | null>(null);
+  const { busy, error, run } = useAction();
+  const start = async () => {
+    setResult(null);
+    const res = await run(() => api.post<{ result: PreflightResult }>(`/api/v1/targets/${target.id}/preflight`));
+    if (res) setResult(res.result);
+  };
+  // Runs once when the dialog opens; "Run again" repeats it.
+  useEffect(() => {
+    void start();
+  }, []);
+  const failed = result ? [...result.connection.checks, ...result.checks].filter((c) => !c.ok && !c.warning).length : 0;
+  return (
+    <Modal title={`Preflight: ${target.name}`} onClose={onClose} wide footer={
+      <>
+        {result?.ok && (target.kind === 'linux' || target.kind === 'windows') && (
+          <button disabled={busy} onClick={() => void run(() => api.post<{ jobs: Array<{ jobId: string }> }>('/api/v1/jobs', { type: 'patch', targetIds: [target.id], dryRun: true, when: 'now' })).then((r) => r && navigate(`/jobs/${r.jobs[0].jobId}`))}>Next: dry run</button>
+        )}
+        <button onClick={start} disabled={busy}>{busy ? 'Checking…' : 'Run again'}</button>
+        <button className="primary" onClick={onClose}>Close</button>
+      </>
+    }>
+      <p className="small muted">
+        Reads only: nothing is installed, started, snapshotted or changed on {target.name} or its hypervisor. It checks what the first real
+        patch job will need, and says what to change where it is not there yet.
+      </p>
+      <ErrorNote error={error} />
+      {busy && !result && <p className="muted">Checking {target.name}…</p>}
+      {result && (
+        <>
+          <div className={`alert ${result.ok ? 'ok' : 'bad'} preflight-head`} role="status">
+            <Badge kind={result.ok ? 'ok' : 'bad'}>{result.ok ? 'Ready' : `${failed} to fix`}</Badge>
+            <span>{result.summary}</span>
+          </div>
+          <h3>Connection</h3>
+          {result.connection.ok
+            ? <CheckList checks={result.connection.checks} />
+            : <CheckList checks={[...result.connection.checks, { name: 'Connection test', ok: false, detail: result.connection.message, fix: result.connection.hint ?? (result.connection.needsTrust ? 'Targets > Test: confirm the identity first.' : undefined) }]} />}
+          {result.checks.length > 0 && (
+            <>
+              <h3>Ready to patch</h3>
+              <CheckList checks={result.checks} />
+            </>
+          )}
+          <p className="small faint" style={{ marginTop: 10 }}>Checked {formatDate(result.at)}.</p>
+        </>
+      )}
+    </Modal>
+  );
+}
 
 export function PatchDialog({ target, onClose }: { target: Target; onClose: () => void }) {
   const { busy, error, run } = useAction();

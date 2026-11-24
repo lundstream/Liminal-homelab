@@ -47,6 +47,10 @@ export function proxmoxOps(api: ProxmoxApi): HypervisorOps {
       await task(api, node, upid, `Rollback to ${name}`);
     },
     async deleteSnapshot(node, type, vmid, name) {
+      // Already removed by hand (the owner cleaned up in Proxmox, or rolled back past it):
+      // nothing to do, so the cleanup does not fail on it at every run (item 20).
+      const list = await this.listSnapshots(node, type, vmid);
+      if (!list.some((s) => s.name === name)) return;
       const upid = await api.del<string>(`${base(node, type, vmid)}/snapshot/${enc(name)}`);
       await task(api, node, upid, `Deleting snapshot ${name}`);
     },
@@ -105,6 +109,32 @@ export function proxmoxOps(api: ProxmoxApi): HypervisorOps {
     async startGuest(node, type, vmid) {
       const upid = await api.post<string>(`${base(node, type, vmid)}/status/start`);
       await task(api, node, upid, 'Starting the guest');
+    },
+    // Read-only calls for the target preflight (item 20).
+    async permissions(path) {
+      const all = await api.get<Record<string, Record<string, number>>>('/access/permissions', { path });
+      const privs = all[path] ?? {};
+      return Object.fromEntries(Object.entries(privs).map(([k, v]) => [k, !!v]));
+    },
+    async guestConfig(node, type, vmid) {
+      return api.get<Record<string, unknown>>(`${base(node, type, vmid)}/config`);
+    },
+    async storageStatus(node, storage) {
+      try {
+        const s = await api.get<{ type: string; total?: number; avail?: number; active?: number }>(`/nodes/${enc(node)}/storage/${enc(storage)}/status`);
+        return { type: s.type, totalBytes: Number(s.total ?? 0), availBytes: Number(s.avail ?? 0), active: s.active !== 0 };
+      } catch (err) {
+        if ((err as { status?: number }).status === 404 || /\b(404|500)\b|does not exist/i.test((err as Error).message)) return null;
+        throw err;
+      }
+    },
+    async agentAnswers(node, vmid) {
+      try {
+        await api.get(`/nodes/${enc(node)}/qemu/${vmid}/agent/info`);
+        return { ok: true, reason: '' };
+      } catch (err) {
+        return { ok: false, reason: (err as Error).message.split('\n')[0] };
+      }
     },
     async listGuests(node) {
       const [q, l] = await Promise.all([

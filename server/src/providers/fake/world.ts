@@ -47,6 +47,10 @@ export interface FakeHost {
   staysDownAfterReboot: boolean;
   /** True while the host is "broken" by an update (health fails). */
   broken: boolean;
+  /** Another package operation holds the lock (item 20). */
+  packageLocked: boolean;
+  /** Privileges the Proxmox token lacks on guest paths only ("/vms/<id>"), not on "/" (item 20). */
+  missingGuestPrivileges: string[];
   helperVersion: string | null;
   /** The helper install fails with this PowerShell error text (item 18d). */
   helperInstallFails: string | null;
@@ -83,6 +87,8 @@ export interface FakeGuest {
   tags?: string[];
   /** False: the guest's storage cannot snapshot (LVM-thick, raw). Default true. */
   snapshotCapable?: boolean;
+  /** False: the QEMU guest agent is not enabled (item 20). Default true. */
+  agent?: boolean;
   snapshots?: Array<{ name: string; description: string; image: FakeHostImage }>;
 }
 
@@ -126,6 +132,8 @@ export class FakeWorld {
         rebootAfterApply: false,
         staysDownAfterReboot: false,
         broken: false,
+        packageLocked: false,
+        missingGuestPrivileges: [],
         helperVersion: kind === 'windows' ? '1.0.0' : null,
         helperInstallFails: null,
         logs: [],
@@ -141,6 +149,8 @@ export class FakeWorld {
   /** Backup storages on every node, PBS first; and whether backups succeed. */
   backupStorages: Array<{ id: string; type: string; shared: boolean }> = [{ id: 'pbs', type: 'pbs', shared: false }];
   backupOk = true;
+  /** Free space on every fake storage, in GiB (item 20). */
+  storageFreeGiB = 180;
   readonly backups = new Map<string, FakeHostImage>();
 
   /** The host that runs in a guest (guest names equal host names in the fake world). */

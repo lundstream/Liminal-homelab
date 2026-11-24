@@ -109,6 +109,65 @@ export async function dockerPreflight(ssh: SshSession, api: DockerApi, io: JobIO
   return lines;
 }
 
+/**
+ * The owner's read-only preflight of a Docker host (item 20): the connection test has
+ * already reached the socket over SSH; this checks every compose project the
+ * containers belong to (compose installed, files readable) and free space for images.
+ */
+export async function dockerReadiness(ssh: SshSession, api: DockerApi, host: string): Promise<CheckLine[]> {
+  await api.connect();
+  const list = await api.json<Array<{ Names: string[]; Labels: Record<string, string> | null }>>('GET', '/containers/json?all=1');
+  const projects = new Map<string, { workingDir: string | null; files: Set<string>; containers: string[] }>();
+  for (const c of list) {
+    if (c.Labels?.[SELF_LABEL] === 'true') continue;
+    const info = composeInfo(c.Labels);
+    if (!info) continue;
+    const p = projects.get(info.project) ?? { workingDir: info.workingDir, files: new Set<string>(), containers: [] };
+    for (const f of info.configFiles) p.files.add(f);
+    p.containers.push((c.Names[0] ?? '').replace(/^\//, ''));
+    projects.set(info.project, p);
+  }
+  const lines: CheckLine[] = [];
+  const plain = list.filter((c) => c.Labels?.[SELF_LABEL] !== 'true' && !composeInfo(c.Labels)).length;
+  if (projects.size) {
+    const files = [...new Set([...projects.values()].flatMap((p) => [...p.files]))];
+    const r = await ssh.exec(`sh -c ${shq(`docker compose version --short 2>/dev/null | sed 's/^/compose=/'; for f in ${files.map(shq).join(' ')}; do if [ ! -e "$f" ]; then echo "gone=$f"; elif [ ! -r "$f" ]; then echo "unreadable=$f"; fi; done`)}`, { timeoutMs: 30_000 });
+    const version = /compose=(\S+)/.exec(r.stdout)?.[1] ?? null;
+    const listed = (prefix: string) => new Set(r.stdout.split('\n').filter((l) => l.startsWith(prefix)).map((l) => l.slice(prefix.length)));
+    const absent = listed('gone=');
+    const unreadable = listed('unreadable=');
+    lines.push({
+      name: 'docker compose', ok: !!version,
+      detail: version ? `Version ${version}, used by ${projects.size} project(s)` : `Not installed, but ${projects.size} project(s) were started with compose`,
+      fix: version ? undefined : `On ${host}: install the compose plugin (Debian: apt install docker-compose-plugin). Compose services are updated and restored through their project.`,
+    });
+    for (const [name, p] of projects) {
+      const gone = [...p.files].filter((f) => absent.has(f));
+      const locked = [...p.files].filter((f) => unreadable.has(f));
+      lines.push({
+        name: `Compose project ${name}`, ok: !gone.length && !locked.length && p.files.size > 0,
+        detail: gone.length ? `The compose file the containers were started from is gone: ${gone.join(', ')} (${p.containers.join(', ')})`
+          : locked.length ? `Compose files not readable over SSH: ${locked.join(', ')}`
+          : p.files.size ? `${[...p.files].join(', ')} (${p.containers.join(', ')})` : 'The containers do not name their compose files',
+        fix: gone.length ? `On ${host}: put the project's compose file back at ${gone.join(', ')}, or start the project again from where its file is now (docker compose up -d in that folder). Until then its containers cannot be updated or restored.`
+          : locked.length ? `On ${host}: let the SSH user read ${locked.join(', ')} (it is in the docker group; chmod o+r or chgrp docker on the file and its folder).`
+          : p.files.size ? undefined : 'Start the project again with docker compose up -d from its folder, so the containers record their files.',
+      });
+    }
+  }
+  if (plain) lines.push({ name: 'Plain containers', ok: true, detail: `${plain} container(s) not managed by compose: an update recreates them with the same configuration and keeps the old one until the new one is healthy` });
+  const df = await ssh.exec("df -Pk /var/lib/docker 2>/dev/null | awk 'NR==2 {print $4}'", { timeoutMs: 30_000 });
+  const freeKb = Number(df.stdout.trim());
+  if (freeKb) {
+    const ok = freeKb > 2 * 1024 * 1024;
+    lines.push({
+      name: 'Free space for images', ok, detail: `${Math.round(freeKb / 1024)} MB free under /var/lib/docker, 2048 MB needed`,
+      fix: ok ? undefined : `On ${host}: docker image prune (removes images no container uses).`,
+    });
+  }
+  return lines;
+}
+
 /** The safety net for a container: its full configuration and the image it ran. */
 export async function recordContainer(api: DockerApi, name: string): Promise<SafetyNet> {
   await api.connect();

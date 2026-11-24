@@ -981,3 +981,59 @@ one.
 given a second one. A held-back container in the weekly mail reads "demo-broken on
 it19-dind: image a7dbc319b143" (short digest, name once). An event from a module links
 to the module's page (`/m/<id>`), a job's event to the job, other events to Targets.
+
+## Preflight and the first real test (item 20)
+
+**D-127 The owner's preflight is a request, not a job.** CLAUDE.md asks for jobs when
+an owner action changes a target (D-089), so its errors land in a job log. The
+preflight changes nothing, so it is a request like the connection test:
+`POST /api/v1/targets/:id/preflight`, audited as `target.preflight` with the names of
+the failed lines. It runs the connection test first (the same function as Targets >
+Test, so it also records the target's status) and stops there if that fails; the
+readiness checks only add what the connection test does not check. A new provider
+method `readiness` goes through the zone's executor like every other target access.
+Each check line may carry `fix`: what to change, and where, in words the owner can
+act on (a command with the host or path filled in, or the UI path). The dialog offers
+"Next: dry run" when everything passed.
+
+**D-128 What the preflight checks, and how it stays read-only.** Proxmox: the token's
+privileges on the paths each operation uses (`/vms/<id>` for snapshot, rollback,
+backup and start; `/nodes/<node>` for task logs; `/storage/<id>` for a backup that
+is the safety net), each missing one named with what it is for and the `pveum role
+modify` line that adds it. Checking the real paths, not only `/` like the connection
+test, means an ACL narrowed to `/vms` and `/storage` (docs/least-privilege.md allows
+that) is judged correctly. Snapshot capability, free space on the storages holding
+the guest's disks (a warning under 5 GiB or 10 %), the backup storage (required only
+when it is the safety net), and the QEMU guest agent (a warning: snapshots work
+without it, but without a file-system freeze). Linux: `sudo -n -l` for each command
+the patch run uses (sh, apt-get or dnf, systemctl, systemd-run, journalctl, or
+reboot without systemd), locks held (`fuser`) and package processes running, `dpkg
+--audit`, free space, and whether the machine can reboot at all: a Docker or Podman
+container cannot (found against the dev container: under Docker Desktop even
+`systemd-detect-virt -c` answers "wsl", so `/.dockerenv` and `/run/.containerenv` are
+checked first). Windows: the helper's version, its task and folders, whether the
+Windows Update API can be created, free space on C:. Docker: every compose project's
+files (gone and unreadable told apart, found against the dev host whose root file
+system had been recreated) and free space for images. Read-only by construction:
+only GET calls to Proxmox, and scripts that list, test or print. The tests prove it:
+no state-changing call in the fake world's call log, and on the real dev container
+the package database and job folders are byte for byte the same afterwards.
+
+**D-129 Deleting a safety-net snapshot that is already gone succeeds.** An owner who
+removes the `liminal_…` snapshot by hand (cleaning up, or because ZFS only rolls back
+to the newest snapshot) would otherwise leave the cleanup task failing on it at every
+run. The delete now lists the guest's snapshots first and does nothing if the name is
+not there.
+
+**D-130 The first real test is three scenarios on disposable machines, with a
+deliberately failing health check.** docs/first-real-test.md is complete in itself:
+the token, the user and key, every click, what to see, what to capture, what to do if
+it fails, and the preflight plus a dry run before each scenario. Scenario B breaks the
+health check, not the machine: a command check `test /var/lib/dpkg/status -ot
+/var/tmp/before-patch` passes before the job (the marker is newer), fails as soon as
+any package is installed, only reads, and passes again after the snapshot rollback
+because the snapshot holds the older package database and the marker. Its pending
+updates come from rolling back to the owner's own `before-test` snapshot, taken after
+the user and key are set up. A first idea, downgrading tzdata to an older version apt
+still knows, was tried on the dev Debian 13 and dropped: apt knew only one version.
+

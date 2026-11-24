@@ -7,7 +7,7 @@
 // executor that holds them.
 import type {
   ApplyResult, CheckLine, CollectedLogs, CollectLogsOptions, ConnectionTest, DiscoveryResult, HealthCheckDef,
-  HealthResult, JobIO, ProbeResult, SafetyNet, StateOptions, TargetInfo, TargetState,
+  HealthResult, JobIO, ProbeResult, ReadinessOptions, SafetyNet, StateOptions, TargetInfo, TargetState,
 } from '../providers/types';
 
 /** What core tells an executor about a target. No secrets, only references. */
@@ -43,6 +43,8 @@ export interface Executor {
   healthCheck(ref: TargetRef, checks: HealthCheckDef[], io: JobIO): Promise<HealthResult>;
   rollback(ref: TargetRef, net: SafetyNet, io: JobIO): Promise<void>;
   preflight(ref: TargetRef, io: JobIO): Promise<CheckLine[]>;
+  /** The owner's read-only preflight of a target (item 20); changes nothing. */
+  readiness(ref: TargetRef, opts: ReadinessOptions): Promise<CheckLine[]>;
   reboot(ref: TargetRef, io: JobIO): Promise<void>;
   probe(ref: TargetRef): Promise<ProbeResult>;
   /** Provider-specific owner actions (install the Windows helper, ...). */

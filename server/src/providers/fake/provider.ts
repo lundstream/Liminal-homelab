@@ -1,8 +1,9 @@
 import type {
   Access, ApplyResult, CheckLine, CollectedLogs, CollectLogsOptions, ConnectionTest, ContainerState, DiscoveredItem, DiscoveryResult,
-  HealthCheckDef, HealthResult, HypervisorOps, JobIO, LogLine, ProbeResult, Provider, SafetyNet, StateOptions, TargetKind, TargetState,
+  HealthCheckDef, HealthResult, HypervisorOps, JobIO, LogLine, ProbeResult, Provider, ReadinessOptions, SafetyNet, StateOptions, TargetKind, TargetState,
 } from '../types';
 import { guestNetPreflight, guestRollback, guestSafetyNet } from '../guest-safety';
+import { guestReadiness, safetyNetReadiness } from '../readiness';
 import { NotImplementedYet } from '../types';
 import { idKey } from '../common';
 import { familiarName, parseImageRef } from '../../lib/image-ref';
@@ -229,6 +230,42 @@ export class FakeProvider implements Provider {
     return lines;
   }
 
+  /** The read-only preflight (item 20), with the real shared safety-net checks over fake hypervisor ops. */
+  async readiness(a: Access, opts: ReadinessOptions): Promise<CheckLine[]> {
+    const h = this.hostFor(a);
+    this.world.record(`${this.kind}:readiness:${h.name}`);
+    if (!h.reachable) return [{ name: 'Reachable', ok: false, detail: 'Connection refused' }];
+    if (this.kind === 'proxmox') {
+      const ops = this.hypervisorOps(a);
+      const lines: CheckLine[] = [];
+      for (const g of opts.guests ?? []) lines.push(...await guestReadiness(ops, g, { backupStorage: opts.backupStorage, allowBackup: true, prefix: `${g.name}: ` }));
+      return lines.length ? lines : [{ name: 'Guests to patch', ok: true, warning: true, detail: 'No guest is linked to a Linux or Windows target yet' }];
+    }
+    const lines: CheckLine[] = [];
+    if (this.kind === 'linux') {
+      lines.push({ name: 'sudo for the patch commands', ok: true, detail: 'Allowed without a password: sh, apt-get, systemctl, systemd-run, journalctl' });
+      lines.push(h.packageLocked
+        ? { name: 'Package manager free', ok: false, detail: 'In use: unattended-upgr, lock /var/lib/dpkg/lock-frontend', fix: `Wait for it to finish (on ${h.name}: ps -ef | grep -E 'apt|dpkg|unattended')` }
+        : { name: 'Package manager free', ok: true, detail: 'No package operation running, no lock held' });
+      lines.push({ name: 'Free space on /', ok: h.diskFreeMb >= 1024, detail: `${h.diskFreeMb} MB free, 1024 MB needed`, fix: h.diskFreeMb >= 1024 ? undefined : `On ${h.name}: free space (sudo apt clean)` });
+      lines.push({ name: 'Reboot possible', ok: true, detail: 'systemctl reboot (kvm)' });
+    } else if (this.kind === 'windows') {
+      const ok = h.helperVersion === '1.0.0';
+      lines.push({ name: 'Windows helper', ok, detail: h.helperVersion ? `Version ${h.helperVersion}` : 'Not installed', fix: ok ? undefined : 'Targets > this target > Helper > Install (it shows the scripts first and runs as a job).' });
+      lines.push({ name: 'Windows Update service', ok: true, detail: 'wuauserv start type Manual; the Windows Update API answers' });
+      lines.push({ name: 'Free space on C:', ok: h.diskFreeMb >= 5120, detail: `${(h.diskFreeMb / 1024).toFixed(1)} GB free, 5 GB needed` });
+    } else if (this.kind === 'docker') {
+      const projects = [...new Set(h.containers.filter((c) => c.compose).map((c) => c.compose!.project))];
+      if (projects.length) lines.push({ name: 'docker compose', ok: true, detail: `Version 2.40.3, used by ${projects.length} project(s)` });
+      for (const p of projects) lines.push({ name: `Compose project ${p}`, ok: true, detail: h.containers.filter((c) => c.compose?.project === p).map((c) => c.compose!.configFiles.join(', ')).join(', ') });
+      lines.push({ name: 'Free space for images', ok: true, detail: `${h.diskFreeMb} MB free under /var/lib/docker, 2048 MB needed` });
+      if (a.target.settings.snapshotHostBeforeBatch) lines.push(...await safetyNetReadiness(a, { ...opts, allowBackup: false }));
+      return lines;
+    }
+    lines.push(...await safetyNetReadiness(a, opts));
+    return lines;
+  }
+
   async prepareSafetyNet(a: Access, io: JobIO): Promise<SafetyNet> {
     this.world.record(`${this.kind}:prepareSafetyNet:${this.hostFor(a).name}`);
     if (this.kind === 'docker') {
@@ -323,10 +360,30 @@ export class FakeProvider implements Provider {
     throw new Error(`Unknown action ${action}`);
   }
 
-  hypervisorOps(_a: Access): HypervisorOps {
+  hypervisorOps(a: Access): HypervisorOps {
     const w = this.world;
     const guest = (vmid: number) => w.guest(vmid);
+    const pve = this.hostFor(a);
+    const GiB = 1024 ** 3;
     return {
+      async permissions(path) {
+        w.record(`hv:permissions:${path}`);
+        const all = ['Sys.Audit', 'VM.Audit', 'VM.Snapshot', 'VM.Snapshot.Rollback', 'VM.Backup', 'VM.PowerMgmt', 'Datastore.Audit', 'Datastore.AllocateSpace'];
+        const missing = new Set([...pve.missingPrivileges, ...(path.startsWith('/vms/') ? pve.missingGuestPrivileges : [])]);
+        return Object.fromEntries(all.filter((p) => !missing.has(p)).map((p) => [p, true]));
+      },
+      async guestConfig(_node, type, vmid) {
+        const g = guest(vmid);
+        return type === 'lxc'
+          ? { rootfs: `local-lvm:vm-${vmid}-disk-0,size=8G` }
+          : { scsi0: `local-lvm:vm-${vmid}-disk-0,iothread=1,size=32G`, ide2: 'none,media=cdrom', agent: g.agent === false ? '0' : '1' };
+      },
+      async storageStatus(_node, storage) {
+        return { type: storage === 'pbs' ? 'pbs' : 'lvmthin', totalBytes: 500 * GiB, availBytes: w.storageFreeGiB * GiB, active: true };
+      },
+      async agentAnswers(_node, vmid) {
+        return guest(vmid).agent === false ? { ok: false, reason: 'not running' } : { ok: true, reason: '' };
+      },
       async canSnapshot(_node, _type, vmid) {
         return guest(vmid).snapshotCapable === false ? { ok: false, reason: 'the disk is on LVM-thick storage' } : { ok: true, reason: '' };
       },
