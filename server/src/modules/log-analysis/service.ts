@@ -2,7 +2,7 @@
 // selected target, queue the analysis, run it when the backend answers (within a
 // set number of days and an optional time window), report findings beside the
 // vulnerability findings, and summarise new and increased ones for the weekly mail.
-import { ModuleRequestError, type ModuleApi, type WeeklySection } from '../api';
+import { ModuleRequestError, type ModuleApi, type OverviewCard, type WeeklySection } from '../api';
 import { reduce } from './reduce';
 import { isLocalAddress, Redactor, restore } from './privacy';
 import { buildUserMessage, InvalidAnswer, parseAnswer, RETRY_PROMPT, SYSTEM_PROMPT } from './prompt';
@@ -206,6 +206,43 @@ export async function prune(api: ModuleApi, now = api.now()): Promise<void> {
 }
 
 /** The weekly mail: new and increased findings only, and not the acknowledged ones. */
+const RANK: Record<string, number> = { CRITICAL: 4, HIGH: 3, MEDIUM: 2, LOW: 1, UNKNOWN: 0 };
+
+/**
+ * The module's card on the overview (item 22): the most severe open finding that is
+ * not acknowledged, with its suggested action; otherwise when the logs were last
+ * read and that nothing needs the owner. Plain data; the core draws it.
+ */
+export async function overviewCard(api: ModuleApi): Promise<OverviewCard | null> {
+  const s = await loadSettings(api);
+  const names = new Map((await api.targets.list()).map((t) => [t.id, t.name]));
+  const enabled = Object.entries(s.targets).filter(([id, on]) => on && names.has(id)).length;
+  const link = { label: 'Open the log analysis', page: '' };
+  if (!enabled) {
+    return { title: 'Log analysis', tone: 'info', headline: 'No machine is switched on for log analysis yet', action: 'Choose the machines whose logs are read every day.', link: { label: 'Choose machines', page: '' } };
+  }
+  const open = (await api.findings.list({ open: true })).filter((f) => !f.acknowledged)
+    .sort((a, b) => (RANK[b.severity] ?? 0) - (RANK[a.severity] ?? 0) || b.lastSeenAt.getTime() - a.lastSeenAt.getTime());
+  const top = open[0];
+  if (top) {
+    const d = top.details as { explanation?: string; action?: string; day?: string; model?: string | null };
+    const more = open.length - 1;
+    return {
+      title: 'Log analysis',
+      tone: top.severity === 'CRITICAL' ? 'critical' : top.severity === 'HIGH' ? 'warning' : 'info',
+      headline: `${names.get(top.targetId) ?? 'A removed target'}: ${top.title}`,
+      detail: `${d.explanation ?? ''}${more ? ` ${more} more open finding${more === 1 ? '' : 's'} in the logs.` : ''}`.trim(),
+      action: d.action,
+      link,
+      at: top.lastSeenAt,
+    };
+  }
+  const [last] = await api.store.find<Analysis>('analyses', { where: { state: 'done' }, order: 'desc', limit: 1 });
+  return last
+    ? { title: 'Log analysis', tone: 'ok', headline: 'Nothing in the logs needs you', detail: `Last read: the logs of ${last.data.day}, ${enabled} machine${enabled === 1 ? '' : 's'} switched on.`, link, at: new Date(last.data.finishedAt ?? last.ts) }
+    : { title: 'Log analysis', tone: 'info', headline: 'No analysis yet', detail: `${enabled} machine${enabled === 1 ? '' : 's'} switched on; the first daily collection runs at ${s.collectAt}.`, link };
+}
+
 export async function weekly(api: ModuleApi, from: Date, to: Date): Promise<WeeklySection | null> {
   const analyses = (await api.store.find<Analysis>('analyses', { where: { state: 'done' }, since: from, until: to, limit: 2000 })).map((r) => r.data);
   if (!analyses.length) return null;

@@ -35,7 +35,7 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 17 | 19 | Real verification with what is available locally | done |
 | 18 | 20 | Preflight and the first real test | done |
 | 19 | 21 | The job view shows the run live | done |
-| 20 | 22 | The overview shows history and the log analysis | not started |
+| 20 | 22 | The overview shows history and the log analysis | done |
 | 21 | 23 | Competition material (docs/competition, Swedish) | not started |
 | – | 16 | Scheduled jobs: scripts and software installation | on hold, waiting for real-machine test |
 | – | 10 | Proxmox host patching | on hold, waiting for real-machine test |
@@ -507,12 +507,21 @@ storage allows; single node: guests shut down.
   it, no horizontal scroll at 390 px, no console errors. Tests: the outcome and safety
   net of a rolled-back job, outcome kinds, the "held back" summary.
 
-### 22. The overview shows history and the log analysis: not started
-A 14-day activity strip (patches, rollbacks, held versions, new findings, approvals),
-each mark linking to its job or finding, never colour alone; a card with the log
-analysis module's latest finding and suggested action, contributed by the module
-through the module interface (core does not import it), shown only while the module
-is on. Tests for the data behind both and a browser check.
+### 22. The overview shows history and the log analysis: done
+- Activity strip under the verdict: 14 day columns, marks for patched, rolled back,
+  failed or stopped, held back, new findings (counted, worst severity) and approvals,
+  each with a shape, a sentence and a link to its job or findings; a legend; worst
+  first, five a day then "+N" (`GET /api/v1/activity`, D-135). The Findings page
+  opens at a linked finding or group.
+- Module cards: `api.overviewCard` with the new permission `ui.overview`; the host
+  serves `GET /api/v1/overview/cards`; the core draws plain data, so it imports no
+  module code and the boundary test passes; a module that is off has no card. The log
+  analysis card: the most severe open finding, its explanation and suggested action,
+  a link to the module page (D-136).
+- Tests: the activity data from real jobs on the fake homelab (patch, rollback, held
+  version, findings, approval; dry runs, nothing-to-do and older jobs left out),
+  module cards (loaded, disabled, failing, the permission), the log analysis card
+  before and after a finding. Browser: the overview in light, dark and at 390 px.
 
 ### 23. Competition material: not started
 docs/competition/ in Swedish: process.md (dated timeline from git log, "Det som gick

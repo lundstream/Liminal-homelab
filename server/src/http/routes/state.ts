@@ -1,4 +1,5 @@
 import { computeStatus } from '../../services/status';
+import { activity } from '../../services/activity';
 import type { FastifyInstance } from 'fastify';
 import type { AppContext } from '../../context';
 import { collectNow, openUpdates, stateSummaries } from '../../services/state';
@@ -11,6 +12,14 @@ export async function stateRoutes(app: FastifyInstance, ctx: AppContext) {
 
   /** The overview's verdict: on plan, or what needs attention (item 11). */
   app.get('/api/v1/status', async () => ({ status: await computeStatus(ctx) }));
+
+  /** The overview's activity strip: the last days of patches, rollbacks, holds, findings, approvals (item 22). */
+  app.get<{ Querystring: { days?: number } }>('/api/v1/activity', {
+    schema: { querystring: { type: 'object', properties: { days: { type: 'integer', minimum: 1, maximum: 60 } } } },
+  }, async (req) => ({ activity: await activity(ctx, req.query.days ?? 14) }));
+
+  /** Cards that loaded modules contribute to the overview (item 22); none when no module is on. */
+  app.get('/api/v1/overview/cards', async () => ({ cards: await ctx.modules.overviewCards() }));
 
   app.get<{ Params: { id: string } }>('/api/v1/targets/:id/updates', { schema: { params: idParam } }, async (req) => {
     await getTargetRow(ctx, req.params.id);

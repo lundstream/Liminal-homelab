@@ -18,7 +18,7 @@ import {
   MODULE_API_VERSION, MODULE_PERMISSIONS, ModulePermissionError, ModuleRequestError,
   type ModuleApi, type ModuleBackgroundTask, type ModuleDefinition, type ModuleFinding, type ModuleJobType,
   type ModuleManifest, type ModuleMigration, type ModulePage, type ModulePermission, type ModuleRoute,
-  type ModuleTarget, type WeeklySection,
+  type ModuleTarget, type OverviewCard, type WeeklySection,
 } from './api';
 
 const ENABLED_KEY = 'modules.enabled';
@@ -43,6 +43,20 @@ interface Loaded {
   pages: ModulePage[];
   tasks: ModuleBackgroundTask[];
   weekly: Array<(from: Date, to: Date) => Promise<WeeklySection | null>>;
+  cards: Array<() => Promise<OverviewCard | null>>;
+}
+
+/** An overview card as the web app gets it: the module named, the link resolved to a UI path. */
+export interface OverviewCardView {
+  module: string;
+  moduleName: string;
+  title: string;
+  tone: OverviewCard['tone'];
+  headline: string;
+  detail: string | null;
+  action: string | null;
+  link: { label: string; to: string } | null;
+  at: string | null;
 }
 
 export function validateManifest(m: ModuleManifest): string | null {
@@ -107,7 +121,7 @@ export class ModuleHost {
         continue;
       }
       if (!enabled[id] || !mayUse(id)) continue;
-      const loaded: Loaded = { def, routes: [], migrations: [], pages: [], tasks: [], weekly: [] };
+      const loaded: Loaded = { def, routes: [], migrations: [], pages: [], tasks: [], weekly: [], cards: [] };
       try {
         await def.register(this.apiFor(def.manifest, loaded));
         await this.migrate(def.manifest.id, loaded.migrations);
@@ -191,6 +205,29 @@ export class ModuleHost {
     return out;
   }
 
+  /** Cards from loaded modules for the overview (item 22). A failing card is left out and logged. */
+  async overviewCards(): Promise<OverviewCardView[]> {
+    const out: OverviewCardView[] = [];
+    for (const [id, l] of this.loaded) {
+      for (const fn of l.cards) {
+        try {
+          const c = await fn();
+          if (!c) continue;
+          const page = c.link ? c.link.page.replace(/^\/+/, '') : null;
+          out.push({
+            module: id, moduleName: l.def.manifest.name, title: c.title, tone: c.tone, headline: c.headline,
+            detail: c.detail ?? null, action: c.action ?? null,
+            link: c.link && page !== null && !page.includes('..') ? { label: c.link.label, to: `/m/${id}${page ? `/${page}` : ''}` } : null,
+            at: c.at ? c.at.toISOString() : null,
+          });
+        } catch (err) {
+          this.ctx.log.warn('module overview card failed', { module: id, err: errorMessage(err) });
+        }
+      }
+    }
+    return out;
+  }
+
   private async migrate(moduleId: string, list: ModuleMigration[]): Promise<void> {
     const done = new Set((await this.ctx.db.select().from(moduleMigrations).where(eq(moduleMigrations.moduleId, moduleId))).map((m) => m.migrationId));
     const store = createStore(this.ctx.db, moduleId, () => this.ctx.clock.now());
@@ -262,6 +299,10 @@ export class ModuleHost {
       weeklySection(fn) {
         need('mail.weekly');
         loaded.weekly.push(fn);
+      },
+      overviewCard(fn) {
+        need('ui.overview');
+        loaded.cards.push(fn);
       },
 
       targets: {

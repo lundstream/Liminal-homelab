@@ -22,7 +22,7 @@ import { MODULE_API_VERSION, ModulePermissionError, ModuleRequestError, type Mod
 
 const manifest = (over: Partial<ModuleManifest> = {}): ModuleManifest => ({
   id: 'sample', name: 'Sample', version: '1.0.0', type: 'analysis', description: 'A test module',
-  apiVersion: MODULE_API_VERSION, permissions: ['targets.read', 'findings.write', 'events.emit', 'mail.weekly', 'net.endpoints', 'jobs.run', 'targets.state'], license: '',
+  apiVersion: MODULE_API_VERSION, permissions: ['targets.read', 'findings.write', 'events.emit', 'mail.weekly', 'net.endpoints', 'jobs.run', 'targets.state', 'ui.overview'], license: '',
   ...over,
 });
 
@@ -41,6 +41,10 @@ const sample: ModuleDefinition = {
     api.page({ path: '', title: 'Sample', nav: true });
     api.background({ name: 'tick', intervalMs: 60_000, run: async () => undefined });
     api.weeklySection(async () => ({ title: 'Sample notes', lines: ['- one thing to look at'], attention: true }));
+    api.overviewCard(async () => ({ title: 'Sample', tone: 'warning', headline: 'One thing to look at', detail: 'Found today.', action: 'Look at it.', link: { label: 'Open Sample', page: '' }, at: new Date('2026-11-24T10:00:00Z') }));
+    api.overviewCard(async () => {
+      throw new Error('this card is broken');
+    });
     api.jobType({
       name: 'echo', title: 'Echo',
       steps: [{ key: 'say', title: 'Say', inDryRun: true, async run(s) { await s.io.log(`echo for ${s.target.name}`); } }],
@@ -56,6 +60,7 @@ const disabledOne: ModuleDefinition = {
   register(api) {
     api.route({ method: 'GET', path: '/hello', handler: async () => ({ off: true }) });
     api.background({ name: 'tick', intervalMs: 1000, run: async () => undefined });
+    api.overviewCard(async () => ({ title: 'Off', tone: 'critical', headline: 'Must never show' }));
   },
 };
 
@@ -108,6 +113,16 @@ test('only valid, enabled modules load; a disabled one adds nothing', async () =
   assert.equal(refused.statusCode, 409);
   const later = await call('PUT', '/api/v1/modules/off/enabled', { enabled: true });
   assert.equal(later.json().restartNeeded, true, 'enabling applies at the next start');
+});
+
+test('item 22: a loaded module contributes its overview card; a disabled one and a failing card add nothing', async () => {
+  const res = await call('GET', '/api/v1/overview/cards');
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(res.json().cards, [{
+    module: 'sample', moduleName: 'Sample', title: 'Sample', tone: 'warning', headline: 'One thing to look at', detail: 'Found today.',
+    action: 'Look at it.', link: { label: 'Open Sample', to: '/m/sample' }, at: '2026-11-24T10:00:00.000Z',
+  }]);
+  assert.throws(() => otherApi.overviewCard(async () => null), ModulePermissionError, 'the card needs ui.overview in the manifest');
 });
 
 test('a module route answers with the status it chose, and module routes need a session', async () => {

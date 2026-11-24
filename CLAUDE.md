@@ -126,6 +126,11 @@ machines. Put it in a repo-root `.env` file or the environment.
   returns `{ kind: 'done', failed: '<what failed>' }`: it reads as failed and the job
   goes on to the rollback (D-122). Long output on a target is followed by byte offset
   (`runDetached`, D-121), never by a tail window.
+- A module that wants to appear on the overview asks for `ui.overview` and returns
+  plain data from `api.overviewCard`; the core draws it. Never import module code
+  into the overview (D-136). The activity strip is computed from jobs, holds,
+  findings and events (`services/activity.ts`, D-135); add a mark kind there, with a
+  shape and a word, rather than a second timeline.
 - The job page (`web/src/pages/JobDetail.tsx`) polls an active job with `afterLogId`
   and tells it from `jobOutcome` and `jobSafetyNet` (`server/src/jobs/story.ts`); a new
   job type that rolls back should set the same memo keys (`applyError`,

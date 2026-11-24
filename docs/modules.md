@@ -28,7 +28,7 @@ module id. Listing a module does not switch it on.
   "type": "analysis",
   "description": "Collects warnings and errors once a day and asks a language model what they mean.",
   "apiVersion": 1,
-  "permissions": ["targets.read", "targets.collectLogs", "targets.state", "findings.write", "events.emit", "mail.weekly", "net.endpoints"],
+  "permissions": ["targets.read", "targets.collectLogs", "targets.state", "findings.write", "events.emit", "mail.weekly", "net.endpoints", "ui.overview"],
   "license": ""
 }
 ```
@@ -55,6 +55,7 @@ module id. Listing a module does not switch it on.
 | `events.emit` | Raising events (shown in the app; mailed at once only when the event asks for it). |
 | `mail.weekly` | Adding a section to the weekly mail. |
 | `net.endpoints` | HTTP requests to endpoints the owner configured for this module, and nowhere else. |
+| `ui.overview` | One card on the overview while the module is on (`api.overviewCard`): plain data the core draws, so the web app loads no module code for it. |
 
 Settings, Modules shows each permission in plain words before the owner switches a
 module on.
@@ -72,6 +73,7 @@ part of the core a module may import:
 | `api.page({ path, title, nav })` | A UI page at `/m/<id>/<path>`; `nav` puts it in the main menu. |
 | `api.background({ name, intervalMs, run })` | A periodic task in the core's scheduler. |
 | `api.weeklySection(fn)` | A section in the weekly mail; one that needs attention makes the week not "all fine". |
+| `api.overviewCard(fn)` | One card on the overview while the module is on (permission `ui.overview`): title, tone, headline, detail, suggested action, a link to one of its pages. Plain data the core draws; returning null shows nothing. |
 
 And what it can use:
 
@@ -114,7 +116,7 @@ And what it can use:
 
 | Module | What it does |
 | --- | --- |
-| `log-analysis` | Daily log collection and analysis by a language model (docs/log-analysis.md). Permissions: targets.read, targets.collectLogs, targets.state, findings.write, events.emit, mail.weekly, net.endpoints. |
+| `log-analysis` | Daily log collection and analysis by a language model (docs/log-analysis.md). Permissions: targets.read, targets.collectLogs, targets.state, findings.write, events.emit, mail.weekly, net.endpoints, ui.overview. |
 
 Software installation (on hold) becomes the second module when it is built.
 

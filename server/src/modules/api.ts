@@ -24,10 +24,12 @@ export type ModulePermission =
   /** Contribute a section to the weekly mail. */
   | 'mail.weekly'
   /** HTTP requests to endpoints the owner configured for this module, and nothing else. */
-  | 'net.endpoints';
+  | 'net.endpoints'
+  /** Show one card on the overview while the module is on (item 22). */
+  | 'ui.overview';
 
 export const MODULE_PERMISSIONS: ModulePermission[] = [
-  'targets.read', 'targets.collectLogs', 'targets.state', 'findings.write', 'jobs.run', 'events.emit', 'mail.weekly', 'net.endpoints',
+  'targets.read', 'targets.collectLogs', 'targets.state', 'findings.write', 'jobs.run', 'events.emit', 'mail.weekly', 'net.endpoints', 'ui.overview',
 ];
 
 export interface ModuleManifest {
@@ -304,6 +306,25 @@ export interface WeeklySection {
   attention: boolean;
 }
 
+/**
+ * A card on the overview (item 22). Plain data: the core draws it, so the web app
+ * never loads module code for it. Shown only while the module is loaded.
+ */
+export interface OverviewCard {
+  title: string;
+  /** How the card is marked; always shown with a word, never colour alone. */
+  tone: 'ok' | 'info' | 'warning' | 'critical';
+  /** One line, the most important thing. */
+  headline: string;
+  detail?: string;
+  /** What the owner can do about it. */
+  action?: string;
+  /** Where the full story is: a page of this module ("" is its main page). */
+  link?: { label: string; page: string };
+  /** When the card's content is from. */
+  at?: Date | null;
+}
+
 export interface ModuleApi {
   readonly manifest: ModuleManifest;
   readonly log: ModuleLog;
@@ -315,6 +336,8 @@ export interface ModuleApi {
   page(def: ModulePage): void;
   background(task: ModuleBackgroundTask): void;
   weeklySection(fn: (from: Date, to: Date) => Promise<WeeklySection | null>): void;
+  /** Contributes a card to the overview; return null to show nothing. */
+  overviewCard(fn: () => Promise<OverviewCard | null>): void;
 
   readonly targets: ModuleTargets;
   readonly findings: ModuleFindings;

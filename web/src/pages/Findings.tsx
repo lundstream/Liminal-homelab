@@ -1,10 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api';
 import { useAction, useApi } from '../hooks';
 import { Badge, ErrorNote, Modal, TimeAgo, formatDate } from '../components/ui';
 import type { Target } from '../types';
 import type { PageProps } from '../components/Shell';
-import { Link } from '../router';
+import { Link, useLocation } from '../router';
 
 type View = 'open' | 'acknowledged' | 'resolved';
 type Severity = 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW' | 'UNKNOWN';
@@ -47,11 +47,27 @@ export function SevBadge({ s }: { s: Severity }) {
 }
 
 export function FindingsPage(_props: PageProps) {
-  const [view, setView] = useState<View>('open');
+  // Links from the overview's activity strip (item 22): ?group=<target>|<subject>, ?finding=<id>, ?view=resolved.
+  const { query } = useLocation();
+  const wantGroup = query.get('group');
+  const wantFinding = query.get('finding');
+  const [view, setView] = useState<View>((['open', 'acknowledged', 'resolved'] as View[]).includes(query.get('view') as View) ? query.get('view') as View : 'open');
   const data = useApi<{ findings: Finding[]; counts: Counts }>(`/api/v1/findings?view=${view}`);
   const targets = useApi<{ targets: Target[] }>('/api/v1/targets');
   const [acking, setAcking] = useState<Finding | null>(null);
-  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set(wantGroup ? [wantGroup] : []));
+  const shownFinding = useRef(false);
+  useEffect(() => {
+    if (!wantFinding || shownFinding.current || !data.data) return;
+    const f = data.data.findings.find((x) => x.id === wantFinding);
+    if (!f) return;
+    shownFinding.current = true;
+    setExpanded((s) => new Set([...s, `${f.targetId}|${f.subject}`]));
+    window.setTimeout(() => document.getElementById(`finding-${f.id}`)?.scrollIntoView({ block: 'center' }), 50);
+  }, [data.data, wantFinding]);
+  useEffect(() => {
+    if (wantGroup && data.data) window.setTimeout(() => document.getElementById(`group-${wantGroup}`)?.scrollIntoView({ block: 'start' }), 50);
+  }, [data.data, wantGroup]);
   const scan = useAction();
   const unack = useAction();
 
@@ -108,7 +124,7 @@ export function FindingsPage(_props: PageProps) {
           const counts = list.reduce<Record<string, number>>((a, f) => ({ ...a, [f.severity]: (a[f.severity] ?? 0) + 1 }), {});
           const open = expanded.has(k) || groups.length === 1;
           return (
-            <div className="card" key={k}>
+            <div className="card" key={k} id={`group-${k}`}>
               <div className="row between" style={{ padding: '9px 14px', cursor: 'pointer' }} onClick={() => toggle(k)}>
                 <div className="row">
                   <strong>{subject || targetName(targetId)}</strong>
@@ -129,7 +145,7 @@ export function FindingsPage(_props: PageProps) {
                     <tbody>
                       {list.map((f) => f.source === 'log-analysis' ? (
                         // Item 13: a log finding is an explanation and a suggestion, not a package with a fix.
-                        <tr key={f.id}>
+                        <tr key={f.id} id={`finding-${f.id}`} className={f.id === wantFinding ? 'is-linked' : undefined}>
                           <td><SevBadge s={f.severity} /></td>
                           <td colSpan={4}>
                             <strong>{f.title}</strong> <span className="faint">from the logs{f.data?.confidence ? `, confidence ${String(f.data.confidence)}` : ''}</span>
@@ -147,7 +163,7 @@ export function FindingsPage(_props: PageProps) {
                           </td>
                         </tr>
                       ) : (
-                        <tr key={f.id}>
+                        <tr key={f.id} id={`finding-${f.id}`} className={f.id === wantFinding ? 'is-linked' : undefined}>
                           <td><SevBadge s={f.severity} /></td>
                           <td>
                             <span className="mono">{f.vulnId}</span>

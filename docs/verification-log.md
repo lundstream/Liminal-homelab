@@ -17,6 +17,13 @@ How to repeat it: `scripts/verify-dev.mjs` drives the running dev API over HTTP
 (`linux`, `docker`, `compose`, `stop`, `mail`, `logs-on`, `logs`, `log <job id>`),
 and `scripts/read-mailpit.mjs <since>` prints the mails mailpit received.
 
+## 2026-11-24, item 22 (history and the log analysis on the overview)
+
+| Check | Against | Result | Real or fake |
+| --- | --- | --- | --- |
+| The overview's activity strip and the log analysis card, light and dark, and 390 px wide | headless Edge; the dev database (real jobs on the dev containers from items 19 to 21, fake homelab jobs, real Trivy findings) | the strip shows the rollbacks of the day first, counted findings with their worst severity, a legend; the card shows the most severe open finding from the real qwen2.5:14b analysis with its suggested action; no horizontal scroll | real browser and model, mixed data |
+| Activity data, module cards, the log analysis card | tests on the fake homelab and a fake model server | passed | fake |
+
 ## 2026-11-24, item 21 (the job view, live)
 
 | Check | Against | Result | Real or fake |

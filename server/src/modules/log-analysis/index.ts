@@ -2,7 +2,7 @@
 // Off until the owner switches it on, and then only for the targets they choose.
 import { ModuleRequestError, type ModuleApi, type ModuleDefinition, type ModuleManifest } from '../api';
 import manifestJson from './manifest.json';
-import { analyzeQueued, collectDue, collectTarget, inWindow, loadSettings, prune, weekly } from './service';
+import { analyzeQueued, collectDue, collectTarget, inWindow, loadSettings, overviewCard, prune, weekly } from './service';
 import { ENDPOINT, testBackend } from './backends';
 import { isLocalAddress, restore } from './privacy';
 import { DEFAULT_MODELS, type Analysis, type Digest, type Settings } from './types';
@@ -62,6 +62,7 @@ export const logAnalysis: ModuleDefinition = {
     api.background({ name: 'analyze', intervalMs: 5 * 60_000, run: async () => void (await analyzeQueued(api)) });
     api.background({ name: 'prune', intervalMs: 6 * 3600_000, run: () => prune(api) });
     api.weeklySection((from, to) => weekly(api, from, to));
+    api.overviewCard(() => overviewCard(api));
 
     api.route({
       method: 'GET', path: '/overview',

@@ -1080,3 +1080,33 @@ are held back after an earlier rollback", and the page says how to offer them ag
 Found when a real job on the dev Debian target, after scenario B, installed nothing
 while eight updates were visibly pending.
 
+## History and the log analysis on the overview (item 22)
+
+**D-135 The activity strip is built from data that already exists.** `GET
+/api/v1/activity?days=14` (`services/activity.ts`): patch and container jobs that
+ended in the window (patched, rolled back, failed or stopped; dry runs and jobs that
+changed nothing are not activity), versions held back (one mark per job that held
+them), new findings (counted per day, target and container, the worst severity
+named), approvals asked (events) and given (jobs approved). Days are in server time,
+the same clock as maintenance windows. Each mark links to its job, or to its findings:
+one finding to `/findings?finding=<id>`, a group to `/findings?group=<target>|<subject>`,
+with `&view=resolved` when they have since been resolved; the Findings page opens and
+scrolls to them. The strip is one row of 14 day columns; each mark has a shape (✓ ↺ ✕
+‖ ◆ ?) and a full sentence as its tooltip and accessible name, and a legend names
+every shape, so nothing depends on colour. Up to five marks a day, worst first, then
+"+N". Failed and stopped jobs are included although the brief's list does not name
+them: a strip of "what happened" that hid failures would mislead.
+
+**D-136 A module adds an overview card through the module interface.** A new
+permission `ui.overview` and `api.overviewCard(fn)`: the module returns plain data
+(title, tone, headline, detail, suggested action, a link to one of its own pages,
+time), the host collects the cards of loaded modules (`GET /api/v1/overview/cards`,
+a failing card is logged and left out), and the core's overview draws them. The web
+app therefore loads no module code for the card, the core imports nothing from the
+module (the boundary test is unchanged and passes), and a module that is off is not
+loaded, so it has no card. The log analysis card shows the most severe open finding
+that is not acknowledged, its explanation and suggested action, and how many more are
+open; otherwise when the logs were last read and that nothing needs the owner; or that
+no machine is switched on yet. The tone is a word as well as a colour ("urgent",
+"needs a look", "note", "all clear").
+

@@ -129,6 +129,11 @@ test('settings, targets and the endpoint are set by the owner', async () => {
   assert.deepEqual(o.endpoint, { url: base, hasSecret: false, local: true });
   assert.equal(o.redactionActive, false, 'a backend on the local network gets no redaction');
   assert.equal(o.targets.filter((t: { enabled: boolean }) => t.enabled).length, 3);
+  // Item 22: the overview card before any analysis.
+  const [card] = (await call('GET', '/api/v1/overview/cards')).json().cards;
+  assert.equal(card.module, 'log-analysis');
+  assert.equal(card.headline, 'No analysis yet');
+  assert.equal(card.link.to, '/m/log-analysis');
 });
 
 test('Ollama: native /api/chat with num_ctx and think: false; instructions and digest apart; findings cite real patterns', async () => {
@@ -158,6 +163,13 @@ test('Ollama: native /api/chat with num_ctx and think: false; instructions and d
   assert.equal(row.title, 'Disk sda is failing');
   assert.equal(row.severity, 'HIGH');
   assert.match(String(row.data.action), /Back up the VM/);
+
+  // Item 22: the overview card shows the latest open finding and its suggested action.
+  const [card] = (await call('GET', '/api/v1/overview/cards')).json().cards;
+  assert.equal(card.tone, 'warning');
+  assert.equal(card.headline, 'docker01: Disk sda is failing');
+  assert.match(card.action, /Back up the VM/);
+  assert.deepEqual(card.link, { label: 'Open the log analysis', to: '/m/log-analysis' });
 
   const d = (await call('GET', `${MOD}/digest/${docker01.id}/${r.day}`)).json();
   const smart = d.digest.patterns.find((p: { source: string }) => p.source === 'smartd.service');

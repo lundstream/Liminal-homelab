@@ -4,28 +4,35 @@ import { InventoryTree } from '../components/InventoryTree';
 import { NextStepsCard, type OnboardingData } from '../components/NextSteps';
 import { NotYetAvailable, StatusSummary, type StatusData } from '../components/StatusSummary';
 import { ErrorNote } from '../components/ui';
+import { ActivityStrip, ModuleCards, type ActivityData, type OverviewCardView } from '../components/Activity';
 import type { InventoryTreeData, StateSummary } from '../types';
 import type { PageProps } from '../components/Shell';
 
 // Status first (item 11): the verdict and what needs attention, then first-run
-// guidance while it applies, then the inventory tree with state per target.
+// guidance while it applies, then what happened in the last two weeks and the
+// cards of modules that are on (item 22), then the inventory tree.
 export function OverviewPage(_props: PageProps) {
   const status = useApi<{ status: StatusData }>('/api/v1/status', { refreshMs: 30_000 });
   const inv = useApi<InventoryTreeData>('/api/v1/inventory', { refreshMs: 30_000 });
   const st = useApi<{ states: StateSummary[] }>('/api/v1/state', { refreshMs: 30_000 });
   const onb = useApi<OnboardingData>('/api/v1/onboarding', { refreshMs: 60_000 });
+  const act = useApi<{ activity: ActivityData }>('/api/v1/activity?days=14', { refreshMs: 60_000 });
+  const cards = useApi<{ cards: OverviewCardView[] }>('/api/v1/overview/cards', { refreshMs: 60_000 });
   const states = useMemo(() => new Map((st.data?.states ?? []).map((s) => [s.targetId, s])), [st.data]);
   const reload = () => {
     status.reload();
     inv.reload();
     st.reload();
     onb.reload();
+    act.reload();
   };
   return (
     <>
-      <ErrorNote error={status.error || inv.error || st.error || onb.error} />
+      <ErrorNote error={status.error || inv.error || st.error || onb.error || act.error || cards.error} />
       {status.data && <StatusSummary data={status.data.status} />}
       {onb.data && <NextStepsCard data={onb.data} />}
+      {act.data && <ActivityStrip data={act.data.activity} />}
+      {cards.data && <ModuleCards cards={cards.data.cards} />}
       {inv.data && <InventoryTree data={inv.data} states={states} onChange={reload} />}
       <NotYetAvailable />
     </>
