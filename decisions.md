@@ -1037,3 +1037,46 @@ updates come from rolling back to the owner's own `before-test` snapshot, taken 
 the user and key are set up. A first idea, downgrading tzdata to an older version apt
 still knows, was tried on the dev Debian 13 and dropped: apt knew only one version.
 
+## The job view, live (item 21)
+
+**D-131 The job page follows a running job by polling, not a push channel.** No new
+dependency was allowed, and Server-Sent Events or a WebSocket would add a
+long-lived connection that proxies, sleeping laptops and app restarts all break.
+The page asks for the job every 1.5 seconds while it is active and the tab is visible
+(every 10 seconds when hidden), and fetches only log lines newer than the last one it
+has (`afterLogId`, already in the API). It stops asking once the job has finished.
+Elapsed times tick every second from the server's clock: the job endpoint returns
+`serverTime`, and the page keeps the offset, so a browser whose clock is off does not
+show negative or wrong times. On the target side, the detached package run is read
+every 3 seconds for its first two minutes and every 10 after that, so the first apt
+lines appear within seconds.
+
+**D-132 The page tells the run as a story, in words.** The server computes it, so the
+memo never leaves the server: `jobOutcome` (running, waiting, dry run, succeeded,
+nothing to do, rolled back and healthy, rolled back but still unhealthy, failed,
+stopped, cancelled, and for a rollback its cause and the failed checks) and
+`jobSafetyNet` (snapshot or backup name, where, when it was taken and how long it is
+kept; for containers the recorded image). The header is one sentence: "Running:
+Apply updates", or "Rolled back: web-lab is back in its earlier state and healthy"
+with what failed, which snapshot it went back to and when that was taken. The safety
+net has its own line under it. The step that runs is highlighted with its newest log
+line and its elapsed time; in a rollback the failed step, the rollback and the check
+after it are captioned "What went wrong", "What the app did", "Checked again". Every
+state is written as a word next to its mark, never colour alone. A rollback that
+ended healthy is amber (handled); one that did not, a failure or a stop is red. The
+active step's mark pulses only when the browser does not ask for reduced motion. The
+log draws a line between steps and follows new lines unless the reader scrolled up.
+
+**D-133 The demo homelab has a machine whose update breaks it (development only).**
+`seedDemoTrouble` (called from `index.ts` with `LIMINAL_DEV_FAKES=1`, never by tests)
+adds a lab VM, `web-lab` (guest 105), whose next update stops nginx, so the fake
+homelab can show a whole rollback for the screenshots and a recording; and fake
+installs on it and on `docker01` print one line per package four seconds apart, so a
+recording of a fake job shows it working. Real jobs are unchanged.
+
+**D-134 "Nothing to install" says why when versions are held.** A job whose pending
+updates are all held after an earlier rollback ends "Nothing to install: 8 updates
+are held back after an earlier rollback", and the page says how to offer them again.
+Found when a real job on the dev Debian target, after scenario B, installed nothing
+while eight updates were visibly pending.
+

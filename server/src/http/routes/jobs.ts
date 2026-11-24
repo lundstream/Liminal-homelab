@@ -15,6 +15,7 @@ import { audit } from '../../lib/audit';
 import { badRequest, conflict, HttpError, notFound } from '../errors';
 import '../../jobs/types';
 import { helperFiles } from '../../lib/windows-helper-files';
+import { jobOutcome, jobSafetyNet } from '../../jobs/story';
 
 const idParam = { type: 'object', required: ['id'], properties: { id: { type: 'string', format: 'uuid' } } } as const;
 
@@ -51,7 +52,15 @@ export async function jobRoutes(app: FastifyInstance, ctx: AppContext) {
       .where(and(eq(jobLogs.jobId, job.id), req.query.afterLogId ? gt(jobLogs.id, req.query.afterLogId) : undefined))
       .orderBy(asc(jobLogs.id)).limit(5000);
     const { memo: _memo, ...rest } = job;
-    return { job: { ...rest, targetName: target?.name ?? null, targetKind: target?.kind ?? null }, steps, logs };
+    // The page follows a running job with afterLogId every few seconds (item 21). The
+    // server's time lets it count elapsed seconds without trusting the browser's clock.
+    return {
+      job: { ...rest, targetName: target?.name ?? null, targetKind: target?.kind ?? null },
+      steps, logs,
+      safetyNet: await jobSafetyNet(ctx, job, steps),
+      outcome: jobOutcome(job),
+      serverTime: ctx.clock.now().toISOString(),
+    };
   });
 
   /** Manual jobs: one per target (which also splits a selection per zone). */

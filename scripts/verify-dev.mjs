@@ -380,6 +380,40 @@ async function preflight() {
   }
 }
 
+/** Runs discovery on the named targets (Proxmox or Docker) now, which also links guests to targets. */
+async function discover() {
+  await login();
+  const all = (await get('/api/v1/targets')).targets;
+  for (const name of process.argv.slice(3)) {
+    const t = all.find((x) => x.name === name);
+    const r = await post('/api/v1/inventory/discover', { targetId: t.id });
+    say(`${name}: ${JSON.stringify(r.results)}`);
+  }
+}
+
+/** Releases every held version on the named targets ("Offer again"). */
+async function release() {
+  await login();
+  const all = (await get('/api/v1/targets')).targets;
+  for (const name of process.argv.slice(3)) {
+    const t = all.find((x) => x.name === name);
+    await post(`/api/v1/targets/${t.id}/collect`);
+    const held = (await get(`/api/v1/targets/${t.id}/updates`)).updates.filter((u) => u.heldAt);
+    for (const u of held) await call('DELETE', `/api/v1/pending-updates/${u.id}/hold`);
+    say(`${name}: released ${held.length} hold(s)`);
+  }
+}
+
+/** Starts a patch job on a target and prints only its id (`start <target> [dry]`), for screenshots mid-run. */
+async function start() {
+  await login();
+  const t = (await get('/api/v1/targets')).targets.find((x) => x.name === process.argv[3]);
+  if (!t) throw new Error(`no target named ${process.argv[3]}`);
+  await post(`/api/v1/targets/${t.id}/collect`);
+  const { jobs } = await post('/api/v1/jobs', { type: 'patch', targetIds: [t.id], dryRun: process.argv[4] === 'dry', when: 'now' });
+  console.log(jobs[0].jobId);
+}
+
 /** Prints a job's text export (what "Copy log as text" copies). */
 async function jobText() {
   await login();
@@ -388,7 +422,7 @@ async function jobText() {
 }
 
 const cmd = process.argv[2];
-const run = { linux, docker, compose, stop: stopNoSafetyNet, mail, log: jobText, 'logs-on': logsOn, logs, trust, preflight, 'scenario-b': scenarioB }[cmd];
+const run = { linux, docker, compose, stop: stopNoSafetyNet, mail, log: jobText, 'logs-on': logsOn, logs, trust, preflight, 'scenario-b': scenarioB, start, discover, release }[cmd];
 if (!run) {
   console.error('usage: node scripts/verify-dev.mjs linux|docker|stop|mail|log <job id>');
   process.exit(2);

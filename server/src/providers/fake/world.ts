@@ -49,6 +49,8 @@ export interface FakeHost {
   broken: boolean;
   /** Another package operation holds the lock (item 20). */
   packageLocked: boolean;
+  /** Dev demo only: log one line per package and wait this long between them, so the live job view has something to show (item 21). */
+  applyStepMs?: number;
   /** Privileges the Proxmox token lacks on guest paths only ("/vms/<id>"), not on "/" (item 20). */
   missingGuestPrivileges: string[];
   helperVersion: string | null;
@@ -252,4 +254,25 @@ export function seedDemoWorld(world: FakeWorld) {
   // Newer images published upstream for two of them.
   world.registry.set('nginx:1.27', digest('nginx-1.27-b'));
   world.registry.set('ghcr.io/home-assistant/home-assistant:stable', digest('ha-stable-b'));
+}
+
+/**
+ * Development only (not used by tests): a lab VM whose next update breaks its
+ * health check, so the demo homelab can show a real rollback story, and paced
+ * installs so a screen recording of a fake job shows it working (item 21).
+ */
+export function seedDemoTrouble(world: FakeWorld) {
+  world.cluster.guests.push({ vmid: 105, name: 'web-lab', node: 'pve', type: 'qemu', status: 'running', ips: ['192.168.1.40'], ostype: 'l26', onboot: true });
+  const lab = world.host('web-lab', 'linux');
+  lab.facts = { hostname: 'web-lab' };
+  const pkg = (name: string, from: string, to: string, security = false): PendingUpdate => ({ name, currentVersion: from, newVersion: to, security, severity: null });
+  lab.updates = [
+    pkg('nginx', '1.26.3-3', '1.26.3-3+deb13u1', true),
+    pkg('libssl3t64', '3.5.1-1', '3.5.4-1~deb13u1', true),
+    pkg('openssl', '3.5.1-1', '3.5.4-1~deb13u1', true),
+    pkg('libnginx-mod-http-geoip', '1.26.3-3', '1.26.3-3+deb13u1'),
+  ];
+  lab.healthFailsAfterApply = true;
+  lab.applyStepMs = 4000;
+  world.host('docker01').applyStepMs = 4000;
 }

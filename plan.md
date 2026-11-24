@@ -34,7 +34,7 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 16 | 13 | Daily log collection and AI analysis (first module) | done |
 | 17 | 19 | Real verification with what is available locally | done |
 | 18 | 20 | Preflight and the first real test | done |
-| 19 | 21 | The job view shows the run live | not started |
+| 19 | 21 | The job view shows the run live | done |
 | 20 | 22 | The overview shows history and the log analysis | not started |
 | 21 | 23 | Competition material (docs/competition, Swedish) | not started |
 | – | 16 | Scheduled jobs: scripts and software installation | on hold, waiting for real-machine test |
@@ -486,12 +486,26 @@ storage allows; single node: guests shut down.
   real (`LIMINAL_IT_SSH=1`): the Linux and Docker readiness against the dev containers,
   proving nothing changed. Browser: the dialog in light and dark.
 
-### 21. The job view shows the run live: not started
-Steps and log update without a reload (no new dependency); the active step marked,
-elapsed time per step and for the job; the safety net (snapshot or backup name and
-time) on its own line near the top; a rollback reads as one story with a plain header
-saying the machine is back to its earlier state; reduced motion respected; light and
-dark; checked in a real browser against the dev Linux target and the fake homelab.
+### 21. The job view shows the run live: done
+- `web/src/pages/JobDetail.tsx`: follows an active job every 1.5 s, fetching only new
+  log lines; elapsed time per step and for the job from the server's clock; the
+  active step highlighted with its newest line; the log with a line between steps,
+  following new lines unless scrolled up (D-131).
+- The header says what is happening or what happened in one sentence, from
+  `jobOutcome`; the safety net on its own line from `jobSafetyNet` (name, where, when
+  taken, kept until); a rollback reads as "What went wrong", "What the app did",
+  "Checked again", with "Rolled back: <name> is back in its earlier state and
+  healthy" on top; words next to every mark; amber for a handled rollback, red for
+  trouble; the pulse only without reduced motion (D-132).
+- The detached package run is read every 3 s for its first two minutes (D-131);
+  "Nothing to install" names held versions (D-134).
+- Demo homelab (development only): `web-lab`, whose update breaks nginx, and paced
+  fake installs, for screenshots and a recording (D-133).
+- Checked in headless Edge: a real job on the dev Debian target (8 packages, live,
+  dark) and the fake `web-lab` rollback (light and dark), the timer ticking and the log
+  growing without a reload, no animation under reduced motion and the pulse without
+  it, no horizontal scroll at 390 px, no console errors. Tests: the outcome and safety
+  net of a rolled-back job, outcome kinds, the "held back" summary.
 
 ### 22. The overview shows history and the log analysis: not started
 A 14-day activity strip (patches, rollbacks, held versions, new findings, approvals),

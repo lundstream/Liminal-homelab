@@ -205,8 +205,10 @@ export async function runDetached(ssh: () => Promise<SshSession>, io: JobIO, key
         return { rc: st.rc ?? -1, tail: st.tail, summary: st.summary };
       }
     }
-    if (io.now().getTime() - started > opts.timeoutMs) throw new Error(`Timed out after ${Math.round(opts.timeoutMs / 60_000)} minutes`);
-    await io.sleep(opts.pollMs ?? 10_000);
+    const running = io.now().getTime() - started;
+    if (running > opts.timeoutMs) throw new Error(`Timed out after ${Math.round(opts.timeoutMs / 60_000)} minutes`);
+    // Close to the start the owner is watching the job page: every 3 seconds, then every 10 (item 21).
+    await io.sleep(opts.pollMs ?? (running < 120_000 ? 3000 : 10_000));
   }
 }
 

@@ -295,6 +295,13 @@ export class FakeProvider implements Provider {
     const isHeld = (u: { name: string; newVersion?: string | null }) => holds.some((x) => x.name === u.name && x.version === (u.newVersion ?? ''));
     const n = h.updates.filter((u) => !isHeld(u)).length;
     await io.log(`fake: installing ${n} update(s)${holds.length ? `, holding ${holds.length}` : ''}`);
+    if (h.applyStepMs) {
+      // Dev demo pacing (item 21): one line per package, as a real run prints them.
+      for (const u of h.updates.filter((x) => !isHeld(x))) {
+        await io.sleep(h.applyStepMs);
+        await io.log(`Unpacking ${u.name} (${u.newVersion ?? ''}) over (${u.currentVersion ?? ''}) ...\nSetting up ${u.name} (${u.newVersion ?? ''}) ...`);
+      }
+    }
     this.world.record(`${this.kind}:applied:${h.name}:${h.updates.filter((u) => !isHeld(u)).map((u) => `${u.name}@${u.newVersion}`).join(',')}`);
     h.updates = h.updates.filter(isHeld);
     h.broken = h.healthFailsAfterApply;

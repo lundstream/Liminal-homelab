@@ -17,6 +17,15 @@ How to repeat it: `scripts/verify-dev.mjs` drives the running dev API over HTTP
 (`linux`, `docker`, `compose`, `stop`, `mail`, `logs-on`, `logs`, `log <job id>`),
 and `scripts/read-mailpit.mjs <since>` prints the mails mailpit received.
 
+## 2026-11-24, item 21 (the job view, live)
+
+| Check | Against | Result | Real or fake |
+| --- | --- | --- | --- |
+| A real patch job on `it19-debian`, watched in headless Edge mid-run (dark) and at the end (light) | dev Debian container (8 real packages), fake snapshot | "Running: Apply updates" with live badge and timer, the safety net line, the active step highlighted; at the end "Installed 8 updates; healthy" with the full apt output | real target, fake snapshot |
+| The same target right after scenario B | dev Debian container | the job installed nothing, correctly (the 8 versions were held by scenario B's rollback), but said only "Nothing to install": now it names the held versions (D-134); released with "Offer again" through the API and run again | real |
+| A patch job on the fake `web-lab`, whose update breaks nginx, mid-run and finished (light and dark) | fake homelab | the rollback reads as one story with the plain header; the snapshot name and time on their own line | fake |
+| Timer and log update without a reload; the pulse only without reduced motion; 390 px wide | headless Edge, a running fake job | step time 0 s, then 3 s; log 13, then 15 lines; animation "none" under reduced motion, "step-pulse" without; no horizontal scroll; no console errors | real browser, fake job |
+
 ## 2026-11-24, item 20 (preflight and the first real test)
 
 | Check | Against | Result | Real or fake |

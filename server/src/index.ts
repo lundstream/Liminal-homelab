@@ -7,7 +7,7 @@ import { buildApp } from './http/app';
 import { ensureSetupToken, userCount, pruneSessions } from './auth/sessions';
 import { startBackground } from './background';
 import { createProviderRegistry } from './providers/registry';
-import { seedDemoWorld } from './providers/fake/world';
+import { seedDemoTrouble, seedDemoWorld } from './providers/fake/world';
 import { BRAND } from './brand';
 import { CoreExecutor } from './executors/core';
 import { createExecutorRegistry } from './executors/registry';
@@ -31,6 +31,7 @@ async function main() {
   const providers = createProviderRegistry({ fakes: cfg.devFakes ? 'by-address' : 'off' });
   if (providers.world) {
     seedDemoWorld(providers.world);
+    seedDemoTrouble(providers.world);
     log.warn('development fakes enabled: fake:<name> addresses use the demo homelab (pve, pbs, docker01, dc01, app01)');
   }
   const base = { cfg, db, box: new SecretBox(key), log, clock: systemClock };

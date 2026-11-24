@@ -182,7 +182,11 @@ applied, the reboot rule, the health checks and what happens on failure.
 Have the VM's **Snapshots** tab open in Proxmox in another window. Start the screen
 recording. **Patch**, **Patch now**.
 
-**You should see**, on the job page, without reloading:
+**You should see**, on the job page, without reloading: the header says
+"Running: <step>" with a *live* badge and how long the job has run; the step that
+runs is highlighted, with its newest log line under it and its own elapsed time;
+the log on the right follows along (scroll up to read, it stops following until you
+scroll back down). Step by step:
 
 1. **Preflight**: the same lines as the dry run.
 2. **Safety net**: "Creating snapshot liminal_… of qemu <number> on <node>
@@ -190,7 +194,7 @@ recording. **Patch**, **Patch now**.
    taken appear on their own line near the top. In Proxmox, the Snapshots tab shows
    `liminal_…` next to your `before-test`.
 3. **Apply updates**: apt's own output, line by line, as it runs: "Get:", "Unpacking
-   …", "Setting up …". The job polls every 10 seconds.
+   …", "Setting up …". The job reads it every 3 seconds at first, then every 10.
 4. **Reboot**: only if an update needs it (a new kernel, for example). The job
    waits for the VM to go down and come back and checks that the uptime reset.
 5. **Health check**: reachable, every service that ran before still runs, no newly
@@ -273,9 +277,13 @@ Start the recording. **Patch**, **Patch now**.
    the snapshot brought back the package database from before the marker.
 6. **Clean up**: the snapshot is kept for 7 days after trouble.
 
-The header says the update was rolled back and the machine is back in its earlier
-state and healthy. The job ends *rolled back*: "Rolled back after a failed health
-check; healthy again". A mail arrives: "<name>: update rolled back".
+The header then reads "Rolled back: <name> is back in its earlier state and
+healthy", and says in a sentence what failed, which snapshot it went back to and
+when that snapshot was taken. The three steps that tell the story are marked *What
+went wrong* (the health check, with the failed check), *What the app did* (the
+rollback) and *Checked again* (the check after it). The job ends *rolled back*:
+"Rolled back after a failed health check; healthy again". A mail arrives: "<name>:
+update rolled back".
 
 **Capture:** the finished job page (the failed health check, the rollback and the
 check after it, one under the other); the mail; Proxmox's Tasks list with the

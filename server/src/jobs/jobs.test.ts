@@ -16,6 +16,7 @@ import { getTargetRow, type TargetRow } from '../services/targets';
 import { createJob, JobRunner } from './engine';
 import { PATCH } from './patch';
 import { approveJob, cleanupSafetyNets, planPolicyJobs } from './planner';
+import { jobOutcome, jobSafetyNet } from './story';
 
 let ctx: TestContext;
 let userId: string;
@@ -121,6 +122,25 @@ test('failed health check: roll back, start, check again, tell the owner', async
   assert.equal(st.recheck, 'succeeded');
   const [hs] = await ctx.db.select().from(jobSteps).where(and(eq(jobSteps.jobId, j.id), eq(jobSteps.key, 'health')));
   assert.match(String(hs.error), /Services: Not running any more: nginx\.service/);
+  // Item 21: what the job page tells: the outcome in plain words and the safety net.
+  const outcome = jobOutcome(done);
+  assert.deepEqual(outcome, { kind: 'rolled_back', cause: 'health', failedChecks: ['Services: Not running any more: nginx.service'] });
+  const allSteps = await ctx.db.select().from(jobSteps).where(eq(jobSteps.jobId, j.id));
+  const shown = await jobSafetyNet(ctx, done, allSteps);
+  assert.equal(shown?.kind, 'snapshot');
+  assert.match(String(shown?.name), /^liminal_[0-9a-f]{12}$/);
+  assert.equal(shown?.where, 'VM 101 on pve');
+  assert.equal(shown?.takenAt, net.createdAt.toISOString());
+  assert.equal(shown?.keptUntil, net.expiresAt.toISOString());
+});
+
+test('the job page outcome: dry run, nothing to do, unhealthy after rollback, stopped', async () => {
+  const base = { memo: {}, dryRun: false, status: 'succeeded' } as unknown as Parameters<typeof jobOutcome>[0];
+  assert.equal(jobOutcome({ ...base, dryRun: true }).kind, 'dry_run');
+  assert.equal(jobOutcome({ ...base, memo: { nothingToDo: true } }).kind, 'nothing');
+  assert.deepEqual(jobOutcome({ ...base, status: 'rolled_back', memo: { applyError: 'dpkg failed', rolledBack: true, recheck: { ok: false, checks: [] } } }), { kind: 'rolled_back_unhealthy', cause: 'apply', failedChecks: [] });
+  assert.equal(jobOutcome({ ...base, status: 'stopped' }).kind, 'stopped');
+  assert.equal(jobOutcome({ ...base, status: 'waiting' }).kind, 'waiting');
 });
 
 test('no snapshot and no backup: the job stops before changing anything', async () => {

@@ -74,6 +74,12 @@ test('a rolled-back package version is held; other updates proceed without it', 
   nextWindow();
   assert.equal((await evaluateAll(ctx)).find((s) => s.id === docker01.id)!.evaluation.status, 'held');
   assert.equal((await planPolicyJobs(ctx)).filter((p) => p.targetId === docker01.id).length, 0);
+  // Item 21: a job by hand then installs nothing, and says why rather than just "nothing to install".
+  h.healthFailsAfterApply = false;
+  const byHand = await createJob(ctx, { type: PATCH, target: docker01, dryRun: false, trigger: 'manual', createdBy: userId, nodeKey: 'pve:pve' });
+  const done = await runToEnd(byHand.id);
+  assert.equal(done.status, 'succeeded');
+  assert.equal(done.summary, 'Nothing to install: 1 update is held back after an earlier rollback');
 
   // A different package arrives: a job runs, and libfoo 2.0 stays out of it.
   h.healthFailsAfterApply = false;

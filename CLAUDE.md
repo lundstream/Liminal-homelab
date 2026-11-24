@@ -63,7 +63,7 @@ docker-compose.dev.yml  dev Postgres only (port 5435)
 | Real Linux test target | `docker build -t liminal-dev-linux-target deploy/dev/test-target` then `docker compose -f docker-compose.dev.yml --profile targets up -d` (sshd on 127.0.0.1:2222, user `liminal`). For real packages to upgrade, build with `--build-arg BASE=debian:trixie-20261005-slim` (an older dated Debian 13); `up -d --force-recreate linux-target` resets it (new host key: confirm it again) |
 | Real paths through the API | with `npm run dev` running: `node scripts/verify-dev.mjs linux` (dev Debian: dry run, real patch job), `docker` and `compose` (a good and a broken container update), `stop` (no safety net), `mail` (every mail type), `logs-on` then restart, `logs <machine>` (log analysis with the LAN Ollama), `log <job id>` (a job as text). `node scripts/read-mailpit.mjs <ISO time>` prints the mails since then |
 | Real Docker test host | `docker build -t liminal-dev-docker-target deploy/dev/docker-target`, same compose profile (Docker-in-Docker + sshd on 127.0.0.1:2223). Demo containers: `docker exec liminal-homelab-dev-docker-target-1 docker run -d --name web nginx:1.27-alpine`, and `deploy/dev/docker-target/demo-compose.yaml` copied to `/opt/demo/compose.yaml`, then `docker compose up -d` there (use `MSYS_NO_PATHCONV=1` in Git Bash) |
-| Demo homelab in the UI | put `LIMINAL_DEV_FAKES=1` in a repo-root `.env`, restart `npm run dev`, add targets with addresses `fake:pve` (Proxmox), `fake:docker01`, `fake:dc01`, `fake:pbs` |
+| Demo homelab in the UI | put `LIMINAL_DEV_FAKES=1` in a repo-root `.env`, restart `npm run dev`, add targets with addresses `fake:pve` (Proxmox), `fake:docker01`, `fake:dc01`, `fake:pbs`, `fake:web-lab` (its update breaks nginx: a patch job shows a whole rollback; D-133). After a restart, run discovery on `pve` (`node scripts/verify-dev.mjs discover pve`) so new fake guests link |
 | SSH integration test | `LIMINAL_IT_SSH=1 npm test` (needs the test target) |
 | Real Trivy test | `LIMINAL_IT_TRIVY=1 npm test` (needs the production image `liminal-homelab:local`; runs the pinned Trivy through `docker run`) |
 | Real Trivy in dev | in `.env`: `LIMINAL_TRIVY_PATH=docker run --rm -u 0 -v liminal-dev-trivy-cache:/cache --entrypoint /usr/local/bin/trivy liminal-homelab:local` and `LIMINAL_TRIVY_CACHE=/cache` |
@@ -126,6 +126,11 @@ machines. Put it in a repo-root `.env` file or the environment.
   returns `{ kind: 'done', failed: '<what failed>' }`: it reads as failed and the job
   goes on to the rollback (D-122). Long output on a target is followed by byte offset
   (`runDetached`, D-121), never by a tail window.
+- The job page (`web/src/pages/JobDetail.tsx`) polls an active job with `afterLogId`
+  and tells it from `jobOutcome` and `jobSafetyNet` (`server/src/jobs/story.ts`); a new
+  job type that rolls back should set the same memo keys (`applyError`,
+  `rebootError`, `unhealthy`, `rolledBack`, `health`, `recheck`) so its story reads
+  the same (D-131, D-132).
 - Things that should reach the owner become rows in `events` (`emitEvent`); the
   notifier decides what is mailed (`services/notify.ts`). Mail goes out only through
   `sendMail` (`services/mail.ts`), which redacts the body; `ctx.mailer` is a

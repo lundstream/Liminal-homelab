@@ -263,7 +263,11 @@ registerJobType({
   steps: [preflight, safetyNet, apply, reboot, health, rollback, recheck, cleanup],
   finish(m, job) {
     if (job.dryRun) return { status: 'succeeded', summary: 'Dry run: preflight passed; the plan is ready' };
-    if (m.nothingToDo) return { status: 'succeeded', summary: 'Nothing to install' };
+    if (m.nothingToDo) {
+      // Say why when updates are pending but held: "nothing to install" alone reads like a fault (item 21).
+      const held = (m.hold as unknown[] | undefined)?.length ?? 0;
+      return { status: 'succeeded', summary: held ? `Nothing to install: ${held} update${held === 1 ? ' is' : 's are'} held back after an earlier rollback` : 'Nothing to install' };
+    }
     if (m.rolledBack) {
       const ok = (m.recheck as HealthResult | undefined)?.ok;
       return { status: 'rolled_back', summary: `Rolled back after ${m.applyError ? 'a failed install' : m.rebootError ? 'a failed reboot' : 'a failed health check'}${ok ? '; healthy again' : '; still unhealthy after rollback'}` };
