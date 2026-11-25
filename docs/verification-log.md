@@ -60,6 +60,19 @@ mailbox.
 | B, the mail | lab mail catcher | "[Liminal] lab-linux: update rolled back" within seconds, naming the snapshot, the hold and the job link `https://192.168.1.220/jobs/...` | real (lab catcher) |
 | B, afterwards (the guide): *Checks*, *Remove*; the marker removed; timers started | `lab-linux` | as written | real |
 
+### Item 26: scenario D
+
+| Check | Against | Result | Real or fake |
+| --- | --- | --- | --- |
+| D step 1: *Schedules*, *Script library*, *New script* `scenario-d` with `WHO` and the secret, required `API_TOKEN`, exit 0, 120 s | `lab-app`, headless Edge | saved as v1 | real |
+| D step 2: *Schedule…* on the script's row | headless Edge | **failed**: the address changed, no form opened (D-160). Fixed; the form opens with the script and v1 chosen. The parameters appear once a machine is ticked (the guide listed them first; corrected in the guide) | real |
+| D step 2: name, the secret, the machine, *Once* in 8 minutes, *Save and dry run* | `lab-linux` | "This machine, right now: lab-linux"; the dry run's plan: the script, `WHO = "scenario D"`, `API_TOKEN = (secret, hidden)`, the command, the snapshot, the health checks; nothing ran | real |
+| D step 3: the scheduled run at 22:44 | `lab-linux`, `pve-p1` | **ran on time**: snapshot through the token, "hello scenario D", "token: [secret]", "token length 22", the `df` lines; "scenario-d v1 exited 0 after 0 s; healthy"; `/var/tmp/scenario-d-ran` written; `4711` not in the text export | **real: the first real scheduled run** |
+| D step 3, the secret on the VM (beyond the guide's two folders) | `lab-linux` | **failed**: the guide's `grep` found nothing, but the persistent journal held "token: scenario-d-secret-4711": under systemd the run's output went to journald (D-163). Fixed; rescheduled from a clean snapshot (22:54): ran on time, and as root no journal line, no file under /var/lib/liminal-jobs, /tmp, /var/tmp, /var/log, /root, /home, /etc, no job folder left. (The guide's own `sudo grep -r 4711` puts the pattern into the journal through sudo's log; the check builds it at run time) | real |
+| D step 4: *New version…* v2 (`touch /var/tmp/scenario-d-v2`, `exit 3`), the schedule's *Edit*: v2, *Run now only*, *Save*: a dry run first, then *Run now* | `lab-linux`, `pve-p1` | "Rolled back after scenario-d exited with 3, expected 0. Last lines: hello scenario D \| token: [secret] \| ...; healthy again"; Proxmox tasks `qmsnapshot`, `qmrollback`, `qmstart` by `liminal@pve`; on the VM `/var/tmp/scenario-d-v2` does not exist, `/var/tmp/scenario-d-ran` does; the mail "lab-linux: script scenario-d v2 rolled back" with `[secret]` | **real** |
+| The rollback mail's wording | lab catcher | "... 5% / The guest was rolled back": the script's last line ran into the next sentence (D-164). Fixed; rerun: "... 5% /. The guest was rolled back ... and is healthy again." | real |
+| D step 4 again from a clean snapshot (after D-163 and D-164) | `lab-linux` | **failed**: "still unhealthy after rollback" and a "STILL NOT HEALTHY" mail: the services baseline held `user@1000.service` (my login to check the VM) and `systemd-hostnamed.service` (on demand); neither ran after the rollback (D-165; a patch job would have rolled back a good update the same way). Fixed; again from a clean snapshot, with a login session open at the preflight: "healthy again", "7 enabled services that ran before still run", `scenario-d-v2` absent, the secret nowhere | real |
+
 ## 2026-11-25, item 16 (scheduled jobs, brief continuation 3, branch item-16)
 
 ### 16.1 Scheduler

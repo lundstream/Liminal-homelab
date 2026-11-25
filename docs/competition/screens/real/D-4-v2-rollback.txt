@@ -1,13 +1,13 @@
 Liminal Homelab: job log
-Job:      70807b18-e68a-4a09-baeb-c23c9c675500
+Job:      acf08eb7-9145-4786-aa5b-05e565a62e13
 Type:     Script (script)
 Target:   lab-linux (linux, 192.168.1.219)
 Zone:     00000000-0000-4000-8000-000000000001, executor core
 Trigger:  schedule
 Status:   rolled_back
-Created:  2026-11-25T21:54:55.104Z
-Started:  2026-11-25T21:54:56.145Z
-Finished: 2026-11-25T21:55:11.808Z
+Created:  2026-11-25T22:08:51.466Z
+Started:  2026-11-25T22:08:55.211Z
+Finished: 2026-11-25T22:09:11.113Z
 Summary:  Rolled back after scenario-d exited with 3, expected 0. Last lines: hello scenario D | token: [secret] | token length 22 | Filesystem      Size  Used Avail Use% Mounted on | /de…; healthy again
 
 Plan:
@@ -74,7 +74,7 @@ Plan:
   ],
   "health": [
     "reachable",
-    "services that ran before still run"
+    "services that ran before still run (enabled ones on Linux, automatic ones on Windows)"
   ],
   "target": "lab-linux",
   "onFailure": "Roll back to the safety net, start the guest, check again, notify the owner",
@@ -83,58 +83,58 @@ Plan:
 }
 
 Steps:
-  1. Preflight: succeeded, 2026-11-25T21:54:56.150Z to 2026-11-25T21:54:56.713Z
-  2. Safety net: succeeded, 2026-11-25T21:54:56.716Z to 2026-11-25T21:54:58.799Z
-  3. Run scenario-d v2: failed, 2026-11-25T21:54:58.801Z to 2026-11-25T21:54:59.901Z
+  1. Preflight: succeeded, 2026-11-25T22:08:55.226Z to 2026-11-25T22:08:55.978Z
+  2. Safety net: succeeded, 2026-11-25T22:08:55.981Z to 2026-11-25T22:08:58.062Z
+  3. Run scenario-d v2: failed, 2026-11-25T22:08:58.064Z to 2026-11-25T22:08:59.168Z
        scenario-d exited with 3, expected 0. Last lines: hello scenario D | token: [secret] | token length 22 | Filesystem      Size  Used Avail Use% Mounted on | /dev/sda1        20G  886M   18G   5% /
   4. Health check: skipped
-  5. Roll back: succeeded, 2026-11-25T21:54:59.908Z to 2026-11-25T21:55:04.020Z
-  6. Health check after rollback: succeeded, 2026-11-25T21:55:04.022Z to 2026-11-25T21:55:11.794Z
-  7. Clean up: succeeded, 2026-11-25T21:55:11.797Z to 2026-11-25T21:55:11.806Z
+  5. Roll back: succeeded, 2026-11-25T22:08:59.176Z to 2026-11-25T22:09:03.286Z
+  6. Health check after rollback: succeeded, 2026-11-25T22:09:03.289Z to 2026-11-25T22:09:11.101Z
+  7. Clean up: succeeded, 2026-11-25T22:09:11.104Z to 2026-11-25T22:09:11.111Z
 
 Log:
-2026-11-25T21:54:56.154Z INFO  [step 1 Preflight] Preflight (zone Default, executor core)
-2026-11-25T21:54:56.422Z INFO  [step 1 Preflight] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9002/feature feature=snapshot
-2026-11-25T21:54:56.442Z INFO  [step 1 Preflight] Proxmox API: HTTP 200
-2026-11-25T21:54:56.693Z INFO  [step 1 Preflight] ok: Reachable: SSH works
-2026-11-25T21:54:56.703Z INFO  [step 1 Preflight] ok: Free space on /: 18208 MB free, 1024 MB needed
-2026-11-25T21:54:56.705Z INFO  [step 1 Preflight] ok: Package manager: apt
-2026-11-25T21:54:56.706Z INFO  [step 1 Preflight] ok: Root access: root or passwordless sudo
-2026-11-25T21:54:56.707Z INFO  [step 1 Preflight] ok: No package operation running: idle
-2026-11-25T21:54:56.708Z INFO  [step 1 Preflight] ok: Safety net: Snapshot of qemu 9002 on pve-p1 is possible
-2026-11-25T21:54:56.709Z INFO  [step 1 Preflight] ok: Time limit: The script is stopped after 120 s
-2026-11-25T21:54:56.710Z INFO  [step 1 Preflight] ok: Interpreter: /bin/sh is there
-2026-11-25T21:54:56.721Z INFO  [step 2 Safety net] Safety net (zone Default, executor core)
-2026-11-25T21:54:56.724Z INFO  [step 2 Safety net] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9002/feature feature=snapshot
-2026-11-25T21:54:56.734Z INFO  [step 2 Safety net] Proxmox API: HTTP 200
-2026-11-25T21:54:56.735Z INFO  [step 2 Safety net] Creating snapshot liminal_70807b18e68a of qemu 9002 on pve-p1 (without RAM state)
-2026-11-25T21:54:56.736Z INFO  [step 2 Safety net] Proxmox API: POST /api2/json/nodes/pve-p1/qemu/9002/snapshot snapname=liminal_70807b18e68a description=Safety net for job 70807b18-e68a-4a09-baeb-c23c9c675500. Deleted automatically after its retention period. vmstate=0
-2026-11-25T21:54:56.751Z INFO  [step 2 Safety net] Proxmox API: HTTP 200
-2026-11-25T21:54:58.770Z INFO  [step 2 Safety net] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9002/snapshot
-2026-11-25T21:54:58.792Z INFO  [step 2 Safety net] Proxmox API: HTTP 200
-2026-11-25T21:54:58.793Z INFO  [step 2 Safety net] Snapshot liminal_70807b18e68a verified
-2026-11-25T21:54:58.804Z INFO  [step 3 Run scenario-d v2] Run scenario-d v2 (zone Default, executor core)
-2026-11-25T21:54:58.808Z INFO  [step 3 Run scenario-d v2] Running scenario-d v2: timeout -k 30 120 script (its own first line names the interpreter), as root, in a private folder; parameters as environment variables: WHO, API_TOKEN
-2026-11-25T21:54:59.389Z INFO  [step 3 Run scenario-d v2] Started on the target (key 70807b18e68a4a09-action)
-2026-11-25T21:54:59.642Z INFO  [step 3 Run scenario-d v2] hello scenario D
+2026-11-25T22:08:55.231Z INFO  [step 1 Preflight] Preflight (zone Default, executor core)
+2026-11-25T22:08:55.698Z INFO  [step 1 Preflight] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9002/feature feature=snapshot
+2026-11-25T22:08:55.715Z INFO  [step 1 Preflight] Proxmox API: HTTP 200
+2026-11-25T22:08:55.958Z INFO  [step 1 Preflight] ok: Reachable: SSH works
+2026-11-25T22:08:55.969Z INFO  [step 1 Preflight] ok: Free space on /: 18208 MB free, 1024 MB needed
+2026-11-25T22:08:55.970Z INFO  [step 1 Preflight] ok: Package manager: apt
+2026-11-25T22:08:55.971Z INFO  [step 1 Preflight] ok: Root access: root or passwordless sudo
+2026-11-25T22:08:55.973Z INFO  [step 1 Preflight] ok: No package operation running: idle
+2026-11-25T22:08:55.974Z INFO  [step 1 Preflight] ok: Safety net: Snapshot of qemu 9002 on pve-p1 is possible
+2026-11-25T22:08:55.975Z INFO  [step 1 Preflight] ok: Time limit: The script is stopped after 120 s
+2026-11-25T22:08:55.975Z INFO  [step 1 Preflight] ok: Interpreter: /bin/sh is there
+2026-11-25T22:08:55.985Z INFO  [step 2 Safety net] Safety net (zone Default, executor core)
+2026-11-25T22:08:55.988Z INFO  [step 2 Safety net] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9002/feature feature=snapshot
+2026-11-25T22:08:55.996Z INFO  [step 2 Safety net] Proxmox API: HTTP 200
+2026-11-25T22:08:55.997Z INFO  [step 2 Safety net] Creating snapshot liminal_acf08eb79145 of qemu 9002 on pve-p1 (without RAM state)
+2026-11-25T22:08:55.998Z INFO  [step 2 Safety net] Proxmox API: POST /api2/json/nodes/pve-p1/qemu/9002/snapshot snapname=liminal_acf08eb79145 description=Safety net for job acf08eb7-9145-4786-aa5b-05e565a62e13. Deleted automatically after its retention period. vmstate=0
+2026-11-25T22:08:56.013Z INFO  [step 2 Safety net] Proxmox API: HTTP 200
+2026-11-25T22:08:58.030Z INFO  [step 2 Safety net] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9002/snapshot
+2026-11-25T22:08:58.054Z INFO  [step 2 Safety net] Proxmox API: HTTP 200
+2026-11-25T22:08:58.056Z INFO  [step 2 Safety net] Snapshot liminal_acf08eb79145 verified
+2026-11-25T22:08:58.068Z INFO  [step 3 Run scenario-d v2] Run scenario-d v2 (zone Default, executor core)
+2026-11-25T22:08:58.073Z INFO  [step 3 Run scenario-d v2] Running scenario-d v2: timeout -k 30 120 script (its own first line names the interpreter), as root, in a private folder; parameters as environment variables: WHO, API_TOKEN
+2026-11-25T22:08:58.649Z INFO  [step 3 Run scenario-d v2] Started on the target (key acf08eb791454786-action)
+2026-11-25T22:08:58.904Z INFO  [step 3 Run scenario-d v2] hello scenario D
     token: [secret]
     token length 22
     Filesystem      Size  Used Avail Use% Mounted on
     /dev/sda1        20G  886M   18G   5% /
-2026-11-25T21:54:59.902Z ERROR [step 3 Run scenario-d v2] Run scenario-d v2 failed: scenario-d exited with 3, expected 0. Last lines: hello scenario D | token: [secret] | token length 22 | Filesystem      Size  Used Avail Use% Mounted on | /dev/sda1        20G  886M   18G   5% /
-2026-11-25T21:54:59.911Z INFO  [step 5 Roll back] Roll back (zone Default, executor core)
-2026-11-25T21:54:59.912Z INFO  [step 5 Roll back] Rolling back because scenario-d exited with 3, expected 0. Last lines: hello scenario D | token: [secret] | token length 22 | Filesystem      Size  Used Avail Use% Mounted on | /dev/sda1        20G  886M   18G   5% /
-2026-11-25T21:54:59.915Z INFO  [step 5 Roll back] Rolling back qemu 9002 to snapshot liminal_70807b18e68a
-2026-11-25T21:54:59.916Z INFO  [step 5 Roll back] Proxmox API: POST /api2/json/nodes/pve-p1/qemu/9002/snapshot/liminal_70807b18e68a/rollback
-2026-11-25T21:54:59.930Z INFO  [step 5 Roll back] Proxmox API: HTTP 200
-2026-11-25T21:55:01.950Z INFO  [step 5 Roll back] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9002/status/current
-2026-11-25T21:55:01.974Z INFO  [step 5 Roll back] Proxmox API: HTTP 200
-2026-11-25T21:55:01.975Z INFO  [step 5 Roll back] Starting the guest
-2026-11-25T21:55:01.976Z INFO  [step 5 Roll back] Proxmox API: POST /api2/json/nodes/pve-p1/qemu/9002/status/start
-2026-11-25T21:55:01.992Z INFO  [step 5 Roll back] Proxmox API: HTTP 200
-2026-11-25T21:55:04.026Z INFO  [step 6 Health check after rollback] Health check after rollback (zone Default, executor core)
-2026-11-25T21:55:11.789Z INFO  [step 6 Health check after rollback] ok: Reachable: SSH works
-2026-11-25T21:55:11.790Z INFO  [step 6 Health check after rollback] ok: Services: 14 services that ran before still run
-2026-11-25T21:55:11.791Z INFO  [step 6 Health check after rollback] ok: Failed units: no new failed units
-2026-11-25T21:55:11.801Z INFO  [step 7 Clean up] Clean up (zone Default, executor core)
-2026-11-25T21:55:11.810Z WARN  [job] Job rolled_back: Rolled back after scenario-d exited with 3, expected 0. Last lines: hello scenario D | token: [secret] | token length 22 | Filesystem      Size  Used Avail Use% Mounted on | /de…; healthy again
+2026-11-25T22:08:59.170Z ERROR [step 3 Run scenario-d v2] Run scenario-d v2 failed: scenario-d exited with 3, expected 0. Last lines: hello scenario D | token: [secret] | token length 22 | Filesystem      Size  Used Avail Use% Mounted on | /dev/sda1        20G  886M   18G   5% /
+2026-11-25T22:08:59.181Z INFO  [step 5 Roll back] Roll back (zone Default, executor core)
+2026-11-25T22:08:59.182Z INFO  [step 5 Roll back] Rolling back because scenario-d exited with 3, expected 0. Last lines: hello scenario D | token: [secret] | token length 22 | Filesystem      Size  Used Avail Use% Mounted on | /dev/sda1        20G  886M   18G   5% /
+2026-11-25T22:08:59.185Z INFO  [step 5 Roll back] Rolling back qemu 9002 to snapshot liminal_acf08eb79145
+2026-11-25T22:08:59.186Z INFO  [step 5 Roll back] Proxmox API: POST /api2/json/nodes/pve-p1/qemu/9002/snapshot/liminal_acf08eb79145/rollback
+2026-11-25T22:08:59.201Z INFO  [step 5 Roll back] Proxmox API: HTTP 200
+2026-11-25T22:09:01.218Z INFO  [step 5 Roll back] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9002/status/current
+2026-11-25T22:09:01.241Z INFO  [step 5 Roll back] Proxmox API: HTTP 200
+2026-11-25T22:09:01.242Z INFO  [step 5 Roll back] Starting the guest
+2026-11-25T22:09:01.243Z INFO  [step 5 Roll back] Proxmox API: POST /api2/json/nodes/pve-p1/qemu/9002/status/start
+2026-11-25T22:09:01.257Z INFO  [step 5 Roll back] Proxmox API: HTTP 200
+2026-11-25T22:09:03.293Z INFO  [step 6 Health check after rollback] Health check after rollback (zone Default, executor core)
+2026-11-25T22:09:11.095Z INFO  [step 6 Health check after rollback] ok: Reachable: SSH works
+2026-11-25T22:09:11.097Z INFO  [step 6 Health check after rollback] ok: Services: 7 enabled services that ran before still run
+2026-11-25T22:09:11.099Z INFO  [step 6 Health check after rollback] ok: Failed units: no new failed units
+2026-11-25T22:09:11.107Z INFO  [step 7 Clean up] Clean up (zone Default, executor core)
+2026-11-25T22:09:11.115Z WARN  [job] Job rolled_back: Rolled back after scenario-d exited with 3, expected 0. Last lines: hello scenario D | token: [secret] | token length 22 | Filesystem      Size  Used Avail Use% Mounted on | /de…; healthy again

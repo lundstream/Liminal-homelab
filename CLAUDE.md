@@ -135,6 +135,9 @@ machines. Put it in a repo-root `.env` file or the environment.
   unattended-upgrades shutdown helper (D-156); every patch job collects the target's state
   before it plans (D-158); a Proxmox node or Docker host is discovered right after its first
   good test (D-153). The dev container has no systemd: check systemd behaviour on a VM.
+  A detached run's output goes to the job folder, never to the journal (D-163). The Linux
+  health baseline is the running *enabled* services (`ENABLED_RUNNING_SERVICES`, D-165); never
+  compare against everything that happened to run.
 - The owner's preflight (`POST /api/v1/targets/:id/preflight`, provider `readiness`)
   only reads: GET calls to Proxmox, scripts that list, test or print. Anything that
   would change a target belongs in a job instead (D-127, D-128). A check line that

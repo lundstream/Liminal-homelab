@@ -42,7 +42,7 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 22 | 16 | Scheduled jobs: scripts and software installation (branch item-16) | done on the branch item-16; not merged (waits for the first real test) |
 | 23 | 24 | The lab host: check it, build the lab (brief continuation 4) | done |
 | 24 | 25 | Scenarios A and B on the lab | done |
-| 25 | 26 | Scenario D on the lab | not started |
+| 25 | 26 | Scenario D on the lab | done |
 | 26 | 27 | Scenarios C and E on Windows | not started |
 | 27 | 28 | Make the results count | not started |
 | – | 10 | Proxmox host patching | on hold, waiting for real-machine test |
@@ -424,7 +424,21 @@ whether main has it.
   test), D-158 (a patch job planned from a state never collected), D-159 (no *Collect now* when
   "up to date"). All four are on main too. Further guide differences for item 28: only "Free
   space on /" when /var and /boot are on it; the "Afterwards" steps of B are right as written.
-- **26. Scenario D: not started.**
+- **26. Scenario D: done, passed for real.** The script through the library form, *Schedule…*
+  (after D-160), the secret, *Once* eight minutes ahead, the dry run's plan with the secret
+  hidden; the scheduled run on time ("hello scenario D", "token: [secret]"); v2 that exits 3,
+  pinned and run now after its dry run, rolled back by a real snapshot (the file it wrote gone,
+  the earlier one there), the rollback mailed. Defects: D-160 (*Schedule…* in the library opened
+  nothing; branch only), D-163 (under systemd a script's output, the secret it printed included,
+  stayed in the target's persistent journal; branch only, main routes only apt output there),
+  D-164 (a script's last line ran into the next sentence of the mail; the patch and container
+  mails on main have the same shape), D-165 (the Linux health baseline held a login session
+  and an on-demand service, so a clean rollback read "still not healthy"; a patch job would have
+  rolled back a good update; on main too). Found while preparing item 27: D-161 (the Windows
+  guides' firewall line did nothing on Server 2025; guide only, on main too) and D-162 (a VM made
+  after the last discovery stayed unlinked; on main too). Each was rerun on the lab from a clean
+  snapshot. Guide differences for item 28: the parameters appear after a machine is ticked; the
+  secret check must include the journal and build its pattern at run time.
 - **27. Scenarios C and E on Windows: not started.** The evaluation ISO is on Microsoft's page
   without a form (checked 2026-11-25) and is on the lab host.
 - **28. Make the results count: not started.**
