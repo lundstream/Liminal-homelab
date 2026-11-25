@@ -75,7 +75,7 @@ present and its version.
 Anyone who can write to the job folders can run code as SYSTEM. That is why only
 SYSTEM and Administrators can.
 
-Helper 1.1 (item 16; this version ships 1.1.1) also runs scheduled scripts and software installs: a PowerShell
+Helper 1.1 (item 16; this version ships 1.1.2) also runs scheduled scripts and software installs: a PowerShell
 script with its parameters (read from a file the script's wrapper deletes, never on a
 command line), a zip package (its SHA-256 checked before anything is extracted, extracted
 to a temporary folder, the install command run as SYSTEM, everything removed afterwards,

@@ -1586,3 +1586,11 @@ with it, 1.6 s and plain lines), and the runner's `$Version` serialized as `"9.9
 parses in 5.1 and 7; deploy/dev/helper-check.ps1 passes. Main has both: there, every Windows
 patch job would have run until its time limit without a word from the helper.
 
+**D-170 "Offer all N again" in a target's pending updates.** After scenario B's rollback, 126
+versions were held (a rollback holds every version the job tried, D-087), and trying them
+again, as the guide's "Afterwards" says, meant 126 clicks on *Offer again*, each with a
+question. The dialog now has *Offer all N again* when more than one version is held: one
+question, then the same audited release call for each, so the audit log still names every
+version. No server change. Checked in the browser on the lab (`node scripts/lab.mjs release-all
+lab-linux`, which fails on the old page). Main has the same gap.
+

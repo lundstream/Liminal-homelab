@@ -502,6 +502,31 @@ async function updatesShot(name, shotName) {
   } finally { await page.close(); }
 }
 
+/** The Overview's update count, "Offer all N again" (D-170): every held version offered again. */
+async function releaseAll(name) {
+  const page = await browser();
+  try {
+    await signIn(page);
+    await open(page, '/', 'Inventory');
+    await page.waitText(name, 20_000);
+    const clicked = await page.evaluate(`(() => {
+      const row = [...document.querySelectorAll('.tree-row')].find((r) => r.querySelector('.name')?.textContent.trim() === ${JSON.stringify(name)} && /(Linux|Windows) target/.test(r.textContent));
+      const b = row && [...row.querySelectorAll('button')].find((x) => /update|up to date/.test(x.textContent));
+      if (!b) return false; b.click(); return true;
+    })()`);
+    if (!clicked) throw new Error('no update count on the overview');
+    await page.waitText('Pending updates:');
+    await page.waitFor('[...document.querySelectorAll(".modal button")].some((b) => /^Offer all \\d+ again$/.test(b.textContent.trim()))', 20_000)
+      .catch(() => { throw new Error('no "Offer all N again" in the dialog'); });
+    await page.evaluate('window.confirm = () => true'); // the owner answers the browser's question with OK
+    const label = await page.evaluate('[...document.querySelectorAll(".modal button")].find((b) => /^Offer all \\d+ again$/.test(b.textContent.trim())).textContent.trim()');
+    await page.click(label, { within: '.modal' });
+    await page.waitFor('!(document.querySelector(".modal")?.innerText ?? "").includes("held back")', 300_000);
+    say(`${name}: "${label}" clicked; nothing is held back any more`);
+  } finally { await page.close(); }
+  await updates(name);
+}
+
 async function updates(name) {
   const t = await targetByName(name);
   const ups = (await get(`/api/v1/targets/${t.id}/updates`)).updates;
@@ -1160,6 +1185,7 @@ const commands = {
   collect: () => collect(rest[0], rest[1]),
   updates: () => updates(rest[0]),
   'updates-shot': () => updatesShot(rest[0], rest[1]),
+  'release-all': () => releaseAll(rest[0]),
   shot: () => shotPage(rest[0], rest[1], rest[2]),
   job: () => job(rest[0], rest[1]),
   mails: async () => say(`\n${mails(rest[0])}`),

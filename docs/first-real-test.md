@@ -585,9 +585,11 @@ tested against fakes**; this is its first real run.
 - Scenario C done: the Windows VM is a target with the helper, linked to its Proxmox
   VM, with your `before-test` snapshot.
 - The app runs the `item-16` branch (scenario D, step "Prerequisites").
-- **The helper updated**: this branch ships helper 1.1.1. The VM's row,
-  **Preflight**: *Windows helper* says "Version 1.0.0 installed, 1.1.1 expected". The
-  row, **Helper**, **Install**: the job ends with version 1.1.1.
+- **The helper current**: this branch ships helper 1.1.2. If scenario C ran on main,
+  or on an older build of this branch, the VM's row, **Preflight**: *Windows helper*
+  says "Version 1.0.0 installed, 1.1.2 expected" (or 1.1.1). The row, **Helper**,
+  **Install**: the job ends with version 1.1.2. If C ran on this branch, it is already
+  1.1.2.
 - **The Software module on**: **Settings**, **Modules**, *Software installation*, on,
   then **Restart** (the app is back within a minute). The menu now has **Software**.
 - For the winget part: winget on the VM. Windows Server 2025 has it; on 2019 and 2022
@@ -631,7 +633,7 @@ Keep the SHA-256 the last line prints.
 **You should see:** the dry run's plan with the file name, its size and SHA-256, the
 command, "installed when C:\Program Files\ScenarioE\hello.txt exists", *Now*: "does not
 exist"; a warning line *Verified only against fakes*; *Windows helper for this job*
-with version 1.1.1.
+with version 1.1.2.
 
 ### 3. Install, again, remove
 
