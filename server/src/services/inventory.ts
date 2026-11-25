@@ -150,6 +150,26 @@ export async function discoverIfNew(ctx: AppContext, id: string): Promise<Discov
   return summary;
 }
 
+const REDISCOVER_MS = 2 * 60_000;
+
+/**
+ * A Linux or Windows target that passed its test but links to no guest may run in a VM made
+ * after the last discovery: discover the Proxmox nodes again (each at most every 2 minutes)
+ * and link (D-162: on the lab, lab-win was created after the node's discovery, so it stayed
+ * unlinked for up to an hour, and the Edit form could not offer its VM either).
+ */
+export async function discoverForUnlinked(ctx: AppContext, id: string): Promise<boolean> {
+  const [row] = await ctx.db.select().from(targets).where(eq(targets.id, id));
+  if (!row || (row.kind !== 'linux' && row.kind !== 'windows') || row.guestItemId || row.guestLinkManual) return false;
+  const now = ctx.clock.now().getTime();
+  const nodes = (await ctx.db.select().from(targets).where(eq(targets.kind, 'proxmox')))
+    .filter((t) => t.lastOkAt && (!t.lastDiscoveryAt || now - t.lastDiscoveryAt.getTime() >= REDISCOVER_MS));
+  if (!nodes.length) return false;
+  await Promise.all(nodes.map((t) => discoverSlots.run(() => discoverTarget(ctx, t))));
+  await matchTargets(ctx);
+  return true;
+}
+
 export async function acknowledgeItem(ctx: AppContext, userId: string, id: string) {
   const [row] = await ctx.db.update(inventoryItems)
     .set({ isNew: false, acknowledgedAt: ctx.clock.now(), acknowledgedBy: userId })

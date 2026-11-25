@@ -1469,3 +1469,38 @@ arrives. Checks in the browser: `node scripts/lab.mjs d-schedule` (the lab) and 
 `scripts/check-software-ui.mjs` (dev), both failing on the old page. Item 16 only; main does not
 have scripts.
 
+**D-161 The Windows guides fix the existing sshd firewall rule instead of trying to create
+one.** Found at scenario C steps 1 and 2 on the lab: Windows Server 2025 has OpenSSH Server and
+the rule `OpenSSH-Server-In-TCP` out of the box, open to any address but only on the *Private*
+profile, while a fresh server's network is *Public*. The guide's `New-NetFirewallRule ...
+-RemoteAddress <app VM> -ErrorAction SilentlyContinue` failed silently, so SSH was unreachable
+(the connection test timed out), and on a Private network it would have stayed open to the
+whole LAN. docs/first-real-test.md and docs/setup-windows.md now create the rule only when it is
+missing, then `Set-NetFirewallRule -Profile Any -RemoteAddress <app VM>`, and show the address.
+Not changing the network category to Private is deliberate: that would loosen every other
+Private rule. A guide defect, nothing in the app to test; checked on lab-win: port 22 reachable
+from lab-app, still closed from the workstation. Main has the same guide text.
+
+**D-162 A guest target that cannot be linked makes the app look for new VMs.** Found at scenario
+C step 2: lab-win was created after the node's discovery, so its target passed the connection
+test but stayed "Not linked yet" until the next hourly discovery, and the Edit form could not
+offer its VM either. When a Linux or Windows target passes its test, is not linked and has no
+link set by hand, the Proxmox nodes are discovered again (each at most every 2 minutes) and the
+targets matched. Test: a VM added to the fake node after its discovery is in the inventory and
+linked right after its target's test (fails without the fix). Main has the same gap; with
+D-153 this completes "the target sits under its VM" right after the test.
+
+**D-163 A detached run's output goes to the job folder under systemd too, never to the
+journal.** Found at scenario D step 3: the guide's script prints its secret on purpose (to show
+that the app's logs replace it), and on the VM `journalctl` held "token: scenario-d-secret-4711".
+Under systemd the run was a transient unit whose output went to journald, which is persistent
+on Debian 13 and which the app does not clean; the dev container has no systemd, so this never
+showed. The unit now runs `/bin/sh -c 'exec /bin/sh <job>/run.sh > <job>/output.log 2>&1'`, so
+the output lands in the root-only job folder (removed after a script or install, D-146), as on
+the setsid path. Runs started by an older version still read the unit's journal. The patch path
+loses only systemd's own start and stop lines from its log. Test: the start script sends the
+output to output.log in both branches (fails without the fix); on the lab, rerun from a clean
+snapshot. A script that writes a secret to its own files or to syslog is beyond the app's reach;
+the library form already says so for transformed values. Main has the same routing, but only
+package-manager output goes through it there (no scripts on main), so no secret.
+

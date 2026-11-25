@@ -11,7 +11,7 @@ import {
 import { trustIdentity } from '../../services/trust';
 import { createZone, deleteZone, listZones, moveTarget, updateZone, type ZoneInput } from '../../services/zones';
 import { badRequest } from '../errors';
-import { discoverIfNew, matchTargets } from '../../services/inventory';
+import { discoverForUnlinked, discoverIfNew, matchTargets } from '../../services/inventory';
 import { preflightTarget } from '../../services/preflight';
 
 const uuidOrNull = { anyOf: [{ type: 'string', format: 'uuid' }, { type: 'null' }] } as const;
@@ -184,6 +184,8 @@ export async function targetRoutes(app: FastifyInstance, ctx: AppContext) {
     if (result.ok) {
       await discoverIfNew(ctx, req.params.id);
       await matchTargets(ctx);
+      // A guest made after the last discovery is found now, not at the next hourly run (D-162).
+      await discoverForUnlinked(ctx, req.params.id);
     }
     return { result, target: await getTargetRow(ctx, req.params.id) };
   });

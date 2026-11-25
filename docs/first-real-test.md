@@ -338,11 +338,18 @@ of the VM this app runs on):
 Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0
 Set-Service -Name sshd -StartupType Automatic
 Start-Service sshd
-New-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -DisplayName 'OpenSSH Server (sshd)' -Enabled True -Direction Inbound -Protocol TCP -Action Allow -LocalPort 22 -RemoteAddress 192.168.1.50 -ErrorAction SilentlyContinue
+if (-not (Get-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -ErrorAction SilentlyContinue)) { New-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -DisplayName 'OpenSSH Server (sshd)' -Enabled True -Direction Inbound -Protocol TCP -Action Allow -LocalPort 22 | Out-Null }
+Set-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -Profile Any -RemoteAddress 192.168.1.50
+Get-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' | Get-NetFirewallAddressFilter | Select-Object RemoteAddress
 Get-Service sshd
 ```
 
-The last line shows *Running*.
+The last two lines show the app VM's address as the only *RemoteAddress*, and *Running*.
+Windows Server 2025 comes with OpenSSH Server and its firewall rule already in place, but the
+rule applies only to the *Private* network profile, and a freshly installed server puts its
+network in *Public*: SSH is then unreachable. `-Profile Any -RemoteAddress ...` makes the rule
+apply on every profile, for the app's VM only (found on the lab: an earlier version of this
+guide only tried to create the rule, which did nothing there).
 
 ### 2. Add the target and authorize the key
 

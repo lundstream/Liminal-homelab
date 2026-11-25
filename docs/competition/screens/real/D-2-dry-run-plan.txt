@@ -1,0 +1,106 @@
+Liminal Homelab: job log
+Job:      89920abb-a415-4ecd-8180-2eecb4be11b2
+Type:     Script (script), dry run
+Target:   lab-linux (linux, 192.168.1.219)
+Zone:     00000000-0000-4000-8000-000000000001, executor core
+Trigger:  schedule
+Status:   succeeded
+Created:  2026-11-25T21:36:54.998Z
+Started:  2026-11-25T21:36:58.516Z
+Finished: 2026-11-25T21:36:59.232Z
+Summary:  Dry run: preflight passed; the plan is ready
+
+Plan:
+{
+  "apply": "Shell script scenario-d, version 1",
+  "state": null,
+  "action": {
+    "what": "Shell script scenario-d, version 1",
+    "runsAs": "root (sudo), detached so it survives the connection",
+    "script": "#!/bin/sh\nset -eu\necho \"hello $WHO\"\necho \"token: $API_TOKEN\"\necho \"token length ${#API_TOKEN}\"\ndf -h /\ntouch /var/tmp/scenario-d-ran\n",
+    "command": "timeout -k 30 120 script (its own first line names the interpreter), as root, in a private folder; parameters as environment variables: WHO, API_TOKEN",
+    "timeout": "120 s, then the script is stopped",
+    "detection": null,
+    "parameters": [
+      "WHO = \"scenario D\"",
+      "API_TOKEN = (secret, hidden)"
+    ],
+    "expectedExitCodes": [
+      0
+    ]
+  },
+  "checks": [
+    {
+      "ok": true,
+      "name": "Reachable",
+      "detail": "SSH works"
+    },
+    {
+      "ok": true,
+      "name": "Free space on /",
+      "detail": "18208 MB free, 1024 MB needed"
+    },
+    {
+      "ok": true,
+      "name": "Package manager",
+      "detail": "apt"
+    },
+    {
+      "ok": true,
+      "name": "Root access",
+      "detail": "root or passwordless sudo"
+    },
+    {
+      "ok": true,
+      "name": "No package operation running",
+      "detail": "idle"
+    },
+    {
+      "ok": true,
+      "name": "Safety net",
+      "detail": "Snapshot of qemu 9002 on pve-p1 is possible"
+    },
+    {
+      "ok": true,
+      "name": "Time limit",
+      "detail": "The script is stopped after 120 s",
+      "warning": false
+    },
+    {
+      "ok": true,
+      "name": "Interpreter",
+      "detail": "/bin/sh is there"
+    }
+  ],
+  "health": [
+    "reachable",
+    "services that ran before still run"
+  ],
+  "target": "lab-linux",
+  "onFailure": "Roll back to the safety net, start the guest, check again, notify the owner",
+  "safetyNet": "Proxmox snapshot of qemu 9002 on pve-p1 without RAM state; if the storage cannot snapshot, a verified backup instead; kept 24 h after success",
+  "nothingToDo": null
+}
+
+Steps:
+  1. Preflight: succeeded, 2026-11-25T21:36:58.530Z to 2026-11-25T21:36:59.217Z
+  2. Safety net: skipped
+  3. Run scenario-d v1: skipped
+  4. Health check: skipped
+  5. Roll back: skipped
+  6. Health check after rollback: skipped
+  7. Clean up: skipped
+
+Log:
+2026-11-25T21:36:58.535Z INFO  [step 1 Preflight] Preflight (zone Default, executor core)
+2026-11-25T21:36:58.945Z INFO  [step 1 Preflight] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9002/feature feature=snapshot
+2026-11-25T21:36:58.961Z INFO  [step 1 Preflight] Proxmox API: HTTP 200
+2026-11-25T21:36:59.198Z INFO  [step 1 Preflight] ok: Reachable: SSH works
+2026-11-25T21:36:59.208Z INFO  [step 1 Preflight] ok: Free space on /: 18208 MB free, 1024 MB needed
+2026-11-25T21:36:59.209Z INFO  [step 1 Preflight] ok: Package manager: apt
+2026-11-25T21:36:59.210Z INFO  [step 1 Preflight] ok: Root access: root or passwordless sudo
+2026-11-25T21:36:59.211Z INFO  [step 1 Preflight] ok: No package operation running: idle
+2026-11-25T21:36:59.212Z INFO  [step 1 Preflight] ok: Safety net: Snapshot of qemu 9002 on pve-p1 is possible
+2026-11-25T21:36:59.213Z INFO  [step 1 Preflight] ok: Time limit: The script is stopped after 120 s
+2026-11-25T21:36:59.213Z INFO  [step 1 Preflight] ok: Interpreter: /bin/sh is there
+2026-11-25T21:36:59.233Z INFO  [job] Job succeeded: Dry run: preflight passed; the plan is ready

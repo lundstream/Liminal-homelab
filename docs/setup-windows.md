@@ -12,12 +12,23 @@ In an elevated PowerShell on the Windows Server:
 Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0
 Set-Service -Name sshd -StartupType Automatic
 Start-Service sshd
-# The capability normally creates this rule; make sure it exists and is limited to the app's VM:
-New-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -DisplayName 'OpenSSH Server (sshd)' -Enabled True `
-  -Direction Inbound -Protocol TCP -Action Allow -LocalPort 22 -RemoteAddress 192.168.1.50 -ErrorAction SilentlyContinue
+# The capability normally creates this rule open to every address; make sure it exists,
+# then limit it to the app's VM (Set-NetFirewallRule changes the rule that is already there):
+if (-not (Get-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -ErrorAction SilentlyContinue)) {
+  New-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -DisplayName 'OpenSSH Server (sshd)' -Enabled True `
+    -Direction Inbound -Protocol TCP -Action Allow -LocalPort 22 | Out-Null
+}
+Set-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -Profile Any -RemoteAddress 192.168.1.50
+Get-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' | Get-NetFirewallAddressFilter | Select-Object RemoteAddress
 ```
 
-Replace `192.168.1.50` with the address of the Liminal VM.
+Replace `192.168.1.50` with the address of the Liminal VM. The last line shows that address
+only. The built-in rule applies only to the *Private* network profile, and a new server's
+network is usually *Public*; `-Profile Any` makes the rule apply there too, still for the app's
+VM only. (An earlier version of this guide created the rule with `-ErrorAction
+SilentlyContinue`; on Windows Server 2025, where the rule already exists, that did nothing:
+SSH stayed unreachable on a Public network, or open to every address on a Private one. Run the
+lines above once more if you used it.)
 
 ## 2. Authorize the key
 

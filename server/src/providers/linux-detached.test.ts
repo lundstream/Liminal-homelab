@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import type { ExecResult, SshSession } from '../transport/ssh';
 import type { JobIO } from './types';
-import { cleanProgress, consumeChunk, linuxApply, parseDetachedPoll, runDetached } from './linux-patch';
+import { cleanProgress, consumeChunk, linuxApply, parseDetachedPoll, runDetached, startDetached } from './linux-patch';
 
 const ok = (stdout: string): ExecResult => ({ code: 0, signal: null, stdout, stderr: '', truncated: false });
 
@@ -158,4 +158,18 @@ test('the poll answer is parsed, with base64 sections decoded byte for byte', ()
   assert.deepEqual(p.summary, ['3 upgraded, 0 newly installed']);
   assert.equal(p.tail, 'end');
   assert.ok(p.chunk.equals(chunk));
+});
+
+test('under systemd too, the output goes to the root-only job folder, never to the journal (D-163)', async () => {
+  // Found on the lab: scenario D's script printed its secret, and under systemd that line
+  // stayed in the target's persistent journal.
+  const commands: string[] = [];
+  const session = { hostKey: 'SHA256:test', async exec(command: string) { commands.push(command); return ok('mode=systemd\n'); }, close() {} } as unknown as SshSession;
+  await startDetached(session, 'abc123-run', 'echo token: secret-value');
+  const script = commands.at(-1)!.replace(/'\\''/g, "'");
+  const unitLine = script.split('\n').find((l) => l.includes('systemd-run --unit'))!;
+  assert.ok(unitLine, 'there is a systemd branch');
+  assert.ok(unitLine.includes('/bin/sh /var/lib/liminal-jobs/abc123-run/run.sh > /var/lib/liminal-jobs/abc123-run/output.log 2>&1 < /dev/null'), unitLine);
+  const setsidLine = script.split('\n').find((l) => l.includes('setsid'))!;
+  assert.match(setsidLine, /> \/var\/lib\/liminal-jobs\/abc123-run\/output\.log 2>&1/);
 });

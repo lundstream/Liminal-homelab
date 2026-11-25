@@ -603,6 +603,114 @@ async function consoleShot(vmid, shotName) {
 }
 
 // ---------------------------------------------------------------------------
+// Windows (scenarios C and E): lab-win is reached from outside only through the guest agent
+// ---------------------------------------------------------------------------
+const WIN_VMID = 9003;
+/**
+ * Runs PowerShell on lab-win as SYSTEM through the QEMU guest agent (root on the host: the way
+ * the owner would type into an administrator PowerShell on the VM). Returns stdout; throws with
+ * stderr on a non-zero exit.
+ */
+export function winPs(script, { timeoutS = 600, allowFail = false } = {}) {
+  const b64 = Buffer.from(script, 'utf16le').toString('base64');
+  const out = JSON.parse(root(`qm guest exec ${WIN_VMID} --timeout ${timeoutS} -- powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand ${b64}`));
+  const stdout = (out['out-data'] ?? '').replace(/\r\n/g, '\n').trim();
+  if (out.exitcode !== 0 && !allowFail) throw new Error(`PowerShell on lab-win exited ${out.exitcode}: ${(out['err-data'] ?? '').slice(0, 1500)}\n${stdout.slice(0, 500)}`);
+  return stdout;
+}
+
+/** Scenario C step 1, the guide's commands, with the app VM's address. */
+async function winSsh() {
+  const out = winPs([
+    "Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0 | Format-List | Out-String",
+    'Set-Service -Name sshd -StartupType Automatic',
+    'Start-Service sshd',
+    `New-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -DisplayName 'OpenSSH Server (sshd)' -Enabled True -Direction Inbound -Protocol TCP -Action Allow -LocalPort 22 -RemoteAddress ${APP_HOST} -ErrorAction SilentlyContinue | Out-Null`,
+    'Get-Service sshd | Format-Table -AutoSize | Out-String',
+    "'firewall rules for port 22:'",
+    "Get-NetFirewallPortFilter -Protocol TCP | Where-Object LocalPort -eq 22 | Get-NetFirewallRule | ForEach-Object { $_.Name + ' enabled=' + $_.Enabled + ' remote=' + (($_ | Get-NetFirewallAddressFilter).RemoteAddress -join ',') }",
+  ].join('\n'), { timeoutS: 1200 });
+  saveText('C-1-openssh', `The guide's step 1 in an administrator PowerShell on lab-win (run through the guest agent):\n\n${out}`);
+  say(out);
+}
+
+/** Scenario C step 2: the Windows target with a new key, the guide's key commands, test and trust. */
+async function windows(name, address) {
+  const page = await browser();
+  try {
+    await signIn(page);
+    await open(page, '/targets', 'Add target');
+    await page.click('Add target');
+    await page.waitText('SSH user on the target');
+    await page.fill('Type', 'windows');
+    await page.fill('Name', name);
+    await page.fill('Address', address);
+    await page.fill('SSH key', 'New key for this target (recommended)');
+    await page.fill('SSH user on the target', 'Administrator');
+    await page.click('Add target', { within: '.modal' });
+    await page.waitText(`Install the key for ${name}`, 30_000);
+    const pub = await page.evaluate('document.querySelector(".modal pre.log")?.textContent.trim()');
+    if (!pub?.startsWith('ssh-ed25519 ')) throw new Error('no public key in the dialog');
+    await shot(page, `C-2-${name}-install-the-key`);
+    const acl = winPs([
+      `$key = '${pub}'`,
+      'Add-Content -Path C:\\ProgramData\\ssh\\administrators_authorized_keys -Value $key',
+      "icacls.exe C:\\ProgramData\\ssh\\administrators_authorized_keys /inheritance:r /grant '*S-1-5-32-544:F' /grant '*S-1-5-18:F' | Out-Null",
+      'icacls.exe C:\\ProgramData\\ssh\\administrators_authorized_keys',
+    ].join('\n'));
+    say(`the key installed with the guide's commands; icacls:\n${acl}`);
+    await page.click('I installed it: test the connection');
+    await page.waitText('Confirm identity', 60_000);
+    const shown = (await dialogText(page)).match(/SHA256:[A-Za-z0-9+/=]+/)?.[0];
+    const real = winPs('& "$env:WINDIR\\System32\\OpenSSH\\ssh-keygen.exe" -lf C:\\ProgramData\\ssh\\ssh_host_ed25519_key.pub').split(/\s+/)[1];
+    say(`host key shown: ${shown}; on the VM: ${real}`);
+    if (!shown || shown !== real) throw new Error('the host key does not match the VM: not trusting it');
+    await page.click('Trust and continue');
+    await page.waitFor('document.querySelector(".modal")?.innerText.includes("Connected.") || document.querySelector(".modal .alert.bad")', 120_000);
+    saveText(`C-2-${name}-connected`, await dialogText(page));
+    await shot(page, `C-2-${name}-connected`);
+  } finally { await page.close(); }
+  const t = await targetByName(name);
+  say(`linked to guest: ${t.guestItemId ? 'yes' : 'NO'}`);
+}
+
+/** Targets > Test on a Windows target that waits for its host key: compare on the VM, trust, connected. */
+async function winTrust(name) {
+  const page = await browser();
+  try {
+    await signIn(page);
+    await rowButton(page, name, 'Test');
+    await page.waitText('Confirm identity', 120_000);
+    const shown = (await dialogText(page)).match(/SHA256:[A-Za-z0-9+/=]+/)?.[0];
+    const real = winPs('& "$env:WINDIR\\System32\\OpenSSH\\ssh-keygen.exe" -lf C:\\ProgramData\\ssh\\ssh_host_ed25519_key.pub').split(/\s+/)[1];
+    say(`host key shown: ${shown}; on the VM: ${real}`);
+    if (!shown || shown !== real) throw new Error('the host key does not match the VM: not trusting it');
+    await page.click('Trust and continue');
+    await page.waitFor('document.querySelector(".modal")?.innerText.includes("Connected.") || document.querySelector(".modal .alert.bad")', 120_000);
+    saveText(`C-2-${name}-connected`, await dialogText(page));
+    await shot(page, `C-2-${name}-connected`);
+  } finally { await page.close(); }
+}
+
+/** Scenario C step 3: Helper, Install; the job page. */
+async function helper(name, shotName) {
+  const page = await browser();
+  try {
+    await signIn(page);
+    await rowButton(page, name, 'Helper');
+    await page.waitText('Scheduled task', 20_000);
+    await page.click('Install', { within: '.modal' });
+    const id = await jobIdFromUrl(page);
+    say(`helper job ${id}`);
+    await waitJob(id);
+    await open(page, `/jobs/${id}`);
+    await waitJobPage(page);
+    await shot(page, shotName);
+    saveText(shotName, await logText(id));
+  } finally { await page.close(); }
+}
+
+// ---------------------------------------------------------------------------
 // Scenario D: a scheduled script with a secret parameter, then a failing version
 // ---------------------------------------------------------------------------
 const D_SCRIPT = ['#!/bin/sh', 'set -eu', 'echo "hello $WHO"', 'echo "token: $API_TOKEN"', 'echo "token length ${#API_TOKEN}"', 'df -h /', 'touch /var/tmp/scenario-d-ran', ''].join('\n');
@@ -690,8 +798,10 @@ async function dSchedule(minutes) {
       throw new Error(`${e.message} (page: ${(await page.evaluate('location.href'))}; see .dev/lab/debug-d-schedule.png)`);
     });
     await page.fill('Name', 'scenario D');
-    await page.fill('API_TOKEN · secret', D_SECRET);
+    // The parameters come with the machine list (the form's preview): tick the machine first.
     await page.click('lab-linux', { exact: false, within: '.modal' });
+    await page.waitFor(`[...document.querySelectorAll('.modal label')].some((l) => l.textContent.trim() === 'API_TOKEN · secret')`, 20_000);
+    await page.fill('API_TOKEN · secret', D_SECRET);
     await page.click('Once', { within: '.modal' });
     await page.fill('Date and time', at);
     await page.waitText('This machine, right now:', 30_000);
@@ -799,6 +909,8 @@ const flag = (n) => { const i = rest.indexOf(`--${n}`); if (i < 0) return undefi
 const commands = {
   cert, setup, mail, proxmox, deploy,
   'd-script': dScript, 'd-schedule': () => dSchedule(rest[0]), 'd-wait': dWait, 'd-v2': dV2,
+  'win-ssh': winSsh, windows: () => windows(rest[0], rest[1]), 'win-trust': () => winTrust(rest[0]), helper: () => helper(rest[0], rest[1]),
+  'win-ps': async () => say(`\n${winPs(rest.join(' '), { allowFail: true })}`),
   linux: () => linux(rest[0], rest[1]),
   test: () => testRow(rest[0], rest[1]),
   preflight: () => preflight(rest[0], rest[1]),

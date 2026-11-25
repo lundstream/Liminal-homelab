@@ -1,7 +1,9 @@
 // Patching Linux over SSH. Long work runs detached on the target so it survives
-// the SSH session and a restart of the app: as a transient systemd unit (output
-// in the journal) where systemd runs, otherwise under setsid with a log file.
-// The exit code always lands in /var/lib/liminal-jobs/<key>/rc; the app polls it.
+// the SSH session and a restart of the app: as a transient systemd unit where systemd
+// runs, otherwise under setsid. Either way its output goes to output.log in the job's
+// root-only folder, never to the journal (D-163: a script's output, secrets it printed
+// included, stayed in the target's persistent journal). The exit code always lands in
+// /var/lib/liminal-jobs/<key>/rc; the app polls it.
 import type { SshSession } from '../transport/ssh';
 import { shq } from '../transport/ssh';
 import type { ApplyResult, CheckLine, HealthCheckDef, HealthResult, JobIO, ProbeResult } from './types';
@@ -126,7 +128,7 @@ $SUDO tee ${dir}/run.sh >/dev/null
 $SUDO chmod 700 ${dir}/run.sh
 $SUDO touch ${dir}/started
 if [ -d /run/systemd/system ] && command -v systemd-run >/dev/null 2>&1; then
-  $SUDO systemd-run --unit=liminal-${key} --description=${shq(`${BRAND.shortName} job ${key}`)} --collect --quiet /bin/sh ${dir}/run.sh
+  $SUDO systemd-run --unit=liminal-${key} --description=${shq(`${BRAND.shortName} job ${key}`)} --collect --quiet /bin/sh -c ${shq(`exec /bin/sh ${dir}/run.sh > ${dir}/output.log 2>&1 < /dev/null`)}
   echo mode=systemd
 else
   $SUDO sh -c ${shq(`setsid nohup /bin/sh ${dir}/run.sh > ${dir}/output.log 2>&1 < /dev/null &`)}
@@ -139,8 +141,9 @@ fi
 }
 
 /**
- * Reads the run's state and its output from a byte offset. Output is the log file
- * (setsid) or the unit's journal copied to a file (systemd), so offsets are stable.
+ * Reads the run's state and its output from a byte offset. Output is the log file in the
+ * job folder; for a run started by a version before D-163 under systemd, the unit's journal
+ * copied to a file, so offsets are stable.
  */
 export async function pollDetached(ssh: SshSession, key: string, offset = 0): Promise<DetachedStatus> {
   const dir = `${JOB_ROOT}/${key}`;

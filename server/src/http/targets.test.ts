@@ -149,3 +149,18 @@ test('a Proxmox node is discovered right after its first good test, and its gues
   assert.equal(t2.result.ok, true, JSON.stringify(t2.result));
   assert.equal(t2.target.guestItemId, guests.find((g) => g.name === 'docker01')!.id);
 });
+
+test('a guest made after the last discovery is discovered and linked when its target first passes (D-162)', async () => {
+  // As on the lab: the VM did not exist when the node was discovered.
+  ctx.world.cluster.guests.push({ vmid: 140, name: 'win-new', node: 'pve', type: 'qemu', status: 'running', ips: ['192.168.1.140'], ostype: 'win11', onboot: true });
+  ctx.world.host('win-new', 'windows').facts = { hostname: 'WIN-NEW' };
+  ctx.clock.advance(3 * 60_000);
+  const added = (await call('POST', '/api/v1/targets', { name: 'win-new', kind: 'windows', address: 'fake:win-new', credentialId: await credId('homelab key') })).json().target;
+  const t1 = (await call('POST', `/api/v1/targets/${added.id}/test`)).json();
+  await call('POST', '/api/v1/trust', t1.result.needsTrust);
+  const t2 = (await call('POST', `/api/v1/targets/${added.id}/test`)).json();
+  assert.equal(t2.result.ok, true, JSON.stringify(t2.result));
+  const guest = ((await call('GET', '/api/v1/inventory/guests')).json().guests as Array<{ id: string; name: string }>).find((g) => g.name === 'win-new');
+  assert.ok(guest, 'the new VM is in the inventory right after the test');
+  assert.equal(t2.target.guestItemId, guest!.id, 'and the target is linked to it');
+});

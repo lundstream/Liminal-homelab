@@ -1,0 +1,25 @@
+Connection test: lab-win
+✕
+Connected. Connected to LAB-WIN (1 warning)
+Next step: Link each guest to its Proxmox VM. Not linked yet: lab-win. Matching uses IP or host name; set it by hand under Edit if it does not match.
+Open targets
+✓
+passed
+	SSH	Host key SHA256:mNjnOF/lM4G25+HPPakvwG3nrn7rhn9vXeL0MPna/Wk
+✓
+passed
+	PowerShell	PowerShell 5.1.26100.7462 on Microsoft Windows Server 2025 Standard Evaluation (build 26100.32230)
+✓
+passed
+	Administrator	LAB-WIN\Administrator is an administrator
+✓
+passed
+	Windows Update service	wuauserv start type: Manual
+✓
+passed
+	Scheduled tasks	Available (the helper runs as an on-demand SYSTEM task)
+!
+warning
+	Windows helper	Not installed yet: needed for updates and jobs (install it from the target)
+Test again
+Close
