@@ -17,6 +17,15 @@ How to repeat it: `scripts/verify-dev.mjs` drives the running dev API over HTTP
 (`linux`, `docker`, `compose`, `stop`, `mail`, `logs-on`, `logs`, `log <job id>`),
 and `scripts/read-mailpit.mjs <since>` prints the mails mailpit received.
 
+## 2026-11-25, item 16 (scheduled jobs, brief continuation 3, branch item-16)
+
+### 16.1 Scheduler
+
+| Check | Against | Result | Real or fake |
+| --- | --- | --- | --- |
+| Timing in the installation's time zone: every kind, both daylight saving transitions in Stockholm and New York, cron syntax and refusals (`policy/timing.test.ts`, 10 tests) | pure functions, the Node `Intl` time zone data | passed | not a target (pure code) |
+| The scheduler on the fake clock (`services/schedules.test.ts`, 22 tests): dry run first, real run after it, a moved version, changed parameters, spring forward and fall back with a daily 02:30, weekly, monthly, cron, once, run now only, missed runs skipped and reported, run once when back, a late tick, no overlap, a busy machine, the runner guard, resolution by machine, ring, tag (own and Proxmox), zone and OS type, the confirmed list, a later machine waiting for approval, no snapshot path, window schedules, sealed secrets, pause and resume, history, an item that vanished | test database, fake homelab, a test kind of work | passed | fake |
+
 ## 2026-11-24, item 22 (history and the log analysis on the overview)
 
 | Check | Against | Result | Real or fake |

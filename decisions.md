@@ -1129,3 +1129,77 @@ model server, for the owner to decide before publishing. The log analysis module
 switched on for the screenshots and off again afterwards, so a dev run does not call
 the model on its own.
 
+## Scheduled jobs: scripts and software installation (item 16, brief continuation 3)
+
+**D-138 Item 16 is built on the branch item-16; main stays the demo candidate.** The
+owner lifted the hold on item 16 (docs/brief-continuation-3.md) on these terms: all work
+on `item-16`, main unchanged except the token usage commit (step 0), everything verified
+only against fakes labelled so in the UI where the owner would rely on it and in
+docs/verification-log.md, and everything that talks to the Windows helper behind one
+narrow interface. The Windows helper and the Proxmox safety-net calls have still only
+run against fakes; that has not changed. Item 10 stays on hold.
+
+**D-139 Schedules live in the core and name their work through a registry.** A
+schedule is a row in `schedules`: what runs (`what`: a registered kind of work, an item
+id, a pinned version, an operation and plain parameter values), which machines
+(`targeting`), when (`timing`), the safety switches and the missed-run policy. Kinds of
+work register themselves (`jobs/work.ts`): the core's script library is one, a module's
+action source another; each says what an item version is, which platforms it runs on,
+its parameters, and the job type that runs one machine's share. The scheduler knows
+nothing else about scripts or packages, so the module boundary holds and tests can
+schedule a test kind. Every run is a row in `schedule_runs` (scheduled, run now, dry run
+after saving, missed, not started) listing each machine with its job or the reason it has
+none; jobs carry `schedule_id` and `schedule_run_id`, so the history links to the job page.
+
+**D-140 Times are wall-clock times in the installation's time zone; the daylight saving
+rules are explicit.** The zone is `TZ` (the compose file sets it), else the system's: the
+same clock as the maintenance windows. A schedule stores "03:00", not an instant. A time
+that does not exist (the hour skipped in spring) runs when the clock jumps past it; a
+time that happens twice (the hour repeated in autumn) runs at its first occurrence only.
+So a daily 02:30 neither skips nor doubles at either transition; an hourly cron runs once
+in the repeated hour. Computed with `Intl.DateTimeFormat` alone (no dependency) in
+`policy/timing.ts`, tested at both transitions in Stockholm and New York. Kinds: run now
+only, once, daily, weekly, monthly (day 1 to 28 or the last day: 29 to 31 would skip
+months), cron (five fields, Vixie rules when both day fields are set), and the next
+maintenance window of each machine's ring (each machine once, in its own window).
+
+**D-141 The machines a schedule means are shown before saving, and saving needs exactly
+that list.** The form asks the server for the resolution (`POST /api/v1/schedules/preview`)
+and shows the machines with why each is included ("tag web, from Proxmox") and the ones
+left out with the reason (a Docker host or Proxmox node, the wrong OS for the script, or
+excluded from automatic work). Saving sends that list; the server resolves again and
+refuses with 409 and the fresh list if it differs, so nothing the owner did not see is
+saved. The rule (ring, tag, zone, OS type) is applied again at every run; a machine that
+matches later but is not in the saved list gets its job waiting for approval, with an
+approval event, and approving it adds the machine to the list (audited). Excluded
+targets are left out of group rules, because exclusion means "nothing automatic here",
+and are included when named on their own. Tags are the owner's (`settings.tags`, edited
+on the target) plus the Proxmox tags of the linked guest.
+
+**D-142 Dry run first, per schedule, version and machine.** Saving a new schedule, and
+saving one whose pinned version, operation, plain parameters or machines changed, starts
+a dry run on its machines at once. At a real run, a machine runs for real only when a job
+of this schedule with the same pin (kind, item, version, operation and a fingerprint of
+the plain parameters) has succeeded there; otherwise it gets a dry run again and the run
+says so. Secret values are not part of the pin, so changing a password does not need a
+new dry run.
+
+**D-143 The safety rules of patching apply, and a machine runs one job at a time.** The
+safety net is on by default and can be switched off per schedule, with a plain warning in
+the form and on the schedule page. A machine with no snapshot path (not linked to a
+Proxmox guest) gets its real runs waiting for approval unless the schedule allows it,
+independent of the safety-net switch (the safer reading). A machine with an active job is
+left out of a run with that reason; the runner now also refuses to start a job while
+another started job on the same target and subject is running or waiting, so two jobs
+created at once still run one after the other. A run is not started while an earlier run
+of the same schedule still has jobs queued or running (recorded as "not started"); jobs
+waiting for approval do not block it, their machines are busy instead.
+
+**D-144 Missed runs are never caught up.** The scheduler looks every 30 seconds. A run
+time it finds more than 10 minutes late was missed (the app was not running). Default:
+all missed times are recorded in one "missed" run and an event `schedule_missed` names
+them in the installation's time zone; the next run is at its usual time. "Run once when
+back" runs once now for all of them. A window schedule whose window passed while the app
+was down waits for the next window of each machine and says so. Pausing clears the next
+run and resuming counts from then, so a paused period is not "missed".
+

@@ -9,7 +9,9 @@ items 16 and 10 on hold until the owner has tested the Windows helper and the
 Proxmox snapshot, backup and restore calls on real machines) and
 **docs/brief-continuation-2.md** (items 19 to 23: real verification, preflight and
 the first real test, the live job view, history on the overview, and the competition
-material; the owner runs the first real test himself). Each item leaves the
+material; the owner runs the first real test himself) and
+**docs/brief-continuation-3.md** (item 16 built now, in five parts 16.1 to 16.5, on the
+branch `item-16`; main stays the demo candidate; item 10 stays on hold). Each item leaves the
 app runnable and ends with a commit and push. Item numbers are stable; the table
 is in execution order. Status values: **done**, **in progress**, **not started**,
 **on hold**. "Deferred" lists anything consciously left for later.
@@ -37,7 +39,7 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 19 | 21 | The job view shows the run live | done |
 | 20 | 22 | The overview shows history and the log analysis | done |
 | 21 | 23 | Competition material (docs/competition, Swedish) | done |
-| – | 16 | Scheduled jobs: scripts and software installation | on hold, waiting for real-machine test |
+| 22 | 16 | Scheduled jobs: scripts and software installation (branch item-16) | in progress: 16.1 done |
 | – | 10 | Proxmox host patching | on hold, waiting for real-machine test |
 
 ## 1. Skeleton and continuity files: done
@@ -290,10 +292,32 @@ differ, the later document wins.
   real helper, the PowerShell error text from a real Windows host, and Proxmox
   tracing and error text from a real node.
 
-### 16. Scheduled jobs: scripts and software installation: on hold, waiting for real-machine test
-Do not start until the owner reports results from testing the Windows helper and the
-Proxmox snapshot, backup and restore calls on real machines (docs/brief-continuation-1.md).
-When built, software installation becomes the second module (item 15).
+### 16. Scheduled jobs: scripts and software installation: in progress on branch item-16
+The owner lifted the hold (docs/brief-continuation-3.md): built on the branch `item-16`,
+everything verified only against fakes labelled so, the Windows helper behind one narrow
+interface. Parts, each its own commit:
+
+- **16.1 Scheduler in the core: done.** `schedules` and `schedule_runs` (migration 0012),
+  `jobs.schedule_id` and `schedule_run_id`; kinds of work through a registry
+  (`jobs/work.ts`, D-139); timing in the installation's time zone with explicit daylight
+  saving rules (`policy/timing.ts`, D-140): run now only, once, daily, weekly, monthly, cron,
+  next maintenance window; machines by name, ring, tag (own and Proxmox), zone or OS type,
+  shown before saving and confirmed by saving, resolved again at every run, a later
+  machine waits for approval (D-141); dry run first per schedule, pin and machine (D-142);
+  no snapshot path means approval, one job per machine (now also enforced by the runner),
+  no overlap (D-143); missed runs skipped and reported or run once, never a backlog
+  (D-144). Schedules page: list, form with the machine preview and next runs, detail with
+  run now, pause, resume, edit, delete and history linking to the jobs. Tags on Linux and
+  Windows targets. Tests (fake clock): every kind, both daylight saving transitions in two
+  zones, missed runs, run once when back, late tick, no overlap, busy machine, the runner
+  guard, resolution, the confirmed list, the approval rule, no snapshot path, window
+  schedules, sealed secrets, pause and resume, history, a vanished item.
+- 16.2 Script library and script jobs: not started.
+- 16.3 Software installation as the second module, Linux first: not started.
+- 16.4 Windows installation, zip and winget: not started.
+- 16.5 Fit and finish: not started.
+
+The original scope, for reference:
 Schedules: now, once at a time, daily/weekly/monthly/cron, or the next
 maintenance window of the target's ring; targets by machine, ring, tag, zone or OS type;
 next run and last result shown. Versioned script library (PowerShell, shell) with

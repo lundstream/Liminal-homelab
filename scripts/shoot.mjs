@@ -5,7 +5,8 @@
 //   node scripts/shoot.mjs <out dir> <shot>[ <shot>...] [--theme light|dark|both] [--width 1360]
 //
 // Shots: overview, jobs, job:<job id>[:<name>], findings, rings, targets, logs,
-// preflight:<target name>, settings. With LIMINAL_UI (default http://localhost:5400),
+// preflight:<target name>, settings, schedules, schedule:<id>, scripts, software,
+// path:<url-encoded path>:<landmark text>. With LIMINAL_UI (default http://localhost:5400),
 // LIMINAL_USER and LIMINAL_PASSWORD. Errors in the page's console fail the run.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -45,6 +46,12 @@ function plan(shot) {
     case 'settings': return { url: '/settings', wait: 'Settings', name: 'settings' };
     case 'logs': return { url: '/m/log-analysis', wait: 'Machines', name: 'log-analysis' };
     case 'preflight': return { url: '/targets', wait: 'Add target', name: `preflight-${a}`, preflight: a };
+    // Item 16: schedules, one schedule, the script library, the software page, and any path.
+    case 'schedules': return { url: '/schedules', wait: 'New schedule', name: 'schedules' };
+    case 'schedule': return { url: `/schedules/${a}`, wait: 'History', name: b ?? `schedule-${a.slice(0, 8)}` };
+    case 'scripts': return { url: '/schedules?tab=scripts', wait: 'New script', name: 'scripts' };
+    case 'software': return { url: '/m/software', wait: 'Add a package', name: 'software' };
+    case 'path': return { url: decodeURIComponent(a), wait: decodeURIComponent(b ?? 'Overview'), name: `path-${a.replace(/[^a-z0-9]+/gi, '-').slice(0, 40)}` };
     default: throw new Error(`unknown shot ${shot}`);
   }
 }

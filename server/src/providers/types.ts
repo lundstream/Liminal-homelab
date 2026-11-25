@@ -19,6 +19,8 @@ export interface TargetSettings {
   newContainerRingId?: string | null;
   /** Free-form role hints used by checks and reports ("dc", "pbs", "docker"). */
   roles?: string[];
+  /** The owner's tags, for targeting schedules (item 16.1). Proxmox tags of the linked guest count too. */
+  tags?: string[];
 }
 
 export interface TargetInfo {

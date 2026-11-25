@@ -5,6 +5,7 @@ import {
   pgTable, uuid, text, timestamp, jsonb, index, uniqueIndex, bigserial, integer, boolean, type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 import type { TargetKind, TargetSettings, TargetState } from '../providers/types';
+import type { Timing } from '../policy/timing';
 
 const tz = () => timestamp({ withTimezone: true });
 
@@ -322,9 +323,13 @@ export const jobs = pgTable('jobs', {
   finishedAt: tz(),
   leaseOwner: text(),
   leaseUntil: tz(),
+  /** The schedule and the run of it that created this job (item 16.1). */
+  scheduleId: uuid().references((): AnyPgColumn => schedules.id, { onDelete: 'set null' }),
+  scheduleRunId: uuid().references((): AnyPgColumn => scheduleRuns.id, { onDelete: 'set null' }),
 }, (t) => [
   index('jobs_status_idx').on(t.status),
   index('jobs_target_idx').on(t.targetId, t.createdAt),
+  index('jobs_schedule_idx').on(t.scheduleId, t.createdAt),
 ]);
 
 export const jobSteps = pgTable('job_steps', {
@@ -402,6 +407,82 @@ export const events = pgTable('events', {
   /** Item 15: a module asked for this event to be mailed at once. */
   mailNow: boolean().notNull().default(false),
 }, (t) => [index('events_pending_idx').on(t.createdAt).where(sql`${t.notifiedAt} is null`)]);
+
+// ---------------------------------------------------------------------------
+// Schedules (item 16.1): what runs (a pinned version of a script or a module's
+// item), on which machines (resolved again at every run), and when (wall-clock
+// time in the installation's time zone). The machines the owner last saw are kept:
+// a machine that joins later waits for approval instead of running.
+// ---------------------------------------------------------------------------
+export interface ScheduleWhat {
+  /** A registered kind of work: "script", or "<module>.<source>". */
+  kind: string;
+  itemId: string;
+  /** The pinned version; the schedule runs it until the owner moves it. */
+  version: number;
+  /** Install or uninstall for packages; "run" for scripts. */
+  op?: 'run' | 'install' | 'uninstall';
+  /** Parameter values that are not secret (secret ones are sealed in `secrets`). */
+  params?: Record<string, string>;
+}
+
+export type ScheduleTargeting =
+  | { kind: 'targets'; ids: string[] }
+  | { kind: 'ring'; ringId: string }
+  | { kind: 'tag'; tag: string }
+  | { kind: 'zone'; zoneId: string }
+  | { kind: 'os'; os: 'linux' | 'windows' };
+
+export const schedules = pgTable('schedules', {
+  id: uuid().primaryKey().defaultRandom(),
+  name: text().notNull(),
+  description: text().notNull().default(''),
+  /** False while paused. */
+  enabled: boolean().notNull().default(true),
+  what: jsonb().$type<ScheduleWhat>().notNull(),
+  targeting: jsonb().$type<ScheduleTargeting>().notNull(),
+  timing: jsonb().$type<Timing>().notNull(),
+  /** Snapshot or verified backup first, health check after, rollback on failure. On by default. */
+  safetyNet: boolean().notNull().default(true),
+  /** Machines with no snapshot path run without approval (off by default). */
+  allowWithoutSnapshot: boolean().notNull().default(false),
+  /** When the app was down at a run time: skip (default) or run once when back. Never a backlog. */
+  missedPolicy: text().$type<'skip' | 'run_once'>().notNull().default('skip'),
+  /** The machines the owner saw and confirmed when saving. */
+  confirmedTargetIds: jsonb().$type<string[]>().notNull().default([]),
+  /** Sealed values of secret parameters, by name (context "schedule:<id>:secret:<name>"). */
+  secrets: jsonb().$type<Record<string, string>>().notNull().default({}),
+  nextRunAt: tz(),
+  lastRunAt: tz(),
+  /** Window schedules: the machines whose window has had its run. */
+  state: jsonb().$type<{ windowDone?: string[] }>().notNull().default({}),
+  createdBy: uuid().references(() => users.id, { onDelete: 'set null' }),
+  createdAt: tz().notNull().defaultNow(),
+  updatedBy: uuid().references(() => users.id, { onDelete: 'set null' }),
+  updatedAt: tz().notNull().defaultNow(),
+}, (t) => [uniqueIndex('schedules_name_uq').on(sql`lower(${t.name})`)]);
+
+export interface ScheduleRunTarget {
+  targetId: string;
+  name: string;
+  jobId: string | null;
+  /** Why this machine has no job in this run, or what is special about its job. */
+  note: string | null;
+}
+
+export const scheduleRuns = pgTable('schedule_runs', {
+  id: uuid().primaryKey().defaultRandom(),
+  scheduleId: uuid().notNull().references((): AnyPgColumn => schedules.id, { onDelete: 'cascade' }),
+  /** scheduled, manual (Run now), dry_run (after saving), missed (the app was down), skipped (still running). */
+  kind: text().$type<'scheduled' | 'manual' | 'dry_run' | 'missed' | 'skipped'>().notNull(),
+  scheduledFor: tz(),
+  createdAt: tz().notNull(),
+  /** What ran: kind, item and version. */
+  pin: text().notNull(),
+  summary: text().notNull().default(''),
+  targets: jsonb().$type<ScheduleRunTarget[]>().notNull().default([]),
+  createdBy: uuid().references(() => users.id, { onDelete: 'set null' }),
+}, (t) => [index('schedule_runs_schedule_idx').on(t.scheduleId, t.createdAt)]);
 
 // ---------------------------------------------------------------------------
 // Modules (item 15). Every module stores JSON records in collections of its own;

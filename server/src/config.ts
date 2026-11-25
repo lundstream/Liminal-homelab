@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { systemTimeZone } from './policy/timing';
 
 declare const __LIMINAL_VERSION__: string | undefined;
 export const VERSION: string = typeof __LIMINAL_VERSION__ !== 'undefined' ? __LIMINAL_VERSION__ : 'dev';
@@ -20,6 +21,8 @@ export interface Config {
   disableBackground: boolean;
   trivyPath: string;
   trivyCacheDir: string;
+  /** The installation's time zone (IANA name): schedules are stored and shown in it (item 16.1). */
+  timeZone: string;
 }
 
 function readEnvFile(dir: string): Record<string, string> {
@@ -58,6 +61,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     disableBackground: get('LIMINAL_DISABLE_BACKGROUND') === '1',
     trivyPath: get('LIMINAL_TRIVY_PATH') ?? 'trivy',
     trivyCacheDir: get('LIMINAL_TRIVY_CACHE') ?? (isProd ? '/data/trivy-cache' : path.join(devDir, 'trivy-cache')),
+    // The same zone as the maintenance windows (the process's local time, TZ in the compose file).
+    timeZone: systemTimeZone({ TZ: get('TZ') }),
   };
   if (isProd && env.LIMINAL_DEV_FAKES === '1') {
     throw new Error('LIMINAL_DEV_FAKES must not be set in production');

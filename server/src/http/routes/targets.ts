@@ -28,6 +28,8 @@ const targetSettingsSchema = {
     snapshotHostBeforeBatch: { type: 'boolean' },
     newContainerRingId: { anyOf: [{ type: 'string', format: 'uuid' }, { type: 'null' }] },
     roles: { type: 'array', items: { type: 'string', maxLength: 40 }, maxItems: 10 },
+    // Item 16.1: the owner's tags, for schedules ("web", "lab-2").
+    tags: { type: 'array', items: { type: 'string', minLength: 1, maxLength: 40, pattern: '^[A-Za-z0-9._-]+$' }, maxItems: 20 },
   },
 } as const;
 

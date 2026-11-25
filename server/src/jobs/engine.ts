@@ -98,6 +98,13 @@ export interface CreateJobInput {
   notAfter?: Date | null;
   nodeKey?: string | null;
   groupId?: string | null;
+  /** Set when the id must be known before the row exists (to seal secrets to it). */
+  id?: string;
+  /** The schedule and run that created the job (item 16.1). */
+  scheduleId?: string | null;
+  scheduleRunId?: string | null;
+  /** Titles that say what this job's steps do ("Install tree" instead of "Run"). */
+  stepTitles?: Record<string, string>;
 }
 
 export async function createJob(ctx: AppContext, input: CreateJobInput): Promise<JobRow> {
@@ -105,6 +112,7 @@ export async function createJob(ctx: AppContext, input: CreateJobInput): Promise
   const { executor } = await ctx.executors.forZone(input.target.zoneId);
   return ctx.db.transaction(async (tx) => {
     const [job] = await tx.insert(jobs).values({
+      ...(input.id ? { id: input.id } : {}),
       type: input.type,
       status: input.awaitingApproval ? 'awaiting_approval' : 'queued',
       dryRun: input.dryRun,
@@ -120,9 +128,11 @@ export async function createJob(ctx: AppContext, input: CreateJobInput): Promise
       createdAt: ctx.clock.now(),
       runAfter: input.runAfter ?? null,
       notAfter: input.notAfter ?? null,
+      scheduleId: input.scheduleId ?? null,
+      scheduleRunId: input.scheduleRunId ?? null,
     }).returning();
     await tx.insert(jobSteps).values(def.steps.map((s, i) => ({
-      jobId: job.id, seq: i, key: s.key, title: s.title, status: 'pending' as const,
+      jobId: job.id, seq: i, key: s.key, title: input.stepTitles?.[s.key] ?? s.title, status: 'pending' as const,
     })));
     return job;
   });
@@ -229,6 +239,10 @@ export class JobRunner {
           AND (j.node_key IS NULL OR NOT EXISTS (
             SELECT 1 FROM jobs o WHERE o.node_key = j.node_key AND o.id <> j.id
               AND o.started_at IS NOT NULL AND o.status IN ('running', 'waiting')))
+          -- One job at a time per machine (item 16): never two started jobs on one target and subject.
+          AND NOT EXISTS (
+            SELECT 1 FROM jobs m WHERE m.target_id = j.target_id AND m.subject = j.subject AND m.id <> j.id
+              AND m.started_at IS NOT NULL AND m.status IN ('running', 'waiting'))
         ORDER BY j.created_at
         LIMIT 1
         FOR UPDATE SKIP LOCKED
@@ -305,8 +319,8 @@ export class JobRunner {
     await this.ctx.db.update(jobSteps).set({
       status: 'running', attempt, startedAt: row.startedAt ?? now, zoneId: zone.id, executor: executor.id,
     }).where(eq(jobSteps.id, row.id));
-    if (attempt === 1) await jobLog(this.ctx, job.id, row.seq, `${step.title} (zone ${zone.name}, executor ${executor.id})`);
-    else await jobLog(this.ctx, job.id, row.seq, `${step.title}: continuing (attempt ${attempt})`);
+    if (attempt === 1) await jobLog(this.ctx, job.id, row.seq, `${row.title} (zone ${zone.name}, executor ${executor.id})`);
+    else await jobLog(this.ctx, job.id, row.seq, `${row.title}: continuing (attempt ${attempt})`);
 
     const ctx = this.ctx;
     const io: JobIO = {
@@ -338,7 +352,7 @@ export class JobRunner {
       await io.saveMemo();
       await this.ctx.db.update(jobSteps).set({ status: 'failed', finishedAt: this.ctx.clock.now(), error: message }).where(eq(jobSteps.id, row.id));
       // "Preflight failed: Preflight failed: ..." reads badly; name the step only once.
-      const named = message.startsWith(`${step.title} failed`) ? message : `${step.title} failed: ${message}`;
+      const named = message.startsWith(`${row.title} failed`) ? message : `${row.title} failed: ${message}`;
       await jobLog(this.ctx, job.id, row.seq, named, 'error');
       if (err instanceof StopJob) {
         await sctx.emit({ type: err.eventType, severity: 'critical', title: `${target.name}: job stopped`, body: message });
@@ -370,7 +384,7 @@ export class JobRunner {
       output: out.kind === 'skip' ? { reason: out.reason } : (out.output ?? null),
       ...(failed ? { error: failed } : {}),
     }).where(eq(jobSteps.id, row.id));
-    if (failed) await jobLog(this.ctx, job.id, row.seq, `${step.title} found a problem: ${failed}`, 'warn');
+    if (failed) await jobLog(this.ctx, job.id, row.seq, `${row.title} found a problem: ${failed}`, 'warn');
     return true;
   }
 }
