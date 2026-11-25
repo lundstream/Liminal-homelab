@@ -1,0 +1,86 @@
+Liminal Homelab: job log
+Job:      7b4fdb14-1001-4d69-b4bf-20de9e5acd3e
+Type:     Patch (patch), dry run
+Target:   lab-linux (linux, 192.168.1.219)
+Zone:     00000000-0000-4000-8000-000000000001, executor core
+Trigger:  manual
+Status:   succeeded
+Created:  2026-11-25T21:06:07.432Z
+Started:  2026-11-25T21:06:09.823Z
+Finished: 2026-11-25T21:06:10.159Z
+Summary:  Dry run: preflight passed; the plan is ready
+
+Plan:
+{
+  "apply": "Non-interactive full upgrade (apt-get dist-upgrade or dnf upgrade) as a transient unit",
+  "checks": [
+    {
+      "ok": true,
+      "name": "Reachable",
+      "detail": "SSH works"
+    },
+    {
+      "ok": true,
+      "name": "Free space on /",
+      "detail": "18231 MB free, 1024 MB needed"
+    },
+    {
+      "ok": true,
+      "name": "Package manager",
+      "detail": "apt"
+    },
+    {
+      "ok": true,
+      "name": "Root access",
+      "detail": "root or passwordless sudo"
+    },
+    {
+      "ok": true,
+      "name": "No package operation running",
+      "detail": "idle"
+    },
+    {
+      "ok": true,
+      "name": "Safety net",
+      "detail": "Snapshot of qemu 9002 on pve-p1 is possible"
+    },
+    {
+      "ok": true,
+      "name": "Node free",
+      "detail": "No other job on pve-p1"
+    }
+  ],
+  "health": [
+    "reachable",
+    "services that ran before still run"
+  ],
+  "reboot": "Only if the updates require it; then wait for the target to come back",
+  "target": "lab-linux",
+  "updates": [],
+  "heldBack": [],
+  "onFailure": "Roll back to the safety net, start the guest, check again, notify the owner",
+  "safetyNet": "Proxmox snapshot of qemu 9002 on pve-p1 without RAM state; if the storage cannot snapshot, a verified backup instead; kept 24 h after success"
+}
+
+Steps:
+  1. Preflight: succeeded, 2026-11-25T21:06:09.839Z to 2026-11-25T21:06:10.134Z
+  2. Safety net: skipped
+  3. Apply updates: skipped
+  4. Reboot: skipped
+  5. Health check: skipped
+  6. Roll back: skipped
+  7. Health check after rollback: skipped
+  8. Clean up: skipped
+
+Log:
+2026-11-25T21:06:09.845Z INFO  [step 1 Preflight] Preflight (zone Default, executor core)
+2026-11-25T21:06:10.100Z INFO  [step 1 Preflight] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9002/feature feature=snapshot
+2026-11-25T21:06:10.120Z INFO  [step 1 Preflight] Proxmox API: HTTP 200
+2026-11-25T21:06:10.123Z INFO  [step 1 Preflight] ok: Reachable: SSH works
+2026-11-25T21:06:10.124Z INFO  [step 1 Preflight] ok: Free space on /: 18231 MB free, 1024 MB needed
+2026-11-25T21:06:10.126Z INFO  [step 1 Preflight] ok: Package manager: apt
+2026-11-25T21:06:10.127Z INFO  [step 1 Preflight] ok: Root access: root or passwordless sudo
+2026-11-25T21:06:10.128Z INFO  [step 1 Preflight] ok: No package operation running: idle
+2026-11-25T21:06:10.130Z INFO  [step 1 Preflight] ok: Safety net: Snapshot of qemu 9002 on pve-p1 is possible
+2026-11-25T21:06:10.131Z INFO  [step 1 Preflight] ok: Node free: No other job on pve-p1
+2026-11-25T21:06:10.160Z INFO  [job] Job succeeded: Dry run: preflight passed; the plan is ready

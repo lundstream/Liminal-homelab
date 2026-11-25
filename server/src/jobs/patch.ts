@@ -2,7 +2,7 @@
 // net, apply, reboot, health check, rollback on failure, re-check, cleanup.
 // Nothing changes on a target until a safety net exists (the product's one rule).
 import { and, eq, isNull } from 'drizzle-orm';
-import { healthChecks, jobs, pendingUpdates, safetyNets, targets } from '../db/schema';
+import { healthChecks, jobs, pendingUpdates, safetyNets, targetStates, targets } from '../db/schema';
 import type { HealthCheckDef, HealthResult, SafetyNet } from '../providers/types';
 import { StopJob } from '../providers/guest-safety';
 import { registerJobType, type StepContext, type StepDef } from './engine';
@@ -33,6 +33,26 @@ export async function otherDomainControllers(s: StepContext): Promise<string[]> 
   if (!facts.domainController || !facts.domain) return [];
   const all = await s.ctx.db.select({ id: targets.id, name: targets.name, facts: targets.facts }).from(targets);
   return all.filter((t) => t.id !== s.target.id && t.facts?.domainController && String(t.facts?.domain).toLowerCase() === String(facts.domain).toLowerCase()).map((t) => t.name);
+}
+
+const FRESH_MS = 10 * 60_000;
+
+/**
+ * The plan lists what is pending now: the target's state is collected first, unless a
+ * collection succeeded in the last 10 minutes (D-158: on the lab, a target added a minute
+ * earlier had never been collected, so its dry run planned nothing and a real job would have
+ * ended "Nothing to install" with 125 updates pending).
+ */
+async function freshState(s: StepContext): Promise<void> {
+  const [st] = await s.ctx.db.select().from(targetStates).where(eq(targetStates.targetId, s.target.id));
+  const age = st?.collectedAt ? s.io.now().getTime() - st.collectedAt.getTime() : Infinity;
+  if (age <= FRESH_MS) {
+    await s.io.log(`Pending updates as collected ${Math.round(age / 60_000)} min ago`);
+    return;
+  }
+  await s.io.log(st?.collectedAt ? `Collecting the pending updates again (last collected ${Math.round(age / 60_000)} min ago)` : 'Collecting the pending updates now (never collected before)');
+  const r = await collectTargetState(s.ctx, s.target);
+  if (!r.ok) await s.io.log(`warning: collecting the pending updates failed (${r.error}); the plan uses the last list known`);
 }
 
 const preflight: StepDef = {
@@ -73,6 +93,7 @@ const preflight: StepDef = {
       lines.push({ name: 'Domain controller', ok: true, detail: 'Single DC: snapshot rollback is safe on Proxmox (VM-GenerationID)' });
     }
 
+    await freshState(s);
     const open = await s.ctx.db.select().from(pendingUpdates)
       .where(and(eq(pendingUpdates.targetId, s.target.id), eq(pendingUpdates.subject, ''), isNull(pendingUpdates.resolvedAt)));
     // Exact versions held back after an earlier rollback are excluded from this run (item 18b).

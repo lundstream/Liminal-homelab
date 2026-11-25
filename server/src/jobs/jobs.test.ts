@@ -315,3 +315,22 @@ test('snapshots are deleted after their retention, never left behind', async () 
   assert.equal(left.length, 0, JSON.stringify(left.map((n) => ({ vmid: n.vmid, err: n.deleteError, exp: n.expiresAt }))));
   assert.equal((ctx.world.guest(101).snapshots ?? []).length, 0);
 });
+
+test('a target whose state was never collected: the dry run plans its updates and the job installs them (D-158)', async () => {
+  ctx.world.cluster.guests.push({ vmid: 130, name: 'web09', node: 'pve', type: 'qemu', status: 'running', ips: ['192.168.1.69'], ostype: 'l26', onboot: true, snapshotCapable: true });
+  const h = ctx.world.host('web09', 'linux');
+  h.facts = { hostname: 'web09' };
+  h.updates = [{ name: 'libbar', currentVersion: '1', newVersion: '2', security: false, severity: null }];
+  let web09 = await addFakeTarget(ctx, userId, 'linux', 'web09');
+  await discoverAll(ctx);
+  web09 = await getTargetRow(ctx, web09.id);
+  assert.ok(web09.guestItemId, 'linked to its guest');
+  assert.equal((await openUpdates(ctx, web09.id)).length, 0, 'nothing collected yet, as right after adding it');
+
+  // Before the fix: an empty plan, and a real job that ended "Nothing to install".
+  const dry = await runToEnd((await patchJob(web09, { dryRun: true })).id);
+  assert.equal(dry.status, 'succeeded');
+  assert.deepEqual(((dry.plan as { updates: Array<{ name: string }> }).updates).map((u) => u.name), ['libbar']);
+  const real = await runToEnd((await patchJob(web09)).id);
+  assert.equal(real.summary, 'Installed 1 update; healthy');
+});

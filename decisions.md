@@ -1432,3 +1432,18 @@ get right for the same result), a newer ssh2 (a dependency change, not allowed i
 Test: 3000 keys in a row, each with a 32-byte public key (fails without the fix). Main has the
 same defect.
 
+**D-158 A patch job collects the target's pending updates before it plans.** Found at scenario
+A's dry run on the lab: "Dry run: preflight passed; the plan is ready" with an empty update
+list, while 125 updates were pending. The preflight read the pending updates from the
+database, which only the hourly state collection fills; lab-linux had been added minutes
+earlier and never collected, so a real job would have ended "Nothing to install" without
+touching the VM. Item 19 never saw it, because its script collected state by hand before each
+job. The patch preflight now collects the state first unless a collection succeeded in the
+last 10 minutes, and logs which ("Collecting the pending updates now (never collected
+before)" or "Pending updates as collected 3 min ago"); a failed collection is a warning and
+the plan uses the last list known. Collecting refreshes the package lists (`apt-get update`
+at most every 6 hours, the setting the hourly collection uses), as before; installed
+software is not changed, so a dry run still changes nothing that matters. Test: a target
+whose state was never collected gets a plan with its update and a real job "Installed 1
+update; healthy" (fails without the fix). Main has the same defect.
+

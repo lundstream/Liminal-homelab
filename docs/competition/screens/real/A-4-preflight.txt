@@ -3,8 +3,8 @@ Preflight: lab-linux
 
 Reads only: nothing is installed, started, snapshotted or changed on lab-linux or its hypervisor. It checks what the first real patch job will need, and says what to change where it is not there yet.
 
-1 to fix
-1 thing to fix before the first patch job. Nothing was changed on the target.
+Ready
+Ready for a patch job. Nothing was changed on the target.
 CONNECTION
 ✓
 passed
@@ -25,14 +25,12 @@ READY TO PATCH
 ✓
 passed
 	sudo for the patch commands	Allowed without a password: sh, apt-get, systemctl, systemd-run, journalctl
-✕
-failed
-	Package manager free	In use: 764 unattended-upgr
-Change: Wait for it to finish (on 192.168.1.219: ps -ef | grep -E 'apt|dpkg|unattended'), or stop what holds the lock. A patch job finds the same and stops before changing anything.
-
 ✓
 passed
-	Free space on /	18232 MB free, 1024 MB needed
+	Package manager free	No package operation running, no lock held
+✓
+passed
+	Free space on /	18231 MB free, 1024 MB needed
 ✓
 passed
 	Reboot possible	systemctl reboot (kvm)
@@ -55,7 +53,8 @@ passed
 passed
 	QEMU guest agent	Answers: snapshots and backups freeze the file systems first, and the guest IP can be read
 
-Checked Nov 25, 2026, 09:58 PM.
+Checked Nov 25, 2026, 10:05 PM.
 
+Next: dry run
 Run again
 Close
