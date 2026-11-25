@@ -17,6 +17,7 @@ import { getSetting, getState, setState } from './settings';
 import { evaluateAll } from './rings';
 import { noRingCounts } from './onboarding';
 import { mailBaseUrl, mailReady, sendMail } from './mail';
+import { sentence } from '../lib/sentence';
 
 /** Event types mailed at once, and how a group of them is named in a subject. */
 export const IMMEDIATE: Record<string, string> = {
@@ -43,8 +44,6 @@ const DAY = 86400_000;
 const when = (d: Date) => new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(d);
 const day = (d: Date) => new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).format(d);
 const indent = (s: string, pad = '  ') => s.split('\n').map((l) => (l ? pad + l : l)).join('\n');
-/** A sentence that may already end with a full stop, ending with exactly one (item 19: "attack.."). */
-const sentence = (s: string) => `${s.trim().replace(/[.\s]+$/, '')}.`;
 
 /** One held-back version as the owner reads it: a package version, or a container's short image digest. */
 export function heldLine(h: { name: string; version: string | null; subject: string; targetName: string }): string {

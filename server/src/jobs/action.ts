@@ -12,6 +12,7 @@ import { firstLine, registerJobType, type StepContext, type StepDef } from './en
 import { healthChecksFor, isBackupServer, otherDomainControllers, runHealth, unhealthyText } from './patch';
 import { getSetting } from '../services/settings';
 import { redactJob } from './secrets';
+import { sentence } from '../lib/sentence';
 
 const minutes = (n: number) => n * 60_000;
 
@@ -245,7 +246,8 @@ export function registerActionJobType(def: ActionJobDef) {
       const where = s.job.params.schedule ? ` (schedule ${(s.job.params.schedule as { name: string }).name})` : '';
       if (m.applyError || m.unhealthy || m.rolledBack) {
         if (m.safetyNet) await s.ctx.db.update(safetyNets).set({ expiresAt: new Date(s.io.now().getTime() + 7 * 86400_000) }).where(eq(safetyNets.jobId, s.job.id));
-        const cause = m.applyError ? `It failed: ${firstLine(String(m.applyError))}` : 'The health check failed afterwards.';
+        // A script's last output line ends the cause; it must not run into the next sentence (D-164).
+        const cause = m.applyError ? `It failed: ${sentence(firstLine(String(m.applyError)))}` : 'The health check failed afterwards.';
         if (m.rolledBack) {
           const recheck = m.recheck as HealthResult | undefined;
           await s.emit({

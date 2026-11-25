@@ -1504,3 +1504,11 @@ snapshot. A script that writes a secret to its own files or to syslog is beyond 
 the library form already says so for transformed values. Main has the same routing, but only
 package-manager output goes through it there (no scripts on main), so no secret.
 
+**D-164 A failure's own text ends its sentence in the rollback mail.** Found in scenario D's
+rollback mail: "Last lines: ... 18G 5% / The guest was rolled back to ...": the script's last
+output line ran into the next sentence. The `sentence()` helper of D-126 moved to
+`lib/sentence.ts` and now ends the cause in the script and install mail, and the failure texts
+in the patch and container rollback mails, which had the same shape. Test: the wrong-exit-code
+script test asserts "expected 0. The guest was rolled back" (fails without the fix). The patch
+and container mails on main have the same shape.
+

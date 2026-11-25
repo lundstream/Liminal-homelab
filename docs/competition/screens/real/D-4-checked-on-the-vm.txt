@@ -1,0 +1,8 @@
+$ ls -l /var/tmp/scenario-d*
+-rw------- 1 root root 0 Nov 25 22:54 /var/tmp/scenario-d-ran
+
+the secret: journal lines 0, files 0
+22:55:01 qmstart liminal@pve OK
+22:54:59 qmrollback liminal@pve OK
+22:54:56 qmsnapshot liminal@pve OK
+22:54:16 qmsnapshot liminal@pve OK

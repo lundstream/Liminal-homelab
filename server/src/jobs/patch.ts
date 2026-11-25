@@ -9,6 +9,7 @@ import { registerJobType, type StepContext, type StepDef } from './engine';
 import { getSetting } from '../services/settings';
 import { collectTargetState } from '../services/state';
 import { holdUpdates } from '../services/rings';
+import { sentence } from '../lib/sentence';
 
 export const PATCH = 'patch';
 
@@ -259,7 +260,7 @@ const cleanup: StepDef = {
         type: 'rollback_performed',
         severity: 'critical',
         title: `${s.target.name}: update rolled back`,
-        body: `${m.applyError ? `Applying updates failed: ${m.applyError}` : m.rebootError ? `The reboot failed: ${m.rebootError}` : 'The health check failed after updating.'} ` +
+        body: `${m.applyError ? sentence(`Applying updates failed: ${m.applyError}`) : m.rebootError ? sentence(`The reboot failed: ${m.rebootError}`) : 'The health check failed after updating.'} ` +
           `The guest was rolled back to ${(m.safetyNet as SafetyNet).description} and ${recheck?.ok ? 'is healthy again' : 'is STILL NOT HEALTHY: look at it now'}. ` +
           'These exact versions are held back and not tried again automatically; newer versions are offered normally. Release a hold in the target\'s pending updates.',
       });

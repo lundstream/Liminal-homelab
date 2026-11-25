@@ -692,6 +692,35 @@ async function winTrust(name) {
   } finally { await page.close(); }
 }
 
+/**
+ * Scenario C step 5's captures beside the running job: the job page during "Apply updates" once
+ * the helper has logged a few lines, and the VM's screen every 5 s while "Reboot" runs.
+ */
+async function cWatch(jobId) {
+  await apiLogin();
+  let appliedShot = false;
+  let screens = 0;
+  for (;;) {
+    const d = await get(`/api/v1/jobs/${jobId}?afterLogId=999999999`);
+    if (TERMINAL.includes(d.job.status)) break;
+    const step = d.steps.find((s) => s.status === 'running' || s.status === 'waiting');
+    if (step?.key === 'apply' && !appliedShot) {
+      const lines = (await get(`/api/v1/jobs/${jobId}`)).logs.filter((l) => l.stepId === step.id || /helper|KB\d+|Download|Install/i.test(l.message)).length;
+      if (lines >= 8) {
+        await job(jobId, 'C-5-apply-running');
+        appliedShot = true;
+      }
+    }
+    if (step?.key === 'reboot' && screens < 12) {
+      await consoleShot(WIN_VMID, `C-5-console-reboot-${String(++screens).padStart(2, '0')}`);
+      await sleep(5000);
+      continue;
+    }
+    await sleep(10_000);
+  }
+  say(`watch done: apply shot ${appliedShot}, ${screens} reboot screens`);
+}
+
 /** Scenario C step 3: Helper, Install; the job page. */
 async function helper(name, shotName) {
   const page = await browser();
@@ -707,6 +736,160 @@ async function helper(name, shotName) {
     await waitJobPage(page);
     await shot(page, shotName);
     saveText(shotName, await logText(id));
+  } finally { await page.close(); }
+}
+
+// ---------------------------------------------------------------------------
+// Scenario E: the Software module, a zip package and a winget package on lab-win
+// ---------------------------------------------------------------------------
+const chooseCheck = (page, label) => page.evaluate(`(() => {
+  const l = [...document.querySelectorAll('.modal label.check')].find((x) => x.textContent.includes(${JSON.stringify(label)}));
+  if (!l) return false;
+  l.querySelector('input').click();
+  return true;
+})()`);
+
+/** Settings > Modules > Software installation: Switch on, Restart now; waits for the app. */
+async function softwareOn() {
+  const page = await browser();
+  try {
+    await signIn(page);
+    await open(page, '/settings', 'Modules');
+    await page.click('Modules');
+    await page.waitText('Software installation', 20_000);
+    const state = await page.evaluate(`(() => {
+      const card = [...document.querySelectorAll('.card')].find((c) => c.querySelector('h2')?.textContent.includes('Software installation'));
+      const b = card && [...card.querySelectorAll('button')].find((x) => /Switch (on|off)/.test(x.textContent));
+      if (!b) return 'none';
+      if (b.textContent.includes('Switch on')) { b.click(); return 'switched on'; }
+      return 'already on';
+    })()`);
+    say(`Software installation: ${state}`);
+    await sleep(1500);
+    if (await page.evaluate('[...document.querySelectorAll("button")].some((b) => b.textContent.trim() === "Restart now")')) {
+      await page.evaluate('window.confirm = () => true'); // the owner clicks OK in the browser's question
+      await page.click('Restart now');
+      say('Restart now: the app restarts');
+      await sleep(5000);
+    }
+  } finally { await page.close(); }
+  for (let i = 0; i < 60; i++) {
+    try { if ((await fetch(`${BASE}/api/v1/health`)).ok) break; } catch { /* restarting */ }
+    await sleep(2000);
+  }
+  await shotPage('%2Fm%2Fsoftware', 'Add a package', 'E-0-software-page');
+}
+
+/** In the open schedule form: a name, the machine, run now only; Save and dry run; the dry run's plan. */
+async function eScheduleForm(page, scheduleName, shotName) {
+  await page.waitText('Version (pinned)', 20_000);
+  await page.fill('Name', scheduleName);
+  await page.click('lab-win', { exact: false, within: '.modal' });
+  await page.click('Run now only', { within: '.modal' });
+  await page.waitText('This machine, right now:', 60_000);
+  await sleep(800);
+  await shot(page, `${shotName}-schedule`);
+  await page.click('Save and dry run');
+  await page.waitText('History', 60_000);
+  const s = await scheduleByName(scheduleName);
+  const dryId = s.lastRun?.targets.find((t) => t.jobId)?.jobId;
+  say(`${scheduleName}: dry run ${dryId}`);
+  const dj = await waitJob(dryId);
+  await job(dryId, `${shotName}-dry-run`);
+  return dj;
+}
+
+/** The schedule's Run now; follows the job. */
+async function eRunNow(scheduleName, shotName) {
+  const before = (await scheduleByName(scheduleName)).lastRun?.id;
+  const s = await scheduleByName(scheduleName);
+  const page = await browser();
+  try {
+    await signIn(page);
+    await open(page, `/schedules/${s.id}`, 'History');
+    await page.click('Run now');
+  } finally { await page.close(); }
+  let jobId;
+  for (let i = 0; i < 60 && !jobId; i++) {
+    const r = (await scheduleByName(scheduleName)).lastRun;
+    if (r && r.id !== before) jobId = r.targets.find((t) => t.jobId)?.jobId;
+    if (!jobId) await sleep(2000);
+  }
+  if (!jobId) throw new Error(`Run now on ${scheduleName} made no job`);
+  say(`${scheduleName}: run now, job ${jobId}`);
+  const done = await waitJob(jobId);
+  await job(jobId, shotName);
+  return done;
+}
+
+/** E steps 1 and 2: the zip package through the Software form, then its schedule and dry run. */
+async function eZip(zipPath) {
+  const page = await browser({ height: 1000 });
+  try {
+    await signIn(page);
+    await open(page, '/m/software', 'Add a package');
+    await page.click('Add a package');
+    await page.waitText('Where it comes from');
+    await page.fill('Name', 'Scenario E');
+    if (!(await chooseCheck(page, 'Windows: a zip package'))) throw new Error('no zip choice');
+    await page.waitText('Zip file');
+    const { root: docRoot } = await page.send('DOM.getDocument', {});
+    const { nodeId } = await page.send('DOM.querySelector', { nodeId: docRoot.nodeId, selector: 'input[type=file]' });
+    await page.send('DOM.setFileInputFiles', { nodeId, files: [zipPath] });
+    await page.waitText('SHA-256 ', 30_000);
+    await page.fill('Install command', 'install.cmd');
+    await page.fill('Uninstall command (optional)', 'uninstall.cmd');
+    if (!(await chooseCheck(page, 'a file exists'))) throw new Error('no file rule');
+    await page.evaluate(`(() => {
+      const i = [...document.querySelectorAll('.modal input.mono')].find((x) => x.placeholder.startsWith('C:'));
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, 'C:\\\\Program Files\\\\ScenarioE\\\\hello.txt');
+      i.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    await sleep(500);
+    const sha = (await dialogText(page)).match(/SHA-256 ([0-9a-f]{64})/i)?.[1];
+    say(`the form shows SHA-256 ${sha}`);
+    await shot(page, 'E-2-add-zip-package');
+    await page.click('Save', { within: '.modal' });
+    await page.waitText('Pick machines and a schedule', 30_000);
+    await page.click('Pick machines and a schedule');
+    await eScheduleForm(page, 'scenario E zip install', 'E-2-zip');
+  } finally { await page.close(); }
+}
+
+/** "Remove from…" on a package's row: the schedule form with Uninstall, then its dry run. */
+async function eRemove(pkgName, scheduleName, shotName) {
+  const page = await browser({ height: 1000 });
+  try {
+    await signIn(page);
+    await open(page, '/m/software', 'Add a package');
+    await page.waitText(pkgName, 20_000);
+    const ok = await page.evaluate(`(() => {
+      const row = [...document.querySelectorAll('tr')].find((r) => r.querySelector('td')?.textContent.trim().startsWith(${JSON.stringify(pkgName)}));
+      const b = row && [...row.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Remove from…');
+      if (!b) return false; b.click(); return true;
+    })()`);
+    if (!ok) throw new Error(`no Remove from… on ${pkgName}`);
+    await eScheduleForm(page, scheduleName, shotName);
+  } finally { await page.close(); }
+}
+
+/** E step 4: a winget package by id, then its schedule and dry run. */
+async function eWinget() {
+  const page = await browser({ height: 1000 });
+  try {
+    await signIn(page);
+    await open(page, '/m/software', 'Add a package');
+    await page.click('Add a package');
+    await page.waitText('Where it comes from');
+    await page.fill('Name', '7-Zip');
+    if (!(await chooseCheck(page, 'Windows: winget'))) throw new Error('no winget choice');
+    await page.waitText('winget id');
+    await page.fill('winget id', '7zip.7zip');
+    await shot(page, 'E-4-add-winget-package');
+    await page.click('Save', { within: '.modal' });
+    await page.waitText('Pick machines and a schedule', 30_000);
+    await page.click('Pick machines and a schedule');
+    await eScheduleForm(page, 'scenario E winget install', 'E-4-winget');
   } finally { await page.close(); }
 }
 
@@ -820,15 +1003,35 @@ async function dSchedule(minutes) {
   return dj;
 }
 
-/** D step 3: waits for the scheduled run, follows its job, checks the secret everywhere. */
+/** The schedule's Edit: "Once" at a new time (the pin is unchanged, so no new dry run). */
+async function dReschedule(minutes) {
+  const at = localIn(Number(minutes ?? 4));
+  const s = await scheduleByName('scenario D');
+  const page = await browser({ height: 1000 });
+  try {
+    await signIn(page);
+    await open(page, `/schedules/${s.id}`, 'History');
+    await page.click('Edit');
+    await page.waitText('Version (pinned)');
+    await page.click('Once', { within: '.modal' });
+    await page.fill('Date and time', at);
+    await page.waitText('Next:', 30_000);
+    await page.click('Save', { within: '.modal' });
+    await page.waitFor('!document.querySelector(".modal")', 30_000);
+  } finally { await page.close(); }
+  say(`scenario D moved to once at ${at} (Europe/Stockholm)`);
+}
+
+/** D step 3: waits for the next scheduled run, follows its job, checks the secret everywhere. */
 async function dWait() {
+  const since = new Date().toISOString();
   const s0 = await scheduleByName('scenario D');
   say(`next run ${s0.nextRunAt}; waiting`);
   let jobId;
   for (let i = 0; i < 240 && !jobId; i++) {
     const s = await scheduleByName('scenario D');
     const runs = (await get(`/api/v1/schedules/${s.id}`)).history ?? [];
-    const sched = runs.find((r) => r.kind === 'scheduled');
+    const sched = runs.find((r) => r.kind === 'scheduled' && r.createdAt >= since);
     jobId = sched?.targets?.find((t) => t.jobId)?.jobId;
     if (!jobId) await sleep(10_000);
   }
@@ -908,9 +1111,12 @@ const [cmd, ...rest] = process.argv.slice(2);
 const flag = (n) => { const i = rest.indexOf(`--${n}`); if (i < 0) return undefined; const v = rest[i + 1]; rest.splice(i, 2); return v; };
 const commands = {
   cert, setup, mail, proxmox, deploy,
-  'd-script': dScript, 'd-schedule': () => dSchedule(rest[0]), 'd-wait': dWait, 'd-v2': dV2,
+  'd-script': dScript, 'd-schedule': () => dSchedule(rest[0]), 'd-reschedule': () => dReschedule(rest[0]), 'd-wait': dWait, 'd-v2': dV2,
   'win-ssh': winSsh, windows: () => windows(rest[0], rest[1]), 'win-trust': () => winTrust(rest[0]), helper: () => helper(rest[0], rest[1]),
+  'c-watch': () => cWatch(rest[0]),
   'win-ps': async () => say(`\n${winPs(rest.join(' '), { allowFail: true })}`),
+  'software-on': softwareOn, 'e-zip': () => eZip(rest[0] ?? 'C:\\temp\\scenario-e.zip'), 'e-winget': eWinget,
+  'e-run': () => eRunNow(rest[0], rest[1]), 'e-remove': () => eRemove(rest[0], rest[1], rest[2]),
   linux: () => linux(rest[0], rest[1]),
   test: () => testRow(rest[0], rest[1]),
   preflight: () => preflight(rest[0], rest[1]),

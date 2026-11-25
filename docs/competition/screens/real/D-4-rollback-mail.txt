@@ -1,0 +1,14 @@
+From: homelab@lab.invalid
+To: owner@lab.invalid
+Date: 2026-11-25T21:55:31Z
+Subject: [Liminal] lab-linux: script scenario-d v2 rolled back
+
+lab-linux: script scenario-d v2 rolled back
+
+script scenario-d v2 (schedule scenario D): It failed: scenario-d exited with 3, expected 0. Last lines: hello scenario D | token: [secret] | token length 22 | Filesystem      Size  Used Avail Use% Mounted on | /dev/sda1        20G  886M   18G   5% / The guest was rolled back to Proxmox snapshot liminal_70807b18e68a and is healthy again.
+
+Job: https://192.168.1.220/jobs/70807b18-e68a-4a09-baeb-c23c9c675500
+Time: 25 Nov 2026, 22:55
+--
+Liminal Homelab: https://192.168.1.220/
+Mail settings: https://192.168.1.220/settings

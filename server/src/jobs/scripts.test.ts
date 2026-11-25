@@ -178,6 +178,8 @@ test('a wrong exit code fails the run and rolls back to the snapshot; the secret
   const evs = await ctx.db.select().from(events).where(eq(events.jobId, job.id));
   const rb = evs.find((e) => e.type === 'rollback_performed')!;
   assert.match(rb.title, /docker01: script .* rolled back/);
+  // D-164 (the lab): the script's last line ended the cause and ran into "The guest was rolled back".
+  assert.match(rb.body ?? '', /expected 0\. The guest was rolled back/);
   assert.equal(JSON.stringify(evs).includes(SECRET), false);
   await sendPendingMail(ctx);
   const sent = ctx.mailer.sent.map((m) => `${m.subject}\n${m.text}`).join('\n');
