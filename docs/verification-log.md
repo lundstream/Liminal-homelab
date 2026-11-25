@@ -50,6 +50,19 @@ and `scripts/read-mailpit.mjs <since>` prints the mails mailpit received.
 | Module permissions `targets.act` and `files.store` refused to a module that did not ask for them; the boundary test with the new module folder | test database, source files | passed | fake |
 | The Software page in headless Edge | dev UI with the module on | the menu shows "Software"; the page lists the packages with "Install on…", "Remove from…", "New version…" | real browser |
 
+### 16.4 Windows installation: zip and winget
+
+Nothing here touched a Windows machine of the owner's, and nothing ran as SYSTEM.
+
+| Check | Against | Result | Real or fake |
+| --- | --- | --- | --- |
+| `deploy/dev/helper-check.ps1` in Windows PowerShell 5.1 and PowerShell 7, as a normal user: dot-sources runner.ps1 (only its functions; no helper folder created), builds zips in a new temp folder, removes it afterwards | this workstation, read only | checksum that matches: accepted; one that does not: "Attachment checksum mismatch ... Nothing was extracted or run"; a zip with a folder: 2 files extracted; a "../escaped.txt" entry: refused, no file written inside or outside; a text file named .zip: refused; winget found in both, `v1.29.380` | real (the runner's own code, not as SYSTEM, no install) |
+| winget lookup as a normal user | this workstation | Windows PowerShell 5.1 cannot list `C:\Program Files\WindowsApps` (access denied) nor `Get-AppxPackage -AllUsers`, and found winget through the current user's App Installer package; PowerShell 7 listed the folder. Same path both times. SYSTEM, which the helper runs as, can list the folder; that was not tried (not allowed here) | real, read only |
+| First run of the not-a-zip check | this workstation | refused, but the message was .NET's ("Exception calling OpenRead ... Central Directory corrupt"); now "notes.zip is not a readable zip archive (...); nothing was extracted or run" (D-150) | real |
+| runner.ps1, install.ps1, uninstall.ps1, helper-check.ps1 with the PowerShell parser (5.1 and 7) | this workstation | parsed, no errors | not a target |
+| Windows installs on the fake homelab (`modules/software/windows.test.ts`, 8 tests): upload with SHA-256 and size, a file over the limit refused with nothing written or recorded, wrong content type, a non-zip refused; a zip install with the exact plan (file, size, SHA-256, command), nothing to do the second time (no snapshot), removal; an installer exiting 1603 rolled back; a stored zip changed on disk never sent (SHA-256 mismatch, rolled back); winget found for SYSTEM, installed, nothing to do; winget missing and Windows build 14393 refused before anything ran, and the owner's preflight warning; an older helper named with the version needed; the helper's job files | test database, fake Windows hosts, the real file store | passed | fake (the file store is real) |
+| SFTP into the helper's inbox, the runner as SYSTEM, `cmd /d /s /c`, winget as SYSTEM, a registry or command detection rule on Windows | none | not run anywhere real | **not verified: fakes only** |
+
 ## 2026-11-24, item 22 (history and the log analysis on the overview)
 
 | Check | Against | Result | Real or fake |

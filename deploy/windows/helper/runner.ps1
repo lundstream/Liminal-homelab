@@ -101,7 +101,8 @@ function Expand-PackageSafely([string]$Zip, [string]$Destination) {
   if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }
   New-Item -ItemType Directory -Path $dest | Out-Null
   $prefix = $dest.TrimEnd('\') + '\'
-  $archive = [IO.Compression.ZipFile]::OpenRead($Zip)
+  try { $archive = [IO.Compression.ZipFile]::OpenRead($Zip) }
+  catch { throw "$(Split-Path -Leaf $Zip) is not a readable zip archive ($($_.Exception.InnerException.Message)); nothing was extracted or run" }
   try {
     $targets = @()
     foreach ($e in $archive.Entries) {

@@ -17,6 +17,7 @@ import { bound } from '../logs';
 import { HELPER_SINCE, helperAtLeast } from '../windows-helper';
 import { WINGET_MIN_BUILD, wingetCommand } from '../windows-action';
 import { packageCommand } from '../linux-action';
+import { wingetLine } from '../windows-patch';
 
 /** Fake implementation of the provider contract, backed by a FakeWorld. */
 export class FakeProvider implements Provider {
@@ -257,6 +258,8 @@ export class FakeProvider implements Provider {
       lines.push({ name: 'Windows helper', ok, detail: !h.helperVersion ? "Not installed" : ok ? `Version ${h.helperVersion}` : `Version ${h.helperVersion} installed, ${FAKE_HELPER_VERSION} expected`, fix: ok ? undefined : 'Targets > this target > Helper > Install (it shows the scripts first and runs as a job).' });
       lines.push({ name: 'Windows Update service', ok: true, detail: 'wuauserv start type Manual; the Windows Update API answers' });
       lines.push({ name: 'Free space on C:', ok: h.diskFreeMb >= 5120, detail: `${(h.diskFreeMb / 1024).toFixed(1)} GB free, 5 GB needed` });
+      // Item 16.4: the same winget line as the real preflight.
+      lines.push(wingetLine({ path: h.winget?.path ?? null, source: 'the App Installer package folder', version: h.winget?.version ?? null, build: Number((h.os.build ?? '26100').split('.')[0]), error: h.winget ? null : 'App Installer is not installed' }, h.name));
     } else if (this.kind === 'docker') {
       const projects = [...new Set(h.containers.filter((c) => c.compose).map((c) => c.compose!.project))];
       if (projects.length) lines.push({ name: 'docker compose', ok: true, detail: `Version 2.40.3, used by ${projects.length} project(s)` });

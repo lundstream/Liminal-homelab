@@ -1299,3 +1299,34 @@ manager's own reason: apt's "E:" or dnf's "Error:" lines, not its last lines (fo
 real run: "Reading package lists..." pushed "E: Unable to locate package" out of the
 summary; the patch path had the same weakness and uses the same fix).
 
+**D-150 Windows installs: a zip with its checksum, or winget found for SYSTEM; both
+refused before they start when they cannot work.** A zip package is uploaded once
+(D-148) and each version names the stored file, an install command, an optional uninstall
+command, an optional detection rule (a file, a registry value under HKLM, or a PowerShell
+command), expected exit codes (default 0 and 3010, "installed, restart needed"; the job
+never restarts the machine for it) and a time limit. At run time the core reads the file
+(size and SHA-256 checked), copies it into the helper's inbox over SFTP (the "/C:/..."
+path form first, then "C:/..."), and the job file names its SHA-256; the runner checks
+the SHA-256 before anything is extracted, checks every entry stays inside the temporary
+folder before writing any ("zip slip"), runs the command with `cmd.exe /d /s /c` as
+SYSTEM in that folder, reads the detection rule before and after, and removes the folder
+and the zip in a `finally`, also when it failed. winget: a package id and an optional
+pinned version, installed `--scope machine` (a per-user install as SYSTEM would land in
+SYSTEM's own profile), `--exact --silent`, agreements accepted; winget.exe is taken from
+the newest installed App Installer folder under WindowsApps (SYSTEM can list it), else from
+`Get-AppxPackage`; "already installed" and "no newer version" exit codes count as nothing
+to do. The job's preflight refuses to start, with the fix, when winget is missing or the
+Windows build is older than 17763 (Windows 10 1809, Server 2019); the owner's preflight
+shows the same as a warning line "winget (software installs)", because patching does not
+need it. Detection that only reads (a file, a registry value) runs in the dry run over
+the SSH session; a command rule runs only in a real run, as SYSTEM, inside the helper. On
+this workstation, read only and without elevation (deploy/dev/helper-check.ps1), the
+runner's own functions were run in a temporary folder in Windows PowerShell 5.1 and
+PowerShell 7: the checksum accepted and refused, a nested zip extracted, a "../" entry
+refused with nothing written, a non-zip refused, and winget found (as a normal user, 5.1
+cannot list WindowsApps and finds it through Get-AppxPackage; PowerShell 7 lists the
+folder). Nothing ran as SYSTEM, nothing was installed. The refusal of a non-zip read like a
+.NET stack message ("Exception calling OpenRead ..."); it now says the file is not a
+readable zip. Because runner.ps1 changed again after 16.2, the helper is 1.1.1; script
+and install job types need 1.1.0 or later.
+

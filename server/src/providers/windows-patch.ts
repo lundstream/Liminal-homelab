@@ -8,7 +8,8 @@ import { emitJson, runPowerShell, runPowerShellJson } from '../transport/powersh
 import type { ApplyResult, CheckLine, HealthCheckDef, HealthResult, JobIO, ProbeResult } from './types';
 import { runRemoteChecks } from './health';
 import { helperFiles } from '../lib/windows-helper-files';
-import { HELPER_ROOT, helperOver, runHelperJob } from './windows-helper';
+import { HELPER_ROOT, helperOver, runHelperJob, type WingetInfo } from './windows-helper';
+import { WINGET_MIN_BUILD } from './windows-action';
 
 export { helperFiles };
 
@@ -135,7 +136,31 @@ ${emitJson('[ordered]@{ freeGb = [math]::Round($c.FreeSpace / 1GB, 1); wuaStart 
     name: 'Free space on C:', ok: r.freeGb >= 5, detail: `${r.freeGb} GB free, 5 GB needed${r.rebootPending ? '; a reboot is already pending' : ''}`,
     fix: r.freeGb >= 5 ? undefined : `On ${host}: free space on C: (Disk Cleanup with "Clean up system files", or Dism /Online /Cleanup-Image /StartComponentCleanup).`,
   });
+  // Item 16.4: winget for software installs (read only: where it is, its version).
+  try {
+    lines.push(wingetLine(await helperOver(ssh).wingetInfo(), host));
+  } catch (err) {
+    lines.push({ name: 'winget (software installs)', ok: true, warning: true, detail: `Could not look for winget: ${(err as Error).message}` });
+  }
   return lines;
+}
+
+/**
+ * The preflight's winget line (item 16.4). Only winget installs need it, so a missing
+ * or unsupported winget is a warning here; the install job's own preflight refuses to start.
+ */
+export function wingetLine(w: WingetInfo, host: string): CheckLine {
+  const name = 'winget (software installs)';
+  if (w.build && w.build < WINGET_MIN_BUILD) {
+    return { name, ok: true, warning: true, detail: `This Windows version (build ${w.build}) does not support winget: winget installs will not start here; zip packages work`, fix: 'Use zip packages for this machine' };
+  }
+  if (!w.path) {
+    return {
+      name, ok: true, warning: true, detail: `winget is not installed (${w.error ?? 'App Installer not found'}): winget installs will not start here; zip packages work`,
+      fix: `On ${host}: install App Installer (Microsoft.DesktopAppInstaller) for all users, or use zip packages`,
+    };
+  }
+  return { name, ok: true, detail: `${w.version ?? 'version unknown'}, found in ${w.source}; run as SYSTEM from there` };
 }
 
 export async function windowsReboot(ssh: SshSession): Promise<void> {

@@ -39,7 +39,7 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 19 | 21 | The job view shows the run live | done |
 | 20 | 22 | The overview shows history and the log analysis | done |
 | 21 | 23 | Competition material (docs/competition, Swedish) | done |
-| 22 | 16 | Scheduled jobs: scripts and software installation (branch item-16) | in progress: 16.1 to 16.3 done |
+| 22 | 16 | Scheduled jobs: scripts and software installation (branch item-16) | in progress: 16.1 to 16.4 done |
 | – | 10 | Proxmox host patching | on hold, waiting for real-machine test |
 
 ## 1. Skeleton and continuity files: done
@@ -346,7 +346,21 @@ interface. Parts, each its own commit:
   2.2.1-1 is installed; nothing to do", removed, removed again "nothing to remove", and an
   install of a package that does not exist rolled back (fake snapshot). Tests: 7 module
   tests on the fake homelab, 4 unit tests of the Linux pieces, module permissions.
-- 16.4 Windows installation, zip and winget: not started.
+- **16.4 Windows installation, zip and winget: done (verified against fakes, and the
+  helper's own functions on the workstation).** Zip packages: upload through the core's
+  route (size limit before storing, SHA-256), install and optional uninstall commands,
+  detection by file, registry value or command, expected exit codes; SFTP into the helper's
+  inbox, checksum and zip-slip check by the runner, extraction to a temp folder, command as
+  SYSTEM, cleanup also on failure. winget: id and optional version, machine scope,
+  winget.exe from the App Installer package folder. The job preflight refuses winget when
+  it is missing or Windows is older than build 17763; the owner's preflight shows it as a
+  warning line (D-150); an older helper is named with the version needed. Helper 1.1.1.
+  The Software page's form does all four sources. Tests: 8 Windows tests on the fake
+  homelab (upload and the size limit with nothing stored, a non-zip refused, install,
+  nothing to do, removal, a failing installer rolled back, a stored zip changed on disk
+  never sent, winget, winget missing, an old Windows, an older helper, the helper's job
+  files). Workstation, read only, without elevation (`deploy/dev/helper-check.ps1`, Windows
+  PowerShell 5.1 and 7): checksum, extraction, zip slip, non-zip, winget lookup.
 - 16.5 Fit and finish: not started.
 
 The original scope, for reference:
