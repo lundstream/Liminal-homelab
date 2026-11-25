@@ -85,7 +85,7 @@ docker-compose.dev.yml  dev Postgres only (port 5435)
 | Shell lint | `docker run --rm -v <repo>:/mnt -w /mnt koalaman/shellcheck:v0.10.0 -x deploy/*.sh` |
 | UI check in a real browser | `scripts/lib/cdp.mjs` (headless Edge driver: `launch()`, `goto`, `fill(label, value)`, `click(text)`, `screenshot`) |
 | Screenshots of the dev UI | `node scripts/shoot.mjs <out dir> overview job:<id>[:<name>] findings rings targets logs preflight:<target name> schedules schedule:<id> scripts software schedule-new script-new package-new --theme both [--width 390]` (signs in, waits for a landmark, captures the whole page, flags horizontal scroll, fails on console errors) |
-| The lab (items 24 to 28) | `node scripts/lab.mjs <command>` drives the app on `lab-app` (https://192.168.1.220) in headless Edge: `deploy` (bundle, `git pull`, `update.sh`), `test`, `preflight`, `dry`, `patch [--frames dir]`, `check-add`, `job`, `mails`, `mailshot`, `pve` (Proxmox UI, read only), `console` (a VM's screen); secrets in `.dev/lab/`; screenshots to docs/competition/screens/real/. SSH to the guests: `ssh -F .dev/lab/ssh_config lab-app` (or `lab-linux`) |
+| The lab (items 24 to 28) | `node scripts/lab.mjs <command>` drives the app on `lab-app` (https://192.168.1.220) in headless Edge: `deploy` (bundle, `git pull`, `update.sh`), `test`, `preflight`, `dry`, `patch [--frames dir]`, `check-add`, `check-remove`, `collect` (the Overview's *Collect now*), `updates-shot`, `job`, `mails`, `mailshot`, `pve` (Proxmox UI, read only), `console` (a VM's screen), `d-script`, `d-schedule`, `d-wait`, `d-v2` (scenario D); secrets in `.dev/lab/`; screenshots to docs/competition/screens/real/. SSH to the guests: `ssh -F .dev/lab/ssh_config lab-app` (or `lab-linux`) |
 | Adding a package in the browser (item 16) | `node scripts/check-software-ui.mjs <out dir>` (software module on): a winget and a zip package (real upload) through the form, then the schedule form; prints how long each took |
 
 First run in dev: the API prints a setup token (also in `.dev/data/setup-token`);
@@ -130,6 +130,11 @@ machines. Put it in a repo-root `.env` file or the environment.
   jobs, so their errors land in a job log (D-089).
 - A rolled-back version is held (`pending_updates.held_at`); never reintroduce a
   "do not retry after rollback" check on the whole package (D-087).
+- Found on the real lab (items 24 to 28): "is a package operation running" goes through
+  `PACKAGE_PROCESSES` (`providers/linux-patch.ts`), which leaves out Debian's idle
+  unattended-upgrades shutdown helper (D-156); every patch job collects the target's state
+  before it plans (D-158); a Proxmox node or Docker host is discovered right after its first
+  good test (D-153). The dev container has no systemd: check systemd behaviour on a VM.
 - The owner's preflight (`POST /api/v1/targets/:id/preflight`, provider `readiness`)
   only reads: GET calls to Proxmox, scripts that list, test or print. Anything that
   would change a target belongs in a job instead (D-127, D-128). A check line that

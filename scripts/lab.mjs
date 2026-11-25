@@ -393,14 +393,19 @@ async function patch(name, shotName, framesDir) {
     if (framesDir) {
       fs.mkdirSync(framesDir, { recursive: true });
       let n = 0;
+      // JPEG at quality 90: a clip needs many frames, and the repository should stay small.
+      const frame = async () => {
+        const r = await page.send('Page.captureScreenshot', { format: 'jpeg', quality: 90 });
+        fs.writeFileSync(path.join(framesDir, `frame-${String(++n).padStart(4, '0')}.jpg`), Buffer.from(r.data, 'base64'));
+      };
       const follower = waitJob(id).then((j) => { job = j; });
       while (!job) {
         const t0 = Date.now();
-        await page.screenshot(path.join(framesDir, `frame-${String(++n).padStart(4, '0')}.png`));
+        await frame();
         await sleep(Math.max(0, 2000 - (Date.now() - t0)));
       }
       await follower;
-      for (let i = 0; i < 3; i++) { await sleep(2000); await page.screenshot(path.join(framesDir, `frame-${String(++n).padStart(4, '0')}.png`)); }
+      for (let i = 0; i < 3; i++) { await sleep(2000); await frame(); }
       say(`${n} frames, one every 2 s, in ${path.relative(REPO, framesDir)}`);
     } else {
       job = await waitJob(id);
@@ -473,6 +478,26 @@ async function collect(name, shotName) {
     }
   } finally { await page.close(); }
   await updates(name);
+}
+
+/** The Overview's update count of a target, opened (read only: nothing is collected). */
+async function updatesShot(name, shotName) {
+  const page = await browser();
+  try {
+    await signIn(page);
+    await open(page, '/', 'Inventory');
+    await page.waitText(name, 20_000);
+    const clicked = await page.evaluate(`(() => {
+      const row = [...document.querySelectorAll('.tree-row')].find((r) => r.querySelector('.name')?.textContent.trim() === ${JSON.stringify(name)} && /(Linux|Windows) target/.test(r.textContent));
+      const b = row && [...row.querySelectorAll('button')].find((x) => /update|up to date/.test(x.textContent));
+      if (!b) return null; b.click(); return b.textContent.trim();
+    })()`);
+    if (!clicked) throw new Error('no update count on the overview');
+    await page.waitText('Pending updates:');
+    await sleep(1500);
+    saveText(shotName, await dialogText(page));
+    await shot(page, shotName);
+  } finally { await page.close(); }
 }
 
 async function updates(name) {
@@ -577,6 +602,181 @@ async function consoleShot(vmid, shotName) {
   say(`saved ${path.relative(REPO, file)}`);
 }
 
+// ---------------------------------------------------------------------------
+// Scenario D: a scheduled script with a secret parameter, then a failing version
+// ---------------------------------------------------------------------------
+const D_SCRIPT = ['#!/bin/sh', 'set -eu', 'echo "hello $WHO"', 'echo "token: $API_TOKEN"', 'echo "token length ${#API_TOKEN}"', 'df -h /', 'touch /var/tmp/scenario-d-ran', ''].join('\n');
+const D_SECRET = 'scenario-d-secret-4711'; // the guide's own example value, meant to be searched for
+
+/** Sets the n-th input with this aria-label inside the open dialog (React-controlled). */
+async function fillAria(page, ariaLabel, index, value) {
+  const ok = await page.evaluate(`(() => {
+    const el = [...document.querySelectorAll('.modal [aria-label=${JSON.stringify(ariaLabel)}]')][${index}];
+    if (!el) return false;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, ${JSON.stringify(value)});
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
+  })()`);
+  if (!ok) throw new Error(`no field ${ariaLabel} #${index}`);
+}
+/** Ticks the n-th checkbox label with this text inside the open dialog. */
+async function tickNth(page, text, index) {
+  const ok = await page.evaluate(`(() => {
+    const l = [...document.querySelectorAll('.modal label.check')].filter((x) => x.textContent.trim() === ${JSON.stringify(text)})[${index}];
+    if (!l) return false;
+    const box = l.querySelector('input');
+    if (!box.checked) box.click();
+    return box.checked;
+  })()`);
+  if (!ok) throw new Error(`no checkbox ${text} #${index}`);
+}
+/** The wall-clock time in the app's zone (Europe/Stockholm on lab-app), as a datetime-local value. */
+function localIn(minutes) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Stockholm', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    .formatToParts(new Date(Date.now() + minutes * 60_000)).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+}
+async function scheduleByName(name) {
+  await apiLogin();
+  const s = (await get('/api/v1/schedules')).schedules.find((x) => x.name === name);
+  if (!s) throw new Error(`no schedule named ${name}`);
+  return s;
+}
+
+/** D step 1: the script, through Schedules > Script library > New script. */
+async function dScript() {
+  const page = await browser({ height: 1000 });
+  try {
+    await signIn(page);
+    await open(page, '/schedules?tab=scripts', 'New script');
+    await page.click('New script');
+    await page.waitText('Expected exit codes');
+    await page.fill('Name', 'scenario-d');
+    await page.fill('Language', 'sh');
+    await page.fill('Script', D_SCRIPT);
+    await page.click('Add a parameter');
+    await page.click('Add a parameter');
+    await fillAria(page, 'Parameter name', 0, 'WHO');
+    await fillAria(page, 'Default', 0, 'scenario D');
+    await fillAria(page, 'Parameter name', 1, 'API_TOKEN');
+    await tickNth(page, 'secret', 1);
+    await tickNth(page, 'required', 1);
+    await page.fill('Expected exit codes', '0');
+    await page.fill('Time limit (seconds)', '120');
+    await shot(page, 'D-1-new-script');
+    await page.click('Save as v1');
+    await page.waitFor('!document.querySelector(".modal")', 20_000);
+    await page.waitText('scenario-d');
+    say('script scenario-d v1 saved through the form');
+  } finally { await page.close(); }
+}
+
+/** D step 2: the schedule from the script's row, "Once" a few minutes from now, then its dry run. */
+async function dSchedule(minutes) {
+  const at = localIn(Number(minutes ?? 10));
+  const page = await browser({ height: 1000 });
+  try {
+    await signIn(page);
+    await open(page, '/schedules?tab=scripts', 'New script');
+    await page.waitText('scenario-d');
+    const ok = await page.evaluate(`(() => {
+      const row = [...document.querySelectorAll('tr')].find((r) => r.querySelector('td')?.textContent.trim().startsWith('scenario-d'));
+      const b = row && [...row.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Schedule…');
+      if (!b) return false; b.click(); return true;
+    })()`);
+    if (!ok) throw new Error('no Schedule… on scenario-d');
+    await page.waitText('Version (pinned)', 20_000);
+    await page.fill('Name', 'scenario D');
+    await page.fill('API_TOKEN · secret', D_SECRET);
+    await page.click('lab-linux', { exact: false, within: '.modal' });
+    await page.click('Once', { within: '.modal' });
+    await page.fill('Date and time', at);
+    await page.waitText('This machine, right now:', 30_000);
+    await page.waitText('Next:', 30_000);
+    await sleep(800);
+    await shot(page, 'D-2-schedule-form');
+    await page.click('Save and dry run');
+    await page.waitText('History', 30_000);
+    say(`schedule "scenario D" saved, once at ${at} (Europe/Stockholm)`);
+  } finally { await page.close(); }
+  const s = await scheduleByName('scenario D');
+  const dryId = s.lastRun?.targets.find((t) => t.jobId)?.jobId;
+  say(`dry run after saving: ${dryId}`);
+  const dj = await waitJob(dryId);
+  await job(dryId, 'D-2-dry-run-plan');
+  return dj;
+}
+
+/** D step 3: waits for the scheduled run, follows its job, checks the secret everywhere. */
+async function dWait() {
+  const s0 = await scheduleByName('scenario D');
+  say(`next run ${s0.nextRunAt}; waiting`);
+  let jobId;
+  for (let i = 0; i < 240 && !jobId; i++) {
+    const s = await scheduleByName('scenario D');
+    const runs = (await get(`/api/v1/schedules/${s.id}`)).history ?? [];
+    const sched = runs.find((r) => r.kind === 'scheduled');
+    jobId = sched?.targets?.find((t) => t.jobId)?.jobId;
+    if (!jobId) await sleep(10_000);
+  }
+  if (!jobId) throw new Error('the scheduled run did not come');
+  say(`scheduled run job ${jobId}`);
+  const done = await waitJob(jobId);
+  await job(jobId, 'D-3-v1-job');
+  const text = await logText(jobId);
+  say(`the secret in the job's text export: ${text.includes('4711') ? 'FOUND' : 'not there'}`);
+  return done;
+}
+
+/** D step 4: v2 that fails (exit 3), pinned, run now only, dry run first, then run now. */
+async function dV2() {
+  const page = await browser({ height: 1000 });
+  try {
+    await signIn(page);
+    await open(page, '/schedules?tab=scripts', 'New script');
+    await page.waitText('scenario-d');
+    await page.evaluate(`[...document.querySelectorAll('tr')].find((r) => r.querySelector('td')?.textContent.trim().startsWith('scenario-d'))?.click()`);
+    await page.click('New version…');
+    await page.waitText('New version of scenario-d');
+    await page.fill('Script', D_SCRIPT.replace('touch /var/tmp/scenario-d-ran\n', 'touch /var/tmp/scenario-d-v2\nexit 3\n'));
+    await page.click('Save as v2');
+    await page.waitFor('!document.querySelector(".modal")', 20_000);
+    say('v2 saved');
+    const s = await scheduleByName('scenario D');
+    await open(page, `/schedules/${s.id}`, 'History');
+    await page.click('Edit');
+    await page.waitText('Version (pinned)');
+    await page.fill('Version (pinned)', 'v2');
+    await page.click('Run now only', { within: '.modal' });
+    await page.waitText('Runs only when you click Run now.', 30_000);
+    await page.click('Save', { within: '.modal' });
+    await page.waitFor('!document.querySelector(".modal")', 30_000);
+    say('schedule moved to v2, run now only; saving starts a dry run');
+  } finally { await page.close(); }
+  const s = await scheduleByName('scenario D');
+  const dryId = s.lastRun?.targets.find((t) => t.jobId)?.jobId;
+  const dj = await waitJob(dryId);
+  if (dj.status !== 'succeeded') throw new Error(`the v2 dry run ended ${dj.status}`);
+  await job(dryId, 'D-4-v2-dry-run');
+  const page2 = await browser({ height: 1000 });
+  let jobId;
+  try {
+    await signIn(page2);
+    await open(page2, `/schedules/${s.id}`, 'History');
+    await page2.click('Run now');
+    await sleep(3000);
+  } finally { await page2.close(); }
+  for (let i = 0; i < 30 && !jobId; i++) {
+    const latest = (await scheduleByName('scenario D')).lastRun;
+    jobId = latest?.targets.find((t) => t.jobId && t.jobId !== dryId)?.jobId;
+    if (!jobId) await sleep(2000);
+  }
+  say(`run now: job ${jobId}`);
+  const done = await waitJob(jobId);
+  await job(jobId, 'D-4-v2-rollback');
+  return done;
+}
+
 /**
  * Moves the committed branches to lab-app as a git bundle over SSH (no GitHub credentials in
  * the lab), into the local bare repository that is the clone's origin, then updates the app
@@ -595,6 +795,7 @@ const [cmd, ...rest] = process.argv.slice(2);
 const flag = (n) => { const i = rest.indexOf(`--${n}`); if (i < 0) return undefined; const v = rest[i + 1]; rest.splice(i, 2); return v; };
 const commands = {
   cert, setup, mail, proxmox, deploy,
+  'd-script': dScript, 'd-schedule': () => dSchedule(rest[0]), 'd-wait': dWait, 'd-v2': dV2,
   linux: () => linux(rest[0], rest[1]),
   test: () => testRow(rest[0], rest[1]),
   preflight: () => preflight(rest[0], rest[1]),
@@ -604,9 +805,10 @@ const commands = {
   'check-remove': () => checkRemove(rest[0]),
   collect: () => collect(rest[0], rest[1]),
   updates: () => updates(rest[0]),
+  'updates-shot': () => updatesShot(rest[0], rest[1]),
   shot: () => shotPage(rest[0], rest[1], rest[2]),
   job: () => job(rest[0], rest[1]),
-  mails: () => say(`\n${mails(rest[0])}`),
+  mails: async () => say(`\n${mails(rest[0])}`),
   mailshot: () => mailShot(rest[0], rest[1]),
   pve: () => pve(rest[0], rest[1], rest[2], rest.slice(3)),
   console: () => consoleShot(rest[0], rest[1]),

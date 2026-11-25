@@ -1,0 +1,14 @@
+From: homelab@lab.invalid
+To: owner@lab.invalid
+Date: 2026-11-25T21:23:18Z
+Subject: [Liminal] lab-linux: update rolled back
+
+lab-linux: update rolled back
+
+The health check failed after updating. The guest was rolled back to Proxmox snapshot liminal_2c3507828345 and is healthy again. These exact versions are held back and not tried again automatically; newer versions are offered normally. Release a hold in the target's pending updates.
+
+Job: https://192.168.1.220/jobs/2c350782-8345-4313-9a23-dc83b5fc6c7a
+Time: 25 Nov 2026, 22:23
+--
+Liminal Homelab: https://192.168.1.220/
+Mail settings: https://192.168.1.220/settings

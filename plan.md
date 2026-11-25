@@ -41,7 +41,7 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 21 | 23 | Competition material (docs/competition, Swedish) | done |
 | 22 | 16 | Scheduled jobs: scripts and software installation (branch item-16) | done on the branch item-16; not merged (waits for the first real test) |
 | 23 | 24 | The lab host: check it, build the lab (brief continuation 4) | done |
-| 24 | 25 | Scenarios A and B on the lab | not started |
+| 24 | 25 | Scenarios A and B on the lab | done |
 | 25 | 26 | Scenario D on the lab | not started |
 | 26 | 27 | Scenarios C and E on Windows | not started |
 | 27 | 28 | Make the results count | not started |
@@ -410,7 +410,20 @@ whether main has it.
   Differences from the guide noted for item 28: the target form's button is "Add target", not
   "Save"; "Runs in Proxmox guest" is only in the Edit form; the node's guests now appear right
   after its test. `lab-win` and its `before-test` are item 27.
-- **25. Scenarios A and B: not started.**
+- **25. Scenarios A and B: done, both passed for real.** A: preflight (after D-156) ready, dry
+  run (after D-158) with 126 updates, then "Installed 126 updates, rebooted; healthy": the first
+  real snapshot through the token, apt through systemd-run, a real reboot and service health
+  check; from outside nothing upgradable, the new kernel running. B: rolled back to `before-test`
+  by hand, *Collect now* from the Overview (after D-159), the guide's marker check, then "Rolled
+  back after a failed health check; healthy again": three failed checks, a real rollback to the
+  job's snapshot through the token, the check passing again; from outside the Proxmox tasks by
+  `liminal@pve`, the old kernel and libc back; 126 versions held, a later dry run names them; the
+  mail in the lab catcher. Captures in docs/competition/screens/real (A-*, B-*, 119 frames of the
+  live B page in B-frames/). Defects: D-156 (Debian's idle unattended-upgrades helper blocked
+  every preflight and patch job), D-157 (1 in 256 generated SSH keys malformed; seen as a flaky
+  test), D-158 (a patch job planned from a state never collected), D-159 (no *Collect now* when
+  "up to date"). All four are on main too. Further guide differences for item 28: only "Free
+  space on /" when /var and /boot are on it; the "Afterwards" steps of B are right as written.
 - **26. Scenario D: not started.**
 - **27. Scenarios C and E on Windows: not started.** The evaluation ISO is on Microsoft's page
   without a form (checked 2026-11-25) and is on the lab host.

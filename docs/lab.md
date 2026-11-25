@@ -81,7 +81,21 @@ regenerates host keys.
 | 9001 | `lab-app` | runs the app: current Debian 13 (13.8), brought up to date at first boot, the app installed with `deploy/install.sh` from the branch `item-16` exactly as the README says, on the README's size | 2 vCPU, 2 GB, 20 GB | 192.168.1.220 |
 | 9002 | `lab-linux` | the disposable Linux VM of scenarios A, B and D: Debian 13.0 from the 2025-08-14 image, **not** upgraded (126 upgrades pending, among them a kernel), QEMU guest agent installed, `apt-daily` and `apt-daily-upgrade` timers disabled so nothing installs updates by itself before or between the scenarios | 2 vCPU, 2 GB, 20 GB | 192.168.1.219 |
 
-The lab's budget: at most 20 GB of RAM and 150 GB of disk in total.
+| 9003 | `lab-win` | the disposable Windows VM of scenarios C and E: Windows Server 2025 Standard Evaluation (Desktop Experience), build 26100.32230 from the January 2026 evaluation ISO, installed unattended (`deploy/dev/lab/lab-win.autounattend.xml`, SeaBIOS, VirtIO SCSI and network with the drivers loaded during setup), VirtIO guest tools with the QEMU guest agent at the first logon, automatic updates off by policy (`NoAutoUpdate`) so the cumulative updates since January stay pending; the app's helper installs through the Windows Update API, which the policy does not block | 4 vCPU, 6 GB, 60 GB | from DHCP |
+
+The lab's budget: at most 20 GB of RAM and 150 GB of disk in total. With the three VMs the
+lab uses 10 GB of RAM and 100 GB of thin-provisioned disk, plus about 10 GB of images and
+ISOs on `local`.
+
+`lab-win` has no lab admin user: it is reached from outside only through the QEMU guest agent
+(`qm guest exec 9003 ...` as root on the host), and its Administrator password (set by the
+answer file) is in `.dev/lab/win-admin.json`. The answer ISO `lab-win-answer.iso`, the only
+place the password was written on the host, is removed after the install. Neither ISO from
+the internet has a checksum published next to it (Microsoft's page names none; Fedora's
+`CHECKSUM` file covers only the RPMs), so both were fetched over HTTPS from the official
+locations and their SHA-256 recorded: Windows
+`7b052573ba7894c9924e3e87ba732ccd354d18cb75a883efa9b900ea125bfd51`, VirtIO
+`303f7ae40dad495d6ae474fdc571df58958a4dbc5c37a522d80f9a203867949d`.
 `deploy/dev/lab/create-linux-vm.sh` refuses a VMID outside 9000 to 9099, a name without
 `lab-`, and anything that would take the lab past the budget; it checks free memory and
 free space on `local-lvm` before creating.
