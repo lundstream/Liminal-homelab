@@ -1529,3 +1529,20 @@ logic against the dev Debian container with a stand-in systemctl answering like 
 (`readiness.it.test.ts`), and a guard that the preflight uses the shared snippet. Main has the
 same defect.
 
+**D-166 The helper installs over SSH, and PowerShell's errors read as text.** Found at scenario
+C step 3, the first time the app ran PowerShell on a real Windows machine: the helper install
+job failed with "Split-Path : Cannot bind argument to parameter 'Path' because it is null". The
+app sets `$RunnerContent` and `$HelperVersion` at the top of the script it sends, but its
+bootstrap runs the script as `& ([scriptblock]::Create(...))`, a child scope, and install.ps1
+looked for them with `Get-Variable -Scope Script`, found nothing, and fell back to reading
+runner.ps1 next to its own (non-existent) file. Fakes never run PowerShell, and the workstation
+check only dot-sourced runner.ps1. install.ps1 now looks without `-Scope`. The same error
+reached the job log as PowerShell's CLIXML ("#< CLIXML <Objs ...><S S="Error">...
+_x000D__x000A_"), which PowerShell writes when no console is attached; `PowerShellError` now
+decodes it into the lines a console would show (errors, warnings and information; progress
+records dropped). Tests: the head of install.ps1 run through the app's own bootstrap in this
+workstation's powershell.exe, nothing installed (fails without the fix), and the decoder on the
+CLIXML the lab produced. install.ps1 parses in Windows PowerShell 5.1 and PowerShell 7.
+runner.ps1 is unchanged, so the helper stays 1.1.1. Main has both defects: there, installing the
+helper from the app never worked.
+

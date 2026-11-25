@@ -8,8 +8,9 @@
 $ErrorActionPreference = 'Stop'
 $Root = Join-Path $env:ProgramData 'LiminalHelper'
 
-# When the app installs over SSH it sets $RunnerContent and $HelperVersion first.
-if (-not (Get-Variable -Name RunnerContent -Scope Script -ErrorAction SilentlyContinue)) {
+# When the app installs over SSH it sets $RunnerContent and $HelperVersion first, in the same
+# script block (its bootstrap runs the script in a child scope: no -Scope here, D-166).
+if (-not (Get-Variable -Name RunnerContent -ErrorAction SilentlyContinue)) {
   $here = Split-Path -Parent $MyInvocation.MyCommand.Path
   $RunnerContent = Get-Content -Raw -Path (Join-Path $here 'runner.ps1')
   $HelperVersion = (Get-Content -Path (Join-Path $here 'VERSION') | Select-Object -First 1)
