@@ -81,6 +81,12 @@ export function SchedulesPage(_props: PageProps) {
   const preset = query.get('new') ? { kind: query.get('kind') ?? '', itemId: query.get('item') ?? '', version: Number(query.get('version') ?? 0), op: (query.get('op') as Op | null) ?? undefined } : null;
   const [editing, setEditing] = useState<ScheduleView | 'new' | null>(preset ? 'new' : null);
   const [tab, setTab] = useState<'schedules' | 'scripts'>(query.get('tab') === 'scripts' ? 'scripts' : 'schedules');
+  // "Schedule…" on a script's row changes only the query of this page, which stays mounted:
+  // open the form whenever a preset arrives, not only on the first render (D-160).
+  const presetKey = preset ? `${preset.kind}:${preset.itemId}:${preset.version}:${preset.op ?? ''}` : '';
+  useEffect(() => {
+    if (presetKey) setEditing('new');
+  }, [presetKey]);
   const tz = list.data?.timeZone ?? '';
   const pick = (t: 'schedules' | 'scripts') => {
     setTab(t);

@@ -685,7 +685,10 @@ async function dSchedule(minutes) {
       if (!b) return false; b.click(); return true;
     })()`);
     if (!ok) throw new Error('no Schedule… on scenario-d');
-    await page.waitText('Version (pinned)', 20_000);
+    await page.waitText('Version (pinned)', 20_000).catch(async (e) => {
+      await page.screenshot(path.join(LAB, 'debug-d-schedule.png'));
+      throw new Error(`${e.message} (page: ${(await page.evaluate('location.href'))}; see .dev/lab/debug-d-schedule.png)`);
+    });
     await page.fill('Name', 'scenario D');
     await page.fill('API_TOKEN · secret', D_SECRET);
     await page.click('lab-linux', { exact: false, within: '.modal' });

@@ -138,6 +138,15 @@ try {
     await page.waitText('Pick machines and a schedule');
   });
   await shot('software-after-add');
+
+  // D-160 (found on the lab): "Schedule…" on a script's row changes only the query of the
+  // Schedules page, which stays mounted; the form must open anyway.
+  await timed('script library: "Schedule…" opens the form with the script chosen', async () => {
+    await page.goto(`${UI}/schedules?tab=scripts`);
+    await page.waitText('New script', 20_000);
+    await page.click('Schedule…');
+    await page.waitText('Version (pinned)', 10_000);
+  });
   if (page.errors.length) throw new Error(`console errors:\n${page.errors.join('\n')}`);
   console.log(timings.join('\n'));
 } finally {

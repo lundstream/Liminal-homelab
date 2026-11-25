@@ -1460,3 +1460,12 @@ collected yet" has its own "Collect now". There is no unit test runner for the w
 check is the browser: `node scripts/lab.mjs collect <target>` clicks exactly the guide's path
 and fails on the old page. Main has the same gap.
 
+**D-160 "Schedule…" in the script library opens the schedule form.** Found at scenario D step 2
+on the lab: the button changed the address to `/schedules?new=1&kind=script&...`, but the
+Schedules page was already mounted (the library is its second tab), and it read the preset
+only on its first render, so nothing opened. The 16.5 browser check went from the Software page,
+a different page, where the form did open. The page now opens the form whenever a preset
+arrives. Checks in the browser: `node scripts/lab.mjs d-schedule` (the lab) and a new step in
+`scripts/check-software-ui.mjs` (dev), both failing on the old page. Item 16 only; main does not
+have scripts.
+
