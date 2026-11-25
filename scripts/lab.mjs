@@ -334,6 +334,19 @@ async function linux(name, address) {
   say(`linked to guest: ${t.guestItemId ? 'yes' : 'NO'} (${t.guestLinkManual ? 'by hand' : 'automatically'})`);
 }
 
+/** Targets > the row's Test: the connection test dialog. */
+async function testRow(name, shotName) {
+  const page = await browser();
+  try {
+    await signIn(page);
+    await rowButton(page, name, 'Test');
+    await page.waitFor('/Connected\\.|Failed\\.|Confirm identity/.test(document.querySelector(".modal")?.innerText ?? "")', 120_000);
+    const text = await dialogText(page);
+    say(text.split('\n').slice(0, 4).join(' | '));
+    if (shotName) { saveText(shotName, text); await shot(page, shotName); }
+  } finally { await page.close(); }
+}
+
 async function preflight(name, shotName) {
   const page = await browser();
   try {
@@ -526,11 +539,26 @@ async function consoleShot(vmid, shotName) {
   say(`saved ${path.relative(REPO, file)}`);
 }
 
+/**
+ * Moves the committed branches to lab-app as a git bundle over SSH (no GitHub credentials in
+ * the lab), into the local bare repository that is the clone's origin, then updates the app
+ * exactly as the README says: `git pull`, then `./deploy/update.sh`.
+ */
+async function deploy() {
+  const bundle = path.join(LAB, 'liminal-homelab.bundle');
+  execFileSync('git', ['bundle', 'create', '-q', bundle, 'main', 'item-16'], { cwd: REPO });
+  execFileSync('scp', ['-F', SSH_CFG, '-q', bundle, 'lab-app:/tmp/liminal-homelab.bundle']);
+  ssh('lab-app', 'sudo git -C /srv/git/liminal-homelab.git fetch -q /tmp/liminal-homelab.bundle "+refs/heads/*:refs/heads/*" && rm /tmp/liminal-homelab.bundle');
+  say(ssh('lab-app', 'cd /opt/liminal-homelab && sudo git pull -q && sudo git log --oneline -1'));
+  say(ssh('lab-app', 'cd /opt/liminal-homelab && sudo ./deploy/update.sh > /tmp/update.log 2>&1; echo "update.sh exit $?"; tail -2 /tmp/update.log'));
+}
+
 const [cmd, ...rest] = process.argv.slice(2);
 const flag = (n) => { const i = rest.indexOf(`--${n}`); if (i < 0) return undefined; const v = rest[i + 1]; rest.splice(i, 2); return v; };
 const commands = {
-  cert, setup, mail, proxmox,
+  cert, setup, mail, proxmox, deploy,
   linux: () => linux(rest[0], rest[1]),
+  test: () => testRow(rest[0], rest[1]),
   preflight: () => preflight(rest[0], rest[1]),
   dry: () => dry(rest[0], rest[1]),
   patch: () => { const f = flag('frames'); return patch(rest[0], rest[1], f && path.resolve(f)); },

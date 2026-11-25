@@ -17,6 +17,33 @@ How to repeat it: `scripts/verify-dev.mjs` drives the running dev API over HTTP
 (`linux`, `docker`, `compose`, `stop`, `mail`, `logs-on`, `logs`, `log <job id>`),
 and `scripts/read-mailpit.mjs <since>` prints the mails mailpit received.
 
+## 2026-11-25, the first real test on the lab host (brief continuation 4, items 24 to 28)
+
+The owner lent one Proxmox VE node for the first real test (docs/lab.md): `pve-p1`,
+Proxmox VE 9.2.26, a single node, reached as root only to build the lab and to check results
+from outside. "Real" in this section means the real node, real VMs on it, real snapshots
+and rollbacks. The app ran on its own VM on that node (`lab-app`), installed with
+`deploy/install.sh` from the branch `item-16`, and used only what docs/first-real-test.md
+gives it: the `liminal@pve` token with the LiminalPatch role, the `liminal` user with its
+own key on Linux. Every owner action was a click in headless Edge (`scripts/lab.mjs`); the
+API was used to follow jobs. Mail went to a mail catcher inside the lab, not to a real
+mailbox.
+
+### Item 24: the host and the lab
+
+| Check | Against | Result | Real or fake |
+| --- | --- | --- | --- |
+| The host before anything was made: not in a cluster, storages, guests, backups (docs/lab.md section 1) | `pve-p1`, read only | single node, no guests, no backups on `local`; a Proxmox Backup Server with a USB datastore on the host (protected, untouched) | real |
+| `deploy/install.sh` on a fresh Debian 13 VM at the README's size (2 vCPU, 2 GB, 20 GB), from a clone whose origin is a local bare repository | `lab-app` (VMID 9001) | passed in about 4 minutes: Docker from Docker's repository, key, certificate, `.env`, build, both containers healthy, **the systemd backup timer installed and active** (never run on a real systemd VM before), the printed TLS fingerprint the same as the one the browser pinned | real |
+| `git pull` and `deploy/update.sh` with a new commit | `lab-app` | passed: the new code in the running container, `0.1.0 -> 0.1.0` | real |
+| First sign-in: the setup token from the admin CLI, the setup page, the admin created | `lab-app`, headless Edge | passed | real |
+| Settings, Mail and notifications: the lab catcher without TLS, *Send a test mail* | `lab-app`, mailpit on lab-app | "Sent. The server answered: 250 2.0.0 Ok: queued"; the mail in the catcher | real (lab catcher, not a public provider) |
+| "The Proxmox token": `pveum` lines of the guide for Proxmox VE 9, the credential form, the Proxmox node form, the connection test, the TLS fingerprint compared with the node's `pve-ssl.pem` before *Trust and continue* | `pve-p1` | *Connected*: API "Proxmox VE 9.2.26, token accepted", *Token privileges* "All required privileges present", *Nodes* "pve-p1 (online)"; warnings *Optional privileges* (VM.Migrate) and *SSH* (no key: inventory only), as the guide says | **real (first real Proxmox API call)** |
+| The node's guests after its test | `pve-p1` | **failed**: nothing discovered; discovery ran only hourly. Fixed (D-153); after `update.sh`, the node's *Test* discovered `lab-app` and `lab-linux` with their addresses from the QEMU guest agent at once, and `lab-linux` linked to VM 9002 by its address | real |
+| The *Optional privileges* warning | `pve-p1` | said "guest IP lookup or migration will be limited" although IP lookup worked; now "Missing VM.Migrate (moving guests between the nodes of a cluster; not used on a single node)" (D-154) | real |
+| Scenario A steps 1 and 2: the `liminal` user and sudo rule (the guide's commands), *Add target* with a new key, the key installed with the guide's three commands, the host key compared with `ssh-keygen -lf` on the VM before trusting | `lab-linux` (VMID 9002, Debian 13.0) | *Connected* with SSH, Operating system (Debian 13, kernel 6.12.41), Package manager (apt), Root access (passwordless sudo), systemd (running) | real |
+| `qm snapshot 9002 before-test` at scenario A step 3 | `pve-p1` | taken with a guest file-system freeze through the agent | real (by root, as the owner would by hand) |
+
 ## 2026-11-25, item 16 (scheduled jobs, brief continuation 3, branch item-16)
 
 ### 16.1 Scheduler

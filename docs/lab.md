@@ -91,4 +91,13 @@ free space on `local-lvm` before creating.
 | What | Where |
 | --- | --- |
 | The code | `/opt/liminal-homelab`, branch `item-16`, cloned from the local bare repository `/srv/git/liminal-homelab.git` (its `origin`). No GitHub credentials anywhere in the lab: the code arrives as a git bundle over SSH (section 4) |
-| The app | as the README describes: Docker from Docker's repository, `/etc/liminal/secret.key`, the self-signed certificate in `/etc/liminal/tls/`, `.env`, the daily backup timer |
+| The app | as the README describes: Docker from Docker's repository, `/etc/liminal/secret.key` (a copy, as the README's step 1 asks, in `.dev/lab/lab-app-secret.key` on the workstation), the self-signed certificate in `/etc/liminal/tls/`, `.env`, the daily backup timer |
+| The admin | user `owner`, created on the setup page; password in `.dev/lab/lab.json` |
+| Mail catcher | container `lab-mailcatcher` (`axllent/mailpit:v1.33.0`, the image the dev environment already pins) on the app's compose network `liminal-homelab_default`; the app sends to `lab-mailcatcher:1025` without TLS or login (Settings, Mail and notifications); its inbox listens on 127.0.0.1:8025 of lab-app only. No mail leaves the lab: the owner's SMTP credentials were not available, so every mail of the test went to this catcher |
+
+### Snapshots taken by hand
+
+| VM | Snapshot | When |
+| --- | --- | --- |
+| 9002 `lab-linux` | `before-test` | scenario A step 3: the `liminal` user, its sudo rule and the app's key in place, 125 updates pending, no RAM state (2026-11-25 21:55) |
+

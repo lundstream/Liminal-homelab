@@ -13,7 +13,10 @@ so unclear points take the safer reading and a decision) and
 **docs/brief-continuation-3.md** (item 16 built as 16.1 to 16.5 on the branch
 `item-16`, all done; never merge it into main yourself, never force-push; main is the demo
 candidate; the owner merges after the first real test; item 10 stays on hold; everything
-verified only against fakes is labelled so). What has been verified for
+verified only against fakes is labelled so) and **docs/brief-continuation-4.md** (items 24
+to 28: the first real test, scenarios A to E, run on a lab hypervisor the owner lent; the
+exception to "no real infrastructure" and its limits are below; what the lab is: docs/lab.md;
+still on the branch `item-16`, main unchanged). What has been verified for
 real and what only against fakes is in **docs/verification-log.md**; add to it
 whenever something is checked against a real service. **docs/competition/** is the
 owner's SweClockers entry material, in Swedish (no dashes as punctuation): keep it
@@ -82,6 +85,7 @@ docker-compose.dev.yml  dev Postgres only (port 5435)
 | Shell lint | `docker run --rm -v <repo>:/mnt -w /mnt koalaman/shellcheck:v0.10.0 -x deploy/*.sh` |
 | UI check in a real browser | `scripts/lib/cdp.mjs` (headless Edge driver: `launch()`, `goto`, `fill(label, value)`, `click(text)`, `screenshot`) |
 | Screenshots of the dev UI | `node scripts/shoot.mjs <out dir> overview job:<id>[:<name>] findings rings targets logs preflight:<target name> schedules schedule:<id> scripts software schedule-new script-new package-new --theme both [--width 390]` (signs in, waits for a landmark, captures the whole page, flags horizontal scroll, fails on console errors) |
+| The lab (items 24 to 28) | `node scripts/lab.mjs <command>` drives the app on `lab-app` (https://192.168.1.220) in headless Edge: `deploy` (bundle, `git pull`, `update.sh`), `test`, `preflight`, `dry`, `patch [--frames dir]`, `check-add`, `job`, `mails`, `mailshot`, `pve` (Proxmox UI, read only), `console` (a VM's screen); secrets in `.dev/lab/`; screenshots to docs/competition/screens/real/. SSH to the guests: `ssh -F .dev/lab/ssh_config lab-app` (or `lab-linux`) |
 | Adding a package in the browser (item 16) | `node scripts/check-software-ui.mjs <out dir>` (software module on): a winget and a zip package (real upload) through the form, then the schedule form; prints how long each took |
 
 First run in dev: the API prints a setup token (also in `.dev/data/setup-token`);

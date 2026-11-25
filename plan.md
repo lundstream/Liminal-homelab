@@ -40,6 +40,11 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 20 | 22 | The overview shows history and the log analysis | done |
 | 21 | 23 | Competition material (docs/competition, Swedish) | done |
 | 22 | 16 | Scheduled jobs: scripts and software installation (branch item-16) | done on the branch item-16; not merged (waits for the first real test) |
+| 23 | 24 | The lab host: check it, build the lab (brief continuation 4) | done |
+| 24 | 25 | Scenarios A and B on the lab | not started |
+| 25 | 26 | Scenario D on the lab | not started |
+| 26 | 27 | Scenarios C and E on Windows | not started |
+| 27 | 28 | Make the results count | not started |
 | – | 10 | Proxmox host patching | on hold, waiting for real-machine test |
 
 ## 1. Skeleton and continuity files: done
@@ -379,6 +384,37 @@ interface. Parts, each its own commit:
 
 Item 16 is complete on the branch `item-16`. It stays there until the owner has run
 scenarios A, B and C (and D and E for item 16 itself) and merges it.
+
+### 24 to 28. The first real test on a lent lab host (brief continuation 4)
+The owner lent one Proxmox VE node (`ssh liminal-lab`, root) so that scenarios A to E of
+docs/first-real-test.md run for real without him; the limits are in CLAUDE.md, what was found
+and made in docs/lab.md. All on the branch `item-16`; main does not change. Every owner
+action is a click in headless Edge (`scripts/lab.mjs`); the app uses only the guide's
+privileges. Every defect gets a fix, a test, a rerun from a clean snapshot, and a note
+whether main has it.
+
+- **24. Check the host, build the lab: done.** `pve-p1`, Proxmox VE 9.2.26, not in a cluster,
+  no guests, `local` (directory) and `local-lvm` (LVM-thin, snapshots); the Proxmox Backup
+  Server on the host and its USB disk protected and untouched (docs/lab.md, section 1). The
+  user, role and token exactly as the guide says for Proxmox VE 9. `lab-app` (9001): current
+  Debian 13 at the README's size, the app from `item-16` with `deploy/install.sh` (passed:
+  first install on a real VM with systemd, backup timer active), code moved by git bundle into
+  a local bare repository (`origin`), then updated with `git pull` and `deploy/update.sh`
+  (passed). `lab-linux` (9002): Debian 13.0 image of 2025-08-14, 125 upgrades pending (kernel,
+  libc6, openssh among them), guest agent. Mail to a lab catcher (mailpit) on lab-app; the test
+  mail arrived. The Proxmox node and lab-linux added through the UI as the guide says, each
+  identity compared from outside before trusting it. `before-test` on lab-linux at scenario A
+  step 3. Defects found and fixed: D-153 (a node's guests appeared only at the next hourly
+  discovery: now discovered right after its first good test; confirmed on the lab), D-154
+  (the optional privileges warning blamed IP lookup for a missing VM.Migrate). Both on main too.
+  Differences from the guide noted for item 28: the target form's button is "Add target", not
+  "Save"; "Runs in Proxmox guest" is only in the Edit form; the node's guests now appear right
+  after its test. `lab-win` and its `before-test` are item 27.
+- **25. Scenarios A and B: not started.**
+- **26. Scenario D: not started.**
+- **27. Scenarios C and E on Windows: not started.** The evaluation ISO is on Microsoft's page
+  without a form (checked 2026-11-25) and is on the lab host.
+- **28. Make the results count: not started.**
 
 The original scope, for reference:
 Schedules: now, once at a time, daily/weekly/monthly/cron, or the next
