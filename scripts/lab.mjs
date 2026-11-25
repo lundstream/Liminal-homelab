@@ -625,7 +625,10 @@ async function winSsh() {
     "Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0 | Format-List | Out-String",
     'Set-Service -Name sshd -StartupType Automatic',
     'Start-Service sshd',
-    `New-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -DisplayName 'OpenSSH Server (sshd)' -Enabled True -Direction Inbound -Protocol TCP -Action Allow -LocalPort 22 -RemoteAddress ${APP_HOST} -ErrorAction SilentlyContinue | Out-Null`,
+    // docs/first-real-test.md after D-161.
+    "if (-not (Get-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -ErrorAction SilentlyContinue)) { New-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -DisplayName 'OpenSSH Server (sshd)' -Enabled True -Direction Inbound -Protocol TCP -Action Allow -LocalPort 22 | Out-Null }",
+    `Set-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -Profile Any -RemoteAddress ${APP_HOST}`,
+    "Get-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' | Get-NetFirewallAddressFilter | Select-Object RemoteAddress | Format-Table | Out-String",
     'Get-Service sshd | Format-Table -AutoSize | Out-String',
     "'firewall rules for port 22:'",
     "Get-NetFirewallPortFilter -Protocol TCP | Where-Object LocalPort -eq 22 | Get-NetFirewallRule | ForEach-Object { $_.Name + ' enabled=' + $_.Enabled + ' remote=' + (($_ | Get-NetFirewallAddressFilter).RemoteAddress -join ',') }",
@@ -665,13 +668,33 @@ async function windows(name, address) {
     const real = winPs('& "$env:WINDIR\\System32\\OpenSSH\\ssh-keygen.exe" -lf C:\\ProgramData\\ssh\\ssh_host_ed25519_key.pub').split(/\s+/)[1];
     say(`host key shown: ${shown}; on the VM: ${real}`);
     if (!shown || shown !== real) throw new Error('the host key does not match the VM: not trusting it');
-    await page.click('Trust and continue');
+    if ((await dialogText(page)).includes('different from the one trusted before')) {
+      say('the app says the host key changed (the VM was rolled back past the first start of sshd); compared above, replacing it');
+      await shot(page, `C-2-${name}-changed-identity`);
+      await page.click('Replace the trusted identity');
+    } else {
+      await page.click('Trust and continue');
+    }
     await page.waitFor('document.querySelector(".modal")?.innerText.includes("Connected.") || document.querySelector(".modal .alert.bad")', 120_000);
     saveText(`C-2-${name}-connected`, await dialogText(page));
     await shot(page, `C-2-${name}-connected`);
   } finally { await page.close(); }
   const t = await targetByName(name);
   say(`linked to guest: ${t.guestItemId ? 'yes' : 'NO'}`);
+}
+
+/** Targets > the row's Edit > Delete (the owner answers the browser's question with OK). */
+async function deleteTarget(name) {
+  const page = await browser();
+  try {
+    await signIn(page);
+    await rowButton(page, name, 'Edit');
+    await page.waitText(`Edit ${name}`);
+    await page.evaluate('window.confirm = () => true');
+    await page.click('Delete', { within: '.modal' });
+    await page.waitFor('!document.querySelector(".modal")', 20_000);
+    say(`target ${name} deleted in the app`);
+  } finally { await page.close(); }
 }
 
 /** Targets > Test on a Windows target that waits for its host key: compare on the VM, trust, connected. */
@@ -1113,7 +1136,7 @@ const commands = {
   cert, setup, mail, proxmox, deploy,
   'd-script': dScript, 'd-schedule': () => dSchedule(rest[0]), 'd-reschedule': () => dReschedule(rest[0]), 'd-wait': dWait, 'd-v2': dV2,
   'win-ssh': winSsh, windows: () => windows(rest[0], rest[1]), 'win-trust': () => winTrust(rest[0]), helper: () => helper(rest[0], rest[1]),
-  'c-watch': () => cWatch(rest[0]),
+  'c-watch': () => cWatch(rest[0]), 'delete-target': () => deleteTarget(rest[0]),
   'win-ps': async () => say(`\n${winPs(rest.join(' '), { allowFail: true })}`),
   'software-on': softwareOn, 'e-zip': () => eZip(rest[0] ?? 'C:\\temp\\scenario-e.zip'), 'e-winget': eWinget,
   'e-run': () => eRunNow(rest[0], rest[1]), 'e-remove': () => eRemove(rest[0], rest[1], rest[2]),

@@ -1546,3 +1546,14 @@ CLIXML the lab produced. install.ps1 parses in Windows PowerShell 5.1 and PowerS
 runner.ps1 is unchanged, so the helper stays 1.1.1. Main has both defects: there, installing the
 helper from the app never worked.
 
+**D-167 A deleted target takes the key made for it alone; a kept key never blocks a new one.**
+Found when lab-win's target was deleted and added again to rerun scenario C from a clean
+snapshot: *Add target* failed with a raw "Database error: duplicate key value violates unique
+constraint credentials_name_uq", because the per-target key "lab-win key" had stayed behind.
+Deleting a target now also deletes an SSH key that was generated for it ("<name> key", made by
+the app) when no other target uses it: a private key to a machine the app no longer manages is
+safer gone, and its public half on the machine is harmless (the delete question says to remove
+it). Shared and pasted keys are never deleted with a target. A new per-target key whose name is
+taken anyway (a key kept on purpose) is called "<name> key 2", and so on. Test: add, delete, add
+again (500 before the fix), a shared key kept, a numbered name. Main has the same defect.
+

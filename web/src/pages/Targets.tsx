@@ -232,7 +232,7 @@ function TargetForm(props: {
   };
 
   const remove = async () => {
-    if (!t || !confirm(`Delete target ${t.name}? Its history stays in the audit log.`)) return;
+    if (!t || !confirm(`Delete target ${t.name}? Its history stays in the audit log. A key made for this target alone is deleted with it; remove its public half from the machine yourself.`)) return;
     const res = await run(() => api.del(`/api/v1/targets/${t.id}`));
     if (res) props.onSaved(t, false, null);
   };

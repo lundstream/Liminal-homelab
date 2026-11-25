@@ -1,10 +1,10 @@
-import { eq, sql } from 'drizzle-orm';
+import { eq, or, sql } from 'drizzle-orm';
 import type { AppContext } from '../context';
 import { credentials, inventoryItems, rings, targets, type TargetStatus } from '../db/schema';
 import type { ConnectionTest, TargetInfo, TargetKind, TargetSettings } from '../providers/types';
 import { TARGET_KINDS } from '../providers/types';
 import type { Executor, TargetRef, ZoneInfo } from '../executors/types';
-import { assertCredentialZone, createCredential, type CredentialView } from './credentials';
+import { assertCredentialZone, createCredential, deleteCredential, type CredentialView } from './credentials';
 import { defaultZoneId } from './zones';
 import { audit } from '../lib/audit';
 import { badRequest, conflict, notFound } from '../http/errors';
@@ -112,8 +112,14 @@ export async function createTarget(ctx: AppContext, userId: string, input: Targe
   // Per-target key: a new key used by this target alone, in its zone.
   let generatedKey: CredentialView | null = null;
   if (input.newKey) {
+    // "<name> key", or "<name> key 2", ... when an older key of that name is still kept (D-167:
+    // on the lab, adding a target again after deleting it failed with a raw database error).
+    const taken = new Set((await ctx.db.select({ name: credentials.name }).from(credentials)).map((c) => c.name.toLowerCase()));
+    const base = `${input.name.trim()} key`;
+    let keyName = base;
+    for (let n = 2; taken.has(keyName.toLowerCase()); n++) keyName = `${base} ${n}`;
     generatedKey = await createCredential(ctx, userId, {
-      name: `${input.name.trim()} key`, kind: 'ssh_key', username: input.newKey.username, zoneId, generate: true,
+      name: keyName, kind: 'ssh_key', username: input.newKey.username, zoneId, generate: true,
     });
   }
   const keyId = generatedKey?.id;
@@ -162,6 +168,16 @@ export async function deleteTarget(ctx: AppContext, userId: string, id: string) 
   const row = await getTargetRow(ctx, id);
   await ctx.db.delete(targets).where(eq(targets.id, id));
   await audit(ctx, { userId, action: 'target.delete', subjectType: 'target', subjectId: id, zoneId: row.zoneId, details: { name: row.name } });
+  // The key generated for this target alone goes with it when nothing else uses it: a private
+  // key to a machine the app no longer manages is better gone (D-167). Shared keys stay.
+  for (const credId of [row.credentialId, row.sshCredentialId]) {
+    if (!credId) continue;
+    const [cred] = await ctx.db.select().from(credentials).where(eq(credentials.id, credId));
+    const own = cred && cred.kind === 'ssh_key' && (cred.publicInfo as { generated?: boolean }).generated && cred.name.toLowerCase().startsWith(`${row.name.toLowerCase()} key`);
+    if (!own) continue;
+    const users = await ctx.db.select({ id: targets.id }).from(targets).where(or(eq(targets.credentialId, credId), eq(targets.sshCredentialId, credId)));
+    if (!users.length) await deleteCredential(ctx, userId, credId);
+  }
 }
 
 export function statusFromTest(t: ConnectionTest): TargetStatus {

@@ -150,6 +150,26 @@ test('a Proxmox node is discovered right after its first good test, and its gues
   assert.equal(t2.target.guestItemId, guests.find((g) => g.name === 'docker01')!.id);
 });
 
+test('a target deleted and added again under its name gets a new key; its own old key went with it (D-167)', async () => {
+  const keyNames = async () => ((await call('GET', '/api/v1/credentials')).json().credentials as Array<{ name: string }>).map((c) => c.name);
+  const first = await call('POST', '/api/v1/targets', { name: 'again01', kind: 'windows', address: 'fake:again01', newKey: { username: 'Administrator' } });
+  assert.equal(first.statusCode, 200, first.body);
+  assert.ok((await keyNames()).includes('again01 key'));
+  assert.equal((await call('DELETE', `/api/v1/targets/${first.json().target.id}`)).statusCode, 200);
+  assert.equal((await keyNames()).includes('again01 key'), false, 'the key made for it alone is deleted with it');
+  // Before the fix: 500 "duplicate key value violates unique constraint credentials_name_uq".
+  const second = await call('POST', '/api/v1/targets', { name: 'again01', kind: 'windows', address: 'fake:again01', newKey: { username: 'Administrator' } });
+  assert.equal(second.statusCode, 200, second.body);
+  // A shared key is never deleted with a target, and a kept key of the same name gets a number.
+  const shared = await call('POST', '/api/v1/targets', { name: 'again02', kind: 'linux', address: 'fake:again02', credentialId: await credId('homelab key') });
+  await call('DELETE', `/api/v1/targets/${shared.json().target.id}`);
+  assert.ok((await keyNames()).includes('homelab key'));
+  await call('POST', '/api/v1/credentials', { name: 'again03 key', kind: 'ssh_key', username: 'root', generate: true });
+  const third = await call('POST', '/api/v1/targets', { name: 'again03', kind: 'linux', address: 'fake:again03', newKey: { username: 'liminal' } });
+  assert.equal(third.statusCode, 200, third.body);
+  assert.equal(third.json().generatedKey.name, 'again03 key 2');
+});
+
 test('a guest made after the last discovery is discovered and linked when its target first passes (D-162)', async () => {
   // As on the lab: the VM did not exist when the node was discovered.
   ctx.world.cluster.guests.push({ vmid: 140, name: 'win-new', node: 'pve', type: 'qemu', status: 'running', ips: ['192.168.1.140'], ostype: 'win11', onboot: true });
