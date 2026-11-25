@@ -8,6 +8,7 @@ import { evaluateAll } from './rings';
 import { noRingCounts } from './onboarding';
 import { unreachableTargets } from './notify';
 import { mailReady } from './mail';
+import { scheduleAttention } from './schedules';
 
 export interface AttentionItem {
   key: string;
@@ -50,13 +51,14 @@ export async function computeStatus(ctx: AppContext): Promise<Status> {
   const now = ctx.clock.now();
   const items: AttentionItem[] = [];
 
-  // Jobs that went wrong in the last week and were not followed by a success.
-  const recent = await ctx.db.select({
+  // Jobs that went wrong in the last week and were not followed by a success. Jobs of a
+  // schedule are told per schedule below, with a link to it (item 16.5).
+  const recent = (await ctx.db.select({
     id: jobs.id, type: jobs.type, status: jobs.status, dryRun: jobs.dryRun, targetId: jobs.targetId, subject: jobs.subject,
-    finishedAt: jobs.finishedAt, summary: jobs.summary, targetName: targets.name,
+    finishedAt: jobs.finishedAt, summary: jobs.summary, targetName: targets.name, scheduleId: jobs.scheduleId,
   }).from(jobs).leftJoin(targets, eq(targets.id, jobs.targetId))
     .where(and(isNotNull(jobs.finishedAt), gte(jobs.finishedAt, new Date(now.getTime() - 7 * DAY))))
-    .orderBy(desc(jobs.finishedAt));
+    .orderBy(desc(jobs.finishedAt))).filter((j) => !j.scheduleId);
   const later = (j: (typeof recent)[number]) => recent.some((o) => o.targetId === j.targetId && o.subject === j.subject && o.type === j.type
     && o.status === 'succeeded' && !o.dryRun && o.id !== j.id && o.finishedAt! >= j.finishedAt!);
   const who = (j: (typeof recent)[number]) => `${j.subject ? `${j.subject} on ` : ''}${j.targetName ?? 'a removed target'}`;
@@ -94,13 +96,40 @@ export async function computeStatus(ctx: AppContext): Promise<Status> {
   }
 
   const waitingApproval = await ctx.db.select({ id: jobs.id, subject: jobs.subject, targetName: targets.name })
-    .from(jobs).leftJoin(targets, eq(targets.id, jobs.targetId)).where(eq(jobs.status, 'awaiting_approval'));
+    .from(jobs).leftJoin(targets, eq(targets.id, jobs.targetId)).where(and(eq(jobs.status, 'awaiting_approval'), isNull(jobs.scheduleId)));
   if (waitingApproval.length) {
     items.push({
       key: 'approval', severity: 'warning', link: waitingApproval.length === 1 ? `/jobs/${waitingApproval[0].id}` : '/jobs',
       title: `${plural(waitingApproval.length, 'job')} waiting for your approval`,
       detail: names(waitingApproval.map((w) => `${w.subject ? `${w.subject} on ` : ''}${w.targetName ?? ''}`)),
     });
+  }
+
+  // Schedules (item 16.5): what failed in its latest run, what waits for approval, missed
+  // runs, and schedules that cannot run at all. Each links to its schedule.
+  for (const a of await scheduleAttention(ctx)) {
+    const s = a.schedule;
+    const link = `/schedules/${s.id}`;
+    if (a.problem) {
+      items.push({ key: `schedule_problem:${s.id}`, severity: 'critical', link, title: `Schedule ${s.name} cannot run`, detail: a.problem });
+    }
+    if (a.failed.length) {
+      items.push({
+        key: `schedule_failed:${s.id}`, severity: 'critical', link: a.failed.length === 1 ? `/jobs/${a.failed[0].jobId}` : link,
+        title: `Schedule ${s.name}: ${a.failed.length === 1 ? 'it failed' : `failed on ${a.failed.length} machines`} in its last run`,
+        detail: a.failed.slice(0, 3).map((f) => `${f.targetName}: ${f.summary ?? f.status}`).join(' · '),
+      });
+    }
+    if (a.waiting) {
+      items.push({
+        key: `schedule_waiting:${s.id}`, severity: 'warning', link,
+        title: `Schedule ${s.name}: ${plural(a.waiting, 'job')} waiting for your approval`,
+        detail: a.waitingReasons.slice(0, 2).join(' · '),
+      });
+    }
+    if (a.missed) {
+      items.push({ key: `schedule_missed:${s.id}`, severity: 'warning', link, title: `Schedule ${s.name} missed its last run`, detail: `${a.missed}. Run it now from the schedule if it should not wait for the next one.` });
+    }
   }
 
   // Policy: overdue, held, and what is planned.

@@ -10,9 +10,10 @@ those two until then) and **docs/brief-continuation-2.md** (items 19 to 23: real
 verification, preflight and the first real test, the live job view, history on the
 overview, competition material in Swedish under docs/competition; the owner is away,
 so unclear points take the safer reading and a decision) and
-**docs/brief-continuation-3.md** (item 16 built now as 16.1 to 16.5 on the branch
-`item-16`: never merge it into main, never force-push; main is the demo candidate; item 10
-stays on hold; everything verified only against fakes is labelled so). What has been verified for
+**docs/brief-continuation-3.md** (item 16 built as 16.1 to 16.5 on the branch
+`item-16`, all done; never merge it into main yourself, never force-push; main is the demo
+candidate; the owner merges after the first real test; item 10 stays on hold; everything
+verified only against fakes is labelled so). What has been verified for
 real and what only against fakes is in **docs/verification-log.md**; add to it
 whenever something is checked against a real service. **docs/competition/** is the
 owner's SweClockers entry material, in Swedish (no dashes as punctuation): keep it
@@ -80,7 +81,8 @@ docker-compose.dev.yml  dev Postgres only (port 5435)
 | Windows helper functions on this workstation (read only, no elevation) | `powershell -NoProfile -ExecutionPolicy Bypass -File deploy\dev\helper-check.ps1` (and with `pwsh`): dot-sources runner.ps1 and runs its checksum, safe extraction and winget lookup in a temp folder; installs nothing, creates no task, runs nothing as SYSTEM |
 | Shell lint | `docker run --rm -v <repo>:/mnt -w /mnt koalaman/shellcheck:v0.10.0 -x deploy/*.sh` |
 | UI check in a real browser | `scripts/lib/cdp.mjs` (headless Edge driver: `launch()`, `goto`, `fill(label, value)`, `click(text)`, `screenshot`) |
-| Screenshots of the dev UI | `node scripts/shoot.mjs <out dir> overview job:<id>[:<name>] findings rings targets logs preflight:<target name> --theme both` (signs in, waits for a landmark, captures the whole page, fails on console errors) |
+| Screenshots of the dev UI | `node scripts/shoot.mjs <out dir> overview job:<id>[:<name>] findings rings targets logs preflight:<target name> schedules schedule:<id> scripts software schedule-new script-new package-new --theme both [--width 390]` (signs in, waits for a landmark, captures the whole page, flags horizontal scroll, fails on console errors) |
+| Adding a package in the browser (item 16) | `node scripts/check-software-ui.mjs <out dir>` (software module on): a winget and a zip package (real upload) through the form, then the schedule form; prints how long each took |
 
 First run in dev: the API prints a setup token (also in `.dev/data/setup-token`);
 the UI asks for it to create the admin. Dev secrets live in `.dev/` (git-ignored):
@@ -150,7 +152,10 @@ machines. Put it in a repo-root `.env` file or the environment.
   earlier (D-093).
 - Anything the owner must act on belongs in the overview's verdict: add it to
   `computeStatus` (`services/status.ts`), with a link to where it is fixed (D-100).
-  Features on hold are labelled "not in this version", never stubbed (D-101).
+  Features on hold are labelled "not in this version", never stubbed (D-101); what is
+  built but has run only against fakes is labelled "Built, not yet tried on a real
+  machine" (the overview, D-151). Schedules that need the owner come from
+  `scheduleAttention`; their jobs are not repeated in the general lines.
 - Schedules (item 16, `services/schedules.ts`): what a schedule runs is a registered kind
   of work (`jobs/work.ts`); add a kind there rather than teaching the scheduler about it.
   Times are wall-clock times in `cfg.timeZone` (`policy/timing.ts`, D-140); never compute

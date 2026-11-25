@@ -52,6 +52,10 @@ function plan(shot) {
     case 'scripts': return { url: '/schedules?tab=scripts', wait: 'New script', name: 'scripts' };
     case 'software': return { url: '/m/software', wait: 'Add a package', name: 'software' };
     case 'path': return { url: decodeURIComponent(a), wait: decodeURIComponent(b ?? 'Overview'), name: `path-${a.replace(/[^a-z0-9]+/gi, '-').slice(0, 40)}` };
+    // Dialogs (item 16.5): the schedule form, the script editor and the package form.
+    case 'schedule-new': return { url: '/schedules', wait: 'New schedule', name: 'schedule-new', click: 'New schedule', after: 'Version (pinned)' };
+    case 'script-new': return { url: '/schedules?tab=scripts', wait: 'New script', name: 'script-new', click: 'New script', after: 'Expected exit codes' };
+    case 'package-new': return { url: '/m/software', wait: 'Add a package', name: 'package-new', click: 'Add a package', after: 'Where it comes from' };
     default: throw new Error(`unknown shot ${shot}`);
   }
 }
@@ -92,6 +96,10 @@ async function run(scheme) {
         })()`);
         if (!clicked) throw new Error(`no Preflight button for ${p.preflight}`);
         await page.waitFor('document.body.innerText.includes("Checked ")', 60_000);
+      }
+      if (p.click) {
+        await page.click(p.click);
+        await page.waitText(p.after, 20_000);
       }
       await sleep(600);
       await fullHeight(page);

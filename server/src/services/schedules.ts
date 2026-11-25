@@ -724,25 +724,50 @@ export async function workCatalog(ctx: AppContext) {
   return out;
 }
 
-/** Jobs of a schedule that need the owner: waiting for approval, or failed in its latest run. */
-export async function scheduleAttention(ctx: AppContext) {
+export interface ScheduleAttention {
+  schedule: ScheduleRow;
+  /** It cannot run at all (its module is off, its item is gone). */
+  problem: string | null;
+  /** Jobs that failed, rolled back or stopped in its latest run. */
+  failed: Array<{ jobId: string; targetName: string; summary: string | null; status: string }>;
+  /** Jobs waiting for the owner's approval, and why. */
+  waiting: number;
+  waitingReasons: string[];
+  /** Its latest run was missed (the app was not running), with when. */
+  missed: string | null;
+}
+
+/** What about the schedules needs the owner (the overview's verdict, item 16.5). */
+export async function scheduleAttention(ctx: AppContext): Promise<ScheduleAttention[]> {
   const rows = await ctx.db.select().from(schedules);
-  const out: Array<{ schedule: ScheduleRow; waiting: number; failed: Array<{ jobId: string; targetName: string; summary: string | null }> }> = [];
+  const out: ScheduleAttention[] = [];
   for (const s of rows) {
-    const waiting = (await ctx.db.select({ id: jobs.id }).from(jobs).where(and(eq(jobs.scheduleId, s.id), eq(jobs.status, 'awaiting_approval')))).length;
+    let problem: string | null = null;
+    if (s.enabled) {
+      try {
+        await workKind(s.what.kind).describe(ctx, s.what);
+      } catch (err) {
+        problem = errorMessage(err);
+      }
+    }
+    const waitingJobs = await ctx.db.select({ id: jobs.id, params: jobs.params, targetId: jobs.targetId }).from(jobs).where(and(eq(jobs.scheduleId, s.id), eq(jobs.status, 'awaiting_approval')));
+    const names = new Map((waitingJobs.length ? await ctx.db.select({ id: targets.id, name: targets.name }).from(targets).where(inArray(targets.id, waitingJobs.map((j) => j.targetId))) : []).map((t) => [t.id, t.name]));
+    const waitingReasons = waitingJobs.map((j) => `${names.get(j.targetId) ?? 'a machine'}: ${String(j.params.approvalReason ?? 'approval asked')}`);
+    const [latest] = await ctx.db.select().from(scheduleRuns).where(eq(scheduleRuns.scheduleId, s.id)).orderBy(desc(scheduleRuns.createdAt)).limit(1);
+    const missed = latest?.kind === 'missed' ? latest.summary : null;
     const [last] = await ctx.db.select().from(scheduleRuns)
       .where(and(eq(scheduleRuns.scheduleId, s.id), inArray(scheduleRuns.kind, ['scheduled', 'manual', 'dry_run']))).orderBy(desc(scheduleRuns.createdAt)).limit(1);
-    const failed: Array<{ jobId: string; targetName: string; summary: string | null }> = [];
+    const failed: ScheduleAttention['failed'] = [];
     if (last) {
       const ids = last.targets.map((t) => t.jobId).filter((x): x is string => !!x);
-      const js = ids.length ? await ctx.db.select({ id: jobs.id, status: jobs.status, summary: jobs.summary, targetId: jobs.targetId }).from(jobs).where(inArray(jobs.id, ids)) : [];
+      const js = ids.length ? await ctx.db.select({ id: jobs.id, status: jobs.status, summary: jobs.summary }).from(jobs).where(inArray(jobs.id, ids)) : [];
       for (const j of js) {
         if (j.status === 'failed' || j.status === 'rolled_back' || j.status === 'stopped') {
-          failed.push({ jobId: j.id, targetName: last.targets.find((t) => t.jobId === j.id)?.name ?? '', summary: j.summary });
+          failed.push({ jobId: j.id, targetName: last.targets.find((t) => t.jobId === j.id)?.name ?? '', summary: j.summary, status: j.status });
         }
       }
     }
-    if (waiting || failed.length) out.push({ schedule: s, waiting, failed });
+    if (problem || waitingJobs.length || failed.length || missed) out.push({ schedule: s, problem, failed, waiting: waitingJobs.length, waitingReasons, missed });
   }
   return out;
 }

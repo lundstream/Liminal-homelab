@@ -2,11 +2,11 @@
 // that already exists (jobs, held versions, findings, approval events). One mark per
 // job; held versions per job that held them; new findings counted per day and
 // target; each mark links to its job or its findings.
-import { and, eq, gte, inArray, isNotNull, lte } from 'drizzle-orm';
+import { and, eq, gte, inArray, isNotNull, like, lte, or } from 'drizzle-orm';
 import type { AppContext } from '../context';
 import { events, findings, jobs, pendingUpdates, targets } from '../db/schema';
 
-export type ActivityKind = 'patched' | 'rolled_back' | 'failed' | 'held' | 'findings' | 'approval';
+export type ActivityKind = 'patched' | 'ran' | 'installed' | 'rolled_back' | 'failed' | 'held' | 'findings' | 'approval';
 
 export interface ActivityMark {
   key: string;
@@ -37,7 +37,10 @@ export interface Activity {
 const pad = (n: number) => String(n).padStart(2, '0');
 export const dayKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const RANK: Record<string, number> = { CRITICAL: 4, HIGH: 3, MEDIUM: 2, LOW: 1, UNKNOWN: 0 };
-const ORDER: Record<ActivityKind, number> = { rolled_back: 0, failed: 1, held: 2, approval: 3, findings: 4, patched: 5 };
+const ORDER: Record<ActivityKind, number> = { rolled_back: 0, failed: 1, held: 2, approval: 3, findings: 4, patched: 5, installed: 6, ran: 7 };
+/** Scripts (core) and the software module's installs (item 16.5). */
+const isScript = (type: string) => type === 'script';
+const isInstall = (type: string) => type.startsWith('software.');
 
 export async function activity(ctx: AppContext, days = 14): Promise<Activity> {
   const now = ctx.clock.now();
@@ -46,17 +49,22 @@ export async function activity(ctx: AppContext, days = 14): Promise<Activity> {
   const who = (targetId: string, subject?: string | null) => `${subject ? `${subject} on ` : ''}${names.get(targetId) ?? 'a removed target'}`;
   const marks: ActivityMark[] = [];
 
-  // Patch and container jobs that ended in the window (dry runs and "nothing to do" are not activity).
+  // Patch, container, script and install jobs that ended in the window (dry runs and "nothing to do" are not activity).
   const finished = await ctx.db.select().from(jobs).where(and(
-    inArray(jobs.type, ['patch', 'container_update']), eq(jobs.dryRun, false),
+    or(inArray(jobs.type, ['patch', 'container_update', 'script']), like(jobs.type, 'software.%')), eq(jobs.dryRun, false),
     inArray(jobs.status, ['succeeded', 'rolled_back', 'failed', 'stopped']), gte(jobs.finishedAt, start), lte(jobs.finishedAt, now),
   ));
   for (const j of finished) {
     const m = (j.memo ?? {}) as Record<string, unknown>;
     if (j.status === 'succeeded' && (m.nothingToDo || m.unchanged || m.heldBack)) continue;
-    const kind: ActivityKind = j.status === 'succeeded' ? 'patched' : j.status === 'rolled_back' ? 'rolled_back' : 'failed';
-    const verb = kind === 'patched' ? 'Patched' : kind === 'rolled_back' ? 'Rolled back' : j.status === 'stopped' ? 'Stopped' : 'Failed';
-    marks.push({ key: `job:${j.id}`, kind, at: j.finishedAt!.toISOString(), label: `${verb}: ${who(j.targetId, j.subject)}. ${j.summary ?? ''}`.trim(), link: `/jobs/${j.id}` });
+    const ok: ActivityKind = isScript(j.type) ? 'ran' : isInstall(j.type) ? 'installed' : 'patched';
+    const kind: ActivityKind = j.status === 'succeeded' ? ok : j.status === 'rolled_back' ? 'rolled_back' : 'failed';
+    // What ran, for scripts and installs: "script clean-tmp v3", "install of htop".
+    const what = isScript(j.type) || isInstall(j.type) ? ` ${String(j.params.label ?? '')}`.trimEnd() : '';
+    const verb = kind === 'patched' ? 'Patched' : kind === 'ran' ? 'Ran' : kind === 'installed' ? (j.params.op === 'uninstall' ? 'Removed' : 'Installed')
+      : kind === 'rolled_back' ? 'Rolled back' : j.status === 'stopped' ? 'Stopped' : 'Failed';
+    const subject = kind === 'installed' ? `${String(j.params.name ?? '')} on ${who(j.targetId, j.subject)}` : `${what ? `${what.trim()} on ` : ''}${who(j.targetId, j.subject)}`;
+    marks.push({ key: `job:${j.id}`, kind, at: j.finishedAt!.toISOString(), label: `${verb}: ${subject}. ${j.summary ?? ''}`.trim(), link: `/jobs/${j.id}` });
   }
 
   // Versions held back after a rollback, one mark per job that held them.
@@ -107,7 +115,7 @@ export async function activity(ctx: AppContext, days = 14): Promise<Activity> {
   const byDay = new Map<string, ActivityMark[]>();
   for (let i = 0; i < days; i++) byDay.set(dayKey(new Date(start.getFullYear(), start.getMonth(), start.getDate() + i)), []);
   for (const mk of marks) byDay.get(dayKey(new Date(mk.at)))?.push(mk);
-  const totals = { patched: 0, rolled_back: 0, failed: 0, held: 0, findings: 0, approval: 0 } as Record<ActivityKind, number>;
+  const totals = { patched: 0, ran: 0, installed: 0, rolled_back: 0, failed: 0, held: 0, findings: 0, approval: 0 } as Record<ActivityKind, number>;
   for (const mk of marks) totals[mk.kind] += mk.kind === 'findings' ? (mk.count ?? 1) : 1;
   return {
     from: start.toISOString(),

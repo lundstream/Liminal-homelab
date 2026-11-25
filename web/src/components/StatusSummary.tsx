@@ -72,14 +72,21 @@ export function StatusSummary({ data }: { data: StatusData }) {
   );
 }
 
-/** The two features that are planned but held back: labelled, not pretended. */
+/** What is held back, and what is built but has not run on a real machine yet: labelled, not pretended. */
 export function NotYetAvailable() {
   return (
-    <section className="card pad section not-yet" aria-label="Not in this version">
+    <section className="card pad section not-yet" aria-label="Not in this version, and not yet tried for real">
       <h3 style={{ marginTop: 0 }}>Not in this version</h3>
       <ul className="small muted" style={{ margin: 0, paddingLeft: 18 }}>
-        <li><strong>Scheduled jobs</strong> (scripts and software installation on a schedule): planned, not built yet.</li>
         <li><strong>Proxmox host patching</strong>: node updates are shown, but not applied; planned, not built yet.</li>
+      </ul>
+      <h3>Built, not yet tried on a real machine</h3>
+      <ul className="small muted" style={{ margin: 0, paddingLeft: 18 }}>
+        <li>
+          <strong>Scheduled jobs</strong> (Schedules, and Software when that module is on): built. Linux scripts and package installs ran for real against a test
+          container; their snapshot and rollback, and everything on Windows (scripts, zip and winget installs through the helper), have only run against fakes.
+          Try one machine first (docs/first-real-test.md, scenarios D and E).
+        </li>
       </ul>
     </section>
   );

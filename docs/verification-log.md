@@ -62,6 +62,19 @@ Nothing here touched a Windows machine of the owner's, and nothing ran as SYSTEM
 | runner.ps1, install.ps1, uninstall.ps1, helper-check.ps1 with the PowerShell parser (5.1 and 7) | this workstation | parsed, no errors | not a target |
 | Windows installs on the fake homelab (`modules/software/windows.test.ts`, 8 tests): upload with SHA-256 and size, a file over the limit refused with nothing written or recorded, wrong content type, a non-zip refused; a zip install with the exact plan (file, size, SHA-256, command), nothing to do the second time (no snapshot), removal; an installer exiting 1603 rolled back; a stored zip changed on disk never sent (SHA-256 mismatch, rolled back); winget found for SYSTEM, installed, nothing to do; winget missing and Windows build 14393 refused before anything ran, and the owner's preflight warning; an older helper named with the version needed; the helper's job files | test database, fake Windows hosts, the real file store | passed | fake (the file store is real) |
 | SFTP into the helper's inbox, the runner as SYSTEM, `cmd /d /s /c`, winget as SYSTEM, a registry or command detection rule on Windows | none | not run anywhere real | **not verified: fakes only** |
+| First run of the test "a stored zip that changed on disk is never sent" | test database, real file store | failed: the job succeeded. My test was wrong, not the code: it wrote a zero into the zip's last byte, which is already zero in a zip, so the file did not change. The test now flips a byte in the middle; the SHA-256 check stops the run and the job rolls back | fake |
+
+### 16.5 Fit and finish
+
+| Check | Against | Result | Real or fake |
+| --- | --- | --- | --- |
+| The verdict and the activity strip for schedules (`services/schedule-overview.test.ts`, 3 tests): a failed scheduled job once, linked to the job; waiting for approval with the reason; a missed run; a schedule whose version is gone; ▶ and ↺ marks with names | test database, fake homelab | passed | fake |
+| `node scripts/shoot.mjs` with the overview, schedules, a schedule, the script library, the Software page, the new-schedule, new-script and add-a-package dialogs, and two install jobs, light and dark at 1360 px (20 shots) and at 390 px (18 shots) | headless Edge, the dev UI with the module on, the dev database (real runs on the dev containers, four demo schedules on the fake homelab) | no console errors, no horizontal page scroll; the verdict lists each failing schedule with its own link; the strip's legend has ▶ "script ran" and ⇩ "installed or removed"; the overview's last card reads "Built, not yet tried on a real machine" | real browser, mixed data |
+| `node scripts/check-software-ui.mjs`: add a winget package and a zip package through the Software page's form (a real upload of a small zip through the browser), then "Pick machines and a schedule" | headless Edge, dev UI | winget: form filled and saved in 1.3 s; the schedule form opened with the package chosen and its machine listed in 0.6 s; zip: upload, command, detection rule and save in 1.5 s; the form showed the file's SHA-256 | real browser and upload |
+| First run of that check | headless Edge | failed on a console error: the schedule form asked for the machines (`POST /api/v1/schedules/preview`) before any were chosen, and the server answered 400. Fixed: the form asks once the choice is complete and says itself what is missing (D-151) | real browser |
+| At 390 px the Software table's buttons wrapped into a tall column | headless Edge | they stay on one line now; the table scrolls inside its card like the other tables | real browser |
+| `node scripts/verify-dev.mjs scripts` and `software` again with the final code | dev Debian container through the API, fake snapshot | the same results as in 16.2 and 16.3: success with a secret (found nowhere: job API, text export, schedules API, events API, audit log, mailpit), wrong exit code and timeout rolled back; tree installed, nothing to do, removed, nothing to remove, the failing install rolled back with apt's "E:" line | real runs, fake snapshot |
+| Left in the dev database afterwards | dev database | the verification schedules (run now only, so they never run on their own), four demo schedules on the fake homelab, paused; the software module switched off again | not a check |
 
 ## 2026-11-24, item 22 (history and the log analysis on the overview)
 
@@ -229,4 +242,9 @@ Honestly, after this session:
 - **Mail through a public provider**: only mailpit.
 - **The domain-controller rule and the module's high-finding mail**: their mails went
   through the real SMTP path, but their triggers ran only in fake tests.
-- **Items 16 and 10** (scheduled jobs, Proxmox host patching) are on hold and not built.
+- **Item 10** (Proxmox host patching) is on hold and not built. **Item 16** (scheduled
+  jobs) was built in session 3 on the branch `item-16`: see its sections at the top. Its
+  Linux scripts and package installs ran for real against the dev Debian container (with
+  a fake snapshot); its snapshots and rollbacks, Windows scripts, zip and winget installs
+  have run only against fakes; the helper's own checksum, extraction and winget lookup
+  ran on the workstation without elevation.

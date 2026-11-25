@@ -1330,3 +1330,36 @@ folder). Nothing ran as SYSTEM, nothing was installed. The refusal of a non-zip 
 readable zip. Because runner.ps1 changed again after 16.2, the helper is 1.1.1; script
 and install job types need 1.1.0 or later.
 
+**D-151 Schedules on the overview: one line per schedule that needs the owner, linked to
+where it is fixed.** `computeStatus` asks `scheduleAttention`: a schedule whose latest run
+has a failed, rolled-back or stopped job ("Schedule X: it failed in its last run", linked
+to that job, or to the schedule when several failed); jobs waiting for approval, with
+each machine's reason ("lab-unlinked: it has no snapshot path ..."), linked to the
+schedule; a latest run that was missed while the app was down; a schedule that cannot run
+at all (its module is off, its item or version is gone), critical. Jobs of a schedule are
+left out of the general "jobs failed or stopped" and "waiting for your approval" lines,
+so nothing is listed twice. The activity strip gains two marks, each with its own shape and
+word as well as its colour: ▶ "script ran" and ⇩ "installed or removed"; a script or
+install that failed or rolled back uses the existing ✕ and ↺ with its name in the
+sentence ("Rolled back: script bad-script v1 on docker01"); runs that had nothing to do and
+dry runs are not activity. The "Scheduled jobs: not in this version" line is replaced by a
+section "Built, not yet tried on a real machine" that says what ran for real (Linux scripts
+and package installs, against a test container) and what only against fakes (their snapshot
+and rollback, everything on Windows); the Jobs page and Settings say the same. Found in the
+browser check: the schedule form asked the server for the machines before any were chosen,
+which answered 400 and left a console error; it now asks only once the choice is complete
+and says itself what is missing. Seen while checking, by design and kept: two schedules
+saved one after the other for the same machine; the second's dry run finds the machine busy
+and says so in its history, and its first real run is a dry run instead.
+
+**D-152 The first real test gains scenarios D and E; the competition texts tell session 3.**
+docs/first-real-test.md: D, a script with a secret parameter scheduled "once" on the Linux
+VM from scenario A, then a failing version rolled back by a real Proxmox snapshot (a file
+written before the failure must be gone afterwards); E, a zip package the owner builds with
+three PowerShell commands and a winget package on the Windows VM from scenario C, each
+installed, run again (nothing to do), removed, with the helper updated to 1.1.1 and the
+module switched on first. Both say what to capture and what to do if it fails, and how to
+go back to main. docs/competition/process.md and verktyg.md (Swedish, no dashes as
+punctuation) add session 3: its commits, what went wrong (every point with its decision or
+log line), what is still verified only against fakes, and that no library was added.
+

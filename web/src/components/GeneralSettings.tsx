@@ -75,7 +75,8 @@ export function GeneralSettings() {
         <h2 style={{ marginTop: 0 }}>Schedules</h2>
         <div className="form-grid">{FIELDS.filter((f) => f.group === 'schedule').map(field)}</div>
         <p className="small muted" style={{ marginBottom: 0 }}>
-          Scheduled jobs (scripts and software installation on a schedule) are not in this version.
+          How often the app looks at things. Scheduled scripts and software installs have their own times, set per schedule under Schedules, in the
+          installation's time zone.
         </p>
       </div>
       <div><button className="primary" onClick={save} disabled={busy}>Save</button></div>

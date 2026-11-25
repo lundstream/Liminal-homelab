@@ -4,12 +4,15 @@
 import { Link } from '../router';
 import { Badge, formatDate } from './ui';
 
-export type ActivityKind = 'patched' | 'rolled_back' | 'failed' | 'held' | 'findings' | 'approval';
+export type ActivityKind = 'patched' | 'ran' | 'installed' | 'rolled_back' | 'failed' | 'held' | 'findings' | 'approval';
 export interface ActivityMark { key: string; kind: ActivityKind; at: string; label: string; link: string; count?: number; severity?: string }
 export interface ActivityData { from: string; to: string; days: Array<{ day: string; marks: ActivityMark[] }>; totals: Record<ActivityKind, number> }
 
 const KINDS: Array<{ kind: ActivityKind; glyph: string; word: string; plural: string }> = [
   { kind: 'patched', glyph: '✓', word: 'patched', plural: 'patched' },
+  // Item 16.5: scheduled scripts and software installs, each with its own shape.
+  { kind: 'ran', glyph: '▶', word: 'script ran', plural: 'scripts ran' },
+  { kind: 'installed', glyph: '⇩', word: 'installed or removed', plural: 'installed or removed' },
   { kind: 'rolled_back', glyph: '↺', word: 'rolled back', plural: 'rolled back' },
   { kind: 'failed', glyph: '✕', word: 'failed or stopped', plural: 'failed or stopped' },
   { kind: 'held', glyph: '‖', word: 'held back', plural: 'held back' },

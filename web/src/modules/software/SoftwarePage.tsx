@@ -80,7 +80,7 @@ export function SoftwarePage(_props: ModulePageProps) {
                   <td className="small">{HOW[p.source]}{v ? <div className="mono faint">{what(v)}</div> : null}</td>
                   <td className="small nowrap">{v ? <>v{v.version} <span className="muted">{formatDate(v.createdAt)}</span>{v.note ? <div className="faint">{v.note}</div> : null}</> : '–'}</td>
                   <td className="right">
-                    <div className="row" style={{ justifyContent: 'flex-end', gap: 6 }}>
+                    <div className="row" style={{ justifyContent: 'flex-end', gap: 6, flexWrap: 'nowrap' }}>
                       {v && !p.archived && <button className="small primary" onClick={() => schedule(p, v.version, 'install')}>Install on…</button>}
                       {v && !p.archived && opsOf(v).includes('uninstall') && <button className="small" onClick={() => schedule(p, v.version, 'uninstall')}>Remove from…</button>}
                       <button className="small" onClick={() => setForm({ pkg: p })}>New version…</button>

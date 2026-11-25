@@ -8,8 +8,8 @@ uppdragen; koden, testerna och dokumentationen skrevs av Claude Opus 5.5 i Claud
 Code, som också körde testerna och verifieringen.
 
 Uppdragen finns ordagrant i repot och läses i den här ordningen: `docs/brief.md`,
-`docs/brief-amendment.md`, `docs/brief-continuation-1.md` och
-`docs/brief-continuation-2.md`.
+`docs/brief-amendment.md`, `docs/brief-continuation-1.md`,
+`docs/brief-continuation-2.md` och `docs/brief-continuation-3.md`.
 
 ## Tidslinje
 
@@ -50,7 +50,23 @@ riktiga maskiner.
 | 22.02 | cc0ba8c | Punkt 20: en förkontroll per maskin som bara läser och säger exakt vad som ska ändras och var; guiden för det första riktiga testet skrevs om till tre scenarier. |
 | 22.16 | 0f043e2 | Punkt 21: jobbsidan följer körningen live och berättar en återställning som en sammanhängande historia. |
 | 22.24 | afa4e40 | Punkt 22: en aktivitetsremsa för 14 dagar och modulernas kort på översikten. |
-| | | Punkt 23: det här tävlingsmaterialet. |
+| 22.32 | 1866ab1 | Punkt 23: det här tävlingsmaterialet. |
+
+### Session 3: 25 november 2026, förmiddag
+
+Ägaren hävde väntan på punkt 16, schemalagda jobb, och bad att den skulle byggas helt
+på en egen gren, `item-16`, så att `main` får vara kandidaten till demon den 30
+november. Allt som bara kunnat provas mot låtsasvärlden skulle märkas så i
+gränssnittet och i verifieringsloggen. Punkt 10 väntar fortfarande.
+
+| Tid | Commit | Vad som byggdes |
+| --- | --- | --- |
+| 10.01 | 56d3a1f | På `main`: tokenförbrukningen mätt ur Claude Codes egna loggar (`token-usage.md`). Det enda som ändrades på `main` i den här sessionen. |
+| 10.26 | 38166e8 | Punkt 16.1: schemaläggaren i kärnan. Tider i installationens tidszon där sommartid varken hoppar över eller dubblerar en körning, maskiner efter namn, ring, tagg, zon eller OS, listan över maskiner visas innan något sparas, en maskin som tillkommer senare väntar på godkännande, torrkörning först, missade körningar hoppas över och rapporteras i stället för att köas upp (D-138 till D-144). |
+| 10.54 | 40bea88 | Punkt 16.2: skriptbiblioteket med versioner som aldrig ändras och hemliga parametrar som aldrig syns, skriptjobb i samma säkerhetskedja som patchning, och all kontakt med Windows-hjälparen bakom ett enda gränssnitt (D-145 till D-147). |
+| 11.06 | 4061dd2 | Punkt 16.3: programinstallation som den andra modulen, först för Linux: paket via apt eller dnf, eller ett skript ur biblioteket, och en andra körning som inte gör något och säger det (D-148, D-149). |
+| 11.12 | bbdfa68 | Punkt 16.4: installation på Windows med zip och winget; kontrollsumman kontrolleras på maskinen innan något packas upp, och winget letas upp där SYSTEM kan hitta det (D-150). |
+| | | Punkt 16.5: översikten, aktivitetsremsan, scenario D och E i guiden för det första riktiga testet, och de här texterna. |
 
 ## Det som gick fel
 
@@ -132,9 +148,46 @@ containrar, inte mot låtsasvärlden. Varje rättelse har ett test.
   helt korrekt eftersom versionerna var spärrade, men texten sa inte varför. Nu gör
   den det.
 
+### Under de schemalagda jobben (punkt 16, session 3)
+
+* **Den skyddade jobbmappen gjorde jobbet osynligt (D-146).** För att ett skripts
+  utdata och parametrar inte skulle kunna läsas av andra gjordes jobbmappen på
+  Linux-maskinen läsbar bara för root. Första körningen av det riktiga
+  integrationstestet mot testcontainern föll direkt med "the job is not on the target
+  any more": avläsningen körde som den vanliga användaren och såg inte längre mappen.
+  Nu läses den som root. Patchningen använder samma kod, så dess integrationstester
+  kördes om; de gick igenom.
+* **apt:s förklaring försvann ur sammanfattningen (D-149).** När en installation av ett
+  paket som inte finns rullades tillbaka sa sammanfattningen "Reading package
+  lists... | Reading package lists... | Building dependency tree... | …" och klippte
+  bort det viktiga: "E: Unable to locate package". Hittat i den riktiga körningen mot
+  testcontainern. Nu citeras apt:s och dnf:s egna felrader, även vid patchning.
+* **Ett meddelande på .NET-språk (D-150).** Hjälparens kontroll av en fil som inte är
+  en zip körde rätt på arbetsstationen, men svaret löd "Exception calling OpenRead with
+  1 argument(s): Central Directory corrupt". Nu står det att filen inte är ett läsbart
+  zip-arkiv och att inget packades upp eller kördes.
+* **Formuläret frågade för tidigt (D-151).** Kontrollen i en riktig webbläsare hittade
+  ett konsolfel: schemaformuläret bad servern räkna ut maskinerna innan några maskiner
+  var valda, och servern svarade med fel. Nu frågar formuläret först när valet är
+  gjort och säger själv vad som saknas.
+* **Claudes eget testfel (verifieringsloggen, 16.4).** Ett test skulle visa att en
+  lagrad zip som ändrats på disken aldrig skickas. Testet skrev en nolla i filens sista
+  byte, men den byten är redan noll i en zip, så filen ändrades inte och testet
+  föll. Det var testet som var fel, inte koden: nu vänds en byte mitt i filen, och
+  kontrollsumman stoppar körningen som den ska.
+* **Ett testkörningsfel som inte kom tillbaka (verifieringsloggen, 16.2).** En gång
+  föll sex inventeringstester i hela testsviten. Filen ensam och nästa hela körning
+  gick igenom, och felet har inte synts sedan. Det står i loggen i stället för att
+  tigas ihjäl.
+
 ## Vad som fortfarande bara är provat mot låtsasvärlden
 
 Den fullständiga och ärliga listan finns sist i `docs/verification-log.md`. Det
 viktigaste: allt mot Proxmox (ögonblicksbild, återställning, backup, restore) och
-allt mot Windows har bara körts mot låtsasvärlden och stubbar. Det är därför ägaren
-gör det första riktiga testet själv, med `docs/first-real-test.md`.
+allt mot Windows har bara körts mot låtsasvärlden och stubbar. Det gäller också punkt
+16: skript och paketinstallationer på Linux har körts på riktigt mot testcontainern,
+men med en låtsad ögonblicksbild, och skript, zip och winget på Windows har bara
+körts mot låtsasvärlden. Hjälparens egna funktioner för kontrollsumma, uppackning och
+att hitta winget har körts på arbetsstationen, utan administratörsrättigheter och
+utan att något installerades. Det är därför ägaren gör det första riktiga testet
+själv, med `docs/first-real-test.md`, nu i fem scenarier.

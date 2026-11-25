@@ -39,7 +39,7 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 19 | 21 | The job view shows the run live | done |
 | 20 | 22 | The overview shows history and the log analysis | done |
 | 21 | 23 | Competition material (docs/competition, Swedish) | done |
-| 22 | 16 | Scheduled jobs: scripts and software installation (branch item-16) | in progress: 16.1 to 16.4 done |
+| 22 | 16 | Scheduled jobs: scripts and software installation (branch item-16) | done on the branch item-16; not merged (waits for the first real test) |
 | – | 10 | Proxmox host patching | on hold, waiting for real-machine test |
 
 ## 1. Skeleton and continuity files: done
@@ -292,7 +292,7 @@ differ, the later document wins.
   real helper, the PowerShell error text from a real Windows host, and Proxmox
   tracing and error text from a real node.
 
-### 16. Scheduled jobs: scripts and software installation: in progress on branch item-16
+### 16. Scheduled jobs: scripts and software installation: done on the branch item-16
 The owner lifted the hold (docs/brief-continuation-3.md): built on the branch `item-16`,
 everything verified only against fakes labelled so, the Windows helper behind one narrow
 interface. Parts, each its own commit:
@@ -361,7 +361,24 @@ interface. Parts, each its own commit:
   never sent, winget, winget missing, an old Windows, an older helper, the helper's job
   files). Workstation, read only, without elevation (`deploy/dev/helper-check.ps1`, Windows
   PowerShell 5.1 and 7): checksum, extraction, zip slip, non-zip, winget lookup.
-- 16.5 Fit and finish: not started.
+- **16.5 Fit and finish: done.** The overview's verdict has a line per schedule that needs
+  the owner (failed in its last run, waiting for approval with the reasons, missed, cannot
+  run), linked to the job or the schedule, and the general lines no longer repeat them;
+  the activity strip has ▶ "script ran" and ⇩ "installed or removed", and failed scripts
+  and installs as ✕ and ↺ with their names (D-151). The "not in this version" line for
+  scheduled jobs became "Built, not yet tried on a real machine" with what ran for real
+  and what only against fakes (also on the Jobs page and in Settings). Browser check in
+  headless Edge (`scripts/shoot.mjs` with new shots, `scripts/check-software-ui.mjs`):
+  every new page and dialog in light and dark at 1360 px and at 390 px, no horizontal page
+  scroll, no console errors after one fix (the schedule form's early preview); adding a
+  winget package took 1.3 s, opening the schedule form with its machines 0.6 s, a zip
+  package with a real upload 1.5 s. `scripts/verify-dev.mjs` repeats the real checks of
+  16.2 (`scripts`) and 16.3 (`software`). docs/first-real-test.md scenarios D and E
+  (D-152). docs/competition/process.md and verktyg.md tell session 3 in Swedish.
+  Tests: the verdict and activity for schedules (3).
+
+Item 16 is complete on the branch `item-16`. It stays there until the owner has run
+scenarios A, B and C (and D and E for item 16 itself) and merges it.
 
 The original scope, for reference:
 Schedules: now, once at a time, daily/weekly/monthly/cron, or the next

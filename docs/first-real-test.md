@@ -1,11 +1,18 @@
 # The first real test
 
-Three scenarios on disposable machines, in this order:
+Five scenarios on disposable machines, in this order:
 
 - **A.** A Linux VM on Proxmox: snapshot, patch, health check, success.
 - **B.** The same VM with a health check that fails on purpose, so the automatic
   rollback runs.
 - **C.** A Windows Server VM: helper install, patch, reboot, health check.
+- **D.** The Linux VM again: a script from the library, on a schedule, with a secret
+  parameter; then a version that fails, rolled back to the snapshot.
+- **E.** The Windows VM again: a zip package and a winget package, installed, run
+  again (nothing to do), removed.
+
+D and E need the app on the `item-16` branch (scheduled jobs, item 16); A, B and C run
+on main as well as on that branch.
 
 **Before each scenario, run the preflight and a dry run.** Targets, the target's
 row, **Preflight**: it reads only and changes nothing, and every line it cannot
@@ -426,6 +433,207 @@ health check fails after the reboot, the job rolls back to `liminal_…` by itse
 and mails you; the KBs it tried are held back. To put the VM back by hand: Proxmox,
 the VM, **Snapshots**, `before-test`, **Rollback**, **Start**.
 
+## Scenario D: a scheduled script on the Linux VM
+
+What it shows: a script from the library runs on a schedule as root inside the safety
+chain, a secret parameter never shows up anywhere, and a version that fails is rolled
+back by a real Proxmox snapshot. Until now scripts ran for real only against a test
+container, with a fake snapshot.
+
+### Prerequisites
+
+- Scenario A done: the Linux VM is a target, linked to its Proxmox VM, with your
+  `before-test` snapshot. Roll it back to `before-test` first if B left it changed.
+- The app runs the `item-16` branch. On the app VM, as root:
+
+  ```sh
+  cd /opt/liminal-homelab
+  git fetch origin
+  git checkout item-16
+  ./deploy/update.sh
+  ```
+
+  The menu now has **Schedules**.
+- The VM's sudo rule allows `sh` (the one from scenario A allows everything).
+
+### 1. The script
+
+**Schedules**, **Script library**, **New script**:
+
+- Name `scenario-d`, Language *Shell (Linux, as root)*.
+- Script:
+
+  ```sh
+  #!/bin/sh
+  set -eu
+  echo "hello $WHO"
+  echo "token: $API_TOKEN"
+  echo "token length ${#API_TOKEN}"
+  df -h /
+  touch /var/tmp/scenario-d-ran
+  ```
+
+- Parameters: **Add a parameter** `WHO`, default `scenario D`; **Add a parameter**
+  `API_TOKEN`, tick *secret* and *required*, no default.
+- Expected exit codes `0`, time limit `120`. **Save as v1**.
+
+### 2. The schedule
+
+On the script's row, **Schedule…**. The form opens with the script and v1 chosen.
+
+- Name `scenario D`.
+- `API_TOKEN`: `scenario-d-secret-4711` (it is sealed; you will not see it again).
+- *On which machines*: *Machines*, tick the VM.
+- *When*: *Once*, today, about 10 minutes from now (the app's time zone is shown under
+  the next run).
+- *Safety*: leave the safety net on.
+
+**You should see:** under the machines, "This machine, right now:" with the VM, and
+the next run time. **Save and dry run**. The schedule page opens; the history shows
+"Dry run after saving". Open its job: the plan shows the script, the parameters as
+`WHO = "scenario D"` and `API_TOKEN = (secret, hidden)`, the snapshot, the health
+checks. Nothing ran on the VM.
+
+### 3. At the time
+
+Wait for the time. The schedule's history gets a "Scheduled" run with one job.
+
+**You should see:** *Safety net* (snapshot `liminal_…`), **Run scenario-d v1** with
+the script's output (`hello scenario D`, `token: [secret]`, `token length 22`, the
+`df` lines), *Health check*, *Clean up*. The job ends "scenario-d v1 exited 0 after N s;
+healthy". On the VM, `ls -l /var/tmp/scenario-d-ran` shows the file.
+
+**Check the secret:** on the job page, **Copy log as text**, and search it for
+`4711`: it is not there. On the VM, `sudo grep -r 4711 /var/lib/liminal-jobs /tmp`
+finds nothing.
+
+### 4. A version that fails, rolled back
+
+**Script library**, the script, **New version…**. Change the last line to:
+
+```sh
+touch /var/tmp/scenario-d-v2
+exit 3
+```
+
+**Save as v2**. Open the schedule, **Edit**, *Version (pinned)*: v2, *When*: *Run now
+only*. **Save**: a new dry run starts (a new version always starts with one). When it
+has succeeded, **Run now**.
+
+**You should see:** the run step fails with "scenario-d exited with 3, expected 0",
+then *Roll back* to `liminal_…`, the guest starting, and *Health check after rollback*.
+The job ends "Rolled back after scenario-d exited with 3 ...; healthy again", and the
+rollback is mailed. On the VM: `/var/tmp/scenario-d-v2` does **not** exist (the
+snapshot was taken before it was written), and `/var/tmp/scenario-d-ran` does.
+
+**Capture:** the schedule form with the machine list, the dry run's plan, the v1 job,
+the v2 rollback job, the rollback mail, and `ls -l /var/tmp/scenario-d*` on the VM.
+
+**If it fails:** **Copy log as text** of the job. A preflight that stops on
+*Interpreter* or *Time limit* says what to install. If the run never starts at the
+time, open the schedule: its history says why (another job active on the machine, a
+missed run while the app was stopped). Put the VM back with `before-test`.
+
+## Scenario E: zip and winget installs on the Windows VM
+
+What it shows: software installed as SYSTEM through the helper, by a zip package and by
+winget, a second run that does nothing, and a removal. **This whole path has only been
+tested against fakes**; this is its first real run.
+
+### Prerequisites
+
+- Scenario C done: the Windows VM is a target with the helper, linked to its Proxmox
+  VM, with your `before-test` snapshot.
+- The app runs the `item-16` branch (scenario D, step "Prerequisites").
+- **The helper updated**: this branch ships helper 1.1.1. The VM's row,
+  **Preflight**: *Windows helper* says "Version 1.0.0 installed, 1.1.1 expected". The
+  row, **Helper**, **Install**: the job ends with version 1.1.1.
+- **The Software module on**: **Settings**, **Modules**, *Software installation*, on,
+  then **Restart** (the app is back within a minute). The menu now has **Software**.
+- For the winget part: winget on the VM. Windows Server 2025 has it; on 2019 and 2022
+  install App Installer for all users first, or skip the winget part. The VM's
+  **Preflight** has a line *winget (software installs)*: it names the winget it found,
+  or says why winget installs will not start there.
+
+### 1. A zip package to install
+
+On your own Windows workstation (not the VM), in PowerShell:
+
+```powershell
+New-Item -ItemType Directory -Force C:\temp\scenario-e | Out-Null
+@'
+@echo off
+mkdir "%ProgramFiles%\ScenarioE" 2>nul
+echo installed by scenario E> "%ProgramFiles%\ScenarioE\hello.txt"
+'@ | Set-Content -Encoding ASCII C:\temp\scenario-e\install.cmd
+@'
+@echo off
+rmdir /s /q "%ProgramFiles%\ScenarioE"
+'@ | Set-Content -Encoding ASCII C:\temp\scenario-e\uninstall.cmd
+Compress-Archive -Path C:\temp\scenario-e\*.cmd -DestinationPath C:\temp\scenario-e.zip -Force
+Get-FileHash C:\temp\scenario-e.zip
+```
+
+Keep the SHA-256 the last line prints.
+
+### 2. Add it
+
+**Software**, **Add a package**:
+
+- Name `Scenario E`, *Windows: a zip package*.
+- *Zip file*: `C:\temp\scenario-e.zip`. The form shows its size and SHA-256: compare
+  with the one from step 1.
+- Install command `install.cmd`, uninstall command `uninstall.cmd`.
+- *Already installed when*: *a file exists*, `C:\Program Files\ScenarioE\hello.txt`.
+- **Save**. Then **Pick machines and a schedule**: *Machines*, tick the VM; *When*:
+  *Run now only*. **Save and dry run**.
+
+**You should see:** the dry run's plan with the file name, its size and SHA-256, the
+command, "installed when C:\Program Files\ScenarioE\hello.txt exists", *Now*: "does not
+exist"; a warning line *Verified only against fakes*; *Windows helper for this job*
+with version 1.1.1.
+
+### 3. Install, again, remove
+
+1. On the schedule, **Run now**. **You should see:** *Safety net*, then **Install
+   Scenario E**: "Copying ... over SFTP", the helper's lines "Attachment ... verified
+   (SHA-256 ...)", "Extracted 2 file(s)", "Running as SYSTEM ...: install.cmd",
+   "After: ... exists"; *Health check*. It ends "Installed scenario-e.zip (...);
+   healthy". On the VM: `Get-Content 'C:\Program Files\ScenarioE\hello.txt'` prints
+   "installed by scenario E", and `Get-ChildItem C:\ProgramData\LiminalHelper\running,
+   C:\ProgramData\LiminalHelper\inbox` lists nothing (cleaned up).
+2. **Run now** again. **You should see:** "Already installed: C:\Program
+   Files\ScenarioE\hello.txt exists; nothing to do", and no snapshot taken.
+3. **Software**, the package, **Remove from…**: the form opens with *Uninstall*; tick
+   the VM, *Run now only*, **Save and dry run**, then **Run now**. It ends "Removed
+   ...". On the VM the folder `C:\Program Files\ScenarioE` is gone.
+
+### 4. winget
+
+**Software**, **Add a package**: Name `7-Zip`, *Windows: winget*, winget id
+`7zip.7zip`. **Save**, **Pick machines and a schedule**, the VM, *Run now only*,
+**Save and dry run**.
+
+**You should see:** in the dry run's plan the exact command (`winget install --id
+"7zip.7zip" --exact --silent --scope machine ...`) and a *winget* line with the version
+and where winget.exe is (inside the App Installer package folder: winget is not on the
+path for SYSTEM). **Run now**: it ends "Installed 7zip.7zip (7zip.7zip is installed);
+healthy", and `C:\Program Files\7-Zip\7z.exe` exists on the VM. **Run now** again:
+"Nothing to do: 7zip.7zip is installed". **Remove from…**, as above: removed.
+
+If winget is missing or the Windows build is too old, the dry run stops in preflight
+with "winget: ..." and what to do; nothing runs. That is a result too: capture it.
+
+**Capture:** the Add a package form with the SHA-256, each dry run's plan, each job
+page, and on the VM the file, the empty helper folders, and Apps & features with 7-Zip.
+
+**If it fails:** **Copy log as text** of the job, and from the VM
+`C:\ProgramData\LiminalHelper\logs\<job id>-action.log` and
+`C:\ProgramData\LiminalHelper\done\<job id>-action.result.json`. An SFTP error when
+copying the zip names the path it tried; keep it. A failed install with the safety net
+on rolls the VM back to `liminal_…` by itself. To put the VM back by hand:
+`before-test`.
+
 ---
 
 ## Undoing everything
@@ -443,6 +651,14 @@ the VM, **Snapshots**, `before-test`, **Rollback**, **Start**.
   the key line from `C:\ProgramData\ssh\administrators_authorized_keys`; on the
   node, `pveum user delete liminal@pve` (removes the token) and
   `pveum role delete LiminalPatch`.
+- **Scenarios D and E**: delete the schedules (the schedule, **Delete**; their jobs stay
+  in the history), archive the script and the packages, and switch the Software module
+  off again (**Settings**, **Modules**, off, **Restart**). On the VMs, `before-test`
+  puts everything back.
+- **Back to main**: on the app VM, as root, `cd /opt/liminal-homelab`, `git checkout
+  main`, `./deploy/update.sh`. The tables item 16 added stay in the database unused; to
+  remove them too, restore the backup `update.sh` made before the switch
+  (docs/backup-restore.md).
 - Delete your `before-test` snapshots when you no longer need them.
 
 ## What to send back
@@ -450,3 +666,5 @@ the VM, **Snapshots**, `before-test`, **Rollback**, **Start**.
 For every step that did something unexpected: the job page's **Copy log as text**
 (secrets are removed), and a screenshot of the preflight if that is where it went
 wrong. For the demo: the recordings of the A, B and C jobs, and the B rollback mail.
+For D and E: the job logs, the rollback mail of D, and the two helper files of every
+Windows job that surprised you.

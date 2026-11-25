@@ -261,7 +261,10 @@ function ScheduleForm({ schedule, preset, onClose, onSaved }: { schedule: Schedu
     if (!name && !schedule) setName(item.name);
   }, [item?.itemId]);
 
-  const complete = !!(what.kind && what.itemId && what.version);
+  const whatReady = !!(what.kind && what.itemId && what.version);
+  // Ask the server only once the machines are chosen, so an empty choice is not an error.
+  const targetsReady = targeting.kind === 'targets' ? targeting.ids.length > 0 : targeting.kind === 'tag' ? !!targeting.tag.trim() : targeting.kind === 'ring' ? !!targeting.ringId : targeting.kind === 'zone' ? !!targeting.zoneId : true;
+  const complete = whatReady && targetsReady;
   const key = JSON.stringify({ what: { ...what, params: what.params ?? {} }, targeting, timing });
   useEffect(() => {
     if (!complete) return;
@@ -410,7 +413,7 @@ function ScheduleForm({ schedule, preset, onClose, onSaved }: { schedule: Schedu
           <label className="check"><input type="radio" checked={targeting.os === 'windows'} onChange={() => setTargeting({ kind: 'os', os: 'windows' })} /> Every Windows target</label>
         </div>
       )}
-      <MachinePreview preview={preview} error={previewError} group={targeting.kind !== 'targets'} complete={complete} />
+      <MachinePreview preview={complete ? preview : null} error={complete ? previewError : null} group={targeting.kind !== 'targets'} whatReady={whatReady} targetsReady={targetsReady} />
 
       <h3 style={{ margin: '6px 0 8px' }}>When</h3>
       <TimingFields timing={timing} onChange={setTiming} />
@@ -435,14 +438,15 @@ function ScheduleForm({ schedule, preset, onClose, onSaved }: { schedule: Schedu
   );
 }
 
-function MachinePreview({ preview, error, group, complete }: { preview: Preview | null; error: string | null; group: boolean; complete: boolean }) {
-  if (!complete) return <p className="small faint">Choose what runs to see the machines.</p>;
+function MachinePreview({ preview, error, group, whatReady, targetsReady }: { preview: Preview | null; error: string | null; group: boolean; whatReady: boolean; targetsReady: boolean }) {
+  if (!whatReady) return <p className="small faint">Choose what runs to see the machines.</p>;
+  if (!targetsReady) return <p className="small faint">Pick at least one machine, or a ring, tag, zone or OS type.</p>;
   if (error) return <div className="alert bad small">{error}</div>;
   if (!preview) return <p className="small faint">Working out the machines…</p>;
   const { included, left } = preview.resolution;
   return (
     <div className="card pad section small" aria-label="Machines this schedule means right now">
-      <strong>{included.length ? `These ${included.length} machine${included.length === 1 ? '' : 's'}, right now:` : 'No machine matches right now.'}</strong>
+      <strong>{included.length === 1 ? 'This machine, right now:' : included.length ? `These ${included.length} machines, right now:` : 'No machine matches right now.'}</strong>
       {included.length > 0 && <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>{included.map((t) => <li key={t.id}>{t.name} <span className="muted">({t.kind}{group ? `, ${t.via}` : ''})</span></li>)}</ul>}
       {left.length > 0 && <><div className="muted" style={{ marginTop: 6 }}>Left out:</div><ul style={{ margin: '2px 0 0', paddingLeft: 18 }} className="muted">{left.map((t) => <li key={t.id}>{t.name}: {t.reason}</li>)}</ul></>}
       {group && <div className="faint" style={{ marginTop: 6 }}>The rule is applied again at every run. A machine that matches later and is not in this list waits for your approval instead of running.</div>}
