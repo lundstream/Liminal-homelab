@@ -66,7 +66,7 @@ docker-compose.dev.yml  dev Postgres only (port 5435)
 | New migration | edit `server/src/db/schema.ts`, then `npm run db:generate` |
 | Production image | `docker build -t liminal-homelab:local .` |
 | Real Linux test target | `docker build -t liminal-dev-linux-target deploy/dev/test-target` then `docker compose -f docker-compose.dev.yml --profile targets up -d` (sshd on 127.0.0.1:2222, user `liminal`). For real packages to upgrade, build with `--build-arg BASE=debian:trixie-20261005-slim` (an older dated Debian 13); `up -d --force-recreate linux-target` resets it (new host key: confirm it again) |
-| Real paths through the API | with `npm run dev` running: `node scripts/verify-dev.mjs linux` (dev Debian: dry run, real patch job), `docker` and `compose` (a good and a broken container update), `stop` (no safety net), `mail` (every mail type), `scripts` (item 16.2: script schedules on the dev Debian: success with a secret, wrong exit code, timeout), `logs-on` then restart, `logs <machine>` (log analysis with the LAN Ollama), `log <job id>` (a job as text). `node scripts/read-mailpit.mjs <ISO time>` prints the mails since then |
+| Real paths through the API | with `npm run dev` running: `node scripts/verify-dev.mjs linux` (dev Debian: dry run, real patch job), `docker` and `compose` (a good and a broken container update), `stop` (no safety net), `mail` (every mail type), `scripts` (item 16.2: script schedules on the dev Debian: success with a secret, wrong exit code, timeout), `software-on` then restart, `software` (item 16.3: install tree, again, uninstall, a failing install), `software-off`, `logs-on` then restart, `logs <machine>` (log analysis with the LAN Ollama), `log <job id>` (a job as text). `node scripts/read-mailpit.mjs <ISO time>` prints the mails since then |
 | Real Docker test host | `docker build -t liminal-dev-docker-target deploy/dev/docker-target`, same compose profile (Docker-in-Docker + sshd on 127.0.0.1:2223). Demo containers: `docker exec liminal-homelab-dev-docker-target-1 docker run -d --name web nginx:1.27-alpine`, and `deploy/dev/docker-target/demo-compose.yaml` copied to `/opt/demo/compose.yaml`, then `docker compose up -d` there (use `MSYS_NO_PATHCONV=1` in Git Bash) |
 | Demo homelab in the UI | put `LIMINAL_DEV_FAKES=1` in a repo-root `.env`, restart `npm run dev`, add targets with addresses `fake:pve` (Proxmox), `fake:docker01`, `fake:dc01`, `fake:pbs`, `fake:web-lab` (its update breaks nginx: a patch job shows a whole rollback; D-133). After a restart, run discovery on `pve` (`node scripts/verify-dev.mjs discover pve`) so new fake guests link |
 | SSH integration test | `LIMINAL_IT_SSH=1 npm test` (needs the test target) |
@@ -169,6 +169,12 @@ machines. Put it in a repo-root `.env` file or the environment.
   `deploy/windows/helper/VERSION` and `HELPER_SINCE` for new job types; check it with the
   PowerShell parser (5.1 and 7). Windows actions are verified against fakes only: keep the
   "Verified only against fakes" line until a real run says otherwise.
+- Software installation is the module `software` (D-148): it describes packages through
+  `api.actionSource`; the host turns that into the kind of work and job type
+  `software.package` on the core's chain, and resolves library scripts and stored files
+  (`moduleActionToTarget` in `modules/host.ts`). Uploaded files go through the host's
+  upload route and `services/files.ts` (size limit before storing, SHA-256 checked on
+  every read). Never let module code touch a target, a file or the network.
 - Tests use `node:test` + `tsx`; DB tests call `createTestContext()`.
 
 ## Rules from the brief

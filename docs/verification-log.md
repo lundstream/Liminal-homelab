@@ -39,6 +39,17 @@ and `scripts/read-mailpit.mjs <since>` prints the mails mailpit received.
 | The script library page and a rolled-back script job in headless Edge | dev UI | the library lists the scripts with "Schedule…"; the job page reads "Rolled back: it19-debian is back in its earlier state and healthy", the run step captioned "What went wrong", the plan "Shell script ..., version 1" | real browser |
 | A full `npm test` run once failed 6 inventory tests (discovery) | test database | not reproduced: the file alone and the next full run passed (258 tests, 0 failed). Watched for in later runs | fake |
 
+### 16.3 Software installation (module), Linux
+
+| Check | Against | Result | Real or fake |
+| --- | --- | --- | --- |
+| `node scripts/verify-dev.mjs software-on`, restart, `software`: packages added through the module's route, schedules saved with the preview's machine list, each with its dry run first | dev Debian container through the API, fake Proxmox snapshot of guest 104 | `tree` (absent before): "Installed tree in 3 s; healthy" (real `apt-get update` and `apt-get install`); run again: "Already installed: tree 2.2.1-1 is installed; nothing to do" (no snapshot taken); removal: "Removed tree in 3 s; healthy"; again: "Not installed: tree is not installed; nothing to remove"; a package that does not exist: apt-get exited 100, rolled back to the fake snapshot, "healthy again" | real apt, fake snapshot and rollback |
+| First run of that check | as above | every result as expected, but the failure read "apt-get exited with 100 ...: Reading package lists... \| Reading package lists... \| Building dependency tree... \| …": apt's reason was cut off. Fixed: the summary takes apt's "E:" and dnf's "Error:" lines (D-149), also for patching; run again: "... while installing liminal-no-such-package-mwvyh7h0: E: Unable to locate package liminal-no-such-package-mwvyh7h0; healthy again" | real |
+| The module on the fake homelab (`modules/software/module.test.ts`, 7 tests): off adds no routes and no kind of work; install, nothing to do, removal, nothing to remove; a failing install rolled back; an install that breaks the machine rolled back with the package gone again; a library-script install with a file rule; versions beside each other; validation | test database, fake homelab | passed | fake |
+| The Linux pieces (`providers/linux-action.test.ts`, 4 tests): the real apt failure text, package commands, the package database answer, where parameters go | pure functions | passed | not a target |
+| Module permissions `targets.act` and `files.store` refused to a module that did not ask for them; the boundary test with the new module folder | test database, source files | passed | fake |
+| The Software page in headless Edge | dev UI with the module on | the menu shows "Software"; the page lists the packages with "Install on…", "Remove from…", "New version…" | real browser |
+
 ## 2026-11-24, item 22 (history and the log analysis on the overview)
 
 | Check | Against | Result | Real or fake |

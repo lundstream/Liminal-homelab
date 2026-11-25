@@ -1260,3 +1260,42 @@ checksum, extraction and winget lookup can be tested on a workstation without in
 anything. None of this has run on a real Windows machine; the UI, the job log and
 docs/verification-log.md say so.
 
+**D-148 Software installation is the second module; the module API grows by two
+permissions, both additive.** `server/src/modules/software` (manifest, `packages.ts`,
+`index.ts`) imports only the module API, is listed in `builtin.ts` and is off by default.
+It keeps packages and their versions in its own records (a version is stored under
+"<package>:<version>", the next number always new, so a saved version is never replaced)
+and hands them to the core as an *action source*: `api.actionSource({ name, title, list,
+get })`, permission `targets.act`. The host registers it as a kind of work and a job type
+`software.package` on the core's chain (`jobs/action.ts`), so the module never runs
+anything on a target: it says what (a distribution package, a library script with a
+detection rule, a stored zip with its commands and detection rule, a winget id), the core
+resolves library scripts and stored files, schedules it, shows the machines, runs the dry
+run first and the install inside the safety chain. The second permission, `files.store`,
+gives a module an upload route `POST /api/v1/modules/<id>/files` (registered by the host,
+only while the module is loaded) and `api.files.info(id)`: the core stores the file under
+the data folder with its SHA-256, its size and whether it starts like a zip, enforces the
+size limit before storing anything (Settings, General, "Largest uploaded file", default
+200 MB: a declared length over it is refused unread with 413, a body that grows past it
+is cut off and thrown away), and checks size and SHA-256 again every time it reads the
+file. The module sees names and checksums only, never the bytes. Both additions are new
+permissions and a new call; nothing existing changed, so `MODULE_API_VERSION` stays 1. A
+module without the permissions gets `ModulePermissionError` (tested). With the module off,
+schedules of its packages are not started and say why ("is its module switched off?").
+
+**D-149 Linux installs: the package manager by name, or a library script with a detection
+rule.** By name: `apt-get update` and `apt-get install` with the same keep-local-config
+options as patching, `apt-get remove` (not purge: configuration stays), or `dnf install` /
+`dnf remove`, detached as root like every long run. "Already installed" comes from the
+package database (`dpkg-query`, `rpm -q`), read only, so it also works in a dry run; with
+a pinned version, only that version counts. A package the lists do not know yet is a
+warning in the dry run (a real run refreshes the lists first) and an apt failure in the
+real run. After the install the database is read again; if it still says "not installed",
+the step fails. When the preflight finds nothing to do, the job takes no snapshot and
+says "Already installed: tree 2.2.1-1 is installed; nothing to do". By script: a shell
+script from the library at a pinned version, install only, with an optional detection rule
+(a file, or a command that runs only in a real run). A failure names the package
+manager's own reason: apt's "E:" or dnf's "Error:" lines, not its last lines (found in the
+real run: "Reading package lists..." pushed "E: Unable to locate package" out of the
+summary; the patch path had the same weakness and uses the same fix).
+

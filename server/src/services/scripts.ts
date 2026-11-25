@@ -193,6 +193,12 @@ export function describeScript(script: ScriptRow, v: ScriptVersionRow): WorkDesc
   };
 }
 
+/** The id of one version of a script (installs by script, item 16.3). */
+export async function scriptVersionId(ctx: AppContext, scriptId: string, version: number): Promise<string> {
+  const { v } = await versionOf(ctx, scriptId, version);
+  return v.id;
+}
+
 /** The action of a script job, with its parameter values; secret ones opened and registered for redaction. */
 export async function scriptAction(ctx: AppContext, job: { id: string; params: Record<string, unknown> }, versionId: string): Promise<Extract<TargetAction, { kind: 'script' }>> {
   const [v] = await ctx.db.select().from(scriptVersions).where(eq(scriptVersions.id, versionId));

@@ -139,6 +139,9 @@ test('every capability is checked against the manifest', async () => {
   await assert.rejects(otherApi.http.request('ai', {}), ModulePermissionError);
   await assert.rejects(sampleApi.targets.collectLogs(targetId, { since: new Date(), until: new Date(), maxLines: 1, maxBytes: 1, timeoutMs: 1 }), ModulePermissionError);
   assert.throws(() => otherApi.jobType({ name: 'x', title: 'x', steps: [], finish: () => ({ status: 'succeeded', summary: '' }) }), ModulePermissionError);
+  // Item 16.3: running work on targets and storing files are permissions too.
+  assert.throws(() => otherApi.actionSource({ name: 'pkg', title: 'Pkg', list: async () => [], get: async () => null }), ModulePermissionError);
+  await assert.rejects(otherApi.files.info('00000000-0000-4000-8000-000000000000'), ModulePermissionError);
 });
 
 test('migrations run once and add the index', async () => {

@@ -6,7 +6,7 @@
 import type { SshSession } from '../transport/ssh';
 import { shq } from '../transport/ssh';
 import type { ActionInspection, ActionResult, CheckLine, Detection, JobIO, TargetAction } from './types';
-import { cleanProgress, JOB_ROOT, jobKey, runDetached, SUDO, type DetachedFile } from './linux-patch';
+import { cleanProgress, failureLines, JOB_ROOT, jobKey, runDetached, SUDO, type DetachedFile } from './linux-patch';
 
 type ScriptAction = Extract<TargetAction, { kind: 'script' }>;
 
@@ -236,8 +236,8 @@ async function linuxRunPackage(openSsh: () => Promise<SshSession>, io: JobIO, a:
     await removeJobFolder(openSsh, io, dir);
   }
   if (kept.rc !== 0) {
-    const last = kept.tail.split('\n').map(cleanProgress).filter((l) => l.trim()).slice(-5).join(' | ');
-    throw new Error(`${kept.pm === 'apt' ? 'apt-get' : 'dnf'} exited with ${kept.rc} while ${a.op === 'install' ? 'installing' : 'removing'} ${a.name}${last ? `: ${last}` : ''}`);
+    const why = failureLines(kept.tail);
+    throw new Error(`${kept.pm === 'apt' ? 'apt-get' : 'dnf'} exited with ${kept.rc} while ${a.op === 'install' ? 'installing' : 'removing'} ${a.name}${why ? `: ${why}` : ''}`);
   }
   return { exitCode: 0, summary: `${a.op === 'install' ? 'Installed' : 'Removed'} ${a.name}${a.version ? ` ${a.version}` : ''} in ${kept.seconds} s`, changed: true };
 }

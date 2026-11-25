@@ -40,7 +40,7 @@ export function JobStatus({ status }: { status: string }) {
   return <Badge kind={s.kind}>{s.label}</Badge>;
 }
 
-export const TYPE_LABEL: Record<string, string> = { patch: 'Patch', container_update: 'Container update', windows_helper: 'Windows helper install', host_patch: 'Host patch', script: 'Script', install: 'Install' };
+export const TYPE_LABEL: Record<string, string> = { patch: 'Patch', container_update: 'Container update', windows_helper: 'Windows helper install', host_patch: 'Host patch', script: 'Script', 'software.package': 'Software' };
 
 export function JobsPage(_props: PageProps) {
   const [filter, setFilter] = useState<'all' | 'active' | 'finished'>('all');

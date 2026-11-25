@@ -14,8 +14,16 @@ import { errorMessage } from '../lib/log';
 import { redactSecrets } from '../lib/redact';
 import { mayUse } from './entitlement';
 import { checkName, createFieldIndex, createStore } from './records';
+import type { Readable } from 'node:stream';
+import type { TargetAction } from '../providers/types';
+import { registerActionJobType } from '../jobs/action';
+import { registerWorkKind, WorkError } from '../jobs/work';
+import { scriptAction, scriptVersionId } from '../services/scripts';
+import { moduleFile, storeUpload } from '../services/files';
+import { HttpError } from '../http/errors';
 import {
   MODULE_API_VERSION, MODULE_PERMISSIONS, ModulePermissionError, ModuleRequestError,
+  type ModuleActionDetail, type ModuleActionSource,
   type ModuleApi, type ModuleBackgroundTask, type ModuleDefinition, type ModuleFinding, type ModuleJobType,
   type ModuleManifest, type ModuleMigration, type ModulePage, type ModulePermission, type ModuleRoute,
   type ModuleTarget, type OverviewCard, type WeeklySection,
@@ -153,6 +161,29 @@ export class ModuleHost {
   /** Module routes below /api/v1/modules/<id>; only for loaded modules. */
   registerRoutes(app: FastifyInstance): void {
     for (const [id, l] of this.loaded) {
+      // Item 16.4: a module that stores files gets an upload route; the core enforces the size limit.
+      if (l.def.manifest.permissions.includes('files.store')) {
+        if (!app.hasContentTypeParser('application/octet-stream')) app.addContentTypeParser('application/octet-stream', (_req, payload, done) => done(null, payload));
+        app.post(`/api/v1/modules/${id}/files`, async (req, reply) => {
+          if (req.headers['content-type'] !== 'application/octet-stream') return reply.code(415).send({ error: 'Send the file as application/octet-stream' });
+          const len = req.headers['content-length'];
+          try {
+            const f = await storeUpload(this.ctx, id, req.user!.id, {
+              name: decodeURIComponent(String(req.headers['x-file-name'] ?? 'upload')),
+              contentLength: len === undefined ? null : Number(len),
+              stream: req.body as Readable,
+            });
+            return { file: { id: f.id, name: f.name, size: f.size, sha256: f.sha256, isZip: f.isZip } };
+          } catch (err) {
+            if (err instanceof HttpError) {
+              // The rest of a refused body is not read: close the connection after answering.
+              reply.header('Connection', 'close');
+              return reply.code(err.status).send({ error: err.message });
+            }
+            throw err;
+          }
+        });
+      }
       for (const r of l.routes) {
         app.route({
           method: r.method,
@@ -304,6 +335,11 @@ export class ModuleHost {
         need('ui.overview');
         loaded.cards.push(fn);
       },
+      actionSource(def) {
+        need('targets.act');
+        checkName('Action source', def.name);
+        registerModuleActionSource(ctx, id, def);
+      },
 
       targets: {
         async list() {
@@ -375,6 +411,14 @@ export class ModuleHost {
       },
 
       store: createStore(ctx.db, id, () => ctx.clock.now()),
+
+      files: {
+        async info(fileId) {
+          need('files.store');
+          const f = await moduleFile(ctx, id, fileId);
+          return f ? { id: f.id, name: f.name, size: f.size, sha256: f.sha256, isZip: f.isZip, createdAt: f.createdAt } : null;
+        },
+      },
 
       settings: {
         async get<T>(name: string, fallback: T): Promise<T> {
@@ -450,6 +494,79 @@ export class ModuleHost {
       },
     };
     return api;
+  }
+}
+
+/**
+ * A module's action source becomes a kind of work for the scheduler and a job type
+ * with the core's chain (item 16.3). The module only describes; the core resolves
+ * files and library scripts and runs everything through the zone's executor.
+ */
+function registerModuleActionSource(ctx: AppContext, moduleId: string, def: ModuleActionSource) {
+  const type = `${moduleId}.${def.name}`;
+  const detail = async (itemId: string, version: number): Promise<ModuleActionDetail> => {
+    const d = await def.get(itemId, version);
+    if (!d) throw new WorkError(`${def.title} ${itemId} has no version ${version}`);
+    return d;
+  };
+  registerWorkKind({
+    kind: type,
+    title: def.title,
+    jobType: type,
+    async list() {
+      return (await def.list()).map((i) => ({
+        itemId: i.id, name: i.name, description: i.description, platforms: [i.platform], ops: i.ops,
+        versions: i.versions.map((v) => ({ version: v.version, label: v.label, createdAt: v.createdAt.toISOString() })),
+      }));
+    },
+    async describe(_c, what) {
+      const d = await detail(what.itemId, what.version);
+      const notes = [...(d.notes ?? [])];
+      if (d.platform === 'windows') notes.push('Installs on Windows run as SYSTEM through the Windows helper. That path has only been verified against fakes so far (docs/verification-log.md): try it on one machine first.');
+      return { label: `${def.title} ${d.name}, version ${what.version}`, name: d.name, version: what.version, platforms: [d.platform], params: [], summary: d.summary, ops: d.ops, notes };
+    },
+    async forTarget(_c, what) {
+      const d = await detail(what.itemId, what.version);
+      const op = what.op === 'uninstall' ? 'uninstall' : 'install';
+      return {
+        params: { itemId: what.itemId, version: what.version, op, name: d.name, label: `${op === 'install' ? 'install' : 'removal'} of ${d.name}` },
+        stepTitles: { apply: `${op === 'install' ? 'Install' : 'Remove'} ${d.name}` },
+      };
+    },
+  });
+  registerActionJobType({
+    type,
+    title: def.title,
+    async resolve(s) {
+      const d = await detail(String(s.job.params.itemId), Number(s.job.params.version));
+      return moduleActionToTarget(ctx, moduleId, d, s.job.params.op === 'uninstall' ? 'uninstall' : 'install', s.job);
+    },
+  });
+}
+
+/** The core's form of a module's action: library scripts and stored files are looked up here, never by the module. */
+export async function moduleActionToTarget(ctx: AppContext, moduleId: string, d: ModuleActionDetail, op: 'install' | 'uninstall', job: { id: string; params: Record<string, unknown> }): Promise<TargetAction> {
+  const a = d.action;
+  const timeout = (t: number) => (Number.isInteger(t) && t >= 30 && t <= 6 * 3600 ? t : 1800);
+  switch (a.kind) {
+    case 'package':
+      return { kind: 'package', op, name: a.name, version: a.version, timeoutSeconds: timeout(a.timeoutSeconds) };
+    case 'winget':
+      return { kind: 'winget', op, id: a.id, version: a.version, timeoutSeconds: timeout(a.timeoutSeconds) };
+    case 'library-script': {
+      if (op !== 'install') throw new Error(`${d.name} installs by a script and has no way to be removed`);
+      const versionId = await scriptVersionId(ctx, a.scriptId, a.scriptVersion);
+      const action = await scriptAction(ctx, job, versionId);
+      return { ...action, op: 'install', detection: a.detection };
+    }
+    case 'zip': {
+      const f = await moduleFile(ctx, moduleId, a.fileId);
+      if (!f) throw new Error(`The zip of ${d.name} is not stored any more`);
+      return {
+        kind: 'zip', op, file: { id: f.id, name: f.name, sha256: f.sha256, size: f.size }, installCommand: a.installCommand, uninstallCommand: a.uninstallCommand,
+        detection: a.detection, expectedExitCodes: a.expectedExitCodes, timeoutSeconds: timeout(a.timeoutSeconds),
+      };
+    }
   }
 }
 

@@ -19,6 +19,7 @@ const RANGES = {
   'patch.snapshotRetentionHours': [1, 720],
   'jobs.maxConcurrent': [1, 8],
   'policy.intervalMinutes': [1, 60],
+  'files.maxUploadMb': [1, 2048],
 } as const satisfies Partial<Record<SettingKey, readonly [number, number]>>;
 
 type NumericKey = keyof typeof RANGES;
@@ -35,6 +36,7 @@ const LABELS: Record<NumericKey, string> = {
   'patch.snapshotRetentionHours': 'Keeping safety-net snapshots (hours)',
   'jobs.maxConcurrent': 'Jobs at the same time',
   'policy.intervalMinutes': 'Turning due updates into jobs (minutes)',
+  'files.maxUploadMb': 'Largest uploaded file (MB)',
 };
 
 async function general(ctx: AppContext) {

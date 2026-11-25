@@ -78,6 +78,17 @@ export function consumeChunk(chunk: Buffer, final: boolean): { lines: string[]; 
   return { lines, bytes };
 }
 
+/**
+ * The lines that say why a package manager failed: apt's "E:" and dnf's "Error:" lines
+ * when there are any (item 16.3: "Reading package lists..." pushed the reason out of
+ * the summary), otherwise the last five lines.
+ */
+export function failureLines(tail: string): string {
+  const lines = tail.split('\n').map(cleanProgress).filter((l) => l.trim());
+  const errors = lines.filter((l) => /^(E|Error|Err):?\s/.test(l.trim()) || /^No match for argument/.test(l.trim()));
+  return (errors.length ? errors.slice(-3) : lines.slice(-5)).join(' | ');
+}
+
 /** A file written into the job's folder before the command starts (only root can read it). */
 export interface DetachedFile {
   name: string;
@@ -275,7 +286,7 @@ export async function linuxApply(ssh: () => Promise<SshSession>, io: JobIO, pack
   const cmd = packageManager === 'apt' ? `${h.before} && ${APT_UPGRADE}` : `${DNF_UPGRADE}${h.dnfArgs}`;
   await io.log(`Running: ${cmd}`);
   const { rc, tail, summary } = await runDetached(ssh, io, key, cmd, { timeoutMs: 3 * 3600_000 });
-  if (rc !== 0) throw new Error(`The package manager exited with ${rc}: ${tail.split('\n').map(cleanProgress).filter((l) => l.trim()).slice(-5).join(' | ')}`);
+  if (rc !== 0) throw new Error(`The package manager exited with ${rc}: ${failureLines(tail)}`);
   const s = await ssh();
   try {
     const r = await s.exec(`sh -c ${shq(REBOOT_CHECK)}`, { timeoutMs: 120_000 });

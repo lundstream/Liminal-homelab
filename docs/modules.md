@@ -56,6 +56,8 @@ module id. Listing a module does not switch it on.
 | `mail.weekly` | Adding a section to the weekly mail. |
 | `net.endpoints` | HTTP requests to endpoints the owner configured for this module, and nowhere else. |
 | `ui.overview` | One card on the overview while the module is on (`api.overviewCard`): plain data the core draws, so the web app loads no module code for it. |
+| `targets.act` | Items the core can schedule and run on targets (`api.actionSource`, item 16.3): the module says what (a package, a library script, a stored zip, a winget id); the core runs it as root or SYSTEM, only through its schedules, a dry run first, and its job chain (safety net, health check, rollback). The module never runs anything on a target itself. |
+| `files.store` | Uploaded files (item 16.4): an upload route `POST /api/v1/modules/<id>/files` (body `application/octet-stream`, file name in `X-File-Name`) and `api.files.info(id)`. The core stores the file with its SHA-256 and size, refuses anything over the size limit (Settings, General) before storing it, and checks the checksum whenever it reads it; the module sees the name, size and checksum, never the bytes. |
 
 Settings, Modules shows each permission in plain words before the owner switches a
 module on.
@@ -74,6 +76,7 @@ part of the core a module may import:
 | `api.background({ name, intervalMs, run })` | A periodic task in the core's scheduler. |
 | `api.weeklySection(fn)` | A section in the weekly mail; one that needs attention makes the week not "all fine". |
 | `api.overviewCard(fn)` | One card on the overview while the module is on (permission `ui.overview`): title, tone, headline, detail, suggested action, a link to one of its pages. Plain data the core draws; returning null shows nothing. |
+| `api.actionSource({ name, title, list, get })` | A kind of work for the core's scheduler and a job type `<id>.<name>` on the core's job chain (permission `targets.act`). `list()` returns items with their versions; `get(item, version)` returns one version: name, platform, operations, a one-line summary and the action (`package`, `library-script`, `zip`, `winget`). A version, once returned, must never change. |
 
 And what it can use:
 
@@ -83,6 +86,7 @@ And what it can use:
 | `api.findings.report / resolveOthers / list` | Findings beside the core's; `report(..., { reopen: true })` clears an acknowledgement after a material change (audited). |
 | `api.store.put / get / find / remove` | The module's own JSON records, in named collections. Every query is scoped to the module by the core. |
 | `api.settings.get / set` | The module's own settings. |
+| `api.files.info(id)` | A file uploaded for this module: name, size, SHA-256, whether it is a zip (permission `files.store`). |
 | `api.http.endpoint / request` | Requests to an endpoint the owner set (Settings or the module's page). The core adds the endpoint's key to a header the module names; the module never sees the key. Requests cannot leave the endpoint's scheme, host and port, do not follow redirects, and time out. |
 | `api.emit`, `api.createJob`, `api.audit`, `api.log`, `api.now` | Events (`<id>.<type>`), jobs of its own types, audit entries (`module.<id>.<action>`), logging, the core's clock. |
 
@@ -117,8 +121,11 @@ And what it can use:
 | Module | What it does |
 | --- | --- |
 | `log-analysis` | Daily log collection and analysis by a language model (docs/log-analysis.md). Permissions: targets.read, targets.collectLogs, targets.state, findings.write, events.emit, mail.weekly, net.endpoints, ui.overview. |
+| `software` | Software installation (item 16.3 and 16.4): packages of the distribution's package manager, scripts from the library with a detection rule, zip packages and winget, each with versions that never change; installed and removed through the core's schedules and safety chain. Page "Software". Permissions: targets.act, files.store. Windows installs have been verified only against fakes so far. |
 
-Software installation (on hold) becomes the second module when it is built.
+The module API grew by `targets.act`, `files.store`, `api.actionSource` and `api.files` in
+item 16 (decisions D-148). They are additions; nothing existing changed, so the module API
+version is still 1.
 
 ## Removing a module
 

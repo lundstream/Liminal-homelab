@@ -7,6 +7,9 @@
 //   node scripts/verify-dev.mjs stop      a patch job on an unlinked target (stops: no safety net)
 //   node scripts/verify-dev.mjs scripts   item 16.2: script jobs on the dev Debian target through schedules
 //                                         (success with a secret parameter, a wrong exit code, a timeout)
+//   node scripts/verify-dev.mjs software-on, then restart: switch the software module on
+//   node scripts/verify-dev.mjs software  item 16.3: install a package, run again, uninstall, a failing install
+//   node scripts/verify-dev.mjs software-off, then restart: switch it off again
 //
 // Env: LIMINAL_URL (default http://127.0.0.1:3400), LIMINAL_USER, LIMINAL_PASSWORD.
 import fs from 'node:fs';
@@ -513,10 +516,61 @@ async function scripts() {
   for (const r of results) say(`   ${r}`);
 }
 
+/** Item 16.3: the software module on the dev Debian target. Switch it on first ("software-on", then restart). */
+async function software() {
+  await login();
+  const t = await debianTarget();
+  const tag = Date.now().toString(36);
+  const pkg = async (name, packageName) => {
+    const r = await post('/api/v1/modules/software/packages', { name: `${name}-${tag}`, source: 'system', spec: { packageName } });
+    say(`package ${r.package.name} v${r.version} (${r.package.id})`);
+    return r.package.id;
+  };
+  const schedule = async (label, id, op) => saveSchedule({
+    name: `${label}-${tag}`, what: { kind: 'software.package', itemId: id, version: 1, op }, targeting: { kind: 'targets', ids: [t.id] }, timing: { kind: 'manual' },
+  });
+  const results = [];
+  const step = async (label, s, expect, match) => {
+    say(`--- ${label}`);
+    const job = await runNow(s.id);
+    const done = await follow(job.id, { timeoutMs: 15 * 60_000 });
+    results.push(`${label}: ${done.status}: ${done.summary}`);
+    if (done.status !== expect || (match && !match.test(done.summary ?? ''))) throw new Error(`${label}: expected ${expect}${match ? ` matching ${match}` : ''}, got ${done.status}: ${done.summary}`);
+    return done;
+  };
+  const dryOf = async ({ schedule: s, dry }) => {
+    const dj = await follow(dry);
+    if (dj.status !== 'succeeded') throw new Error(`the dry run ended ${dj.status}: ${dj.summary}`);
+    return s;
+  };
+
+  const tree = await pkg('tree', 'tree');
+  const install = await dryOf(await schedule('install tree', tree, 'install'));
+  await step('install a small package', install, 'succeeded', /^Installed tree in \d+ s; healthy$/);
+  await step('run it again', install, 'succeeded', /^Already installed: tree .* is installed; nothing to do$/);
+  const remove = await dryOf(await schedule('remove tree', tree, 'uninstall'));
+  await step('uninstall', remove, 'succeeded', /^Removed tree in \d+ s; healthy$/);
+  await step('uninstall again', remove, 'succeeded', /^Not installed: tree is not installed; nothing to remove$/);
+  const missing = await pkg('missing', `liminal-no-such-package-${tag}`);
+  const failing = await dryOf(await schedule('install a package that does not exist', missing, 'install'));
+  await step('an install that fails', failing, 'rolled_back', /^Rolled back after apt-get exited with 100 while installing/);
+  say('results:');
+  for (const r of results) say(`   ${r}`);
+}
+
+async function softwareSwitch(enabled) {
+  await login();
+  const r = await put('/api/v1/modules/software/enabled', { enabled });
+  say(`software installation switched ${enabled ? 'on' : 'off'}; restart needed:`, r.restartNeeded);
+}
+
 const cmd = process.argv[2];
-const run = { linux, docker, compose, stop: stopNoSafetyNet, mail, log: jobText, 'logs-on': logsOn, 'logs-off': logsOff, logs, trust, preflight, 'scenario-b': scenarioB, start, discover, release, scripts }[cmd];
+const run = {
+  linux, docker, compose, stop: stopNoSafetyNet, mail, log: jobText, 'logs-on': logsOn, 'logs-off': logsOff, logs, trust, preflight, 'scenario-b': scenarioB, start, discover, release, scripts,
+  software, 'software-on': () => softwareSwitch(true), 'software-off': () => softwareSwitch(false),
+}[cmd];
 if (!run) {
-  console.error('usage: node scripts/verify-dev.mjs linux|docker|stop|mail|scripts|log <job id>');
+  console.error('usage: node scripts/verify-dev.mjs linux|docker|stop|mail|scripts|software-on|software|software-off|log <job id>');
   process.exit(2);
 }
 run().catch((e) => {

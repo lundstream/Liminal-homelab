@@ -39,7 +39,7 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 19 | 21 | The job view shows the run live | done |
 | 20 | 22 | The overview shows history and the log analysis | done |
 | 21 | 23 | Competition material (docs/competition, Swedish) | done |
-| 22 | 16 | Scheduled jobs: scripts and software installation (branch item-16) | in progress: 16.1, 16.2 done |
+| 22 | 16 | Scheduled jobs: scripts and software installation (branch item-16) | in progress: 16.1 to 16.3 done |
 | – | 10 | Proxmox host patching | on hold, waiting for real-machine test |
 
 ## 1. Skeleton and continuity files: done
@@ -329,7 +329,23 @@ interface. Parts, each its own commit:
   Debian target: success with a secret parameter (shown as [secret], found nowhere else),
   a wrong exit code (rolled back, fake snapshot), a timeout (stopped after 15 s, rolled
   back); `LIMINAL_IT_SSH=1` `linux-action.it`. Windows scripts: fakes only.
-- 16.3 Software installation as the second module, Linux first: not started.
+- **16.3 Software installation as the second module, Linux first: done.** The module
+  `server/src/modules/software` (manifest, permissions `targets.act` and `files.store`,
+  listed in builtin.ts, off by default, imports only the module API; boundary test passes)
+  with packages and immutable versions in its own records, routes, and the page
+  "Software" (one short form, then "Install on…" / "Remove from…" open the schedule form
+  with the package chosen). Module API extensions (D-148): `api.actionSource` (a kind of
+  work and a job type on the core's chain) and `api.files` with the core's upload route,
+  size limit before storing (setting `files.maxUploadMb`, migration 0014 `stored_files`),
+  SHA-256 checked on every read. Linux (D-149): by name through apt or dnf with
+  detection from the package database, or by a library script with a detection rule;
+  "already installed" and "not installed" end the job without a snapshot and say so; a
+  failure names apt's own "E:" line (a defect found in the real run, fixed for patching
+  too). Verified for real through the API (`node scripts/verify-dev.mjs software`) on the
+  dev Debian target: `tree` installed (3 s), the second run "Already installed: tree
+  2.2.1-1 is installed; nothing to do", removed, removed again "nothing to remove", and an
+  install of a package that does not exist rolled back (fake snapshot). Tests: 7 module
+  tests on the fake homelab, 4 unit tests of the Linux pieces, module permissions.
 - 16.4 Windows installation, zip and winget: not started.
 - 16.5 Fit and finish: not started.
 

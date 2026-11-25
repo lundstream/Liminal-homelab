@@ -1,7 +1,7 @@
 // What the server says about modules: manifests, which are loaded, their pages.
 import { useApi } from '../hooks';
 
-export type ModulePermission = 'targets.read' | 'targets.collectLogs' | 'targets.state' | 'findings.write' | 'jobs.run' | 'events.emit' | 'mail.weekly' | 'net.endpoints' | 'ui.overview';
+export type ModulePermission = 'targets.read' | 'targets.collectLogs' | 'targets.state' | 'findings.write' | 'jobs.run' | 'events.emit' | 'mail.weekly' | 'net.endpoints' | 'ui.overview' | 'targets.act' | 'files.store';
 
 export interface ModuleInfo {
   manifest: {
@@ -32,6 +32,8 @@ export const PERMISSION_TEXT: Record<ModulePermission, string> = {
   'mail.weekly': 'Add a section to the weekly mail',
   'net.endpoints': 'Send data to addresses you configure for it (and nowhere else)',
   'ui.overview': 'Show one card on the overview',
+  'targets.act': 'Install and remove software on targets as root or SYSTEM, always through the schedules, the dry run first and the safety net, health check and rollback',
+  'files.store': 'Accept uploaded files (zip packages), stored by the app with their checksum; a size limit applies',
 };
 
 export function useModules() {

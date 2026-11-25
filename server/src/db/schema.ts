@@ -543,6 +543,23 @@ export const moduleRecords = pgTable('module_records', {
   index('module_records_ts_idx').on(t.moduleId, t.collection, t.ts),
 ]);
 
+/**
+ * Files uploaded for a module (item 16.4: zip packages), stored under the data
+ * directory by id. A stored file never changes; its SHA-256 and size are checked
+ * whenever it is read, and again by the Windows helper before anything is extracted.
+ */
+export const storedFiles = pgTable('stored_files', {
+  id: uuid().primaryKey(),
+  moduleId: text().notNull(),
+  name: text().notNull(),
+  size: integer().notNull(),
+  sha256: text().notNull(),
+  /** Starts like a zip archive (PK\x03\x04). */
+  isZip: boolean().notNull(),
+  createdBy: uuid().references(() => users.id, { onDelete: 'set null' }),
+  createdAt: tz().notNull().defaultNow(),
+}, (t) => [index('stored_files_module_idx').on(t.moduleId)]);
+
 export const moduleMigrations = pgTable('module_migrations', {
   moduleId: text().notNull(),
   migrationId: text().notNull(),
