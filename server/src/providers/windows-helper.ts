@@ -163,6 +163,9 @@ Write-Output 'submitted'
 $id = ${psq(id)}
 $state = 'missing'; $result = $null
 if (Test-Path "${HELPER_ROOT}\\done\\$id.result.json") { $state = 'done'; $result = Get-Content -Raw "${HELPER_ROOT}\\done\\$id.result.json" | ConvertFrom-Json }
+# Helpers before 1.1.2 wrote helperVersion as an object with Get-Content's PSPath, PSDrive and
+# PSProvider (a 100 MB result on the lab, D-169): keep only its value, or the answer is cut off.
+if ($result -and $result.helperVersion -and -not ($result.helperVersion -is [string])) { $result.helperVersion = [string]$result.helperVersion.value }
 elseif (Test-Path "${HELPER_ROOT}\\running\\$id.job.json") { $state = 'running' }
 elseif (Test-Path "${HELPER_ROOT}\\inbox\\$id.job.json") { $state = 'queued' }
 $log = @(); if (Test-Path "${HELPER_ROOT}\\logs\\$id.log") { $log = @(Get-Content "${HELPER_ROOT}\\logs\\$id.log" | Select-Object -Skip ${Math.max(0, Math.floor(skipLines))} | ForEach-Object { $_.ToString() }) }

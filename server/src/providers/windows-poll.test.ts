@@ -48,6 +48,25 @@ test('the poll returns the helper\'s log lines as plain text, quickly (D-169)', 
   }
 });
 
+test('a result written by a helper before 1.1.2 is still read: its helperVersion object becomes the version (D-169)', { skip: !onWindows && 'needs Windows PowerShell' }, async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'liminal-oldresult-'));
+  try {
+    for (const d of ['logs', 'running', 'done', 'inbox', 'bin']) fs.mkdirSync(path.join(root, d));
+    fs.writeFileSync(path.join(root, 'bin', 'VERSION'), '1.1.1\r\n');
+    // Exactly what runner.ps1 1.1.1 (and 1.0.0) did: $Version from Get-Content, the result at depth 6.
+    const write = `$Version = (Get-Content '${path.join(root, 'bin', 'VERSION')}' | Select-Object -First 1); $r = [ordered]@{ state = 'failed'; exitCode = 1; installed = @('KB1'); failed = @('KB890830'); summary = '1 installed, 1 failed'; helperVersion = $Version }; $r | ConvertTo-Json -Depth 6 | Set-Content -Path '${path.join(root, 'done', 'job2.result.json')}' -Encoding UTF8`;
+    const w = spawnSync('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', write], { encoding: 'utf8', timeout: 120_000 });
+    assert.equal(w.status, 0, w.stderr);
+    assert.ok(fs.statSync(path.join(root, 'done', 'job2.result.json')).size > 100_000, 'the old result is as bloated as on the lab');
+    const r = await helperOver(localSession(root)).poll('job2', 0);
+    assert.equal(r.state, 'done');
+    assert.equal((r.result as unknown as { helperVersion?: unknown } | undefined)?.helperVersion, '1.1.1');
+    assert.deepEqual(r.result?.failed, ['KB890830']);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('the runner reads its version as plain text (D-169)', { skip: !onWindows && 'needs Windows PowerShell' }, () => {
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'liminal-runner-'));
   try {

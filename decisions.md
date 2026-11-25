@@ -1584,7 +1584,12 @@ workstation's Windows PowerShell 5.1, read only: the app's real poll script agai
 helper folder with an eight-line log (without the fix it ran into the 90 s limit, as on the lab;
 with it, 1.6 s and plain lines), and the runner's `$Version` serialized as `"9.9.9"`. runner.ps1
 parses in 5.1 and 7; deploy/dev/helper-check.ps1 passes. Main has both: there, every Windows
-patch job would have run until its time limit without a word from the helper.
+patch job would have run until its time limit without a word from the helper. When the lab's
+job ended, the 1.1.1 runner's result file was 100 MB (its `helperVersion` carried the whole
+provider object graph), and the poll's answer was cut off as "not valid JSON": a result from
+any helper before 1.1.2 (main's 1.0.0 included) could never be read. The poll now turns an
+object `helperVersion` back into its `value` before it answers. Test: a result written exactly
+as the old runner did, read back with the version "1.1.1" (fails without the fix).
 
 **D-170 "Offer all N again" in a target's pending updates.** After scenario B's rollback, 126
 versions were held (a rollback holds every version the job tried, D-087), and trying them
@@ -1601,4 +1606,18 @@ disk within a few dozen updates. After the app answers again, `update.sh` now pr
 images and build cache older than a day (never before the new version is up, never an image a
 container uses). Verified on lab-app at the next deploy; shellcheck clean. Main has the same
 script.
+
+**D-172 On the lab, Windows' own Malicious Software Removal Tool hung, and it was ended by
+hand.** During scenario C's first install, KB890830 ran `MRT.exe /Q /W`, finished its scan in
+under a minute ("No infection found", 23:38 on the VM), and then waited, idle, for an hour
+(in an LPC reply, probably a report to Microsoft's service), while Windows Update's install
+call waited for it; the other five updates, the cumulative one among them, had finished. The
+app would have waited until its five-hour limit. This is Windows, not the app, so the
+behaviour of the app was left as it is: it waits as long as Windows Update does, and a failed
+update fails the apply and rolls the machine back, as on Linux. To finish the test the process
+was stopped as root through the guest agent (the brief allows breaking things on purpose on
+the lab), which made KB890830 fail; what the app did then is the real Windows rollback in the
+verification log, and C was run again with that KB held. Noted for later, not built: while one
+update hangs, the job page shows only "Installing 6 update(s)"; the helper could log which
+update is being installed.
 

@@ -1,0 +1,88 @@
+# Skärmbilder från det första riktiga testet
+
+**Det här är riktiga körningar.** Bilderna togs 25 och 26 november 2026 på labbvärden som
+ägaren lånade ut för testet: en bärbar ThinkPad P1 Gen 3 med Proxmox VE 9.2.26
+(`pve-p1`), med tre virtuella maskiner som byggdes för testet (`docs/lab.md`). Appen körde i
+en egen virtuell maskin på samma värd (`lab-app`, installerad med `deploy/install.sh` från
+grenen `item-16`) och använde bara det guiden ger den: en Proxmox-token med rollen
+LiminalPatch, användaren `liminal` med en egen nyckel på Linux, Administrator med en egen
+nyckel på Windows. Varje klick gjordes i en riktig webbläsare (headless Edge) av Claude, så
+som ägaren skulle göra det, efter `docs/first-real-test.md`. Ingenting här är demodata;
+den enda fejkade delen är e-posten, som gick till en e-postfångare inne i labbet i stället
+för till en riktig brevlåda.
+
+Bredvid varje bild av ett jobb ligger jobbets logg som text (`.txt`, samma text som
+"Copy log as text" ger, med hemligheter borttagna). Filer som slutar på `-checked-...txt`
+eller `-vm-after.txt` är kontroller utifrån: kommandon som Claude körde som root på värden
+eller som labbadministratör i maskinen.
+
+Bilderna visar användarnamnet `owner`, labbets adresser på ägarens nätverk (192.168.1.12,
+.189, .219, .220) och fingeravtryck av certifikat och värdnycklar. Inga lösenord, tokens eller
+privata nycklar syns.
+
+## Uppsättningen
+
+| Fil | Vad den visar |
+| --- | --- |
+| `00-first-sign-in-overview.png` | Översikten direkt efter första inloggningen på den nyinstallerade appen. |
+| `proxmox-0-add-target.png` | Formuläret för Proxmox-noden med token som inloggning. |
+| `proxmox-1-confirm-identity.png` | Appen visar nodens TLS-fingeravtryck; det jämfördes med nodens `pve-ssl.pem` innan det godkändes. |
+| `proxmox-2-connected.png`, `.txt` | Det första riktiga anropet till Proxmox: ansluten, tokenens rättigheter räcker. |
+| `proxmox-3-test-after-fix.png`, `.txt` | Samma test efter rättningarna D-153 och D-154: gästerna hittas direkt, varningen säger rätt sak. |
+| `01-overview-node-and-guests.png` | Översikten med noden och gästerna, och `lab-linux` under sin maskin. |
+| `lab-linux-1-install-the-key.png` | Dialogen med den publika nyckel som appen gjorde för `lab-linux`. |
+| `lab-linux-2-connected.png`, `.txt` | Anslutningstestet mot Debian-maskinen: SSH, apt, sudo, systemd. |
+
+## Scenario A: en Linux-maskin patchas
+
+| Fil | Vad den visar |
+| --- | --- |
+| `A-4-preflight.png`, `.txt` | Förkontrollen: redo för ett patchjobb (efter rättningen D-156). |
+| `A-5-dry-run-plan.png`, `.txt` | Torrkörningens plan med 126 uppdateringar (efter rättningen D-158). |
+| `A-6-patch-running.png`, `.txt` | Jobbsidan medan uppdateringarna installeras. |
+| `A-6-proxmox-snapshots.png` | Proxmox egen vy: appens ögonblicksbild `liminal_…` bredvid `before-test`, och uppgiften i listan gjord av `liminal@pve`. |
+| `A-6-patch-finished.png`, `.txt` | Det färdiga jobbet: "Installed 126 updates, rebooted; healthy". |
+| `A-6-vm-after.txt` | I maskinen efteråt: inget att uppgradera, den nya kärnan kör. |
+
+## Scenario B: hälsokontrollen fallerar med flit och appen rullar tillbaka
+
+| Fil | Vad den visar |
+| --- | --- |
+| `B-0-collect-now.png`, `.txt` | Efter återställningen för hand: "Collect now" från översikten visar uppdateringarna igen (efter rättningen D-159). |
+| `B-1-check-added.png` | Guidens kontroll som bara läser och slutar fungera så fort ett paket installerats. |
+| `B-2-preflight.png`, `B-2-dry-run-plan.png` | Förkontroll och plan, nu med "command check". |
+| `B-3-rollback-finished.png`, `.txt` | Det färdiga jobbet: vad som gick fel, vad appen gjorde, kontrollen efteråt. |
+| `B-frames/frame-0001.jpg` till `frame-0119.jpg` | Den levande jobbsidan var 2:a sekund under hela B-jobbet (cirka 4 minuter), för ett kort filmklipp. |
+| `B-4-checked-from-outside.txt` | Kontrollen utifrån: Proxmox uppgifter av `liminal@pve`, den gamla kärnan och libc tillbaka i maskinen. |
+| `B-5-rollback-mail.png`, `.txt` | Mejlet om återställningen, i labbets e-postfångare. |
+| `B-6-proxmox-tasks.png` | Proxmox uppgiftslista för maskinen med återställningen och starten gjorda av `liminal@pve`. |
+| `B-7-overview-held-back.png`, `.txt` | Uppdateringarna väntar igen och är spärrade ("held back"). |
+| `B-8-dry-run-after-rollback.png`, `.txt` | En torrkörning efteråt: de spärrade versionerna installeras inte. |
+
+## Scenario D: ett schemalagt skript med en hemlig parameter
+
+| Fil | Vad den visar |
+| --- | --- |
+| `D-1-new-script.png` | Skriptet i biblioteket med parametrarna, den hemliga markerad. |
+| `D-2-schedule-form.png` | Schemat med maskinlistan och nästa körning; hemligheten syns som punkter. |
+| `D-2-dry-run-plan.png`, `.txt` | Torrkörningens plan: `API_TOKEN = (secret, hidden)`. |
+| `D-3-v1-job.png`, `.txt` | Den schemalagda körningen på minuten: "token: [secret]". |
+| `D-3-checked-on-the-vm.txt` | I maskinen: hemligheten finns inte i journalen eller i någon fil (efter rättningen D-163). |
+| `D-4-v2-dry-run.png`, `.txt` | Den nya versionens torrkörning. |
+| `D-4-v2-rollback.png`, `.txt` | Version 2 avslutar med kod 3 och rullas tillbaka med en riktig ögonblicksbild. |
+| `D-4-rollback-mail.png`, `.txt` | Mejlet om återställningen. |
+| `D-4-checked-on-the-vm.txt` | I maskinen: filen som version 2 skrev finns inte kvar, hemligheten finns ingenstans. |
+
+## Scenario C: Windows Server 2025
+
+| Fil | Vad den visar |
+| --- | --- |
+| `C-0-windows-setup.png` | Skärmen på `lab-win` efter den obevakade installationen (tagen utifrån). |
+| `C-1-openssh.txt` | Guidens steg 1 i maskinen och brandväggsregeln efter rättningen D-161. |
+| `C-2-lab-win-install-the-key.png` | Dialogen med nyckeln för Windows-målet. |
+| `C-2-lab-win-changed-identity.png` | Efter en återställning till en bild från före steg 1: appen stoppar på en ändrad värdnyckel och visar både den förväntade och den nya (D-168). |
+| `C-2-lab-win-connected.png`, `.txt` | Den första riktiga anslutningen till Windows: PowerShell 5.1, Administrator, Windows Update. |
+| `C-3-helper-job.png`, `.txt` | Hjälparen installerad och kontrollerad (efter rättningen D-166). |
+| `C-4-preflight.png`, `.txt` | Förkontrollen på Windows: hjälparen, dess uppgift, Windows Update, winget. |
+| `C-4-dry-run-plan.png`, `.txt` | Planen med sex KB-nummer. |
+| `C-5-apply-running.png`, `.txt` | Jobbsidan medan hjälparen installerar (efter rättningen D-169). |

@@ -116,4 +116,73 @@ check free memory and free space on `local-lvm` before creating.
 | VM | Snapshot | When |
 | --- | --- | --- |
 | 9002 `lab-linux` | `before-test` | scenario A step 3: the `liminal` user, its sudo rule and the app's key in place, 125 updates pending, no RAM state (2026-11-25 21:55) |
+| 9003 `lab-win` | `before-test` | after scenario C step 2 (D-168): OpenSSH limited to lab-app, the app's key in place, 5 updates pending, no helper yet, no RAM state (2026-11-25 23:25) |
+
+The app's own `liminal_…` snapshots come and go with its jobs (kept 24 hours after success,
+7 days after trouble, then deleted by the app).
+
+## 3. Reaching the lab from the workstation
+
+Everything below runs on the owner's workstation from the repository folder, with the files in
+`.dev/lab/` (git-ignored).
+
+| What | How |
+| --- | --- |
+| The app in a browser | https://192.168.1.220/ , user `owner`, password in `.dev/lab/lab.json`. The browser warns about the self-signed certificate: its SHA-256 fingerprint is `A2:E7:8D:64:62:8E:62:5B:C6:3F:BE:3C:19:54:BD:B5:05:07:CF:C3:91:A8:9E:1A:06:C3:07:91:2E:4A:A7:63` (also `node scripts/lab.mjs cert` prints it) |
+| The lab's mail | `ssh -F .dev/lab/ssh_config -L 8025:127.0.0.1:8025 lab-app`, then http://127.0.0.1:8025/ ; or `node scripts/lab.mjs mails` |
+| A shell on lab-app or lab-linux (lab admin, sudo) | `ssh -F .dev/lab/ssh_config lab-app` or `lab-linux` |
+| lab-win | the Proxmox console, or as root on the host `qm guest exec 9003 -- powershell -Command "..."`; Administrator's password in `.dev/lab/win-admin.json` |
+| The Proxmox UI, read only | https://192.168.1.12:8006/ , user `lab-viewer`, realm *Proxmox VE authentication server*, password in `.dev/lab/pve-viewer.json` |
+| A new version of the branch on lab-app | commit on `item-16`, then `node scripts/lab.mjs deploy`: a git bundle over SSH into `/srv/git/liminal-homelab.git`, then `git pull` and `./deploy/update.sh` in `/opt/liminal-homelab`, as the README's "Update" says |
+
+## 4. Resetting a scenario
+
+Each VM's `before-test` is the starting point of its scenarios. In the Proxmox UI: the VM,
+**Snapshots**, `before-test`, **Rollback**, then **Start**; or as root on the host:
+
+```sh
+qm rollback 9002 before-test && qm start 9002   # lab-linux: scenarios A, B, D
+qm rollback 9003 before-test && qm start 9003   # lab-win: scenarios C, E
+```
+
+Then in the app:
+
+- **A or B again**: the Overview, lab-linux's update count, **Collect now** (the 125 updates
+  show again). If an earlier B left versions held back: in the same dialog **Offer all N
+  again**. For B, the marker and the check as the guide says, then **Patch now**.
+- **D again**: the script `scenario-d` and the schedule `scenario D` exist. To see the
+  scheduled run again: the schedule, **Edit**, *Version (pinned)* v1, *When* *Once* a few
+  minutes ahead, **Save** (a changed version starts a dry run first). For the failing
+  version: **Edit**, v2, *Run now only*, **Save**, then **Run now** once its dry run has
+  passed.
+- **C again**: the helper is not in `before-test`: **Helper**, **Install**, then
+  **Preflight**, **Patch**. The updates in the snapshot are the five (six with the day's
+  Defender definitions) of the first run.
+- **E again**: as C, then the packages `Scenario E` and `7-Zip` and their schedules exist;
+  **Run now** on each schedule.
+
+## 5. Removing the whole lab
+
+As root on the host (`ssh liminal-lab`), in this order:
+
+```sh
+for id in 9001 9002 9003; do qm stop $id; qm destroy $id --purge --destroy-unreferenced-disks 1; done
+rm -f /var/lib/vz/import/debian-13-genericcloud-amd64-20250814-2204.qcow2 \
+      /var/lib/vz/import/debian-13-genericcloud-amd64-latest.qcow2 \
+      /var/lib/vz/import/old.sha512 /var/lib/vz/import/latest.sha512 \
+      /var/lib/vz/template/iso/lab-app-seed.iso /var/lib/vz/template/iso/lab-linux-seed.iso \
+      /var/lib/vz/template/iso/WindowsServer2025-eval-26100.32230-en-us.iso \
+      /var/lib/vz/template/iso/virtio-win-0.1.302.iso
+pveum user delete liminal@pve        # removes its token too
+pveum user delete lab-viewer@pve
+pveum role delete LiminalPatch
+rm -rf /root/liminal-lab
+```
+
+Nothing else on the host was changed: no packages, no storage, no network, no other guest.
+Then revoke this workstation's root access: on the host, remove the workstation's key line
+(the one whose comment or fingerprint matches `~/.ssh/liminal_lab.pub` on the workstation)
+from `/root/.ssh/authorized_keys`; on the workstation, delete the `Host liminal-lab` block
+from `~/.ssh/config`, `~/.ssh/liminal_lab*`, and the folder `.dev/lab/` of the repository
+(it holds the lab's token secret, passwords and keys).
 
