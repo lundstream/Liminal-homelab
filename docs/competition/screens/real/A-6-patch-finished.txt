@@ -1,0 +1,1519 @@
+Liminal Homelab: job log
+Job:      2bc2ae8b-2f51-4890-8f5c-03ee91f9c455
+Type:     Patch (patch)
+Target:   lab-linux (linux, 192.168.1.219)
+Zone:     00000000-0000-4000-8000-000000000001, executor core
+Trigger:  manual
+Status:   succeeded
+Created:  2026-11-25T21:10:35.607Z
+Started:  2026-11-25T21:10:40.247Z
+Finished: 2026-11-25T21:12:02.279Z
+Summary:  Installed 126 updates, rebooted; healthy
+
+Plan:
+{
+  "apply": "Non-interactive full upgrade (apt-get dist-upgrade or dnf upgrade) as a transient unit",
+  "checks": [
+    {
+      "ok": true,
+      "name": "Reachable",
+      "detail": "SSH works"
+    },
+    {
+      "ok": true,
+      "name": "Free space on /",
+      "detail": "18231 MB free, 1024 MB needed"
+    },
+    {
+      "ok": true,
+      "name": "Package manager",
+      "detail": "apt"
+    },
+    {
+      "ok": true,
+      "name": "Root access",
+      "detail": "root or passwordless sudo"
+    },
+    {
+      "ok": true,
+      "name": "No package operation running",
+      "detail": "idle"
+    },
+    {
+      "ok": true,
+      "name": "Safety net",
+      "detail": "Snapshot of qemu 9002 on pve-p1 is possible"
+    },
+    {
+      "ok": true,
+      "name": "Node free",
+      "detail": "No other job on pve-p1"
+    }
+  ],
+  "health": [
+    "reachable",
+    "services that ran before still run"
+  ],
+  "reboot": "Only if the updates require it; then wait for the target to come back",
+  "target": "lab-linux",
+  "updates": [
+    {
+      "to": "2.41-12+deb13u5",
+      "from": "2.41-12",
+      "name": "libc6",
+      "security": false
+    },
+    {
+      "to": "13.8+deb13u8",
+      "from": "13.8",
+      "name": "base-files",
+      "security": false
+    },
+    {
+      "to": "5.2.37-2+b10",
+      "from": "5.2.37-2+b5",
+      "name": "bash",
+      "security": false
+    },
+    {
+      "to": "1:2.41.5-0+deb13u1",
+      "from": "1:2.41-5",
+      "name": "bsdutils",
+      "security": true
+    },
+    {
+      "to": "5.8.1-1+deb13u2",
+      "from": "5.8.1-1",
+      "name": "liblzma5",
+      "security": true
+    },
+    {
+      "to": "3.5.9-1~deb13u1",
+      "from": "3.5.1-1",
+      "name": "openssl-provider-legacy",
+      "security": false
+    },
+    {
+      "to": "1.5.7+dfsg-1+deb13u1",
+      "from": "1.5.7+dfsg-1",
+      "name": "libzstd1",
+      "security": true
+    },
+    {
+      "to": "1:1.3.dfsg+really1.3.1-1+deb13u1",
+      "from": "1:1.3.dfsg+really1.3.1-1+b1",
+      "name": "zlib1g",
+      "security": true
+    },
+    {
+      "to": "3.5.9-1~deb13u1",
+      "from": "3.5.1-1",
+      "name": "libssl3t64",
+      "security": false
+    },
+    {
+      "to": "1:2.75-10+deb13u1+b3",
+      "from": "1:2.75-10+b1",
+      "name": "libcap2",
+      "security": false
+    },
+    {
+      "to": "257.13-1~deb13u1",
+      "from": "257.7-1",
+      "name": "libsystemd0",
+      "security": false
+    },
+    {
+      "to": "257.13-1~deb13u1",
+      "from": "257.7-1",
+      "name": "libpam-systemd",
+      "security": false
+    },
+    {
+      "to": "257.13-1~deb13u1",
+      "from": "257.7-1",
+      "name": "systemd-sysv",
+      "security": false
+    },
+    {
+      "to": "257.13-1~deb13u1",
+      "from": "257.7-1",
+      "name": "libnss-resolve",
+      "security": false
+    },
+    {
+      "to": "257.13-1~deb13u1",
+      "from": "257.7-1",
+      "name": "systemd-resolved",
+      "security": false
+    },
+    {
+      "to": "257.13-1~deb13u1",
+      "from": "257.7-1",
+      "name": "libsystemd-shared",
+      "security": false
+    },
+    {
+      "to": "257.13-1~deb13u1",
+      "from": "257.7-1",
+      "name": "systemd",
+      "security": false
+    },
+    {
+      "to": "257.13-1~deb13u1",
+      "from": "257.7-1",
+      "name": "systemd-timesyncd",
+      "security": false
+    },
+    {
+      "to": "257.13-1~deb13u1",
+      "from": "257.7-1",
+      "name": "udev",
+      "security": false
+    },
+    {
+      "to": "257.13-1~deb13u1",
+      "from": "257.7-1",
+      "name": "libudev1",
+      "security": false
+    },
+    {
+      "to": "2.41.5-0+deb13u1",
+      "from": "2.41-5",
+      "name": "bsdextrautils",
+      "security": true
+    },
+    {
+      "to": "3.46.1-7+deb13u2",
+      "from": "3.46.1-7",
+      "name": "libsqlite3-0",
+      "security": false
+    },
+    {
+      "to": "2.41.5-0+deb13u1",
+      "from": "2.41-5",
+      "name": "eject",
+      "security": true
+    },
+    {
+      "to": "2.41.5-0+deb13u1",
+      "from": "2.41-5",
+      "name": "fdisk",
+      "security": true
+    },
+    {
+      "to": "2.41.5-0+deb13u1",
+      "from": "2.41-5",
+      "name": "libblkid1",
+      "security": true
+    },
+    {
+      "to": "2.41.5-0+deb13u1",
+      "from": "2.41-5",
+      "name": "libmount1",
+      "security": true
+    },
+    {
+      "to": "2.41.5-0+deb13u1",
+      "from": "2.41-5",
+      "name": "libsmartcols1",
+      "security": true
+    },
+    {
+      "to": "2.41.5-0+deb13u1",
+      "from": "2.41-5",
+      "name": "mount",
+      "security": true
+    },
+    {
+      "to": "2.41.5-0+deb13u1",
+      "from": "2.41-5",
+      "name": "uuid-runtime",
+      "security": true
+    },
+    {
+      "to": "2.41.5-0+deb13u1",
+      "from": "2.41-5",
+      "name": "libuuid1",
+      "security": true
+    },
+    {
+      "to": "2.41.5-0+deb13u1",
+      "from": "2.41-5",
+      "name": "libfdisk1",
+      "security": true
+    },
+    {
+      "to": "25.1.4-1+deb13u1",
+      "from": "25.1.4-1",
+      "name": "cloud-init",
+      "security": false
+    },
+    {
+      "to": "2.41.5-0+deb13u1",
+      "from": "2.41-5",
+      "name": "liblastlog2-2",
+      "security": true
+    },
+    {
+      "to": "2.41.5-0+deb13u1",
+      "from": "2.41-5",
+      "name": "util-linux",
+      "security": true
+    },
+    {
+      "to": "1:10.1.0-11+deb13u5",
+      "from": "1:10.1.0-11",
+      "name": "dhcpcd-base",
+      "security": false
+    },
+    {
+      "to": "2.41-12+deb13u5",
+      "from": "2.41-12",
+      "name": "libc-bin",
+      "security": false
+    },
+    {
+      "to": "2.41-12+deb13u5",
+      "from": "2.41-12",
+      "name": "libc-l10n",
+      "security": false
+    },
+    {
+      "to": "2.41-12+deb13u5",
+      "from": "2.41-12",
+      "name": "locales",
+      "security": false
+    },
+    {
+      "to": "3.10-1+deb13u1",
+      "from": "3.10-1",
+      "name": "python3-idna",
+      "security": false
+    },
+    {
+      "to": "2.3.0-3+deb13u2",
+      "from": "2.3.0-3",
+      "name": "python3-urllib3",
+      "security": true
+    },
+    {
+      "to": "3.5.9-1~deb13u1",
+      "from": "3.5.1-1",
+      "name": "openssl",
+      "security": false
+    },
+    {
+      "to": "20250419+deb13u1",
+      "from": "20250419",
+      "name": "ca-certificates",
+      "security": true
+    },
+    {
+      "to": "2.32.3+dfsg-5+deb13u1",
+      "from": "2.32.3+dfsg-5",
+      "name": "python3-requests",
+      "security": false
+    },
+    {
+      "to": "1:4.0.2-2+deb13u1",
+      "from": "1:4.0.2-2",
+      "name": "libaudit-common",
+      "security": false
+    },
+    {
+      "to": "1:4.0.2-2+deb13u1",
+      "from": "1:4.0.2-2+b2",
+      "name": "libaudit1",
+      "security": false
+    },
+    {
+      "to": "3.0.4",
+      "from": "3.0.3",
+      "name": "libapt-pkg7.0",
+      "security": true
+    },
+    {
+      "to": "1.22.22",
+      "from": "1.22.21",
+      "name": "dpkg",
+      "security": false
+    },
+    {
+      "to": "1.13-1+deb13u1",
+      "from": "1.13-1",
+      "name": "gzip",
+      "security": false
+    },
+    {
+      "to": "5.40.1-6+deb13u1",
+      "from": "5.40.1-6",
+      "name": "perl-base",
+      "security": false
+    },
+    {
+      "to": "4.9-2+deb13u1",
+      "from": "4.9-2",
+      "name": "sed",
+      "security": false
+    },
+    {
+      "to": "3.0.4",
+      "from": "3.0.3",
+      "name": "apt",
+      "security": true
+    },
+    {
+      "to": "3.0.4",
+      "from": "3.0.3",
+      "name": "apt-utils",
+      "security": true
+    },
+    {
+      "to": "1.3.0-3+b2",
+      "from": "1.3.0-3",
+      "name": "sqv",
+      "security": false
+    },
+    {
+      "to": "1.69~deb13u1",
+      "from": "1.68",
+      "name": "init-system-helpers",
+      "security": false
+    },
+    {
+      "to": "1:4.16.0-2+really2.41.5-0+deb13u1",
+      "from": "1:4.16.0-2+really2.41-5",
+      "name": "login",
+      "security": true
+    },
+    {
+      "to": "1.47.2-3+b12",
+      "from": "1.47.2-3+b3",
+      "name": "logsave",
+      "security": false
+    },
+    {
+      "to": "0.148.4",
+      "from": "0.148.3",
+      "name": "initramfs-tools",
+      "security": false
+    },
+    {
+      "to": "0.148.4",
+      "from": "0.148.3",
+      "name": "initramfs-tools-bin",
+      "security": false
+    },
+    {
+      "to": "0.148.4",
+      "from": "0.148.3",
+      "name": "initramfs-tools-core",
+      "security": false
+    },
+    {
+      "to": "1.47.2-3+b12",
+      "from": "1.47.2-3+b3",
+      "name": "libext2fs2t64",
+      "security": false
+    },
+    {
+      "to": "1.47.2-3+b12",
+      "from": "1.47.2-3+b3",
+      "name": "e2fsprogs",
+      "security": false
+    },
+    {
+      "to": "4.12.1",
+      "from": "4.12",
+      "name": "linux-base",
+      "security": false
+    },
+    {
+      "to": "1.69~deb13u1",
+      "from": "1.68",
+      "name": "init",
+      "security": false
+    },
+    {
+      "to": "2.9.0-1~deb13u1",
+      "from": "2.7.1-2",
+      "name": "libexpat1",
+      "security": true
+    },
+    {
+      "to": "6.12.118-1",
+      "from": null,
+      "name": "linux-image-6.12.118+deb13-cloud-amd64",
+      "security": true
+    },
+    {
+      "to": "1:4.17.4-2+deb13u1",
+      "from": "1:4.17.4-2",
+      "name": "login.defs",
+      "security": true
+    },
+    {
+      "to": "1:4.17.4-2+deb13u1",
+      "from": "1:4.17.4-2",
+      "name": "passwd",
+      "security": true
+    },
+    {
+      "to": "1.21.3-5+deb13u2",
+      "from": "1.21.3-5",
+      "name": "libgssapi-krb5-2",
+      "security": true
+    },
+    {
+      "to": "1.21.3-5+deb13u2",
+      "from": "1.21.3-5",
+      "name": "libkrb5-3",
+      "security": true
+    },
+    {
+      "to": "1.21.3-5+deb13u2",
+      "from": "1.21.3-5",
+      "name": "libkrb5support0",
+      "security": true
+    },
+    {
+      "to": "1.21.3-5+deb13u2",
+      "from": "1.21.3-5",
+      "name": "libk5crypto3",
+      "security": true
+    },
+    {
+      "to": "1.47.2-3+b12",
+      "from": "1.47.2-3+b3",
+      "name": "libcom-err2",
+      "security": false
+    },
+    {
+      "to": "1:10.0p1-7+deb13u4",
+      "from": "1:10.0p1-7",
+      "name": "openssh-sftp-server",
+      "security": false
+    },
+    {
+      "to": "1:10.0p1-7+deb13u4",
+      "from": "1:10.0p1-7",
+      "name": "openssh-server",
+      "security": false
+    },
+    {
+      "to": "1:10.0p1-7+deb13u4",
+      "from": "1:10.0p1-7",
+      "name": "openssh-client",
+      "security": false
+    },
+    {
+      "to": "0.73.0-3+deb13u1",
+      "from": "0.73.0-3",
+      "name": "libwtmpdb0",
+      "security": false
+    },
+    {
+      "to": "3.13.5-2+deb13u5",
+      "from": "3.13.5-2",
+      "name": "python3.13",
+      "security": false
+    },
+    {
+      "to": "3.13.5-2+deb13u5",
+      "from": "3.13.5-2",
+      "name": "libpython3.13-stdlib",
+      "security": false
+    },
+    {
+      "to": "3.13.5-2+deb13u5",
+      "from": "3.13.5-2",
+      "name": "python3.13-minimal",
+      "security": false
+    },
+    {
+      "to": "3.13.5-2+deb13u5",
+      "from": "3.13.5-2",
+      "name": "libpython3.13-minimal",
+      "security": false
+    },
+    {
+      "to": "2026f-0+deb13u1",
+      "from": "2025b-4",
+      "name": "tzdata",
+      "security": false
+    },
+    {
+      "to": "1.51~1+deb13u1+16.1-2~deb13u1",
+      "from": "1.47+15.8-1",
+      "name": "shim-signed-common",
+      "security": false
+    },
+    {
+      "to": "16.1-2~deb13u1",
+      "from": "15.8-1",
+      "name": "shim-unsigned",
+      "security": false
+    },
+    {
+      "to": "1+16.1+2~deb13u1",
+      "from": "1+15.8+1",
+      "name": "shim-helpers-amd64-signed",
+      "security": false
+    },
+    {
+      "to": "38-3.1+deb13u1",
+      "from": "38-3.1+b1",
+      "name": "libefivar1t64",
+      "security": false
+    },
+    {
+      "to": "38-3.1+deb13u1",
+      "from": "38-3.1+b1",
+      "name": "libefiboot1t64",
+      "security": false
+    },
+    {
+      "to": "2.12-9+deb13u4",
+      "from": "2.12-9",
+      "name": "grub2-common",
+      "security": false
+    },
+    {
+      "to": "2.12-9+deb13u4",
+      "from": "2.12-9",
+      "name": "grub-pc-bin",
+      "security": false
+    },
+    {
+      "to": "2.12-9+deb13u4",
+      "from": "2.12-9",
+      "name": "grub-efi-amd64-unsigned",
+      "security": false
+    },
+    {
+      "to": "2.12-9+deb13u4",
+      "from": "2.12-9",
+      "name": "grub-efi-amd64-bin",
+      "security": false
+    },
+    {
+      "to": "2.12-9+deb13u4",
+      "from": "2.12-9",
+      "name": "grub-common",
+      "security": false
+    },
+    {
+      "to": "1+2.12+9+deb13u4",
+      "from": "1+2.12+9",
+      "name": "grub-efi-amd64-signed",
+      "security": false
+    },
+    {
+      "to": "1.1.0-2+deb13u1",
+      "from": "1.1.0-2+b7",
+      "name": "libbrotli1",
+      "security": true
+    },
+    {
+      "to": "1.6.48-1+deb13u6",
+      "from": "1.6.48-1",
+      "name": "libpng16-16t64",
+      "security": true
+    },
+    {
+      "to": "2.13.3+dfsg-1+deb13u2",
+      "from": "2.13.3+dfsg-1",
+      "name": "libfreetype6",
+      "security": false
+    },
+    {
+      "to": "1.51~1+deb13u1+16.1-2~deb13u1",
+      "from": "1.47+15.8-1",
+      "name": "shim-signed",
+      "security": false
+    },
+    {
+      "to": "1.9.16p2-3+deb13u5",
+      "from": "1.9.16p2-3",
+      "name": "sudo",
+      "security": false
+    },
+    {
+      "to": "10.46-1~deb13u3",
+      "from": "10.45-1",
+      "name": "libpcre2-8-0",
+      "security": true
+    },
+    {
+      "to": "4.12.1",
+      "from": "4.12",
+      "name": "linux-sysctl-defaults",
+      "security": false
+    },
+    {
+      "to": "8.4-1+deb13u1",
+      "from": "8.4-1",
+      "name": "nano",
+      "security": false
+    },
+    {
+      "to": "2:9.1.1230-2+deb13u2",
+      "from": "2:9.1.1230-2",
+      "name": "vim",
+      "security": true
+    },
+    {
+      "to": "2:9.1.1230-2+deb13u2",
+      "from": "2:9.1.1230-2",
+      "name": "vim-common",
+      "security": true
+    },
+    {
+      "to": "2:9.1.1230-2+deb13u2",
+      "from": "2:9.1.1230-2",
+      "name": "vim-tiny",
+      "security": true
+    },
+    {
+      "to": "2:9.1.1230-2+deb13u2",
+      "from": "2:9.1.1230-2",
+      "name": "vim-runtime",
+      "security": true
+    },
+    {
+      "to": "1.0.18-1+deb13u1",
+      "from": "1.0.18-1+b2",
+      "name": "libsodium23",
+      "security": true
+    },
+    {
+      "to": "1.64.0-1.1+deb13u2",
+      "from": "1.64.0-1.1",
+      "name": "libnghttp2-14",
+      "security": false
+    },
+    {
+      "to": "2.12.7+dfsg+really2.9.14-2.1+deb13u3",
+      "from": "2.12.7+dfsg+really2.9.14-2.1",
+      "name": "libxml2",
+      "security": false
+    },
+    {
+      "to": "1:9.20.30-1~deb13u1",
+      "from": "1:9.20.11-4",
+      "name": "bind9-host",
+      "security": true
+    },
+    {
+      "to": "1:9.20.30-1~deb13u1",
+      "from": "1:9.20.11-4",
+      "name": "bind9-libs",
+      "security": true
+    },
+    {
+      "to": "5.8.1-1+deb13u2",
+      "from": "5.8.1-1",
+      "name": "xz-utils",
+      "security": true
+    },
+    {
+      "to": "1.11.1-1+deb13u2",
+      "from": "1.11.1-1",
+      "name": "libssh2-1t64",
+      "security": false
+    },
+    {
+      "to": "8.14.1-2+deb13u7",
+      "from": "8.14.1-2",
+      "name": "curl",
+      "security": true
+    },
+    {
+      "to": "8.14.1-2+deb13u7",
+      "from": "8.14.1-2",
+      "name": "libcurl4t64",
+      "security": true
+    },
+    {
+      "to": "0.66+deb13u2",
+      "from": "0.66",
+      "name": "distro-info-data",
+      "security": false
+    },
+    {
+      "to": "1:6.14.2-1",
+      "from": "1:6.14.1-1",
+      "name": "ethtool",
+      "security": false
+    },
+    {
+      "to": "1:2.75-10+deb13u1+b3",
+      "from": "1:2.75-10+b1",
+      "name": "libcap2-bin",
+      "security": false
+    },
+    {
+      "to": "2.84.4-3~deb13u5",
+      "from": "2.84.3-1",
+      "name": "libglib2.0-0t64",
+      "security": false
+    },
+    {
+      "to": "4.20.0-2+deb13u1",
+      "from": "4.20.0-2",
+      "name": "libtasn1-6",
+      "security": false
+    },
+    {
+      "to": "3.8.9-3+deb13u4",
+      "from": "3.8.9-3",
+      "name": "libgnutls30t64",
+      "security": true
+    },
+    {
+      "to": "257.13-1~deb13u1",
+      "from": "257.7-1",
+      "name": "libnss-myhostname",
+      "security": false
+    },
+    {
+      "to": "1.47.2-3+b12",
+      "from": "1.47.2-3+b3",
+      "name": "libss2",
+      "security": false
+    },
+    {
+      "to": "6.12.118-1",
+      "from": "6.12.41-1",
+      "name": "linux-image-cloud-amd64",
+      "security": true
+    },
+    {
+      "to": "43.0.0-3+deb13u1",
+      "from": "43.0.0-3",
+      "name": "python3-cryptography",
+      "security": false
+    },
+    {
+      "to": "2.10.1-2+deb13u1",
+      "from": "2.10.1-2",
+      "name": "python3-jwt",
+      "security": true
+    },
+    {
+      "to": "1.8.0.3-1+deb13u1",
+      "from": "1.8.0.3-1",
+      "name": "socat",
+      "security": false
+    },
+    {
+      "to": "1.5.7+dfsg-1+deb13u1",
+      "from": "1.5.7+dfsg-1",
+      "name": "zstd",
+      "security": true
+    }
+  ],
+  "heldBack": [],
+  "onFailure": "Roll back to the safety net, start the guest, check again, notify the owner",
+  "safetyNet": "Proxmox snapshot of qemu 9002 on pve-p1 without RAM state; if the storage cannot snapshot, a verified backup instead; kept 24 h after success"
+}
+
+Steps:
+  1. Preflight: succeeded, 2026-11-25T21:10:40.264Z to 2026-11-25T21:10:40.669Z
+  2. Safety net: succeeded, 2026-11-25T21:10:40.671Z to 2026-11-25T21:10:42.734Z
+  3. Apply updates: succeeded, 2026-11-25T21:10:42.737Z to 2026-11-25T21:11:29.535Z
+  4. Reboot: succeeded (attempts: 2), 2026-11-25T21:11:29.538Z to 2026-11-25T21:12:00.661Z
+  5. Health check: succeeded, 2026-11-25T21:12:00.665Z to 2026-11-25T21:12:00.968Z
+  6. Roll back: skipped
+  7. Health check after rollback: skipped
+  8. Clean up: succeeded, 2026-11-25T21:12:00.975Z to 2026-11-25T21:12:02.276Z
+
+Log:
+2026-11-25T21:10:40.267Z INFO  [step 1 Preflight] Preflight (zone Default, executor core)
+2026-11-25T21:10:40.632Z INFO  [step 1 Preflight] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9002/feature feature=snapshot
+2026-11-25T21:10:40.651Z INFO  [step 1 Preflight] Proxmox API: HTTP 200
+2026-11-25T21:10:40.654Z INFO  [step 1 Preflight] Pending updates as collected 0 min ago
+2026-11-25T21:10:40.657Z INFO  [step 1 Preflight] ok: Reachable: SSH works
+2026-11-25T21:10:40.658Z INFO  [step 1 Preflight] ok: Free space on /: 18231 MB free, 1024 MB needed
+2026-11-25T21:10:40.661Z INFO  [step 1 Preflight] ok: Package manager: apt
+2026-11-25T21:10:40.662Z INFO  [step 1 Preflight] ok: Root access: root or passwordless sudo
+2026-11-25T21:10:40.663Z INFO  [step 1 Preflight] ok: No package operation running: idle
+2026-11-25T21:10:40.664Z INFO  [step 1 Preflight] ok: Safety net: Snapshot of qemu 9002 on pve-p1 is possible
+2026-11-25T21:10:40.665Z INFO  [step 1 Preflight] ok: Node free: No other job on pve-p1
+2026-11-25T21:10:40.674Z INFO  [step 2 Safety net] Safety net (zone Default, executor core)
+2026-11-25T21:10:40.676Z INFO  [step 2 Safety net] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9002/feature feature=snapshot
+2026-11-25T21:10:40.685Z INFO  [step 2 Safety net] Proxmox API: HTTP 200
+2026-11-25T21:10:40.686Z INFO  [step 2 Safety net] Creating snapshot liminal_2bc2ae8b2f51 of qemu 9002 on pve-p1 (without RAM state)
+2026-11-25T21:10:40.687Z INFO  [step 2 Safety net] Proxmox API: POST /api2/json/nodes/pve-p1/qemu/9002/snapshot snapname=liminal_2bc2ae8b2f51 description=Safety net for job 2bc2ae8b-2f51-4890-8f5c-03ee91f9c455. Deleted automatically after its retention period. vmstate=0
+2026-11-25T21:10:40.701Z INFO  [step 2 Safety net] Proxmox API: HTTP 200
+2026-11-25T21:10:42.717Z INFO  [step 2 Safety net] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9002/snapshot
+2026-11-25T21:10:42.727Z INFO  [step 2 Safety net] Proxmox API: HTTP 200
+2026-11-25T21:10:42.729Z INFO  [step 2 Safety net] Snapshot liminal_2bc2ae8b2f51 verified
+2026-11-25T21:10:42.740Z INFO  [step 3 Apply updates] Apply updates (zone Default, executor core)
+2026-11-25T21:10:42.743Z INFO  [step 3 Apply updates] Running: rm -f /etc/apt/preferences.d/liminal-holds && export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a && apt-get update -q && apt-get -y -q -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold dist-upgrade
+2026-11-25T21:10:43.065Z INFO  [step 3 Apply updates] Started on the target (key 2bc2ae8b2f514890-apply)
+2026-11-25T21:10:43.331Z INFO  [step 3 Apply updates] Started liminal-2bc2ae8b2f514890-apply.service - Liminal job 2bc2ae8b2f514890-apply.
+    Get:1 file:/etc/apt/mirrors/debian.list Mirrorlist [30 B]
+    Get:3 file:/etc/apt/mirrors/debian-security.list Mirrorlist [39 B]
+    Hit:2 https://deb.debian.org/debian trixie InRelease
+    Hit:4 https://deb.debian.org/debian trixie-updates InRelease
+    Hit:5 https://deb.debian.org/debian trixie-backports InRelease
+    Hit:6 https://deb.debian.org/debian-security trixie-security InRelease
+2026-11-25T21:10:46.627Z INFO  [step 3 Apply updates] Reading package lists...
+    Reading package lists...
+    Building dependency tree...
+    Reading state information...
+    Calculating upgrade...
+    The following NEW packages will be installed:
+      linux-image-6.12.118+deb13-cloud-amd64
+    The following packages will be upgraded:
+      apt apt-utils base-files bash bind9-host bind9-libs bsdextrautils bsdutils
+      ca-certificates cloud-init curl dhcpcd-base distro-info-data dpkg e2fsprogs
+      eject ethtool fdisk grub-common grub-efi-amd64-bin grub-efi-amd64-signed
+      grub-efi-amd64-unsigned grub-pc-bin grub2-common gzip init
+      init-system-helpers initramfs-tools initramfs-tools-bin initramfs-tools-core
+      libapt-pkg7.0 libaudit-common libaudit1 libblkid1 libbrotli1 libc-bin
+      libc-l10n libc6 libcap2 libcap2-bin libcom-err2 libcurl4t64 libefiboot1t64
+      libefivar1t64 libexpat1 libext2fs2t64 libfdisk1 libfreetype6 libglib2.0-0t64
+      libgnutls30t64 libgssapi-krb5-2 libk5crypto3 libkrb5-3 libkrb5support0
+      liblastlog2-2 liblzma5 libmount1 libnghttp2-14 libnss-myhostname
+      libnss-resolve libpam-systemd libpcre2-8-0 libpng16-16t64
+      libpython3.13-minimal libpython3.13-stdlib libsmartcols1 libsodium23
+      libsqlite3-0 libss2 libssh2-1t64 libssl3t64 libsystemd-shared libsystemd0
+      libtasn1-6 libudev1 libuuid1 libwtmpdb0 libxml2 libzstd1 linux-base
+      linux-image-cloud-amd64 linux-sysctl-defaults locales login login.defs
+      logsave mount nano openssh-client openssh-server openssh-sftp-server openssl
+      openssl-provider-legacy passwd perl-base python3-cryptography python3-idna
+      python3-jwt python3-requests python3-urllib3 python3.13 python3.13-minimal
+      sed shim-helpers-amd64-signed shim-signed shim-signed-common shim-unsigned
+      socat sqv sudo systemd systemd-resolved systemd-sysv systemd-timesyncd
+      tzdata udev util-linux uuid-runtime vim vim-common vim-runtime vim-tiny
+      xz-utils zlib1g zstd
+    125 upgraded, 1 newly installed, 0 to remove and 0 not upgraded.
+    Need to get 114 MB of archives.
+    After this operation, 37.0 MB of additional disk space will be used.
+    Get:1 file:/etc/apt/mirrors/debian.list Mirrorlist [30 B]
+    Get:2 file:/etc/apt/mirrors/debian-security.list Mirrorlist [39 B]
+    Get:3 https://deb.debian.org/debian trixie/main amd64 libc6 amd64 2.41-12+deb13u5 [2850 kB]
+    Get:4 https://deb.debian.org/debian trixie/main amd64 base-files amd64 13.8+deb13u8 [88.3 kB]
+    Get:5 https://deb.debian.org/debian trixie/main amd64 bash amd64 5.2.37-2+b10 [1501 kB]
+    Get:6 https://deb.debian.org/debian trixie/main amd64 bsdutils amd64 1:2.41.5-0+deb13u1 [110 kB]
+    Get:7 https://deb.debian.org/debian trixie/main amd64 liblzma5 amd64 5.8.1-1+deb13u2 [310 kB]
+    Get:8 https://deb.debian.org/debian trixie/main amd64 openssl-provider-legacy amd64 3.5.9-1~deb13u1 [322 kB]
+    Get:9 https://deb.debian.org/debian trixie/main amd64 zlib1g amd64 1:1.3.dfsg+really1.3.1-1+deb13u1 [88.7 kB]
+    Get:10 https://deb.debian.org/debian trixie/main amd64 libssl3t64 amd64 3.5.9-1~deb13u1 [2465 kB]
+    Get:11 https://deb.debian.org/debian trixie/main amd64 libcap2 amd64 1:2.75-10+deb13u1+b3 [29.0 kB]
+    Get:12 https://deb.debian.org/debian-security trixie-security/main amd64 libzstd1 amd64 1.5.7+dfsg-1+deb13u1 [304 kB]
+    Get:13 https://deb.debian.org/debian trixie/main amd64 libsystemd0 amd64 257.13-1~deb13u1 [455 kB]
+    Get:14 https://deb.debian.org/debian trixie/main amd64 libpam-systemd amd64 257.13-1~deb13u1 [297 kB]
+    Get:15 https://deb.debian.org/debian trixie/main amd64 systemd-sysv amd64 257.13-1~deb13u1 [64.9 kB]
+    Get:16 https://deb.debian.org/debian trixie/main amd64 libnss-resolve amd64 257.13-1~deb13u1 [142 kB]
+    Get:17 https://deb.debian.org/debian trixie/main amd64 systemd-resolved amd64 257.13-1~deb13u1 [362 kB]
+    Get:18 https://deb.debian.org/debian trixie/main amd64 libsystemd-shared amd64 257.13-1~deb13u1 [2155 kB]
+    Get:19 https://deb.debian.org/debian trixie/main amd64 systemd amd64 257.13-1~deb13u1 [3094 kB]
+    Get:20 https://deb.debian.org/debian trixie/main amd64 systemd-timesyncd amd64 257.13-1~deb13u1 [93.3 kB]
+    Get:21 https://deb.debian.org/debian trixie/main amd64 udev amd64 257.13-1~deb13u1 [1419 kB]
+    Get:22 https://deb.debian.org/debian trixie/main amd64 libudev1 amd64 257.13-1~deb13u1 [152 kB]
+    Get:23 https://deb.debian.org/debian trixie/main amd64 bsdextrautils amd64 2.41.5-0+deb13u1 [94.8 kB]
+    Get:24 https://deb.debian.org/debian trixie/main amd64 libsqlite3-0 amd64 3.46.1-7+deb13u2 [915 kB]
+    Get:25 https://deb.debian.org/debian trixie/main amd64 eject amd64 2.41.5-0+deb13u1 [61.1 kB]
+    Get:26 https://deb.debian.org/debian trixie/main amd64 fdisk amd64 2.41.5-0+deb13u1 [159 kB]
+    Get:27 https://deb.debian.org/debian trixie/main amd64 libblkid1 amd64 2.41.5-0+deb13u1 [172 kB]
+    Get:28 https://deb.debian.org/debian trixie/main amd64 libmount1 amd64 2.41.5-0+deb13u1 [210 kB]
+    Get:29 https://deb.debian.org/debian trixie/main amd64 libsmartcols1 amd64 2.41.5-0+deb13u1 [143 kB]
+    Get:30 https://deb.debian.org/debian trixie/main amd64 mount amd64 2.41.5-0+deb13u1 [163 kB]
+    Get:31 https://deb.debian.org/debian trixie/main amd64 uuid-runtime amd64 2.41.5-0+deb13u1 [60.7 kB]
+    Get:32 https://deb.debian.org/debian trixie/main amd64 libuuid1 amd64 2.41.5-0+deb13u1 [37.8 kB]
+    Get:33 https://deb.debian.org/debian trixie/main amd64 libfdisk1 amd64 2.41.5-0+deb13u1 [215 kB]
+    Get:34 https://deb.debian.org/debian trixie/main amd64 cloud-init all 25.1.4-1+deb13u1 [661 kB]
+    Get:35 https://deb.debian.org/debian trixie/main amd64 liblastlog2-2 amd64 2.41.5-0+deb13u1 [28.8 kB]
+    Get:36 https://deb.debian.org/debian trixie/main amd64 util-linux amd64 2.41.5-0+deb13u1 [1242 kB]
+    Get:37 https://deb.debian.org/debian trixie/main amd64 dhcpcd-base amd64 1:10.1.0-11+deb13u5 [201 kB]
+    Get:38 https://deb.debian.org/debian trixie/main amd64 libc-bin amd64 2.41-12+deb13u5 [639 kB]
+    Get:39 https://deb.debian.org/debian trixie/main amd64 libc-l10n all 2.41-12+deb13u5 [742 kB]
+    Get:40 https://deb.debian.org/debian trixie/main amd64 locales all 2.41-12+deb13u5 [3930 kB]
+    Get:41 https://deb.debian.org/debian trixie/main amd64 python3-idna all 3.10-1+deb13u1 [43.0 kB]
+    Get:42 https://deb.debian.org/debian trixie/main amd64 python3-urllib3 all 2.3.0-3+deb13u2 [115 kB]
+    Get:43 https://deb.debian.org/debian trixie/main amd64 openssl amd64 3.5.9-1~deb13u1 [1518 kB]
+2026-11-25T21:10:49.878Z INFO  [step 3 Apply updates] Get:44 https://deb.debian.org/debian trixie/main amd64 ca-certificates all 20250419+deb13u1 [161 kB]
+    Get:45 https://deb.debian.org/debian trixie/main amd64 python3-requests all 2.32.3+dfsg-5+deb13u1 [72.2 kB]
+    Get:46 https://deb.debian.org/debian trixie/main amd64 libaudit-common all 1:4.0.2-2+deb13u1 [12.8 kB]
+    Get:47 https://deb.debian.org/debian trixie/main amd64 libaudit1 amd64 1:4.0.2-2+deb13u1 [57.7 kB]
+    Get:48 https://deb.debian.org/debian trixie/main amd64 libapt-pkg7.0 amd64 3.0.4 [1114 kB]
+    Get:49 https://deb.debian.org/debian trixie/main amd64 dpkg amd64 1.22.22 [1537 kB]
+    Get:50 https://deb.debian.org/debian trixie/main amd64 gzip amd64 1.13-1+deb13u1 [139 kB]
+    Get:51 https://deb.debian.org/debian trixie/main amd64 perl-base amd64 5.40.1-6+deb13u1 [1666 kB]
+    Get:52 https://deb.debian.org/debian trixie/main amd64 sed amd64 4.9-2+deb13u1 [331 kB]
+    Get:53 https://deb.debian.org/debian trixie/main amd64 apt amd64 3.0.4 [1453 kB]
+    Get:54 https://deb.debian.org/debian trixie/main amd64 apt-utils amd64 3.0.4 [337 kB]
+    Get:55 https://deb.debian.org/debian trixie/main amd64 sqv amd64 1.3.0-3+b2 [661 kB]
+    Get:56 https://deb.debian.org/debian trixie/main amd64 init-system-helpers all 1.69~deb13u1 [39.4 kB]
+    Get:57 https://deb.debian.org/debian trixie/main amd64 login amd64 1:4.16.0-2+really2.41.5-0+deb13u1 [115 kB]
+    Get:58 https://deb.debian.org/debian trixie/main amd64 logsave amd64 1.47.2-3+b12 [24.9 kB]
+    Get:59 https://deb.debian.org/debian trixie/main amd64 initramfs-tools all 0.148.4 [17.4 kB]
+    Get:60 https://deb.debian.org/debian trixie/main amd64 initramfs-tools-bin amd64 0.148.4 [17.5 kB]
+    Get:61 https://deb.debian.org/debian trixie/main amd64 initramfs-tools-core all 0.148.4 [50.7 kB]
+    Get:62 https://deb.debian.org/debian trixie/main amd64 libext2fs2t64 amd64 1.47.2-3+b12 [213 kB]
+    Get:63 https://deb.debian.org/debian trixie/main amd64 e2fsprogs amd64 1.47.2-3+b12 [591 kB]
+    Get:64 https://deb.debian.org/debian trixie/main amd64 linux-base all 4.12.1 [25.5 kB]
+    Get:65 https://deb.debian.org/debian trixie/main amd64 init amd64 1.69~deb13u1 [6408 B]
+    Get:66 https://deb.debian.org/debian trixie/main amd64 libexpat1 amd64 2.9.0-1~deb13u1 [126 kB]
+    Get:67 https://deb.debian.org/debian-security trixie-security/main amd64 linux-image-6.12.118+deb13-cloud-amd64 amd64 6.12.118-1 [34.7 MB]
+2026-11-25T21:10:53.175Z INFO  [step 3 Apply updates] Get:68 https://deb.debian.org/debian-security trixie-security/main amd64 login.defs all 1:4.17.4-2+deb13u1 [186 kB]
+    Get:69 https://deb.debian.org/debian-security trixie-security/main amd64 passwd amd64 1:4.17.4-2+deb13u1 [1228 kB]
+    Get:70 https://deb.debian.org/debian-security trixie-security/main amd64 libgssapi-krb5-2 amd64 1.21.3-5+deb13u2 [139 kB]
+    Get:71 https://deb.debian.org/debian-security trixie-security/main amd64 libkrb5-3 amd64 1.21.3-5+deb13u2 [328 kB]
+    Get:72 https://deb.debian.org/debian-security trixie-security/main amd64 libkrb5support0 amd64 1.21.3-5+deb13u2 [34.0 kB]
+    Get:73 https://deb.debian.org/debian-security trixie-security/main amd64 libk5crypto3 amd64 1.21.3-5+deb13u2 [82.0 kB]
+    Get:74 https://deb.debian.org/debian trixie/main amd64 libcom-err2 amd64 1.47.2-3+b12 [25.0 kB]
+    Get:75 https://deb.debian.org/debian trixie/main amd64 openssh-sftp-server amd64 1:10.0p1-7+deb13u4 [65.3 kB]
+    Get:76 https://deb.debian.org/debian trixie/main amd64 openssh-server amd64 1:10.0p1-7+deb13u4 [602 kB]
+    Get:77 https://deb.debian.org/debian trixie/main amd64 openssh-client amd64 1:10.0p1-7+deb13u4 [990 kB]
+    Get:78 https://deb.debian.org/debian trixie/main amd64 libwtmpdb0 amd64 0.73.0-3+deb13u1 [13.1 kB]
+    Get:79 https://deb.debian.org/debian trixie/main amd64 python3.13 amd64 3.13.5-2+deb13u5 [757 kB]
+    Get:80 https://deb.debian.org/debian trixie/main amd64 libpython3.13-stdlib amd64 3.13.5-2+deb13u5 [1959 kB]
+    Get:81 https://deb.debian.org/debian trixie/main amd64 python3.13-minimal amd64 3.13.5-2+deb13u5 [2225 kB]
+    Get:82 https://deb.debian.org/debian trixie/main amd64 libpython3.13-minimal amd64 3.13.5-2+deb13u5 [863 kB]
+    Get:83 https://deb.debian.org/debian trixie/main amd64 tzdata all 2026f-0+deb13u1 [268 kB]
+    Get:84 https://deb.debian.org/debian trixie/main amd64 shim-signed-common all 1.51~1+deb13u1+16.1-2~deb13u1 [15.9 kB]
+    Get:85 https://deb.debian.org/debian trixie/main amd64 shim-unsigned amd64 16.1-2~deb13u1 [453 kB]
+    Get:86 https://deb.debian.org/debian trixie/main amd64 shim-helpers-amd64-signed amd64 1+16.1+2~deb13u1 [301 kB]
+    Get:87 https://deb.debian.org/debian trixie/main amd64 libefivar1t64 amd64 38-3.1+deb13u1 [59.0 kB]
+    Get:88 https://deb.debian.org/debian trixie/main amd64 libefiboot1t64 amd64 38-3.1+deb13u1 [43.8 kB]
+    Get:89 https://deb.debian.org/debian trixie/main amd64 grub2-common amd64 2.12-9+deb13u4 [642 kB]
+    Get:90 https://deb.debian.org/debian trixie/main amd64 grub-pc-bin amd64 2.12-9+deb13u4 [1021 kB]
+    Get:91 https://deb.debian.org/debian trixie/main amd64 grub-efi-amd64-unsigned amd64 2.12-9+deb13u4 [1362 kB]
+    Get:92 https://deb.debian.org/debian trixie/main amd64 grub-efi-amd64-bin amd64 2.12-9+deb13u4 [1054 kB]
+    Get:93 https://deb.debian.org/debian trixie/main amd64 grub-common amd64 2.12-9+deb13u4 [2900 kB]
+    Get:94 https://deb.debian.org/debian trixie/main amd64 grub-efi-amd64-signed amd64 1+2.12+9+deb13u4 [1364 kB]
+    Get:95 https://deb.debian.org/debian trixie/main amd64 libbrotli1 amd64 1.1.0-2+deb13u1 [304 kB]
+    Get:96 https://deb.debian.org/debian trixie/main amd64 libpng16-16t64 amd64 1.6.48-1+deb13u6 [283 kB]
+    Get:97 https://deb.debian.org/debian trixie/main amd64 libfreetype6 amd64 2.13.3+dfsg-1+deb13u2 [452 kB]
+    Get:98 https://deb.debian.org/debian trixie/main amd64 shim-signed amd64 1.51~1+deb13u1+16.1-2~deb13u1 [347 kB]
+    Get:99 https://deb.debian.org/debian trixie/main amd64 sudo amd64 1.9.16p2-3+deb13u5 [2087 kB]
+    Get:100 https://deb.debian.org/debian trixie/main amd64 libpcre2-8-0 amd64 10.46-1~deb13u3 [299 kB]
+    Get:101 https://deb.debian.org/debian trixie/main amd64 linux-sysctl-defaults all 4.12.1 [5724 B]
+    Get:102 https://deb.debian.org/debian trixie/main amd64 nano amd64 8.4-1+deb13u1 [645 kB]
+    Get:103 https://deb.debian.org/debian trixie/main amd64 vim amd64 2:9.1.1230-2+deb13u2 [1671 kB]
+    Get:104 https://deb.debian.org/debian trixie/main amd64 vim-common all 2:9.1.1230-2+deb13u2 [421 kB]
+    Get:105 https://deb.debian.org/debian trixie/main amd64 vim-tiny amd64 2:9.1.1230-2+deb13u2 [776 kB]
+    Get:106 https://deb.debian.org/debian trixie/main amd64 vim-runtime all 2:9.1.1230-2+deb13u2 [7129 kB]
+2026-11-25T21:10:56.440Z INFO  [step 3 Apply updates] Get:107 https://deb.debian.org/debian trixie/main amd64 libsodium23 amd64 1.0.18-1+deb13u1 [165 kB]
+    Get:108 https://deb.debian.org/debian trixie/main amd64 libnghttp2-14 amd64 1.64.0-1.1+deb13u2 [75.4 kB]
+    Get:109 https://deb.debian.org/debian trixie/main amd64 libxml2 amd64 2.12.7+dfsg+really2.9.14-2.1+deb13u3 [700 kB]
+    Get:110 https://deb.debian.org/debian trixie/main amd64 bind9-host amd64 1:9.20.30-1~deb13u1 [56.6 kB]
+    Get:111 https://deb.debian.org/debian trixie/main amd64 bind9-libs amd64 1:9.20.30-1~deb13u1 [1250 kB]
+    Get:112 https://deb.debian.org/debian trixie/main amd64 xz-utils amd64 5.8.1-1+deb13u2 [660 kB]
+    Get:113 https://deb.debian.org/debian trixie/main amd64 libssh2-1t64 amd64 1.11.1-1+deb13u2 [245 kB]
+    Get:114 https://deb.debian.org/debian trixie/main amd64 curl amd64 8.14.1-2+deb13u7 [270 kB]
+    Get:115 https://deb.debian.org/debian trixie/main amd64 libcurl4t64 amd64 8.14.1-2+deb13u7 [392 kB]
+    Get:116 https://deb.debian.org/debian trixie/main amd64 distro-info-data all 0.66+deb13u2 [6792 B]
+    Get:117 https://deb.debian.org/debian trixie/main amd64 ethtool amd64 1:6.14.2-1 [227 kB]
+    Get:118 https://deb.debian.org/debian trixie/main amd64 libcap2-bin amd64 1:2.75-10+deb13u1+b3 [36.5 kB]
+    Get:119 https://deb.debian.org/debian trixie/main amd64 libglib2.0-0t64 amd64 2.84.4-3~deb13u5 [1521 kB]
+    Get:120 https://deb.debian.org/debian trixie/main amd64 libtasn1-6 amd64 4.20.0-2+deb13u1 [50.1 kB]
+    Get:121 https://deb.debian.org/debian trixie/main amd64 libgnutls30t64 amd64 3.8.9-3+deb13u4 [1469 kB]
+    Get:122 https://deb.debian.org/debian trixie/main amd64 libnss-myhostname amd64 257.13-1~deb13u1 [114 kB]
+    Get:123 https://deb.debian.org/debian trixie/main amd64 libss2 amd64 1.47.2-3+b12 [29.7 kB]
+    Get:124 https://deb.debian.org/debian-security trixie-security/main amd64 linux-image-cloud-amd64 amd64 6.12.118-1 [1496 B]
+    Get:125 https://deb.debian.org/debian trixie/main amd64 python3-cryptography amd64 43.0.0-3+deb13u1 [942 kB]
+    Get:126 https://deb.debian.org/debian trixie/main amd64 python3-jwt all 2.10.1-2+deb13u1 [31.8 kB]
+    Get:127 https://deb.debian.org/debian trixie/main amd64 socat amd64 1.8.0.3-1+deb13u1 [424 kB]
+    Get:128 https://deb.debian.org/debian-security trixie-security/main amd64 zstd amd64 1.5.7+dfsg-1+deb13u1 [757 kB]
+2026-11-25T21:10:59.703Z INFO  [step 3 Apply updates] apt-listchanges: Reading changelogs...
+    Preconfiguring packages ...
+    Fetched 114 MB in 11s (10.7 MB/s)
+    (Reading database ... 20624 files and directories currently installed.)
+    Preparing to unpack .../libc6_2.41-12+deb13u5_amd64.deb ...
+    Unpacking libc6:amd64 (2.41-12+deb13u5) over (2.41-12) ...
+    Setting up libc6:amd64 (2.41-12+deb13u5) ...
+    (Reading database ... 20624 files and directories currently installed.)
+    Preparing to unpack .../base-files_13.8+deb13u8_amd64.deb ...
+    Unpacking base-files (13.8+deb13u8) over (13.8) ...
+    Setting up base-files (13.8+deb13u8) ...
+    Installing new version of config file /etc/debian_version ...
+    (Reading database ... 20633 files and directories currently installed.)
+    Preparing to unpack .../bash_5.2.37-2+b10_amd64.deb ...
+    Unpacking bash (5.2.37-2+b10) over (5.2.37-2+b5) ...
+    Setting up bash (5.2.37-2+b10) ...
+    update-alternatives: using /usr/share/man/man7/bash-builtins.7.gz to provide /usr/share/man/man7/builtins.7.gz (builtins.7.gz) in auto mode
+    (Reading database ... 20633 files and directories currently installed.)
+    Preparing to unpack .../bsdutils_1%3a2.41.5-0+deb13u1_amd64.deb ...
+    Unpacking bsdutils (1:2.41.5-0+deb13u1) over (1:2.41-5) ...
+    Setting up bsdutils (1:2.41.5-0+deb13u1) ...
+    (Reading database ... 20633 files and directories currently installed.)
+    Preparing to unpack .../liblzma5_5.8.1-1+deb13u2_amd64.deb ...
+    Unpacking liblzma5:amd64 (5.8.1-1+deb13u2) over (5.8.1-1) ...
+    Setting up liblzma5:amd64 (5.8.1-1+deb13u2) ...
+    (Reading database ... 20633 files and directories currently installed.)
+    Preparing to unpack .../openssl-provider-legacy_3.5.9-1~deb13u1_amd64.deb ...
+    Unpacking openssl-provider-legacy (3.5.9-1~deb13u1) over (3.5.1-1) ...
+    Setting up openssl-provider-legacy (3.5.9-1~deb13u1) ...
+    (Reading database ... 20633 files and directories currently installed.)
+    Preparing to unpack .../libzstd1_1.5.7+dfsg-1+deb13u1_amd64.deb ...
+    Unpacking libzstd1:amd64 (1.5.7+dfsg-1+deb13u1) over (1.5.7+dfsg-1) ...
+    Setting up libzstd1:amd64 (1.5.7+dfsg-1+deb13u1) ...
+    (Reading database ... 20633 files and directories currently installed.)
+    Preparing to unpack .../zlib1g_1%3a1.3.dfsg+really1.3.1-1+deb13u1_amd64.deb ...
+    Unpacking zlib1g:amd64 (1:1.3.dfsg+really1.3.1-1+deb13u1) over (1:1.3.dfsg+really1.3.1-1+b1) ...
+    Setting up zlib1g:amd64 (1:1.3.dfsg+really1.3.1-1+deb13u1) ...
+    (Reading database ... 20632 files and directories currently installed.)
+    Preparing to unpack .../libssl3t64_3.5.9-1~deb13u1_amd64.deb ...
+    Unpacking libssl3t64:amd64 (3.5.9-1~deb13u1) over (3.5.1-1) ...
+    Setting up libssl3t64:amd64 (3.5.9-1~deb13u1) ...
+    (Reading database ... 20632 files and directories currently installed.)
+    Preparing to unpack .../libcap2_1%3a2.75-10+deb13u1+b3_amd64.deb ...
+    Unpacking libcap2:amd64 (1:2.75-10+deb13u1+b3) over (1:2.75-10+b1) ...
+    Setting up libcap2:amd64 (1:2.75-10+deb13u1+b3) ...
+    (Reading database ... 20632 files and directories currently installed.)
+    Preparing to unpack .../libsystemd0_257.13-1~deb13u1_amd64.deb ...
+    Unpacking libsystemd0:amd64 (257.13-1~deb13u1) over (257.7-1) ...
+    Setting up libsystemd0:amd64 (257.13-1~deb13u1) ...
+    (Reading database ... 20632 files and directories currently installed.)
+    Preparing to unpack .../libpam-systemd_257.13-1~deb13u1_amd64.deb ...
+    Unpacking libpam-systemd:amd64 (257.13-1~deb13u1) over (257.7-1) ...
+    Preparing to unpack .../systemd-sysv_257.13-1~deb13u1_amd64.deb ...
+2026-11-25T21:11:03.010Z INFO  [step 3 Apply updates] Unpacking systemd-sysv (257.13-1~deb13u1) over (257.7-1) ...
+    Preparing to unpack .../libnss-resolve_257.13-1~deb13u1_amd64.deb ...
+    Unpacking libnss-resolve:amd64 (257.13-1~deb13u1) over (257.7-1) ...
+    Preparing to unpack .../systemd-resolved_257.13-1~deb13u1_amd64.deb ...
+    Unpacking systemd-resolved (257.13-1~deb13u1) over (257.7-1) ...
+    Preparing to unpack .../libsystemd-shared_257.13-1~deb13u1_amd64.deb ...
+    Unpacking libsystemd-shared:amd64 (257.13-1~deb13u1) over (257.7-1) ...
+    Setting up libsystemd-shared:amd64 (257.13-1~deb13u1) ...
+    (Reading database ... 20632 files and directories currently installed.)
+    Preparing to unpack .../systemd_257.13-1~deb13u1_amd64.deb ...
+    Unpacking systemd (257.13-1~deb13u1) over (257.7-1) ...
+    Preparing to unpack .../systemd-timesyncd_257.13-1~deb13u1_amd64.deb ...
+    Unpacking systemd-timesyncd (257.13-1~deb13u1) over (257.7-1) ...
+    Preparing to unpack .../udev_257.13-1~deb13u1_amd64.deb ...
+    Unpacking udev (257.13-1~deb13u1) over (257.7-1) ...
+    Preparing to unpack .../libudev1_257.13-1~deb13u1_amd64.deb ...
+    Unpacking libudev1:amd64 (257.13-1~deb13u1) over (257.7-1) ...
+    Setting up libudev1:amd64 (257.13-1~deb13u1) ...
+    (Reading database ... 20633 files and directories currently installed.)
+    Preparing to unpack .../bsdextrautils_2.41.5-0+deb13u1_amd64.deb ...
+    Unpacking bsdextrautils (2.41.5-0+deb13u1) over (2.41-5) ...
+    Preparing to unpack .../libsqlite3-0_3.46.1-7+deb13u2_amd64.deb ...
+    Unpacking libsqlite3-0:amd64 (3.46.1-7+deb13u2) over (3.46.1-7) ...
+    Setting up libsqlite3-0:amd64 (3.46.1-7+deb13u2) ...
+    (Reading database ... 20633 files and directories currently installed.)
+    Preparing to unpack .../eject_2.41.5-0+deb13u1_amd64.deb ...
+    Unpacking eject (2.41.5-0+deb13u1) over (2.41-5) ...
+    Preparing to unpack .../fdisk_2.41.5-0+deb13u1_amd64.deb ...
+    Unpacking fdisk (2.41.5-0+deb13u1) over (2.41-5) ...
+    Preparing to unpack .../libblkid1_2.41.5-0+deb13u1_amd64.deb ...
+    Unpacking libblkid1:amd64 (2.41.5-0+deb13u1) over (2.41-5) ...
+    Setting up libblkid1:amd64 (2.41.5-0+deb13u1) ...
+    (Reading database ... 20633 files and directories currently installed.)
+    Preparing to unpack .../libmount1_2.41.5-0+deb13u1_amd64.deb ...
+    Unpacking libmount1:amd64 (2.41.5-0+deb13u1) over (2.41-5) ...
+    Setting up libmount1:amd64 (2.41.5-0+deb13u1) ...
+    (Reading database ... 20633 files and directories currently installed.)
+    Preparing to unpack .../libsmartcols1_2.41.5-0+deb13u1_amd64.deb ...
+    Unpacking libsmartcols1:amd64 (2.41.5-0+deb13u1) over (2.41-5) ...
+    Setting up libsmartcols1:amd64 (2.41.5-0+deb13u1) ...
+    (Reading database ... 20633 files and directories currently installed.)
+    Preparing to unpack .../mount_2.41.5-0+deb13u1_amd64.deb ...
+    Unpacking mount (2.41.5-0+deb13u1) over (2.41-5) ...
+    Preparing to unpack .../uuid-runtime_2.41.5-0+deb13u1_amd64.deb ...
+    Unpacking uuid-runtime (2.41.5-0+deb13u1) over (2.41-5) ...
+    Preparing to unpack .../libuuid1_2.41.5-0+deb13u1_amd64.deb ...
+    Unpacking libuuid1:amd64 (2.41.5-0+deb13u1) over (2.41-5) ...
+    Setting up libuuid1:amd64 (2.41.5-0+deb13u1) ...
+    (Reading database ... 20633 files and directories currently installed.)
+    Preparing to unpack .../libfdisk1_2.41.5-0+deb13u1_amd64.deb ...
+    Unpacking libfdisk1:amd64 (2.41.5-0+deb13u1) over (2.41-5) ...
+    Preparing to unpack .../cloud-init_25.1.4-1+deb13u1_all.deb ...
+    Unpacking cloud-init (25.1.4-1+deb13u1) over (25.1.4-1) ...
+    Preparing to unpack .../liblastlog2-2_2.41.5-0+deb13u1_amd64.deb ...
+    Unpacking liblastlog2-2:amd64 (2.41.5-0+deb13u1) over (2.41-5) ...
+    Setting up liblastlog2-2:amd64 (2.41.5-0+deb13u1) ...
+    (Reading database ... 20633 files and directories currently installed.)
+    Preparing to unpack .../util-linux_2.41.5-0+deb13u1_amd64.deb ...
+    Unpacking util-linux (2.41.5-0+deb13u1) over (2.41-5) ...
+    Setting up util-linux (2.41.5-0+deb13u1) ...
+    fstrim.service is a disabled or a static unit not running, not starting it.
+    (Reading database ... 20638 files and directories currently installed.)
+    Preparing to unpack .../dhcpcd-base_1%3a10.1.0-11+deb13u5_amd64.deb ...
+    Unpacking dhcpcd-base (1:10.1.0-11+deb13u5) over (1:10.1.0-11) ...
+    Preparing to unpack .../libc-bin_2.41-12+deb13u5_amd64.deb ...
+    Unpacking libc-bin (2.41-12+deb13u5) over (2.41-12) ...
+    Setting up libc-bin (2.41-12+deb13u5) ...
+    (Reading database ... 20638 files and directories currently installed.)
+    Preparing to unpack .../0-libc-l10n_2.41-12+deb13u5_all.deb ...
+    Unpacking libc-l10n (2.41-12+deb13u5) over (2.41-12) ...
+    Preparing to unpack .../1-locales_2.41-12+deb13u5_all.deb ...
+    Unpacking locales (2.41-12+deb13u5) over (2.41-12) ...
+    Preparing to unpack .../2-python3-idna_3.10-1+deb13u1_all.deb ...
+    Unpacking python3-idna (3.10-1+deb13u1) over (3.10-1) ...
+    Preparing to unpack .../3-python3-urllib3_2.3.0-3+deb13u2_all.deb ...
+    Unpacking python3-urllib3 (2.3.0-3+deb13u2) over (2.3.0-3) ...
+    Preparing to unpack .../4-openssl_3.5.9-1~deb13u1_amd64.deb ...
+    Unpacking openssl (3.5.9-1~deb13u1) over (3.5.1-1) ...
+    Preparing to unpack .../5-ca-certificates_20250419+deb13u1_all.deb ...
+    Unpacking ca-certificates (20250419+deb13u1) over (20250419) ...
+    Preparing to unpack .../6-python3-requests_2.32.3+dfsg-5+deb13u1_all.deb ...
+    Unpacking python3-requests (2.32.3+dfsg-5+deb13u1) over (2.32.3+dfsg-5) ...
+    Preparing to unpack .../7-libaudit-common_1%3a4.0.2-2+deb13u1_all.deb ...
+    Unpacking libaudit-common (1:4.0.2-2+deb13u1) over (1:4.0.2-2) ...
+    Setting up libaudit-common (1:4.0.2-2+deb13u1) ...
+    (Reading database ... 20636 files and directories currently installed.)
+    Preparing to unpack .../libaudit1_1%3a4.0.2-2+deb13u1_amd64.deb ...
+    Unpacking libaudit1:amd64 (1:4.0.2-2+deb13u1) over (1:4.0.2-2+b2) ...
+    Setting up libaudit1:amd64 (1:4.0.2-2+deb13u1) ...
+    (Reading database ... 20635 files and directories currently installed.)
+    Preparing to unpack .../libapt-pkg7.0_3.0.4_amd64.deb ...
+    Unpacking libapt-pkg7.0:amd64 (3.0.4) over (3.0.3) ...
+2026-11-25T21:11:06.270Z INFO  [step 3 Apply updates] Setting up libapt-pkg7.0:amd64 (3.0.4) ...
+    (Reading database ... 20635 files and directories currently installed.)
+    Preparing to unpack .../dpkg_1.22.22_amd64.deb ...
+    Unpacking dpkg (1.22.22) over (1.22.21) ...
+    Setting up dpkg (1.22.22) ...
+    (Reading database ... 20635 files and directories currently installed.)
+    Preparing to unpack .../gzip_1.13-1+deb13u1_amd64.deb ...
+    Unpacking gzip (1.13-1+deb13u1) over (1.13-1) ...
+    Setting up gzip (1.13-1+deb13u1) ...
+    (Reading database ... 20635 files and directories currently installed.)
+    Preparing to unpack .../perl-base_5.40.1-6+deb13u1_amd64.deb ...
+    Unpacking perl-base (5.40.1-6+deb13u1) over (5.40.1-6) ...
+    Setting up perl-base (5.40.1-6+deb13u1) ...
+    (Reading database ... 20635 files and directories currently installed.)
+    Preparing to unpack .../sed_4.9-2+deb13u1_amd64.deb ...
+    Unpacking sed (4.9-2+deb13u1) over (4.9-2) ...
+    Setting up sed (4.9-2+deb13u1) ...
+    (Reading database ... 20635 files and directories currently installed.)
+    Preparing to unpack .../archives/apt_3.0.4_amd64.deb ...
+    Unpacking apt (3.0.4) over (3.0.3) ...
+    Setting up apt (3.0.4) ...
+    apt-daily-upgrade.timer is a disabled or a static unit not running, not starting it.
+    apt-daily.timer is a disabled or a static unit not running, not starting it.
+    (Reading database ... 20635 files and directories currently installed.)
+    Preparing to unpack .../apt-utils_3.0.4_amd64.deb ...
+    Unpacking apt-utils (3.0.4) over (3.0.3) ...
+    Preparing to unpack .../sqv_1.3.0-3+b2_amd64.deb ...
+    Unpacking sqv (1.3.0-3+b2) over (1.3.0-3) ...
+    Setting up sqv (1.3.0-3+b2) ...
+    (Reading database ... 20636 files and directories currently installed.)
+    Preparing to unpack .../init-system-helpers_1.69~deb13u1_all.deb ...
+    Unpacking init-system-helpers (1.69~deb13u1) over (1.68) ...
+    Setting up init-system-helpers (1.69~deb13u1) ...
+    (Reading database ... 20637 files and directories currently installed.)
+    Preparing to unpack .../0-login_1%3a4.16.0-2+really2.41.5-0+deb13u1_amd64.deb ...
+    Unpacking login (1:4.16.0-2+really2.41.5-0+deb13u1) over (1:4.16.0-2+really2.41-5) ...
+    Preparing to unpack .../1-logsave_1.47.2-3+b12_amd64.deb ...
+    Unpacking logsave (1.47.2-3+b12) over (1.47.2-3+b3) ...
+    Preparing to unpack .../2-initramfs-tools_0.148.4_all.deb ...
+    Unpacking initramfs-tools (0.148.4) over (0.148.3) ...
+    Preparing to unpack .../3-initramfs-tools-bin_0.148.4_amd64.deb ...
+    Unpacking initramfs-tools-bin (0.148.4) over (0.148.3) ...
+    Preparing to unpack .../4-initramfs-tools-core_0.148.4_all.deb ...
+    Unpacking initramfs-tools-core (0.148.4) over (0.148.3) ...
+    Preparing to unpack .../5-libext2fs2t64_1.47.2-3+b12_amd64.deb ...
+    Leaving 'diversion of /lib/x86_64-linux-gnu/libe2p.so.2 to /lib/x86_64-linux-gnu/libe2p.so.2.usr-is-merged by libext2fs2t64'
+    Leaving 'diversion of /lib/x86_64-linux-gnu/libe2p.so.2.3 to /lib/x86_64-linux-gnu/libe2p.so.2.3.usr-is-merged by libext2fs2t64'
+    Leaving 'diversion of /lib/x86_64-linux-gnu/libext2fs.so.2 to /lib/x86_64-linux-gnu/libext2fs.so.2.usr-is-merged by libext2fs2t64'
+    Leaving 'diversion of /lib/x86_64-linux-gnu/libext2fs.so.2.4 to /lib/x86_64-linux-gnu/libext2fs.so.2.4.usr-is-merged by libext2fs2t64'
+    Unpacking libext2fs2t64:amd64 (1.47.2-3+b12) over (1.47.2-3+b3) ...
+    Setting up libext2fs2t64:amd64 (1.47.2-3+b12) ...
+    (Reading database ... 20639 files and directories currently installed.)
+    Preparing to unpack .../e2fsprogs_1.47.2-3+b12_amd64.deb ...
+    Unpacking e2fsprogs (1.47.2-3+b12) over (1.47.2-3+b3) ...
+    Preparing to unpack .../linux-base_4.12.1_all.deb ...
+    Unpacking linux-base (4.12.1) over (4.12) ...
+    Setting up mount (2.41.5-0+deb13u1) ...
+    Setting up systemd (257.13-1~deb13u1) ...
+    /usr/lib/tmpfiles.d/legacy.conf:14: Duplicate line for path "/run/lock", ignoring.
+    Setting up systemd-sysv (257.13-1~deb13u1) ...
+    (Reading database ... 20639 files and directories currently installed.)
+    Preparing to unpack .../init_1.69~deb13u1_amd64.deb ...
+    Unpacking init (1.69~deb13u1) over (1.68) ...
+    Preparing to unpack .../libexpat1_2.9.0-1~deb13u1_amd64.deb ...
+    Unpacking libexpat1:amd64 (2.9.0-1~deb13u1) over (2.7.1-2) ...
+    Setting up linux-base (4.12.1) ...
+    Selecting previously unselected package linux-image-6.12.118+deb13-cloud-amd64.
+    (Reading database ... 20639 files and directories currently installed.)
+    Preparing to unpack .../linux-image-6.12.118+deb13-cloud-amd64_6.12.118-1_amd64.deb ...
+    Unpacking linux-image-6.12.118+deb13-cloud-amd64 (6.12.118-1) ...
+    Preparing to unpack .../login.defs_1%3a4.17.4-2+deb13u1_all.deb ...
+    Unpacking login.defs (1:4.17.4-2+deb13u1) over (1:4.17.4-2) ...
+    Setting up login.defs (1:4.17.4-2+deb13u1) ...
+    (Reading database ... 22047 files and directories currently installed.)
+    Preparing to unpack .../passwd_1%3a4.17.4-2+deb13u1_amd64.deb ...
+    Unpacking passwd (1:4.17.4-2+deb13u1) over (1:4.17.4-2) ...
+    Setting up passwd (1:4.17.4-2+deb13u1) ...
+2026-11-25T21:11:09.542Z INFO  [step 3 Apply updates] (Reading database ... 22047 files and directories currently installed.)
+    Preparing to unpack .../00-libgssapi-krb5-2_1.21.3-5+deb13u2_amd64.deb ...
+    Unpacking libgssapi-krb5-2:amd64 (1.21.3-5+deb13u2) over (1.21.3-5) ...
+    Preparing to unpack .../01-libkrb5-3_1.21.3-5+deb13u2_amd64.deb ...
+    Unpacking libkrb5-3:amd64 (1.21.3-5+deb13u2) over (1.21.3-5) ...
+    Preparing to unpack .../02-libkrb5support0_1.21.3-5+deb13u2_amd64.deb ...
+    Unpacking libkrb5support0:amd64 (1.21.3-5+deb13u2) over (1.21.3-5) ...
+    Preparing to unpack .../03-libk5crypto3_1.21.3-5+deb13u2_amd64.deb ...
+    Unpacking libk5crypto3:amd64 (1.21.3-5+deb13u2) over (1.21.3-5) ...
+    Preparing to unpack .../04-libcom-err2_1.47.2-3+b12_amd64.deb ...
+    Unpacking libcom-err2:amd64 (1.47.2-3+b12) over (1.47.2-3+b3) ...
+    Preparing to unpack .../05-openssh-sftp-server_1%3a10.0p1-7+deb13u4_amd64.deb ...
+    Unpacking openssh-sftp-server (1:10.0p1-7+deb13u4) over (1:10.0p1-7) ...
+    Preparing to unpack .../06-openssh-server_1%3a10.0p1-7+deb13u4_amd64.deb ...
+    Unpacking openssh-server (1:10.0p1-7+deb13u4) over (1:10.0p1-7) ...
+    Preparing to unpack .../07-openssh-client_1%3a10.0p1-7+deb13u4_amd64.deb ...
+    Unpacking openssh-client (1:10.0p1-7+deb13u4) over (1:10.0p1-7) ...
+    Preparing to unpack .../08-libwtmpdb0_0.73.0-3+deb13u1_amd64.deb ...
+    Unpacking libwtmpdb0:amd64 (0.73.0-3+deb13u1) over (0.73.0-3) ...
+    Preparing to unpack .../09-python3.13_3.13.5-2+deb13u5_amd64.deb ...
+    Unpacking python3.13 (3.13.5-2+deb13u5) over (3.13.5-2) ...
+    Preparing to unpack .../10-libpython3.13-stdlib_3.13.5-2+deb13u5_amd64.deb ...
+    Unpacking libpython3.13-stdlib:amd64 (3.13.5-2+deb13u5) over (3.13.5-2) ...
+    Preparing to unpack .../11-python3.13-minimal_3.13.5-2+deb13u5_amd64.deb ...
+    Unpacking python3.13-minimal (3.13.5-2+deb13u5) over (3.13.5-2) ...
+    Preparing to unpack .../12-libpython3.13-minimal_3.13.5-2+deb13u5_amd64.deb ...
+    Unpacking libpython3.13-minimal:amd64 (3.13.5-2+deb13u5) over (3.13.5-2) ...
+    Preparing to unpack .../13-tzdata_2026f-0+deb13u1_all.deb ...
+    Unpacking tzdata (2026f-0+deb13u1) over (2025b-4) ...
+    Preparing to unpack .../14-shim-signed-common_1.51~1+deb13u1+16.1-2~deb13u1_all.deb ...
+    Unpacking shim-signed-common (1.51~1+deb13u1+16.1-2~deb13u1) over (1.47+15.8-1) ...
+    Preparing to unpack .../15-shim-unsigned_16.1-2~deb13u1_amd64.deb ...
+    Unpacking shim-unsigned:amd64 (16.1-2~deb13u1) over (15.8-1) ...
+    Preparing to unpack .../16-shim-helpers-amd64-signed_1+16.1+2~deb13u1_amd64.deb ...
+    Unpacking shim-helpers-amd64-signed (1+16.1+2~deb13u1) over (1+15.8+1) ...
+    Preparing to unpack .../17-libefivar1t64_38-3.1+deb13u1_amd64.deb ...
+    Unpacking libefivar1t64:amd64 (38-3.1+deb13u1) over (38-3.1+b1) ...
+    Preparing to unpack .../18-libefiboot1t64_38-3.1+deb13u1_amd64.deb ...
+    Unpacking libefiboot1t64:amd64 (38-3.1+deb13u1) over (38-3.1+b1) ...
+    Preparing to unpack .../19-grub2-common_2.12-9+deb13u4_amd64.deb ...
+    Unpacking grub2-common (2.12-9+deb13u4) over (2.12-9) ...
+    Preparing to unpack .../20-grub-pc-bin_2.12-9+deb13u4_amd64.deb ...
+    Unpacking grub-pc-bin (2.12-9+deb13u4) over (2.12-9) ...
+    Preparing to unpack .../21-grub-efi-amd64-unsigned_2.12-9+deb13u4_amd64.deb ...
+    Unpacking grub-efi-amd64-unsigned (2.12-9+deb13u4) over (2.12-9) ...
+    Preparing to unpack .../22-grub-efi-amd64-bin_2.12-9+deb13u4_amd64.deb ...
+    Unpacking grub-efi-amd64-bin (2.12-9+deb13u4) over (2.12-9) ...
+    Preparing to unpack .../23-grub-common_2.12-9+deb13u4_amd64.deb ...
+    Unpacking grub-common (2.12-9+deb13u4) over (2.12-9) ...
+    Preparing to unpack .../24-grub-efi-amd64-signed_1+2.12+9+deb13u4_amd64.deb ...
+    Unpacking grub-efi-amd64-signed (1+2.12+9+deb13u4) over (1+2.12+9) ...
+    Preparing to unpack .../25-libbrotli1_1.1.0-2+deb13u1_amd64.deb ...
+    Unpacking libbrotli1:amd64 (1.1.0-2+deb13u1) over (1.1.0-2+b7) ...
+    Preparing to unpack .../26-libpng16-16t64_1.6.48-1+deb13u6_amd64.deb ...
+    Unpacking libpng16-16t64:amd64 (1.6.48-1+deb13u6) over (1.6.48-1) ...
+    Preparing to unpack .../27-libfreetype6_2.13.3+dfsg-1+deb13u2_amd64.deb ...
+    Unpacking libfreetype6:amd64 (2.13.3+dfsg-1+deb13u2) over (2.13.3+dfsg-1) ...
+    Preparing to unpack .../28-shim-signed_1.51~1+deb13u1+16.1-2~deb13u1_amd64.deb ...
+    shim-signed: checking if we can safely install /usr/lib/shim/shimx64.efi.signed
+      EFI variables are not supported on this system; assuming shim installation is safe.
+    Unpacking shim-signed:amd64 (1.51~1+deb13u1+16.1-2~deb13u1) over (1.47+15.8-1) ...
+    Preparing to unpack .../29-sudo_1.9.16p2-3+deb13u5_amd64.deb ...
+    Unpacking sudo (1.9.16p2-3+deb13u5) over (1.9.16p2-3) ...
+    Preparing to unpack .../30-libpcre2-8-0_10.46-1~deb13u3_amd64.deb ...
+    Unpacking libpcre2-8-0:amd64 (10.46-1~deb13u3) over (10.45-1) ...
+    Setting up libpcre2-8-0:amd64 (10.46-1~deb13u3) ...
+    (Reading database ... 22045 files and directories currently installed.)
+    Preparing to unpack .../00-linux-sysctl-defaults_4.12.1_all.deb ...
+    Unpacking linux-sysctl-defaults (4.12.1) over (4.12) ...
+    Preparing to unpack .../01-nano_8.4-1+deb13u1_amd64.deb ...
+    Unpacking nano (8.4-1+deb13u1) over (8.4-1) ...
+    Preparing to unpack .../02-vim_2%3a9.1.1230-2+deb13u2_amd64.deb ...
+    Unpacking vim (2:9.1.1230-2+deb13u2) over (2:9.1.1230-2) ...
+    Preparing to unpack .../03-vim-common_2%3a9.1.1230-2+deb13u2_all.deb ...
+    Unpacking vim-common (2:9.1.1230-2+deb13u2) over (2:9.1.1230-2) ...
+    Preparing to unpack .../04-vim-tiny_2%3a9.1.1230-2+deb13u2_amd64.deb ...
+    Unpacking vim-tiny (2:9.1.1230-2+deb13u2) over (2:9.1.1230-2) ...
+    Preparing to unpack .../05-vim-runtime_2%3a9.1.1230-2+deb13u2_all.deb ...
+    Unpacking vim-runtime (2:9.1.1230-2+deb13u2) over (2:9.1.1230-2) ...
+    Preparing to unpack .../06-libsodium23_1.0.18-1+deb13u1_amd64.deb ...
+    Unpacking libsodium23:amd64 (1.0.18-1+deb13u1) over (1.0.18-1+b2) ...
+    Preparing to unpack .../07-libnghttp2-14_1.64.0-1.1+deb13u2_amd64.deb ...
+    Unpacking libnghttp2-14:amd64 (1.64.0-1.1+deb13u2) over (1.64.0-1.1) ...
+    Preparing to unpack .../08-libxml2_2.12.7+dfsg+really2.9.14-2.1+deb13u3_amd64.deb ...
+    Unpacking libxml2:amd64 (2.12.7+dfsg+really2.9.14-2.1+deb13u3) over (2.12.7+dfsg+really2.9.14-2.1) ...
+    Preparing to unpack .../09-bind9-host_1%3a9.20.30-1~deb13u1_amd64.deb ...
+    Unpacking bind9-host (1:9.20.30-1~deb13u1) over (1:9.20.11-4) ...
+    Preparing to unpack .../10-bind9-libs_1%3a9.20.30-1~deb13u1_amd64.deb ...
+    Unpacking bind9-libs:amd64 (1:9.20.30-1~deb13u1) over (1:9.20.11-4) ...
+    Preparing to unpack .../11-xz-utils_5.8.1-1+deb13u2_amd64.deb ...
+    Unpacking xz-utils (5.8.1-1+deb13u2) over (5.8.1-1) ...
+    Preparing to unpack .../12-libssh2-1t64_1.11.1-1+deb13u2_amd64.deb ...
+    Unpacking libssh2-1t64:amd64 (1.11.1-1+deb13u2) over (1.11.1-1) ...
+    Preparing to unpack .../13-curl_8.14.1-2+deb13u7_amd64.deb ...
+    Unpacking curl (8.14.1-2+deb13u7) over (8.14.1-2) ...
+    Preparing to unpack .../14-libcurl4t64_8.14.1-2+deb13u7_amd64.deb ...
+    Unpacking libcurl4t64:amd64 (8.14.1-2+deb13u7) over (8.14.1-2) ...
+    Preparing to unpack .../15-distro-info-data_0.66+deb13u2_all.deb ...
+    Unpacking distro-info-data (0.66+deb13u2) over (0.66) ...
+    Preparing to unpack .../16-ethtool_1%3a6.14.2-1_amd64.deb ...
+    Unpacking ethtool (1:6.14.2-1) over (1:6.14.1-1) ...
+    Preparing to unpack .../17-libcap2-bin_1%3a2.75-10+deb13u1+b3_amd64.deb ...
+    Unpacking libcap2-bin (1:2.75-10+deb13u1+b3) over (1:2.75-10+b1) ...
+    Preparing to unpack .../18-libglib2.0-0t64_2.84.4-3~deb13u5_amd64.deb ...
+    Unpacking libglib2.0-0t64:amd64 (2.84.4-3~deb13u5) over (2.84.3-1) ...
+    Preparing to unpack .../19-libtasn1-6_4.20.0-2+deb13u1_amd64.deb ...
+    Unpacking libtasn1-6:amd64 (4.20.0-2+deb13u1) over (4.20.0-2) ...
+2026-11-25T21:11:12.907Z INFO  [step 3 Apply updates] Preparing to unpack .../20-libgnutls30t64_3.8.9-3+deb13u4_amd64.deb ...
+    Unpacking libgnutls30t64:amd64 (3.8.9-3+deb13u4) over (3.8.9-3) ...
+    Preparing to unpack .../21-libnss-myhostname_257.13-1~deb13u1_amd64.deb ...
+    Unpacking libnss-myhostname:amd64 (257.13-1~deb13u1) over (257.7-1) ...
+    Preparing to unpack .../22-libss2_1.47.2-3+b12_amd64.deb ...
+    Unpacking libss2:amd64 (1.47.2-3+b12) over (1.47.2-3+b3) ...
+    Preparing to unpack .../23-linux-image-cloud-amd64_6.12.118-1_amd64.deb ...
+    Unpacking linux-image-cloud-amd64 (6.12.118-1) over (6.12.41-1) ...
+    Preparing to unpack .../24-python3-cryptography_43.0.0-3+deb13u1_amd64.deb ...
+    Unpacking python3-cryptography (43.0.0-3+deb13u1) over (43.0.0-3) ...
+    Preparing to unpack .../25-python3-jwt_2.10.1-2+deb13u1_all.deb ...
+    Unpacking python3-jwt (2.10.1-2+deb13u1) over (2.10.1-2) ...
+    Preparing to unpack .../26-socat_1.8.0.3-1+deb13u1_amd64.deb ...
+    Unpacking socat (1.8.0.3-1+deb13u1) over (1.8.0.3-1) ...
+    Preparing to unpack .../27-zstd_1.5.7+dfsg-1+deb13u1_amd64.deb ...
+    Unpacking zstd (1.5.7+dfsg-1+deb13u1) over (1.5.7+dfsg-1) ...
+    Setting up libexpat1:amd64 (2.9.0-1~deb13u1) ...
+    Setting up libc-l10n (2.41-12+deb13u5) ...
+    Setting up libsodium23:amd64 (1.0.18-1+deb13u1) ...
+    Setting up apt-utils (3.0.4) ...
+    Setting up bsdextrautils (2.41.5-0+deb13u1) ...
+    Setting up init (1.69~deb13u1) ...
+    Setting up python3-jwt (2.10.1-2+deb13u1) ...
+    Setting up distro-info-data (0.66+deb13u2) ...
+    Setting up libefivar1t64:amd64 (38-3.1+deb13u1) ...
+    Setting up libbrotli1:amd64 (1.1.0-2+deb13u1) ...
+    Setting up libnghttp2-14:amd64 (1.64.0-1.1+deb13u2) ...
+    Setting up libcom-err2:amd64 (1.47.2-3+b12) ...
+    Setting up locales (2.41-12+deb13u5) ...
+    Generating locales (this might take a while)...
+    Generation complete.
+    Setting up libkrb5support0:amd64 (1.21.3-5+deb13u2) ...
+    Setting up tzdata (2026f-0+deb13u1) ...
+    Current default time zone: 'Europe/Stockholm'
+    Local time is now:      Wed Nov 25 22:11:10 CET 2026.
+    Universal Time is now:  Wed Nov 25 21:11:10 UTC 2026.
+    Run 'dpkg-reconfigure tzdata' if you wish to change it.
+    Setting up libcap2-bin (1:2.75-10+deb13u1+b3) ...
+    Setting up eject (2.41.5-0+deb13u1) ...
+    Setting up libpython3.13-minimal:amd64 (3.13.5-2+deb13u5) ...
+    Setting up libglib2.0-0t64:amd64 (2.84.4-3~deb13u5) ...
+    No schema files found: doing nothing.
+    Setting up linux-sysctl-defaults (4.12.1) ...
+    Setting up vim-common (2:9.1.1230-2+deb13u2) ...
+    Setting up python3-cryptography (43.0.0-3+deb13u1) ...
+    Setting up socat (1.8.0.3-1+deb13u1) ...
+    Setting up xz-utils (5.8.1-1+deb13u2) ...
+    Setting up libpng16-16t64:amd64 (1.6.48-1+deb13u6) ...
+    Setting up systemd-timesyncd (257.13-1~deb13u1) ...
+    systemd-time-wait-sync.service is a disabled or a static unit not running, not starting it.
+    Setting up udev (257.13-1~deb13u1) ...
+    Setting up python3-idna (3.10-1+deb13u1) ...
+    Setting up libss2:amd64 (1.47.2-3+b12) ...
+    Setting up libnss-myhostname:amd64 (257.13-1~deb13u1) ...
+    Setting up sudo (1.9.16p2-3+deb13u5) ...
+    Setting up dhcpcd-base (1:10.1.0-11+deb13u5) ...
+    Installing new version of config file /etc/dhcpcd.conf ...
+    Setting up libk5crypto3:amd64 (1.21.3-5+deb13u2) ...
+    Setting up logsave (1.47.2-3+b12) ...
+    Setting up python3-urllib3 (2.3.0-3+deb13u2) ...
+    Setting up libfdisk1:amd64 (2.41.5-0+deb13u1) ...
+    Setting up nano (8.4-1+deb13u1) ...
+    Setting up uuid-runtime (2.41.5-0+deb13u1) ...
+2026-11-25T21:11:16.176Z INFO  [step 3 Apply updates] uuidd.service is a disabled or a static unit not running, not starting it.
+    Setting up libefiboot1t64:amd64 (38-3.1+deb13u1) ...
+    Setting up libtasn1-6:amd64 (4.20.0-2+deb13u1) ...
+    Setting up libpam-systemd:amd64 (257.13-1~deb13u1) ...
+    Setting up python3.13-minimal (3.13.5-2+deb13u5) ...
+    Setting up libwtmpdb0:amd64 (0.73.0-3+deb13u1) ...
+    Setting up libkrb5-3:amd64 (1.21.3-5+deb13u2) ...
+    Setting up libssh2-1t64:amd64 (1.11.1-1+deb13u2) ...
+    Setting up vim-runtime (2:9.1.1230-2+deb13u2) ...
+    Setting up openssl (3.5.9-1~deb13u1) ...
+    Setting up libpython3.13-stdlib:amd64 (3.13.5-2+deb13u5) ...
+    Setting up libxml2:amd64 (2.12.7+dfsg+really2.9.14-2.1+deb13u3) ...
+    Setting up zstd (1.5.7+dfsg-1+deb13u1) ...
+    Setting up shim-unsigned:amd64 (16.1-2~deb13u1) ...
+    Setting up ethtool (1:6.14.2-1) ...
+    Setting up systemd-resolved (257.13-1~deb13u1) ...
+    Setting up initramfs-tools-bin (0.148.4) ...
+    Setting up login (1:4.16.0-2+really2.41.5-0+deb13u1) ...
+    Setting up libgnutls30t64:amd64 (3.8.9-3+deb13u4) ...
+    Setting up vim (2:9.1.1230-2+deb13u2) ...
+    Setting up python3.13 (3.13.5-2+deb13u5) ...
+    Setting up e2fsprogs (1.47.2-3+b12) ...
+    update-initramfs: deferring update (trigger activated)
+    Setting up vim-tiny (2:9.1.1230-2+deb13u2) ...
+    Setting up fdisk (2.41.5-0+deb13u1) ...
+    Setting up ca-certificates (20250419+deb13u1) ...
+2026-11-25T21:11:19.434Z INFO  [step 3 Apply updates] Updating certificates in /etc/ssl/certs...
+    rehash: warning: skipping ca-certificates.crt, it does not contain exactly one certificate or CRL
+    0 added, 2 removed; done.
+    Setting up libfreetype6:amd64 (2.13.3+dfsg-1+deb13u2) ...
+    Setting up python3-requests (2.32.3+dfsg-5+deb13u1) ...
+    Setting up shim-signed-common (1.51~1+deb13u1+16.1-2~deb13u1) ...
+    No DKMS packages installed: not changing Secure Boot validation state.
+    Setting up libgssapi-krb5-2:amd64 (1.21.3-5+deb13u2) ...
+    Setting up shim-helpers-amd64-signed (1+16.1+2~deb13u1) ...
+    Setting up initramfs-tools-core (0.148.4) ...
+    Setting up libnss-resolve:amd64 (257.13-1~deb13u1) ...
+    Setting up cloud-init (25.1.4-1+deb13u1) ...
+    Installing new version of config file /etc/cloud/templates/sources.list.debian.deb822.tmpl ...
+    Setting up initramfs-tools (0.148.4) ...
+    update-initramfs: deferring update (trigger activated)
+    Setting up libcurl4t64:amd64 (8.14.1-2+deb13u7) ...
+    Setting up bind9-libs:amd64 (1:9.20.30-1~deb13u1) ...
+    Setting up openssh-client (1:10.0p1-7+deb13u4) ...
+    Failed to connect to system scope bus via local transport: No such file or directory
+    Reload daemon failed: Transport endpoint is not connected
+    Setting up linux-image-6.12.118+deb13-cloud-amd64 (6.12.118-1) ...
+2026-11-25T21:11:22.696Z INFO  [step 3 Apply updates] /etc/kernel/postinst.d/initramfs-tools:
+    update-initramfs: Generating /boot/initrd.img-6.12.118+deb13-cloud-amd64
+2026-11-25T21:11:25.963Z INFO  [step 3 Apply updates] /etc/kernel/postinst.d/zz-update-grub:
+    Generating grub configuration file ...
+    Found linux image: /boot/vmlinuz-6.12.118+deb13-cloud-amd64
+    Found initrd image: /boot/initrd.img-6.12.118+deb13-cloud-amd64
+    Found linux image: /boot/vmlinuz-6.12.41+deb13-cloud-amd64
+    Found initrd image: /boot/initrd.img-6.12.41+deb13-cloud-amd64
+    Adding boot menu entry for UEFI Firmware Settings ...
+    done
+    Setting up grub-common (2.12-9+deb13u4) ...
+    Installing new version of config file /etc/grub.d/10_linux ...
+    Installing new version of config file /etc/grub.d/20_linux_xen ...
+    Setting up linux-image-cloud-amd64 (6.12.118-1) ...
+    Setting up curl (8.14.1-2+deb13u7) ...
+    Setting up bind9-host (1:9.20.30-1~deb13u1) ...
+    Setting up openssh-sftp-server (1:10.0p1-7+deb13u4) ...
+    Setting up grub-efi-amd64-signed (1+2.12+9+deb13u4) ...
+    Setting up openssh-server (1:10.0p1-7+deb13u4) ...
+    ssh.socket is a disabled or a static unit not running, not starting it.
+    Setting up grub-efi-amd64-unsigned (2.12-9+deb13u4) ...
+    Setting up grub2-common (2.12-9+deb13u4) ...
+    Setting up grub-pc-bin (2.12-9+deb13u4) ...
+    Setting up grub-efi-amd64-bin (2.12-9+deb13u4) ...
+    Setting up shim-signed:amd64 (1.51~1+deb13u1+16.1-2~deb13u1) ...
+    Processing triggers for procps (2:4.0.4-9) ...
+    Processing triggers for debianutils (5.23.2) ...
+    Processing triggers for grub-cloud-amd64 (0.1.1) ...
+    Installing for i386-pc platform.
+    Installation finished. No error reported.
+    Installing for x86_64-efi platform.
+    Installation finished. No error reported.
+    Processing triggers for libc-bin (2.41-12+deb13u5) ...
+    Processing triggers for systemd (257.13-1~deb13u1) ...
+    Processing triggers for man-db (2.13.1-1) ...
+2026-11-25T21:11:29.244Z INFO  [step 3 Apply updates] Processing triggers for dbus (1.16.2-2) ...
+    Processing triggers for ca-certificates (20250419+deb13u1) ...
+    Updating certificates in /etc/ssl/certs...
+    0 added, 0 removed; done.
+    Running hooks in /etc/ca-certificates/update.d...
+    done.
+    Processing triggers for initramfs-tools (0.148.4) ...
+    update-initramfs: Generating /boot/initrd.img-6.12.118+deb13-cloud-amd64
+    liminal-2bc2ae8b2f514890-apply.service: Deactivated successfully.
+    liminal-2bc2ae8b2f514890-apply.service: Consumed 29.854s CPU time, 855.7M memory peak.
+2026-11-25T21:11:29.543Z INFO  [step 4 Reboot] Reboot (zone Default, executor core)
+2026-11-25T21:11:29.544Z INFO  [step 4 Reboot] The updates require a reboot
+2026-11-25T21:11:29.834Z INFO  [step 4 Reboot] Waiting: waiting for the target to restart
+2026-11-25T21:12:00.273Z INFO  [step 4 Reboot] Reboot: continuing (attempt 2)
+2026-11-25T21:12:00.655Z INFO  [step 4 Reboot] Back after 30 s
+2026-11-25T21:12:00.670Z INFO  [step 5 Health check] Health check (zone Default, executor core)
+2026-11-25T21:12:00.961Z INFO  [step 5 Health check] ok: Reachable: SSH works
+2026-11-25T21:12:00.963Z INFO  [step 5 Health check] ok: Services: 14 services that ran before still run
+2026-11-25T21:12:00.964Z INFO  [step 5 Health check] ok: Failed units: no new failed units
+2026-11-25T21:12:00.978Z INFO  [step 8 Clean up] Clean up (zone Default, executor core)
+2026-11-25T21:12:00.980Z INFO  [step 8 Clean up] The safety net is kept for 24 hours, then deleted
+2026-11-25T21:12:02.282Z INFO  [job] Job succeeded: Installed 126 updates, rebooted; healthy

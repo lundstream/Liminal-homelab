@@ -35,22 +35,17 @@ export async function otherDomainControllers(s: StepContext): Promise<string[]> 
   return all.filter((t) => t.id !== s.target.id && t.facts?.domainController && String(t.facts?.domain).toLowerCase() === String(facts.domain).toLowerCase()).map((t) => t.name);
 }
 
-const FRESH_MS = 10 * 60_000;
-
 /**
- * The plan lists what is pending now: the target's state is collected first, unless a
- * collection succeeded in the last 10 minutes (D-158: on the lab, a target added a minute
- * earlier had never been collected, so its dry run planned nothing and a real job would have
- * ended "Nothing to install" with 125 updates pending).
+ * The plan lists what is pending now: every patch job collects the target's state first
+ * (D-158: on the lab, a target added a minute earlier had never been collected, so its dry
+ * run planned nothing and a real job would have ended "Nothing to install" with 125 updates
+ * pending; and a VM rolled back by hand minutes after a collection has its updates pending
+ * again although the last list says "up to date", so no freshness window is trusted).
  */
 async function freshState(s: StepContext): Promise<void> {
   const [st] = await s.ctx.db.select().from(targetStates).where(eq(targetStates.targetId, s.target.id));
-  const age = st?.collectedAt ? s.io.now().getTime() - st.collectedAt.getTime() : Infinity;
-  if (age <= FRESH_MS) {
-    await s.io.log(`Pending updates as collected ${Math.round(age / 60_000)} min ago`);
-    return;
-  }
-  await s.io.log(st?.collectedAt ? `Collecting the pending updates again (last collected ${Math.round(age / 60_000)} min ago)` : 'Collecting the pending updates now (never collected before)');
+  const age = st?.collectedAt ? s.io.now().getTime() - st.collectedAt.getTime() : null;
+  await s.io.log(age === null ? 'Collecting the pending updates now (never collected before)' : `Collecting the pending updates now (last collected ${Math.round(age / 60_000)} min ago)`);
   const r = await collectTargetState(s.ctx, s.target);
   if (!r.ok) await s.io.log(`warning: collecting the pending updates failed (${r.error}); the plan uses the last list known`);
 }

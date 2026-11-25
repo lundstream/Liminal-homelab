@@ -1,0 +1,11 @@
+$ apt list --upgradable
+Listing...
+
+$ uname -r
+6.12.118+deb13-cloud-amd64
+
+$ uptime -s
+2026-11-25 22:11:38
+
+$ cat /etc/debian_version
+13.8

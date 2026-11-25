@@ -1438,12 +1438,25 @@ list, while 125 updates were pending. The preflight read the pending updates fro
 database, which only the hourly state collection fills; lab-linux had been added minutes
 earlier and never collected, so a real job would have ended "Nothing to install" without
 touching the VM. Item 19 never saw it, because its script collected state by hand before each
-job. The patch preflight now collects the state first unless a collection succeeded in the
-last 10 minutes, and logs which ("Collecting the pending updates now (never collected
-before)" or "Pending updates as collected 3 min ago"); a failed collection is a warning and
-the plan uses the last list known. Collecting refreshes the package lists (`apt-get update`
-at most every 6 hours, the setting the hourly collection uses), as before; installed
-software is not changed, so a dry run still changes nothing that matters. Test: a target
-whose state was never collected gets a plan with its update and a real job "Installed 1
-update; healthy" (fails without the fix). Main has the same defect.
+job. Every patch job's preflight now collects the state first and logs how old the last list
+was ("Collecting the pending updates now (never collected before)", "... (last collected 3
+min ago)"); a failed collection is a warning and the plan uses the last list known. A first
+version trusted a collection younger than 10 minutes; that was dropped before scenario B,
+because a VM rolled back by hand right after a job has its updates pending again while the
+last list says "up to date", and a job would again have done nothing. Collecting refreshes
+the package lists (`apt-get update` at most every 6 hours, the setting the hourly collection
+uses), as before; installed software is not changed, so a dry run still changes nothing that
+matters. On Windows it is a Windows Update search, which the job needs anyway. Tests: a
+target whose state was never collected gets a plan with its update and a real job "Installed
+1 update; healthy"; a minute after that job, with the update back, the next dry run plans it
+again (both fail without the fix). Main has the same defect.
+
+**D-159 "Collect now" is always one click away on the overview.** Scenario B starts by rolling
+the VM back to `before-test` and, as the guide says, "Collect now" from the target's update
+count. After scenario A the count read "up to date", which was plain text, and before the
+first collection "state not collected yet" was plain text too: the dialog with "Collect now"
+opened only from "N updates". "up to date" now opens the same dialog, and "state not
+collected yet" has its own "Collect now". There is no unit test runner for the web app; the
+check is the browser: `node scripts/lab.mjs collect <target>` clicks exactly the guide's path
+and fails on the old page. Main has the same gap.
 

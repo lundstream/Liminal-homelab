@@ -42,9 +42,11 @@ const saveCfg = () => fs.writeFileSync(CFG_FILE, `${JSON.stringify(cfg, null, 2)
 const APP_HOST = cfg.appHost ?? '192.168.1.220';
 const BASE = `https://${APP_HOST}`;
 
-// Node's fetch checks the app's certificate against the pinned copy (no "ignore errors").
-if (!process.env.NODE_EXTRA_CA_CERTS && fs.existsSync(CERT) && process.argv[2] !== 'cert') {
-  const r = spawnSync(process.execPath, process.argv.slice(1), { stdio: 'inherit', env: { ...process.env, NODE_EXTRA_CA_CERTS: CERT } });
+// Node's fetch checks the app's certificate against the pinned copy, and the Proxmox UI's
+// against the node's own CA (no "ignore errors").
+const BUNDLE = path.join(LAB, 'ca-bundle.pem');
+if (!process.env.NODE_EXTRA_CA_CERTS && fs.existsSync(BUNDLE) && process.argv[2] !== 'cert') {
+  const r = spawnSync(process.execPath, process.argv.slice(1), { stdio: 'inherit', env: { ...process.env, NODE_EXTRA_CA_CERTS: BUNDLE } });
   process.exit(r.status ?? 1);
 }
 
@@ -195,6 +197,7 @@ async function cert() {
   const pve = root('cat /etc/pve/nodes/pve-p1/pve-ssl.pem');
   const px = new crypto.X509Certificate(pve);
   cfg.pveSpki = crypto.createHash('sha256').update(px.publicKey.export({ type: 'spki', format: 'der' })).digest('base64');
+  fs.writeFileSync(BUNDLE, `${pem}\n${root('cat /etc/pve/pve-root-ca.pem')}\n`);
   saveCfg();
   say(`app certificate pinned: ${x.subject.replace(/\n/g, ', ')}; SHA-256 ${x.fingerprint256}; valid to ${x.validTo}; names ${x.subjectAltName}`);
   say(`Proxmox certificate pinned for the read-only viewer: SHA-256 ${px.fingerprint256}`);
@@ -443,10 +446,32 @@ async function checkRemove(name) {
   } finally { await page.close(); }
 }
 
-async function collect(name) {
-  const t = await targetByName(name);
-  const r = await call('POST', `/api/v1/targets/${t.id}/collect`);
-  say(`collected: ${JSON.stringify(r.result)}`);
+/** The guide's path: the Overview, the target's update count, "Collect now" (D-159). */
+async function collect(name, shotName) {
+  const page = await browser();
+  try {
+    await signIn(page);
+    await open(page, '/', 'Inventory');
+    await page.waitText(name, 20_000);
+    const clicked = await page.evaluate(`(() => {
+      const row = [...document.querySelectorAll('.tree-row')].find((r) => r.querySelector('.name')?.textContent.trim() === ${JSON.stringify(name)} && /(Linux|Windows) target/.test(r.textContent));
+      const b = row && [...row.querySelectorAll('button')].find((x) => /update|up to date|Collect now/.test(x.textContent));
+      if (!b) return row ? 'no button in: ' + row.innerText.replace(/\\n/g, ' ') : 'no row';
+      b.click();
+      return b.textContent.trim();
+    })()`);
+    say(`overview: clicked "${clicked}"`);
+    if (clicked.startsWith('no ')) throw new Error(`the overview offers no way to collect: ${clicked}`);
+    if (clicked === 'Collect now') {
+      await page.waitFor(`![...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Collecting…')`, 300_000);
+    } else {
+      await page.waitText('Pending updates:');
+      await page.click('Collect now', { within: '.modal' });
+      await page.waitFor('!(document.querySelector(".modal")?.innerText ?? "").includes("Collecting…")', 300_000);
+      await sleep(1500);
+      if (shotName) { saveText(shotName, await dialogText(page)); await shot(page, shotName); }
+    }
+  } finally { await page.close(); }
   await updates(name);
 }
 
@@ -510,7 +535,7 @@ async function mailShot(subjectText, shotName) {
 }
 
 /** A page of the Proxmox UI, signed in as the read-only lab viewer (PVEAuditor), for the "Capture" points in Proxmox. */
-async function pve(hashPath, landmark, shotName) {
+async function pve(hashPath, landmark, shotName, clickTexts) {
   const viewer = JSON.parse(fs.readFileSync(path.join(LAB, 'pve-viewer.json'), 'utf8'));
   const res = await fetch('https://192.168.1.12:8006/api2/json/access/ticket', {
     method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -523,6 +548,19 @@ async function pve(hashPath, landmark, shotName) {
     await page.send('Network.enable');
     await page.send('Network.setCookie', { name: 'PVEAuthCookie', value: ticket, domain: '192.168.1.12', path: '/', secure: true });
     await page.goto(`https://192.168.1.12:8006/#${decodeURIComponent(hashPath)}`);
+    await sleep(3000);
+    for (const text of (clickTexts ?? [])) {
+      // ExtJS panels are not buttons: click the innermost visible element with exactly this text.
+      const ok = await page.evaluate(`(() => {
+        const els = [...document.querySelectorAll('span, div, a')].filter((e) => e.textContent.trim() === ${JSON.stringify(text)} && e.offsetParent !== null);
+        const el = els.find((e) => ![...e.children].some((c) => c.textContent.trim() === ${JSON.stringify(text)})) ?? els[0];
+        if (!el) return false;
+        for (const t of ['mousedown', 'mouseup', 'click']) el.dispatchEvent(new MouseEvent(t, { bubbles: true, view: window }));
+        return true;
+      })()`);
+      if (!ok) throw new Error(`Proxmox UI: nothing to click named ${text}`);
+      await sleep(2000);
+    }
     await page.waitText(decodeURIComponent(landmark), 30_000);
     await sleep(2500);
     await shot(page, shotName, { full: false });
@@ -564,13 +602,13 @@ const commands = {
   patch: () => { const f = flag('frames'); return patch(rest[0], rest[1], f && path.resolve(f)); },
   'check-add': () => checkAdd(rest[0], rest[1], rest.slice(2).join(' ')),
   'check-remove': () => checkRemove(rest[0]),
-  collect: () => collect(rest[0]),
+  collect: () => collect(rest[0], rest[1]),
   updates: () => updates(rest[0]),
   shot: () => shotPage(rest[0], rest[1], rest[2]),
   job: () => job(rest[0], rest[1]),
   mails: () => say(`\n${mails(rest[0])}`),
   mailshot: () => mailShot(rest[0], rest[1]),
-  pve: () => pve(rest[0], rest[1], rest[2]),
+  pve: () => pve(rest[0], rest[1], rest[2], rest.slice(3)),
   console: () => consoleShot(rest[0], rest[1]),
   log: async () => process.stdout.write(await logText(rest[0])),
 };

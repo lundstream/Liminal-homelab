@@ -8,7 +8,20 @@ import { Link } from '../router';
 
 export function StateBadges({ target, summary, onChanged }: { target: Target; summary: StateSummary | undefined; onChanged?: () => void }) {
   const [open, setOpen] = useState(false);
-  if (!summary) return <span className="meta faint">state not collected yet</span>;
+  const first = useAction();
+  // Collecting must always be one click away, also before the first collection and when the
+  // last one said "up to date" (D-159: after rolling a VM back by hand there was no way to
+  // reach "Collect now").
+  if (!summary) {
+    return (
+      <>
+        <span className="meta faint">state not collected yet</span>{' '}
+        <button className="link small" disabled={first.busy} onClick={() => void first.run(() => api.post(`/api/v1/targets/${target.id}/collect`)).then((r) => r && onChanged?.())}>
+          {first.busy ? 'Collecting…' : 'Collect now'}
+        </button>
+      </>
+    );
+  }
   const s = summary.state;
   return (
     <>
@@ -21,7 +34,7 @@ export function StateBadges({ target, summary, onChanged }: { target: Target; su
               {summary.security > 0 && ` (${summary.security} security)`}
             </button>
           ) : (
-            <span className="meta">up to date</span>
+            <button className="link small" onClick={() => setOpen(true)} title="Show pending updates; collect again">up to date</button>
           )}
           {s.rebootRequired && <Badge kind="warn">reboot needed</Badge>}
           {s.os?.eol?.isEol && <Badge kind="bad" title={s.os.eol.note}>end of life</Badge>}

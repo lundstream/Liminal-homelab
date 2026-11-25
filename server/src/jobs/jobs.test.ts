@@ -333,4 +333,12 @@ test('a target whose state was never collected: the dry run plans its updates an
   assert.deepEqual(((dry.plan as { updates: Array<{ name: string }> }).updates).map((u) => u.name), ['libbar']);
   const real = await runToEnd((await patchJob(web09)).id);
   assert.equal(real.summary, 'Installed 1 update; healthy');
+
+  // The VM rolled back by hand a minute after the job's own collection said "up to date":
+  // the next job still finds the update (no freshness window is trusted).
+  assert.equal((await openUpdates(ctx, web09.id)).length, 0);
+  h.updates = [{ name: 'libbar', currentVersion: '1', newVersion: '2', security: false, severity: null }];
+  ctx.clock.advance(60_000);
+  const again = await runToEnd((await patchJob(web09, { dryRun: true })).id);
+  assert.deepEqual(((again.plan as { updates: Array<{ name: string }> }).updates).map((u) => u.name), ['libbar']);
 });
