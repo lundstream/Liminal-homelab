@@ -34,6 +34,11 @@ for _ in $(seq 1 90); do
   after="$(version_of /api/v1/health)"
   if [ -n "$after" ]; then
     echo "$BRAND_NAME updated: ${before:-unknown} -> $after"
+    # Each build leaves layers behind; on the README's 20 GB VM ten updates left 3.9 GB of
+    # build cache (found on the lab). Only images nothing uses and cache older than a day go.
+    echo "==> Removing old build layers and unused images"
+    docker image prune -f >/dev/null 2>&1 || true
+    docker builder prune -f --filter until=24h >/dev/null 2>&1 || true
     exit 0
   fi
   sleep 2

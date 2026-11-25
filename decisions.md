@@ -1594,3 +1594,11 @@ question, then the same audited release call for each, so the audit log still na
 version. No server change. Checked in the browser on the lab (`node scripts/lab.mjs release-all
 lab-linux`, which fails on the old page). Main has the same gap.
 
+**D-171 `update.sh` removes old build layers after a good update.** On lab-app, the README's
+2 vCPU, 2 GB, 20 GB VM, ten updates during this session left 3.9 GB of Docker build cache
+(3.3 GB reclaimable) beside 1.1 GB of images: an owner who updates now and then would fill the
+disk within a few dozen updates. After the app answers again, `update.sh` now prunes dangling
+images and build cache older than a day (never before the new version is up, never an image a
+container uses). Verified on lab-app at the next deploy; shellcheck clean. Main has the same
+script.
+

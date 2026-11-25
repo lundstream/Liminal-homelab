@@ -68,6 +68,30 @@ gränssnittet och i verifieringsloggen. Punkt 10 väntar fortfarande.
 | 11.12 | bbdfa68 | Punkt 16.4: installation på Windows med zip och winget; kontrollsumman kontrolleras på maskinen innan något packas upp, och winget letas upp där SYSTEM kan hitta det (D-150). |
 | | | Punkt 16.5: översikten, aktivitetsremsan, scenario D och E i guiden för det första riktiga testet, och de här texterna. |
 
+### Session 4: 25 november 2026, kväll: det första riktiga testet
+
+Ägaren lånade ut en egen Proxmox-värd som labb (en bärbar ThinkPad P1 Gen 3 med Proxmox
+VE 9.2) och gav Claude root på den, så att det första riktiga testet kunde köras utan
+honom: scenario A till E ur `docs/first-real-test.md`, på riktiga virtuella maskiner. Fram
+till nu hade varje anrop till Proxmox, allt på Windows och varje riktig återställning bara
+körts mot låtsasvärlden. Gränserna står i `CLAUDE.md` och i `docs/brief-continuation-4.md`:
+bara maskinnummer 9000 till 9099, ingen annan maskin i ägarens nätverk, ingen skanning,
+inga hemligheter i repot, och appen själv fick bara de rättigheter guiden ger (en token med
+rollen LiminalPatch, en användare med nyckel på Linux, en administratör med nyckel på
+Windows). Varje klick gjordes i en riktig webbläsare (headless Edge), så som ägaren skulle
+göra det; root användes bara för att bygga labbet och för att kontrollera resultatet utifrån.
+Labbet och hur det återställs eller tas bort står i `docs/lab.md`, resultaten med datum i
+`docs/verification-log.md` och bilderna i `screens/real/`.
+
+| Tid | Commit | Vad som hände |
+| --- | --- | --- |
+| 21.53 | 2fc7329 | Punkt 24: värden kontrolleras först (ingen kluster, inga gäster, en backupserver med en USB-disk som inte får röras); token, användare och roll exakt enligt guiden; appen installeras med `deploy/install.sh` på en ny Debian 13 i README:ns storlek. Två fel hittas direkt (D-153, D-154). |
+| 21.57 | 06b1219 | Punkt 24 klar: `lab-linux` med 125 väntande uppdateringar, en e-postfångare i labbet, ögonblicksbilden `before-test`. |
+| 22.05 till 22.16 | 729bb63, 1a064fd, 5b33424 | Scenario A: förkontrollen stoppar på ett fel som skulle ha stoppat varje Debian-maskin (D-156), torrkörningen planerar ingenting (D-158). Efter rättningarna: "Installed 126 updates, rebooted; healthy", med den första riktiga ögonblicksbilden och den första riktiga omstarten. |
+| 22.28 | 3451f5d | Scenario B: hälsokontrollen fallerar med flit, appen rullar tillbaka med en riktig ögonblicksbild, maskinen är frisk igen och 126 versioner spärras. Kontrollerat utifrån i Proxmox och i maskinen. 119 bilder av den levande jobbsidan sparas för ett filmklipp. |
+| 22.34 till 23.13 | 36ed5ba, ca09326, 80109c7, 2260c53, be94d0a | Scenario D: ett schemalagt skript med en hemlig parameter körs på minuten, en version som misslyckas rullas tillbaka. Fyra fel hittas och rättas (D-160, D-163, D-164, D-165), varje gång körs scenariot om från en ren ögonblicksbild. |
+| 23.17 till 23.48 | 6c5f685, 9d5a443, bba84ad, 93f07da | Scenario C på Windows Server 2025: hjälparen installeras för första gången på riktigt efter två rättningar (D-166), och den första riktiga Windows Update genom hjälparen hittar ännu ett fel (D-169). |
+
 ## Det som gick fel
 
 Riktiga problem, hur de upptäcktes och hur de löstes. Inget här är påhittat; varje
@@ -179,6 +203,84 @@ containrar, inte mot låtsasvärlden. Varje rättelse har ett test.
   föll sex inventeringstester i hela testsviten. Filen ensam och nästa hela körning
   gick igenom, och felet har inte synts sedan. Det står i loggen i stället för att
   tigas ihjäl.
+
+### Under det första riktiga testet (punkt 24 till 28, session 4)
+
+Allt nedan hittades på labbvärden, i riktiga körningar. Varje fel fick en rättning och ett
+test som hade fångat det, och scenariot kördes om från en ren ögonblicksbild. Om felet
+också finns på `main` står det sist i punkten.
+
+* **Gästerna syntes först efter en timme (D-153).** Guiden lovar att noden och dess gäster
+  syns "inom en minut". Men inventeringen kördes vid start, när det ännu inte fanns några
+  mål, och sedan en gång i timmen. Nu inventeras en nod direkt efter sitt första godkända
+  anslutningstest. Finns på `main`.
+* **En varning som pekade fel (D-154).** Med guidens roll saknas bara VM.Migrate, som bara
+  behövs i kluster, men varningen sa att uppslagning av gästernas adresser var begränsad.
+  Nu står varje saknad rättighet med sitt eget syfte. Finns på `main`.
+* **Varje Debian-maskin såg upptagen ut (D-156).** Förkontrollen stoppade på "Package
+  manager free: In use: 764 unattended-upgr". Debian låter en liten väntande process från
+  unattended-upgrades gå hela tiden, och den har samma förkortade namn som en riktig
+  uppdatering. Ett patchjobb hade stoppat på samma kontroll, på varje vanlig Debian-maskin.
+  Testcontainern har ingen systemd och därför aldrig den processen. Nu räknas bara riktiga
+  körningar. Finns på `main`.
+* **Var 256:e nyckel var trasig (D-157).** En hel testkörning föll i tio tester med
+  "Malformed OpenSSH private key". Biblioteket ssh2 tappar en inledande nollbyte i en
+  publik ed25519-nyckel, ungefär en gång på 256. Uppmätt: 22 av 5 000. Nu görs en ny nyckel
+  om kontrollen underkänner den, så en trasig nyckel lämnar aldrig appen. Finns på `main`.
+* **Torrkörningen planerade ingenting (D-158).** "The plan is ready", men utan en enda
+  uppdatering, fast 125 väntade. Planen lästes ur databasen, som bara fylls av den
+  timvisa insamlingen, och maskinen var nyss tillagd. Ett riktigt jobb hade slutat med
+  "Nothing to install". Nu samlar varje patchjobb in läget först. Finns på `main`.
+* **Ingen knapp för att samla in igen (D-159).** Scenario B börjar med att maskinen rullas
+  tillbaka för hand och att man klickar på "Collect now". Men när maskinen stod som "up to
+  date" fanns ingen knapp alls. Nu är insamlingen alltid ett klick bort. Finns på `main`.
+* **"Schedule…" öppnade ingenting (D-160).** Knappen i skriptbiblioteket bytte adress men
+  sidan var redan öppen och läste bara adressen när den laddades första gången. Bara på
+  grenen.
+* **Hemligheten låg kvar i maskinens journal (D-163).** Guidens skript skriver ut sin hemliga
+  token med flit, för att visa att appen döljer den. I appens loggar stod det "[secret]",
+  men i maskinens egen journal låg raden kvar i klartext: under systemd hamnade skriptets
+  utdata där. Guidens egen kontroll tittade bara i två mappar och missade det. Nu hamnar
+  utdata i jobbets skyddade mapp, som tas bort efteråt. Bara på grenen (på `main` går bara
+  apt:s utdata den vägen).
+* **En mening som rann ihop (D-164).** Mejlet om återställningen löd "... 5% / The guest was
+  rolled back". Nu avslutas felbeskrivningen med en punkt. Formen finns i patch och
+  containermejlen på `main` också.
+* **En frisk maskin kallades sjuk (D-165).** När scenario D kördes om från en ren
+  ögonblicksbild slutade återställningen med "still unhealthy" och ett larm. Hälsokontrollen
+  jämförde med allt som råkade köra innan, och då hade Claude själv varit inloggad och
+  en tjänst som bara startar vid behov hunnit gå. Samma sak i ett patchjobb hade rullat
+  tillbaka en bra uppdatering så fort någon loggade ut under jobbet. Nu jämförs bara
+  aktiverade tjänster, som på Windows där bara automatiska tjänster jämförs. Finns på `main`.
+* **Brandväggsraden i Windows-guiderna gjorde ingenting (D-161).** Windows Server 2025 har
+  OpenSSH och en brandväggsregel från början, men bara för nätverksprofilen Private, och en
+  ny server hamnar i Public. Guidens kommando försökte skapa regeln, misslyckades tyst, och
+  SSH gick inte att nå. Nu sätter guiden regeln för alla profiler men bara för appens
+  maskin. Ett fel i guiden, finns på `main`.
+* **En ny maskin hittades inte (D-162).** Windows-maskinen skapades efter nodens första
+  inventering och förblev olänkad i upp till en timme. Nu letar appen efter nya maskiner när
+  ett mål inte går att länka. Finns på `main`.
+* **Hjälparen gick inte att installera (D-166).** Första gången appen körde PowerShell på en
+  riktig Windows-maskin föll installationen med "Split-Path: Cannot bind argument to
+  parameter 'Path' because it is null". Installationsskriptet letade efter det appen skickat
+  med i fel räckvidd. Felet kom dessutom fram som PowerShells XML-format, oläsligt. Båda är
+  rättade; testet kör skriptet genom appens egen start i arbetsstationens PowerShell. Finns
+  på `main`: där har installationen av hjälparen från appen aldrig fungerat.
+* **En borttagen maskin kunde inte läggas till igen (D-167).** När Windows-målet togs bort och
+  lades till på nytt kom ett rått databasfel, eftersom nyckeln som gjorts för målet låg
+  kvar. Nu tas en nyckel som gjorts för ett enda mål bort med det. Finns på `main`.
+* **Ögonblicksbilden för Windows togs för tidigt (D-168).** Guiden tog `before-test` innan
+  OpenSSH startats, och då får maskinen nya värdnycklar efter varje återställning. Appen
+  stoppade som den ska på "Host key changed". Nu tas bilden efter steg 2, som för Linux.
+* **Appen hörde aldrig av sig från hjälparen (D-169).** Den första riktiga Windows Update
+  genom hjälparen fungerade på maskinen, men varje avläsning tog mer än en minut och brände
+  processor tills den kraschade med "OutOfMemoryException". I Windows PowerShell 5.1 bär
+  varje rad från `Get-Content` med sig dolda egenskaper som `ConvertTo-Json` skriver ut
+  på djupet. Ett jobb hade gått till sin tidsgräns utan ett ord från hjälparen. Nu skickas
+  raderna som ren text, och hjälparen är version 1.1.2. Finns på `main`.
+* **126 klick för att försöka igen (D-170).** En återställning spärrar varje version jobbet
+  provade, och att släppa dem krävde ett klick var. Nu finns "Offer all N again". Finns på
+  `main`.
 
 ## Vad som fortfarande bara är provat mot låtsasvärlden
 
