@@ -1203,3 +1203,60 @@ back" runs once now for all of them. A window schedule whose window passed while
 was down waits for the next window of each machine and says so. Pausing clears the next
 run and resuming counts from then, so a paused period is not "missed".
 
+**D-145 The script library: versions never change, and scripts run inside the patch
+chain.** A script has a name, a description, a language (shell for Linux, as root;
+PowerShell for Windows, as SYSTEM) and versions; a version holds the body, parameters
+(name, description, default, secret, required), expected exit codes and a time limit, and
+there is no way to edit one (no route, no service function): a change is a new version, and
+a schedule runs its pinned version until the owner moves it. Old versions stay; a script
+can be archived (hidden from pickers; pinned schedules keep running). Script jobs (and the
+software module's installs) use one chain (`jobs/action.ts`): preflight with the exact plan
+(the script text, every parameter with secret ones as "(secret, hidden)", exit codes, time
+limit, the command that runs), safety net, the run, health check, rollback on failure, check
+after the rollback, cleanup; the memo keys are the patch job's, so the job page tells the
+same story. A wrong exit code or a timeout is a failure of the run and leads to the
+rollback; with the safety net off nothing is rolled back and the summary says so. A
+parameter may not be named like a variable the shell itself depends on (PATH, IFS, HOME,
+LD_*...), because it would change how the script runs, not what it is told.
+
+**D-146 Secret parameters: sealed at rest, opened only to run, replaced everywhere else.**
+A secret value is sealed on the schedule (`schedule:<id>:secret:<name>`) or as a script
+version's default (`script_version:<id>:param:<name>`), resealed to each job
+(`job:<id>:secret:<name>`), and never returned by any API (schedules show which secrets
+are set; jobs show the names). The step that hands a script its parameters opens them and
+registers the values for that job (`jobs/secrets.ts`); from then on every log line, step
+error, summary and event of the job has them replaced by `[secret]` (as well as the pattern
+redaction of D-092), and mail and the text export open them again and replace them once
+more. On Linux the values reach the script as environment variables from a file only root
+can read, written through stdin and deleted before the script starts; the job folder is
+mode 700 and removed after the run, so nothing secret is on a command line or left behind
+(checked for real against the dev Debian container: `ps` never shows the value, no file on
+the target holds it afterwards). On Windows they travel inside the job file (base64 in the
+script on stdin, never on a command line), the runner moves them into a separate file the
+script's wrapper reads and deletes, splats them as named parameters, and hides secret ones
+in the helper's own log. A secret shorter than 4 characters is refused: it could not be
+replaced reliably. Values a script transforms (base64, reversed) cannot be recognised;
+that limit is stated in the library form. To make the job folder root-only, the detached
+run is now polled as root as well (the patch path too; re-verified against the dev Debian
+container).
+
+**D-147 Everything that talks to the Windows helper is behind one interface.**
+`providers/windows-helper.ts` (`helperOver(ssh)`: status, install, put an attachment over
+SFTP, submit, poll, start the task, where winget is, read-only detection; and
+`runHelperJob`, the resumable submit-and-follow loop) and `deploy/windows/helper/runner.ps1`
+are the only two files that know the helper's folders, task, job file and result files.
+Windows Update, Windows scripts and installs all go through them, so a later change to
+the helper (another delivery, another layout) touches those two files. The runner's
+winget lookup is written once, in runner.ps1 between `# BEGIN Resolve-Winget` and
+`# END Resolve-Winget`, and the app sends that same block for its read-only preflight. The
+helper is version 1.1.0: the new job types (script with parameters from a file, detect,
+install-zip, uninstall-zip, winget), live output while a program runs, a time limit that
+stops the whole process tree (`taskkill /T`), and one more safety rule: after a restart of
+the machine only Windows Update is started again; an interrupted script or install is
+reported as interrupted and not run twice. A target with an older helper fails the job's
+preflight with the version it needs, and the owner's preflight says "Version 1.0.0
+installed, 1.1.0 expected". Dot-sourced, the runner only defines its functions, so the
+checksum, extraction and winget lookup can be tested on a workstation without installing
+anything. None of this has run on a real Windows machine; the UI, the job log and
+docs/verification-log.md say so.
+

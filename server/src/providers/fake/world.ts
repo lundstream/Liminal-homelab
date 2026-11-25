@@ -2,6 +2,10 @@
 // fake twin here; behaviour is scripted per host (unreachable, bad auth, failing
 // health check after an update, storage without snapshots, ...).
 import type { PendingUpdate, ProxmoxNodeState, TargetKind } from '../types';
+import { helperFiles } from '../../lib/windows-helper-files';
+
+/** Fake Windows hosts run the helper version this app ships, unless a test says otherwise. */
+export const FAKE_HELPER_VERSION = helperFiles().version;
 
 export interface FakeContainer {
   name: string;
@@ -58,6 +62,27 @@ export interface FakeHost {
   helperInstallFails: string | null;
   /** Log lines the host produces (item 13), expanded over the requested window. */
   logs: FakeLogTemplate[];
+  /** Item 16: how scripts behave here, by script name. */
+  scripts: Record<string, FakeScript>;
+  /** Installed packages (name or winget id, and version). */
+  installed: Record<string, string>;
+  /** What the package manager or winget can install here (name, and the version it would install). */
+  available: Record<string, string>;
+  /** Files and registry keys that exist (zip detection rules). */
+  files: string[];
+  /** winget on a Windows host; null when App Installer is missing. */
+  winget: { path: string; version: string } | null;
+  /** A zip install command fails with this exit code. */
+  zipExitCode: number;
+}
+
+export interface FakeScript {
+  exitCode?: number;
+  output?: string[];
+  /** Runs past its time limit. */
+  hangs?: boolean;
+  /** Leaves the machine unhealthy (a service stops). */
+  breaks?: boolean;
 }
 
 /** What a snapshot or backup of a guest restores. */
@@ -74,6 +99,8 @@ export interface FakeHostImage {
   updates: PendingUpdate[];
   broken: boolean;
   rebootRequired: boolean;
+  installed?: Record<string, string>;
+  files?: string[];
 }
 
 export interface FakeGuest {
@@ -136,9 +163,17 @@ export class FakeWorld {
         broken: false,
         packageLocked: false,
         missingGuestPrivileges: [],
-        helperVersion: kind === 'windows' ? '1.0.0' : null,
+        helperVersion: kind === 'windows' ? FAKE_HELPER_VERSION : null,
         helperInstallFails: null,
         logs: [],
+        scripts: {},
+        installed: {},
+        available: kind === 'windows'
+          ? { 'Notepad++.Notepad++': '8.8.7', '7zip.7zip': '25.01', 'Mozilla.Firefox': '145.0.1' }
+          : { tree: '2.2.1-1', sl: '5.02-1+b1', htop: '3.4.1-5' },
+        files: [],
+        winget: kind === 'windows' ? { path: 'C:\\Program Files\\WindowsApps\\Microsoft.DesktopAppInstaller_1.26.430.0_x64__8wekyb3d8bbwe\\winget.exe', version: 'v1.26.430' } : null,
+        zipExitCode: 0,
       };
       this.hosts.set(name, h);
     }
@@ -162,13 +197,15 @@ export class FakeWorld {
   }
 
   imageOf(h: FakeHost): FakeHostImage {
-    return { updates: h.updates.map((u) => ({ ...u })), broken: h.broken, rebootRequired: h.rebootRequired };
+    return { updates: h.updates.map((u) => ({ ...u })), broken: h.broken, rebootRequired: h.rebootRequired, installed: { ...h.installed }, files: [...h.files] };
   }
 
   restore(h: FakeHost, img: FakeHostImage) {
     h.updates = img.updates.map((u) => ({ ...u }));
     h.broken = img.broken;
     h.rebootRequired = img.rebootRequired;
+    if (img.installed) h.installed = { ...img.installed };
+    if (img.files) h.files = [...img.files];
     h.reachable = true;
   }
 

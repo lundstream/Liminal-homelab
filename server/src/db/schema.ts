@@ -485,6 +485,47 @@ export const scheduleRuns = pgTable('schedule_runs', {
 }, (t) => [index('schedule_runs_schedule_idx').on(t.scheduleId, t.createdAt)]);
 
 // ---------------------------------------------------------------------------
+// The script library (item 16.2). A script has versions; a saved version never
+// changes (no update path exists), and a schedule pins one.
+// ---------------------------------------------------------------------------
+export interface ScriptParamDef {
+  name: string;
+  description: string;
+  /** Plain default; null when there is none or the parameter is secret. */
+  default: string | null;
+  secret: boolean;
+  required: boolean;
+  /** A secret default, sealed (context "script_version:<id>:param:<name>"); never returned. */
+  defaultSealed?: string | null;
+}
+
+export const scripts = pgTable('scripts', {
+  id: uuid().primaryKey().defaultRandom(),
+  name: text().notNull(),
+  description: text().notNull().default(''),
+  /** sh (Linux, as root) or powershell (Windows, as SYSTEM through the helper). */
+  language: text().$type<'sh' | 'powershell'>().notNull(),
+  /** Hidden from the pickers; schedules pinned to it still run. */
+  archivedAt: tz(),
+  createdBy: uuid().references(() => users.id, { onDelete: 'set null' }),
+  createdAt: tz().notNull().defaultNow(),
+}, (t) => [uniqueIndex('scripts_name_uq').on(sql`lower(${t.name})`)]);
+
+export const scriptVersions = pgTable('script_versions', {
+  id: uuid().primaryKey().defaultRandom(),
+  scriptId: uuid().notNull().references(() => scripts.id, { onDelete: 'restrict' }),
+  version: integer().notNull(),
+  body: text().notNull(),
+  params: jsonb().$type<ScriptParamDef[]>().notNull().default([]),
+  expectedExitCodes: jsonb().$type<number[]>().notNull().default([0]),
+  timeoutSeconds: integer().notNull().default(600),
+  /** What changed in this version. */
+  note: text().notNull().default(''),
+  createdBy: uuid().references(() => users.id, { onDelete: 'set null' }),
+  createdAt: tz().notNull().defaultNow(),
+}, (t) => [uniqueIndex('script_versions_uq').on(t.scriptId, t.version)]);
+
+// ---------------------------------------------------------------------------
 // Modules (item 15). Every module stores JSON records in collections of its own;
 // the core scopes every read and write to the module's id. Module migrations
 // (indexes, data changes) are recorded so each runs once.

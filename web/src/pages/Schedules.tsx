@@ -10,6 +10,7 @@ import { useZones } from '../zones';
 import type { Target } from '../types';
 import type { PageProps } from '../components/Shell';
 import { JobStatus } from './Jobs';
+import { ScriptLibrary } from './Scripts';
 
 type Platform = 'linux' | 'windows';
 type Op = 'run' | 'install' | 'uninstall';
@@ -79,15 +80,24 @@ export function SchedulesPage(_props: PageProps) {
   // "Pick targets and a schedule" from a package or a script opens the form with the item chosen.
   const preset = query.get('new') ? { kind: query.get('kind') ?? '', itemId: query.get('item') ?? '', version: Number(query.get('version') ?? 0), op: (query.get('op') as Op | null) ?? undefined } : null;
   const [editing, setEditing] = useState<ScheduleView | 'new' | null>(preset ? 'new' : null);
+  const [tab, setTab] = useState<'schedules' | 'scripts'>(query.get('tab') === 'scripts' ? 'scripts' : 'schedules');
   const tz = list.data?.timeZone ?? '';
+  const pick = (t: 'schedules' | 'scripts') => {
+    setTab(t);
+    navigate(t === 'scripts' ? '/schedules?tab=scripts' : '/schedules', { replace: true });
+  };
 
   return (
     <>
       <div className="row between">
         <h1>Schedules</h1>
-        <button className="primary" onClick={() => setEditing('new')}>New schedule</button>
+        {tab === 'schedules' && <button className="primary" onClick={() => setEditing('new')}>New schedule</button>}
       </div>
-      {(
+      <div className="tabs" role="tablist">
+        <button role="tab" aria-selected={tab === 'schedules'} className={tab === 'schedules' ? 'active' : ''} onClick={() => pick('schedules')}>Schedules</button>
+        <button role="tab" aria-selected={tab === 'scripts'} className={tab === 'scripts' ? 'active' : ''} onClick={() => pick('scripts')}>Script library</button>
+      </div>
+      {tab === 'scripts' ? <ScriptLibrary /> : (
         <>
           <ErrorNote error={list.error} />
           <div className="card table-wrap">

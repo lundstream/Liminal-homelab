@@ -64,6 +64,18 @@ present and its version.
 Anyone who can write to the job folders can run code as SYSTEM. That is why only
 SYSTEM and Administrators can.
 
+Helper 1.1.0 (item 16) also runs scheduled scripts and software installs: a PowerShell
+script with its parameters (read from a file the script's wrapper deletes, never on a
+command line), a zip package (its SHA-256 checked before anything is extracted, extracted
+to a temporary folder, the install command run as SYSTEM, everything removed afterwards,
+also when it fails), and winget packages (winget.exe found inside the installed App
+Installer package folder, since it is not on the path for SYSTEM). After a restart of the
+machine it starts Windows Update again, but never an interrupted script or install. A
+machine with helper 1.0.0 keeps patching; scripts and installs need 1.1.0, and the
+preflight says so. **These paths have only been tested against fakes so far**
+(docs/verification-log.md): try them on one machine first (docs/first-real-test.md,
+scenario E).
+
 To deploy the helper by hand or by GPO instead, copy `deploy/windows/helper/` from
 the repository and run, as an administrator:
 

@@ -13,6 +13,7 @@ import { StopJob } from '../providers/guest-safety';
 import { refWithGuest, type TargetRow } from '../services/targets';
 import { errorMessage } from '../lib/log';
 import { redactSecrets } from '../lib/redact';
+import { forgetJobSecrets, redactJob } from './secrets';
 
 export type JobRow = typeof jobs.$inferSelect;
 export type StepRow = typeof jobSteps.$inferSelect;
@@ -144,7 +145,8 @@ export async function emitEvent(ctx: AppContext, e: EventInput & { jobId?: strin
     if (dup) return;
   }
   await ctx.db.insert(events).values({
-    type: e.type, severity: e.severity, title: e.title, body: e.body, jobId: e.jobId ?? null, targetId: e.targetId ?? null,
+    // A job's open secret values never reach an event (and so never a mail) (item 16.2).
+    type: e.type, severity: e.severity, title: redactJob(e.jobId, e.title), body: redactJob(e.jobId, e.body), jobId: e.jobId ?? null, targetId: e.targetId ?? null,
     dedupeKey: e.dedupeKey ?? null, createdAt: ctx.clock.now(), mailNow: !!e.mailNow,
   });
 }
@@ -157,7 +159,7 @@ export function firstLine(message: string, max = 300): string {
 
 export async function jobLog(ctx: AppContext, jobId: string, seq: number | null, message: string, level = 'info') {
   // Secrets never reach the job log, whatever a target or a tool printed (item 18d).
-  await ctx.db.insert(jobLogs).values({ jobId, seq, message: redactSecrets(message).slice(0, 20_000), level, ts: ctx.clock.now() });
+  await ctx.db.insert(jobLogs).values({ jobId, seq, message: redactSecrets(redactJob(jobId, message)).slice(0, 20_000), level, ts: ctx.clock.now() });
 }
 
 // ---------------------------------------------------------------------------
@@ -281,8 +283,11 @@ export class JobRunner {
     const now = this.ctx.clock.now();
     await this.ctx.db.update(jobSteps).set({ status: 'skipped', finishedAt: now })
       .where(and(eq(jobSteps.jobId, jobId), eq(jobSteps.status, 'pending')));
+    summary = redactSecrets(redactJob(jobId, summary));
+    error = error === null ? null : redactSecrets(redactJob(jobId, error));
     await this.ctx.db.update(jobs).set({ status, summary, error, finishedAt: now, leaseOwner: null, leaseUntil: null }).where(eq(jobs.id, jobId));
     await jobLog(this.ctx, jobId, null, `Job ${status}: ${summary}`, status === 'succeeded' ? 'info' : 'warn');
+    forgetJobSecrets(jobId);
   }
 
   /** Returns false when the job should stop being driven for now. */
@@ -348,7 +353,7 @@ export class JobRunner {
     try {
       outcome = await step.run(sctx);
     } catch (err) {
-      const message = redactSecrets(errorMessage(err));
+      const message = redactSecrets(redactJob(job.id, errorMessage(err)));
       await io.saveMemo();
       await this.ctx.db.update(jobSteps).set({ status: 'failed', finishedAt: this.ctx.clock.now(), error: message }).where(eq(jobSteps.id, row.id));
       // "Preflight failed: Preflight failed: ..." reads badly; name the step only once.
@@ -377,7 +382,7 @@ export class JobRunner {
       if (attempt === 1 || attempt % 10 === 0) await jobLog(this.ctx, job.id, row.seq, `Waiting: ${out.reason}`);
       return false;
     }
-    const failed = out.kind === 'done' && out.failed ? redactSecrets(out.failed) : null;
+    const failed = out.kind === 'done' && out.failed ? redactSecrets(redactJob(job.id, out.failed)) : null;
     await this.ctx.db.update(jobSteps).set({
       status: out.kind === 'skip' ? 'skipped' : failed ? 'failed' : 'succeeded',
       finishedAt: this.ctx.clock.now(),

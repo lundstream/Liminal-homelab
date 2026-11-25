@@ -7,7 +7,7 @@ import { and, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { createTestContext, type TestContext } from '../test/helpers';
 import { addFakeTarget } from '../test/fixtures';
-import { seedDemoWorld } from '../providers/fake/world';
+import { FAKE_HELPER_VERSION, seedDemoWorld } from '../providers/fake/world';
 import { auditLog, users } from '../db/schema';
 import { buildApp } from '../http/app';
 import { ensureSetupToken } from '../auth/sessions';
@@ -151,7 +151,12 @@ test('Windows: the helper is required, with where to install it', async () => {
   const h = line(r, 'Windows helper');
   assert.equal(h.ok, false);
   assert.match(String(h.fix), /Helper > Install/);
+  // An older helper (before item 16's runner) is named as older, with the version expected (item 16.4).
   ctx.world.host('dc01').helperVersion = '1.0.0';
+  const old = line(await preflight(t.dc01), 'Windows helper');
+  assert.equal(old.ok, false);
+  assert.match(old.detail, new RegExp(`Version 1\\.0\\.0 installed, ${FAKE_HELPER_VERSION.replace(/\./g, '\\.')} expected`));
+  ctx.world.host('dc01').helperVersion = FAKE_HELPER_VERSION;
   assert.equal(line(await preflight(t.dc01), 'Windows helper').ok, true);
 });
 

@@ -20,7 +20,7 @@ export async function healthChecksFor(s: StepContext): Promise<HealthCheckDef[]>
 }
 
 /** True when this target is the backup server: PBS is never its own safety net. */
-async function isBackupServer(s: StepContext): Promise<boolean> {
+export async function isBackupServer(s: StepContext): Promise<boolean> {
   if ((s.target.settings.roles ?? []).includes('pbs')) return true;
   const pkgs = await s.ctx.db.select({ name: pendingUpdates.name }).from(pendingUpdates).where(eq(pendingUpdates.targetId, s.target.id));
   if (pkgs.some((p) => p.name.startsWith('proxmox-backup-server'))) return true;
@@ -28,7 +28,7 @@ async function isBackupServer(s: StepContext): Promise<boolean> {
 }
 
 /** Domain controllers: count DCs of the same domain among the targets. */
-async function otherDomainControllers(s: StepContext): Promise<string[]> {
+export async function otherDomainControllers(s: StepContext): Promise<string[]> {
   const facts = s.target.facts ?? {};
   if (!facts.domainController || !facts.domain) return [];
   const all = await s.ctx.db.select({ id: targets.id, name: targets.name, facts: targets.facts }).from(targets);
@@ -171,7 +171,7 @@ export function unhealthyText(res: HealthResult): string {
   return `Unhealthy: ${bad.length ? bad.map((c) => `${c.name}: ${c.detail}`).join('; ') : 'a check failed'}`;
 }
 
-async function runHealth(s: StepContext, memoKey: string): Promise<HealthResult | 'wait'> {
+export async function runHealth(s: StepContext, memoKey: string): Promise<HealthResult | 'wait'> {
   const res = await s.executor.healthCheck(s.ref, await healthChecksFor(s), s.io);
   for (const c of res.checks) await s.io.log(`${c.ok ? 'ok' : 'FAILED'}: ${c.name}: ${c.detail}`);
   // Services can take a few minutes to settle after a reboot: retry before judging.

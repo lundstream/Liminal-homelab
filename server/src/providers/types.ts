@@ -304,6 +304,73 @@ export interface ReadinessOptions {
   allowBackup?: boolean;
 }
 
+// ---------------------------------------------------------------------------
+// Actions (item 16): a script, or a software install or removal, run on a target
+// as one step of the core's job chain (safety net, health check, rollback).
+// ---------------------------------------------------------------------------
+
+/** A parameter value as it reaches the target; secret ones are never logged. */
+export interface ActionParam {
+  name: string;
+  value: string;
+  secret: boolean;
+}
+
+/** How to tell whether something is already installed. */
+export type Detection =
+  | { kind: 'file'; path: string }
+  | { kind: 'registry'; key: string; value?: string | null; equals?: string | null }
+  | { kind: 'command'; command: string; expectExit: number };
+
+/** A file the core stores (an uploaded zip): only its name and checksum travel with the action. */
+export interface ActionFile {
+  id: string;
+  name: string;
+  sha256: string;
+  size: number;
+}
+
+export type TargetAction =
+  /** A script from the library: shell on Linux, PowerShell on Windows. Parameters as environment variables (shell) or named parameters (PowerShell). */
+  | {
+    kind: 'script'; language: 'sh' | 'powershell'; name: string; version: number; body: string; params: ActionParam[];
+    expectedExitCodes: number[]; timeoutSeconds: number;
+    /** Installs by script (item 16.3): what tells that it is already there. */
+    detection?: Detection | null; op?: 'run' | 'install';
+  }
+  /** A package of the distribution's package manager (apt or dnf). */
+  | { kind: 'package'; op: 'install' | 'uninstall'; name: string; version: string | null; timeoutSeconds: number }
+  /** A zip package on Windows: checksum verified on the target, extracted to a temp folder, command run as SYSTEM. */
+  | {
+    kind: 'zip'; op: 'install' | 'uninstall'; file: ActionFile; installCommand: string; uninstallCommand: string | null;
+    detection: Detection | null; expectedExitCodes: number[]; timeoutSeconds: number;
+  }
+  /** A winget package id on Windows, optionally a pinned version, run as SYSTEM. */
+  | { kind: 'winget'; op: 'install' | 'uninstall'; id: string; version: string | null; timeoutSeconds: number };
+
+export interface ActionResult {
+  exitCode: number | null;
+  /** One line for the job summary ("exit 0 after 12 s", "Installed tree 2.1.1-2"). */
+  summary: string;
+  changed: boolean;
+}
+
+/** Read-only: what the target says about an action before it runs. */
+export interface ActionInspection {
+  lines: CheckLine[];
+  /** For installs: true when already installed (as asked), false when not, null when it cannot be told without running something. */
+  installed: boolean | null;
+  /** What was found ("tree 2.1.1-2 is installed"). */
+  detail: string;
+  /** The exact command a real run would start, for the dry run's plan. */
+  command?: string;
+}
+
+/** Where the core keeps uploaded files; providers only read them through this. */
+export interface AttachmentSource {
+  read(file: ActionFile): Promise<Buffer>;
+}
+
 /** Up or down, and for how long (to see that a reboot really happened). */
 export interface ProbeResult {
   up: boolean;
@@ -333,6 +400,10 @@ export interface Provider {
   readiness(a: Access, opts: ReadinessOptions): Promise<CheckLine[]>;
   reboot(a: Access, io: JobIO): Promise<void>;
   probe(a: Access): Promise<ProbeResult>;
+  /** Item 16: what the target says about an action, read only (helper version, winget, detection). */
+  inspectAction?(a: Access, action: TargetAction, io: JobIO): Promise<ActionInspection>;
+  /** Item 16: runs a script or an install as root or SYSTEM; resumable through `io.memo`. */
+  runAction?(a: Access, action: TargetAction, io: JobIO, files: AttachmentSource): Promise<ActionResult>;
   /** Proxmox providers only: snapshot, backup and power operations on guests. */
   hypervisorOps?(a: Access): HypervisorOps;
   /** Provider-specific owner actions, e.g. "install-helper" on Windows. */

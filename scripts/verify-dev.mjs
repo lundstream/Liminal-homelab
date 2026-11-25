@@ -5,6 +5,8 @@
 //   node scripts/verify-dev.mjs linux     add the dev Debian target, dry run, real patch job
 //   node scripts/verify-dev.mjs docker    add the dev Docker host, one good and one broken update
 //   node scripts/verify-dev.mjs stop      a patch job on an unlinked target (stops: no safety net)
+//   node scripts/verify-dev.mjs scripts   item 16.2: script jobs on the dev Debian target through schedules
+//                                         (success with a secret parameter, a wrong exit code, a timeout)
 //
 // Env: LIMINAL_URL (default http://127.0.0.1:3400), LIMINAL_USER, LIMINAL_PASSWORD.
 import fs from 'node:fs';
@@ -426,10 +428,95 @@ async function jobText() {
   process.stdout.write(await res.text());
 }
 
+// ---------------------------------------------------------------------------
+// Item 16: schedules, scripts and software installs, through the API as the UI does it.
+// ---------------------------------------------------------------------------
+const SECRET = `it16-${Math.random().toString(36).slice(2, 10)}-secret`;
+
+/** The dev Debian target, linked to a fake Proxmox guest so the safety chain has a (fake) snapshot. */
+async function debianTarget() {
+  const t = (await get('/api/v1/targets')).targets.find((x) => x.name === 'it19-debian');
+  if (!t) throw new Error('run "node scripts/verify-dev.mjs linux" first: it adds it19-debian');
+  await testWithTrust(t.id);
+  if (!t.guestItemId) await linkToFakeGuest(t.id, 'liminal');
+  return t;
+}
+
+/** Saves a schedule with exactly the machines the preview shows, as the form does; returns it and its dry-run job. */
+async function saveSchedule(body) {
+  const p = await post('/api/v1/schedules/preview', { what: body.what, targeting: body.targeting, timing: body.timing });
+  say(`preview: ${p.work.label}; machines: ${p.resolution.included.map((t) => t.name).join(', ')}; ${p.work.summary}`);
+  const { schedule } = await post('/api/v1/schedules', { ...body, confirmedTargetIds: p.resolution.included.map((t) => t.id) });
+  say(`saved schedule ${schedule.name} (${schedule.id}): ${schedule.lastRun?.summary ?? ''}`);
+  const dry = schedule.lastRun?.targets.find((t) => t.jobId)?.jobId;
+  return { schedule, dry };
+}
+
+async function runNow(scheduleId) {
+  const r = await post(`/api/v1/schedules/${scheduleId}/run`);
+  say(`run now: ${r.run.summary}`);
+  return r.jobs[0];
+}
+
+/** Every place a secret could leak, read through the API and mailpit. */
+async function assertNoSecret(jobId, since) {
+  const places = {
+    'job API': JSON.stringify(await get(`/api/v1/jobs/${jobId}`)),
+    'text export': await (await fetch(`${BASE}/api/v1/jobs/${jobId}/log.txt`, { headers: { cookie } })).text(),
+    'schedules API': JSON.stringify(await get('/api/v1/schedules')),
+    'events API': JSON.stringify(await get('/api/v1/events')),
+    'audit log': JSON.stringify(await get('/api/v1/audit?limit=200')),
+  };
+  try {
+    places.mailpit = execFileSync(process.execPath, [path.join(REPO, 'scripts', 'read-mailpit.mjs'), since], { encoding: 'utf8' });
+  } catch {
+    places.mailpit = '';
+  }
+  for (const [where, text] of Object.entries(places)) {
+    if (text.includes(SECRET)) throw new Error(`the secret appears in the ${where}`);
+  }
+  say(`the secret appears nowhere: ${Object.keys(places).join(', ')}`);
+}
+
+async function scripts() {
+  await login();
+  const since = new Date().toISOString();
+  const t = await debianTarget();
+  const tag = Date.now().toString(36);
+  const make = async (name, body, extra = {}) => {
+    const r = await post('/api/v1/scripts', { name: `${name}-${tag}`, language: 'sh', body, ...extra });
+    say(`script ${name}-${tag} v${r.version} (${r.id})`);
+    return r.id;
+  };
+  const hello = await make('it16-hello', '#!/bin/sh\necho "greeting: $GREETING"\necho "running as uid $(id -u) on $(hostname)"\necho "token in the output: $API_TOKEN"\necho "token length ${#API_TOKEN}"\n', {
+    params: [{ name: 'GREETING', description: 'what to say', default: 'hello' }, { name: 'API_TOKEN', description: 'a secret', secret: true, required: true }],
+  });
+  const exit3 = await make('it16-exit3', 'echo "about to exit 3"\nexit 3\n');
+  const slow = await make('it16-slow', 'echo "sleeping past the limit"\nsleep 120\n', { timeoutSeconds: 15 });
+
+  const results = [];
+  for (const [label, id, expect] of [['success with a secret', hello, 'succeeded'], ['wrong exit code', exit3, 'rolled_back'], ['timeout', slow, 'rolled_back']]) {
+    say(`--- ${label}`);
+    const { schedule, dry } = await saveSchedule({
+      name: `${label}-${tag}`, what: { kind: 'script', itemId: id, version: 1, op: 'run', ...(id === hello ? { params: { GREETING: 'hello from the API' } } : {}) },
+      targeting: { kind: 'targets', ids: [t.id] }, timing: { kind: 'manual' }, ...(id === hello ? { secrets: { API_TOKEN: SECRET } } : {}),
+    });
+    const dj = await follow(dry);
+    if (dj.status !== 'succeeded') throw new Error(`the dry run ended ${dj.status}`);
+    const job = await runNow(schedule.id);
+    const done = await follow(job.id, { timeoutMs: 10 * 60_000 });
+    results.push(`${label}: ${done.status}: ${done.summary}`);
+    if (done.status !== expect) throw new Error(`${label}: expected ${expect}, got ${done.status}`);
+    if (id === hello) await assertNoSecret(job.id, since);
+  }
+  say('results:');
+  for (const r of results) say(`   ${r}`);
+}
+
 const cmd = process.argv[2];
-const run = { linux, docker, compose, stop: stopNoSafetyNet, mail, log: jobText, 'logs-on': logsOn, 'logs-off': logsOff, logs, trust, preflight, 'scenario-b': scenarioB, start, discover, release }[cmd];
+const run = { linux, docker, compose, stop: stopNoSafetyNet, mail, log: jobText, 'logs-on': logsOn, 'logs-off': logsOff, logs, trust, preflight, 'scenario-b': scenarioB, start, discover, release, scripts }[cmd];
 if (!run) {
-  console.error('usage: node scripts/verify-dev.mjs linux|docker|stop|mail|log <job id>');
+  console.error('usage: node scripts/verify-dev.mjs linux|docker|stop|mail|scripts|log <job id>');
   process.exit(2);
 }
 run().catch((e) => {

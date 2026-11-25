@@ -17,6 +17,7 @@ import '../../jobs/types';
 import { helperFiles } from '../../lib/windows-helper-files';
 import { jobOutcome, jobSafetyNet } from '../../jobs/story';
 import { confirmScheduledMachine } from '../../services/schedules';
+import { openJobSecrets, redactValues } from '../../jobs/secrets';
 
 const idParam = { type: 'object', required: ['id'], properties: { id: { type: 'string', format: 'uuid' } } } as const;
 
@@ -228,7 +229,8 @@ export async function jobRoutes(app: FastifyInstance, ctx: AppContext) {
     const logs = await ctx.db.select().from(jobLogs).where(eq(jobLogs.jobId, job.id)).orderBy(asc(jobLogs.id));
     reply.header('Content-Type', 'text/plain; charset=utf-8');
     reply.header('Cache-Control', 'no-store');
-    return jobLogText(job, target ?? null, steps, logs);
+    // Secret parameter values are replaced again here, whatever was stored (item 16.2).
+    return redactValues(jobLogText({ ...job, params: publicParams(job.params) }, target ?? null, steps, logs), Object.values(openJobSecrets(ctx, job)));
   });
 }
 

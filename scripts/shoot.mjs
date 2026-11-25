@@ -39,7 +39,7 @@ function plan(shot) {
   switch (kind) {
     case 'overview': return { url: '/', wait: 'Activity', name: 'overview' };
     case 'jobs': return { url: '/jobs', wait: 'Jobs', name: 'jobs' };
-    case 'job': return { url: `/jobs/${a}`, wait: 'Log', name: b ?? `job-${a.slice(0, 8)}` };
+    case 'job': return { url: `/jobs/${a}`, wait: 'Copy log', name: b ?? `job-${a.slice(0, 8)}` };
     case 'findings': return { url: '/findings', wait: 'Findings', name: 'findings' };
     case 'rings': return { url: '/rings', wait: 'Rings', name: 'rings' };
     case 'targets': return { url: '/targets', wait: 'Add target', name: 'targets' };

@@ -1,12 +1,13 @@
 // Windows Server guests over OpenSSH running PowerShell.
 import type {
-  Access, ApplyResult, CheckLine, CollectedLogs, CollectLogsOptions, ConnectionTest, DiscoveryResult,
+  Access, ActionInspection, ActionResult, ApplyResult, AttachmentSource, CheckLine, CollectedLogs, CollectLogsOptions, ConnectionTest, DiscoveryResult, TargetAction,
   HealthCheckDef, HealthResult, JobIO, ProbeResult, Provider, ReadinessOptions, SafetyNet, StateOptions, TargetState,
 } from './types';
 import { guestNetPreflight, guestRollback, guestSafetyNet } from './guest-safety';
 import { helperFiles, helperStatus, installHelper, windowsApply, windowsHealth, windowsPreflight, windowsProbe, windowsReadiness, windowsReboot } from './windows-patch';
 import { safetyNetReadiness } from './readiness';
 import { collectWindowsLogs } from './logs';
+import { windowsInspectAction, windowsRunAction } from './windows-action';
 import { failedTest, finishTest, openSsh, defaultSshTarget, withSsh } from './common';
 import { buildWindowsState, WINDOWS_STATE_SCRIPT, type WindowsStateRaw } from './windows-state';
 import { emitJson, runPowerShellJson } from '../transport/powershell';
@@ -156,6 +157,14 @@ export class WindowsProvider implements Provider {
 
   async rollback(a: Access, net: SafetyNet, io: JobIO): Promise<void> {
     await guestRollback(a, net, io);
+  }
+
+  async inspectAction(a: Access, action: TargetAction, io: JobIO): Promise<ActionInspection> {
+    return withSsh(a, (ssh) => windowsInspectAction(ssh, action, io));
+  }
+
+  async runAction(a: Access, action: TargetAction, io: JobIO, files: AttachmentSource): Promise<ActionResult> {
+    return windowsRunAction(() => openSsh(a), io, action, files);
   }
 
   async maintenance(a: Access, action: string, _args: Record<string, unknown> = {}, io?: JobIO): Promise<Record<string, unknown>> {

@@ -67,6 +67,14 @@ export class RecordingExecutor implements Executor {
     this.note('probe', ref);
     return { up: true, uptimeSeconds: 100 };
   }
+  async inspectAction(ref: TargetRef): Promise<never> {
+    this.note('inspectAction', ref);
+    throw new NotImplementedYet('recorder inspectAction');
+  }
+  async runAction(ref: TargetRef): Promise<never> {
+    this.note('runAction', ref);
+    throw new NotImplementedYet('recorder runAction');
+  }
   async maintenance(ref: TargetRef): Promise<never> {
     this.note('maintenance', ref);
     throw new NotImplementedYet('recorder maintenance');

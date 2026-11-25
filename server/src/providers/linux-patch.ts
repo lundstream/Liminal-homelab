@@ -9,8 +9,8 @@ import { parseKv } from './common';
 import { runRemoteChecks } from './health';
 import { BRAND } from '../brand';
 
-const JOB_ROOT = '/var/lib/liminal-jobs';
-const SUDO = 'SUDO=""; [ "$(id -u)" != 0 ] && SUDO="sudo -n"';
+export const JOB_ROOT = '/var/lib/liminal-jobs';
+export const SUDO = 'SUDO=""; [ "$(id -u)" != 0 ] && SUDO="sudo -n"';
 
 export const jobKey = (jobId: string, step: string) => `${jobId.replace(/-/g, '').slice(0, 16)}-${step}`;
 
@@ -78,9 +78,25 @@ export function consumeChunk(chunk: Buffer, final: boolean): { lines: string[]; 
   return { lines, bytes };
 }
 
-/** Starts `command` detached unless this key already started (idempotent on resume). */
-export async function startDetached(ssh: SshSession, key: string, command: string): Promise<void> {
+/** A file written into the job's folder before the command starts (only root can read it). */
+export interface DetachedFile {
+  name: string;
+  content: string;
+}
+
+/**
+ * Starts `command` detached unless this key already started (idempotent on resume).
+ * `files` are written first, each through stdin into the job folder (mode 700), so their
+ * content never appears on a command line (item 16.2: secret parameters).
+ */
+export async function startDetached(ssh: SshSession, key: string, command: string, files: DetachedFile[] = []): Promise<void> {
   const dir = `${JOB_ROOT}/${key}`;
+  for (const f of files) {
+    if (!/^[a-z][a-z0-9._-]*$/.test(f.name)) throw new Error(`Bad job file name ${f.name}`);
+    const write = `${SUDO}\n$SUDO mkdir -p ${dir}\n$SUDO chmod 700 ${dir}\nif [ -f ${dir}/started ]; then exit 0; fi\n$SUDO sh -c ${shq(`umask 077; cat > ${dir}/${f.name}`)}`;
+    const r = await ssh.exec(`sh -c ${shq(write)}`, { stdin: f.content, timeoutMs: 60_000 });
+    if (r.code !== 0) throw new Error(`Could not write the job's files on the target: ${(r.stderr || r.stdout).trim().slice(0, 400)}`);
+  }
   const runScript = [
     '#!/bin/sh',
     `cd /`,
@@ -93,6 +109,7 @@ export async function startDetached(ssh: SshSession, key: string, command: strin
 set -e
 ${SUDO}
 $SUDO mkdir -p ${dir}
+$SUDO chmod 700 ${dir}
 if [ -f ${dir}/started ]; then echo already=1; exit 0; fi
 $SUDO tee ${dir}/run.sh >/dev/null
 $SUDO chmod 700 ${dir}/run.sh
@@ -116,7 +133,8 @@ fi
  */
 export async function pollDetached(ssh: SshSession, key: string, offset = 0): Promise<DetachedStatus> {
   const dir = `${JOB_ROOT}/${key}`;
-  const res = await ssh.exec(`sh -c ${shq(`
+  // The job folder is root's alone (mode 700, item 16.2: it may hold a script's output), so it is read as root.
+  const res = await ssh.exec(`sh -c ${shq(`${SUDO}\n$SUDO sh -c ${shq(`
 ${SUDO}
 if [ ! -f ${dir}/started ]; then echo "##state"; echo not_started; exit 0; fi
 echo "##state"; if [ -f ${dir}/rc ]; then echo done; else echo running; fi
@@ -127,7 +145,7 @@ echo "##size"; wc -c < "$out" 2>/dev/null || echo 0
 echo "##summary"; grep -E '${SUMMARY_RE}' "$out" 2>/dev/null | tail -n 5
 echo "##tail64"; tail -c 3000 "$out" 2>/dev/null | base64 | tr -d '\\n'; echo
 echo "##chunk64"; tail -c +${Math.max(0, Math.floor(offset)) + 1} "$out" 2>/dev/null | head -c ${MAX_CHUNK} | base64 | tr -d '\\n'; echo
-`)}`, { timeoutMs: 60_000, maxBytes: 256 * 1024 });
+`)}`)}`, { timeoutMs: 60_000, maxBytes: 256 * 1024 });
   return parseDetachedPoll(res.stdout);
 }
 
@@ -152,13 +170,13 @@ async function logLines(io: JobIO, lines: string[]) {
  * Every line of output reaches the job log once, in order, while it runs (item 19:
  * a tail-based poll stopped logging once the output passed 30 KB).
  */
-export async function runDetached(ssh: () => Promise<SshSession>, io: JobIO, key: string, command: string, opts: { timeoutMs: number; pollMs?: number }): Promise<{ rc: number; tail: string; summary: string[] }> {
+export async function runDetached(ssh: () => Promise<SshSession>, io: JobIO, key: string, command: string, opts: { timeoutMs: number; pollMs?: number; files?: DetachedFile[] }): Promise<{ rc: number; tail: string; summary: string[] }> {
   const memoKey = `detached:${key}`;
   const offsetKey = `detachedOffset:${key}`;
   if (!io.memo[memoKey]) {
     const s = await ssh();
     try {
-      await startDetached(s, key, command);
+      await startDetached(s, key, command, opts.files ?? []);
     } finally {
       s.close();
     }

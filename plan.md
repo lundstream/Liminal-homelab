@@ -39,7 +39,7 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 19 | 21 | The job view shows the run live | done |
 | 20 | 22 | The overview shows history and the log analysis | done |
 | 21 | 23 | Competition material (docs/competition, Swedish) | done |
-| 22 | 16 | Scheduled jobs: scripts and software installation (branch item-16) | in progress: 16.1 done |
+| 22 | 16 | Scheduled jobs: scripts and software installation (branch item-16) | in progress: 16.1, 16.2 done |
 | – | 10 | Proxmox host patching | on hold, waiting for real-machine test |
 
 ## 1. Skeleton and continuity files: done
@@ -312,7 +312,23 @@ interface. Parts, each its own commit:
   zones, missed runs, run once when back, late tick, no overlap, busy machine, the runner
   guard, resolution, the confirmed list, the approval rule, no snapshot path, window
   schedules, sealed secrets, pause and resume, history, a vanished item.
-- 16.2 Script library and script jobs: not started.
+- **16.2 Script library and script jobs: done.** `scripts` and `script_versions` (migration
+  0013), versions that never change, parameters with defaults, secret ones sealed (D-145,
+  D-146); the action chain shared with installs (`jobs/action.ts`: preflight with the exact
+  plan, safety net, run, health, rollback, check, cleanup); "script" as a kind of work;
+  provider and executor `inspectAction` / `runAction`; Linux scripts detached as root with
+  parameters from a root-only file and a time limit (`providers/linux-action.ts`), the job
+  folder root-only and removed afterwards; Windows only through the helper interface
+  (`providers/windows-helper.ts`, D-147) and helper 1.1.0 (runner.ps1: scripts with
+  parameters from a file, live output, process-tree time limit, no rerun after a restart;
+  zip, winget and detect for 16.4). Secret values replaced in logs, errors, summaries,
+  events, mail and the text export; the job API shows names only. Script library tab on
+  the Schedules page; the job page tells script runs and rollbacks in their own words, with
+  the plan (script text, parameters, command) and a link to the schedule.
+  Verified for real through the API (`node scripts/verify-dev.mjs scripts`) on the dev
+  Debian target: success with a secret parameter (shown as [secret], found nowhere else),
+  a wrong exit code (rolled back, fake snapshot), a timeout (stopped after 15 s, rolled
+  back); `LIMINAL_IT_SSH=1` `linux-action.it`. Windows scripts: fakes only.
 - 16.3 Software installation as the second module, Linux first: not started.
 - 16.4 Windows installation, zip and winget: not started.
 - 16.5 Fit and finish: not started.
