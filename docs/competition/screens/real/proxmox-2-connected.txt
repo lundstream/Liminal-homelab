@@ -1,0 +1,22 @@
+Connection test: pve-p1
+✕
+Connected. Proxmox API reachable (2 warnings)
+Next step: Link each guest to its Proxmox VM. Add the Linux and Windows machines to patch.
+Open targets
+✓
+passed
+	API	Proxmox VE 9.2.26, token accepted
+✓
+passed
+	Token privileges	All required privileges present
+!
+warning
+	Optional privileges	Missing VM.Migrate: guest IP lookup or migration will be limited
+✓
+passed
+	Nodes	pve-p1 (online)
+!
+warning
+	SSH	No SSH key set: inventory works, host patching does not
+Test again
+Close

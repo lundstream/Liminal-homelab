@@ -11,7 +11,7 @@ import {
 import { trustIdentity } from '../../services/trust';
 import { createZone, deleteZone, listZones, moveTarget, updateZone, type ZoneInput } from '../../services/zones';
 import { badRequest } from '../errors';
-import { matchTargets } from '../../services/inventory';
+import { discoverIfNew, matchTargets } from '../../services/inventory';
 import { preflightTarget } from '../../services/preflight';
 
 const uuidOrNull = { anyOf: [{ type: 'string', format: 'uuid' }, { type: 'null' }] } as const;
@@ -179,8 +179,12 @@ export async function targetRoutes(app: FastifyInstance, ctx: AppContext) {
 
   app.post<{ Params: { id: string } }>('/api/v1/targets/:id/test', { schema: { params: idParam } }, async (req) => {
     const result = await testTarget(ctx, req.user!.id, req.params.id);
-    // A successful test may report a host name that links the target to its guest.
-    if (result.ok) await matchTargets(ctx);
+    // A node or Docker host is discovered right after its first good test (D-153); a
+    // successful test may also report a host name that links the target to its guest.
+    if (result.ok) {
+      await discoverIfNew(ctx, req.params.id);
+      await matchTargets(ctx);
+    }
     return { result, target: await getTargetRow(ctx, req.params.id) };
   });
 

@@ -1,0 +1,22 @@
+Connection test: lab-linux
+✕
+Connected. Connected to lab-linux
+Next step: Link each guest to its Proxmox VM. Not linked yet: lab-linux. Matching uses IP or host name; set it by hand under Edit if it does not match.
+Open targets
+✓
+passed
+	SSH	Signed in as liminal; host key SHA256:XBLWgfsZPEcqhekQqWb+yHmf3HB7yrTlFWmm9dmnAMM
+✓
+passed
+	Operating system	Debian GNU/Linux 13 (trixie), kernel 6.12.41+deb13-cloud-amd64
+✓
+passed
+	Package manager	apt
+✓
+passed
+	Root access	Passwordless sudo works
+✓
+passed
+	systemd	Running
+Test again
+Close

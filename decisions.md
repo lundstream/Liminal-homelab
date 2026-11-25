@@ -1363,3 +1363,45 @@ go back to main. docs/competition/process.md and verktyg.md (Swedish, no dashes 
 punctuation) add session 3: its commits, what went wrong (every point with its decision or
 log line), what is still verified only against fakes, and that no library was added.
 
+## The first real test on the lab host (items 24 to 28, brief continuation 4)
+
+**D-155 The lab: one lent hypervisor, built so that the app keeps only the guide's
+privileges.** The owner lent the Proxmox VE node `pve-p1` (`ssh liminal-lab`, root) for the
+first real test; CLAUDE.md records the exception and its limits, docs/lab.md what was found
+and what was made. Checked first, read only: not in a cluster, no guests, no backups on
+`local`; the Proxmox Backup Server on the same host and its USB datastore, and the bridge
+`vmbr1` (the owner's isolated restore-test network), are protected and unused. Guests are
+built from Debian cloud images with a NoCloud seed ISO made by `genisoimage` (already on
+the host), because Proxmox's own cloud-init drive would need "snippets" content on `local`,
+which would change a storage definition. They get addresses from the LAN's DHCP on
+`vmbr0`, read through the QEMU guest agent, so nothing is scanned. Host keys of the guests
+were pinned from inside (`qm guest exec ... cat ssh_host_ed25519_key.pub`) before the first
+SSH connection. `lab-linux` is the Debian 13.0 image of 2025-08-14 (126 upgrades pending,
+a kernel among them); its apt timers are disabled so nothing installs updates between the
+scenarios and the owner's demo, which the guide's scenario B would do by hand anyway.
+`lab-app` is a current Debian 13 at exactly the README's size (2 vCPU, 2 GB, 20 GB) and
+the app is installed with `deploy/install.sh` from a clone whose `origin` is a local bare
+repository fed by git bundles: no GitHub credentials in the lab. Mail goes to a lab catcher
+(the dev environment's pinned mailpit v1.33.0, on the app's compose network, its inbox on
+127.0.0.1 of lab-app only). For screenshots of the Proxmox UI a read-only `lab-viewer@pve`
+with the built-in PVEAuditor role was added; the app never uses it. Every owner action is a
+click in headless Edge (`scripts/lab.mjs` on `scripts/lib/cdp.mjs`, the app's certificate
+pinned by its public key, not by ignoring errors); the API only follows jobs; root only
+prepares and checks from outside.
+
+**D-153 A Proxmox node or Docker host is discovered right after its first good connection
+test.** Found on the lab host: the guide says the node's guests appear "within a minute",
+but discovery ran at start-up (when there were no targets) and then hourly, so a fresh
+install showed no guest, and linked no target to its VM, for up to an hour; the owner would
+have had to find "Discover now". The test route now discovers a node or Docker host once,
+when its test first passes and it has never been discovered, then links the targets; after
+that the hourly task and "Discover now" take over. A failed discovery is recorded on the
+target and does not fail the test. Main has the same defect.
+
+**D-154 A missing optional privilege is named with its own purpose.** With the guide's role
+on Proxmox VE 9 only VM.Migrate is missing, and the warning said "guest IP lookup or
+migration will be limited", which is wrong: IP lookup through the guest agent was fully
+allowed. The line now names each missing privilege with what it is for ("VM.Migrate (moving
+guests between the nodes of a cluster; not used on a single node)"). Main has the same
+wording.
+

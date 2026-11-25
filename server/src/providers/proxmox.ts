@@ -28,6 +28,21 @@ export const REQUIRED_PRIVILEGES = [
 /** Useful but not required: guest agent IP lookup and cluster migration. */
 export const OPTIONAL_PRIVILEGES_PVE9 = ['VM.GuestAgent.Audit', 'VM.Migrate'];
 export const OPTIONAL_PRIVILEGES_PVE8 = ['VM.Monitor', 'VM.Migrate'];
+const OPTIONAL_PURPOSE: Record<string, string> = {
+  'VM.GuestAgent.Audit': 'guest IP addresses from the QEMU guest agent, used to link targets to their VMs',
+  'VM.Monitor': 'guest IP addresses from the QEMU guest agent, used to link targets to their VMs',
+  'VM.Migrate': 'moving guests between the nodes of a cluster; not used on a single node',
+};
+
+/**
+ * The warning line for missing optional privileges, each named with what it is for. Found on
+ * the lab host: with the guide's role only VM.Migrate is missing, and the old line said "guest
+ * IP lookup or migration will be limited", although IP lookup was fully allowed (D-154).
+ */
+export function optionalPrivilegesLine(missing: string[]): CheckLine | null {
+  if (!missing.length) return null;
+  return { name: 'Optional privileges', ok: false, warning: true, detail: `Missing ${missing.map((p) => `${p} (${OPTIONAL_PURPOSE[p] ?? 'optional'})`).join('; ')}` };
+}
 
 export function apiFor(a: Access, host = a.target.address): ProxmoxApi {
   if (a.credential.kind !== 'proxmox_token') throw new Error('A Proxmox target needs an API token credential');
@@ -65,10 +80,8 @@ export class ProxmoxProvider implements Provider {
         detail: missing.length ? `Missing on "/": ${missing.join(', ')}` : 'All required privileges present',
       });
       const optional = major >= 9 ? OPTIONAL_PRIVILEGES_PVE9 : OPTIONAL_PRIVILEGES_PVE8;
-      const missingOpt = optional.filter((p) => !root[p]);
-      if (missingOpt.length) {
-        checks.push({ name: 'Optional privileges', ok: false, warning: true, detail: `Missing ${missingOpt.join(', ')}: guest IP lookup or migration will be limited` });
-      }
+      const optLine = optionalPrivilegesLine(optional.filter((p) => !root[p]));
+      if (optLine) checks.push(optLine);
 
       const nodes = await api.get<Array<{ node: string; status: string }>>('/nodes');
       facts.nodes = nodes.map((n) => n.node).join(', ');

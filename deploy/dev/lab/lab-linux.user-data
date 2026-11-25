@@ -1,0 +1,27 @@
+#cloud-config
+# lab-linux: the disposable Linux VM of scenarios A, B and D (docs/lab.md). Built from the
+# Debian 13.0 cloud image of 2025-08-14 and deliberately NOT upgraded, so real updates
+# (a kernel among them) are pending. Only the QEMU guest agent is installed.
+# __LAB_ADMIN_KEY__ is replaced by deploy/dev/lab/make-seed.sh with the lab admin's public key.
+hostname: lab-linux
+timezone: Europe/Stockholm
+users:
+  - name: labadmin
+    gecos: Lab admin (builds the lab; not used by the app)
+    groups: [sudo]
+    shell: /bin/bash
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    lock_passwd: true
+    ssh_authorized_keys:
+      - __LAB_ADMIN_KEY__
+ssh_pwauth: false
+package_update: true
+package_upgrade: false
+packages:
+  - qemu-guest-agent
+runcmd:
+  - systemctl enable --now qemu-guest-agent
+  # Keep the pending updates pending until the scenarios run (the owner's demo too):
+  # nothing installs updates on its own. Scenario B's guide stops these timers anyway.
+  - systemctl disable --now apt-daily.timer apt-daily-upgrade.timer
+  - touch /etc/cloud/cloud-init.disabled

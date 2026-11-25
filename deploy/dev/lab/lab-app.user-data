@@ -1,0 +1,24 @@
+#cloud-config
+# lab-app: the VM that runs the app on the lab host (docs/lab.md). A current Debian 13
+# cloud image, brought up to date at first boot like an owner's fresh VM would be.
+# __LAB_ADMIN_KEY__ is replaced by deploy/dev/lab/make-seed.sh with the lab admin's public key.
+hostname: lab-app
+timezone: Europe/Stockholm
+users:
+  - name: labadmin
+    gecos: Lab admin (builds the lab; not used by the app)
+    groups: [sudo]
+    shell: /bin/bash
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    lock_passwd: true
+    ssh_authorized_keys:
+      - __LAB_ADMIN_KEY__
+ssh_pwauth: false
+package_update: true
+package_upgrade: true
+packages:
+  - qemu-guest-agent
+runcmd:
+  - systemctl enable --now qemu-guest-agent
+  # cloud-init only runs once: a later boot without the seed must not regenerate host keys.
+  - touch /etc/cloud/cloud-init.disabled

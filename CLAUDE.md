@@ -188,7 +188,42 @@ machines. Put it in a repo-root `.env` file or the environment.
 - Commit after each completed numbered item with a clear message, push to origin.
 - Ask before adding a dependency that is not obviously needed; record it in decisions.md.
 - Never run destructive commands against real infrastructure from the dev environment.
+  The one exception is the lab host below.
 - Stop only between numbered items, never inside one.
+
+## The lab host exception (docs/brief-continuation-4.md)
+
+The owner lent one dedicated lab hypervisor for the first real test. It is reached from the
+workstation as root with `ssh liminal-lab` (Proxmox VE node `pve-p1`); that alias is the
+only access allowed. What is on it and how to reset or remove the lab: **docs/lab.md**.
+Everything else on the owner's network stays forbidden: his main Proxmox node `pve`, its
+guests, his NAS, his router and anything found by scanning. Never scan the network.
+
+On the lab host, and only there:
+- Guests the lab creates get VMIDs 9000 to 9099, names starting with `lab-` and the tag
+  `liminal-lab`. Never start, stop, change, snapshot, roll back or delete a guest outside
+  that range, or one not created by a session of this kind.
+- Never touch storage the lab did not create content on: no deleting, pruning or reading of
+  existing backups, no changes to storage definitions, no formatting or wiping, no changes
+  to USB disks. The Proxmox Backup Server on the host and its USB datastore are protected.
+- Never change the host's network configuration, root password, SSH configuration,
+  repositories or subscription settings; never reboot or shut down the host; never upgrade
+  its packages. Small tools the lab needs may be installed with apt and are listed in
+  docs/lab.md. Never join or create a cluster.
+- The lab stays within 20 GB of RAM and 150 GB of disk in total; check free memory and
+  space before creating anything.
+- No credentials for anything outside the lab on a lab machine. No GitHub credentials on
+  lab machines: code moves as a git bundle over SSH, and the app VM's `origin` is a local
+  bare repository so `deploy/update.sh` keeps working.
+- Secrets the lab generates (token secret, passwords, private keys) live only under
+  `.dev/lab/` on the workstation (git-ignored): never in the repository, docs, commit
+  messages, screenshots or reports.
+- Root builds the lab, breaks things on purpose and verifies from outside. The app itself
+  uses exactly what docs/first-real-test.md prescribes (the `liminal@pve` token with the
+  LiminalPatch role, a `liminal` user with a key on Linux, a local administrator with a key
+  on Windows). A scenario that passes only with more privileges is a defect: fix it.
+- Scenarios are driven through the app's HTTP API and its UI in a real browser
+  (`scripts/lib/cdp.mjs`), never through service calls.
 
 ## Windows workstation gotchas
 

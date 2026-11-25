@@ -134,6 +134,22 @@ export async function discoverAll(ctx: AppContext): Promise<DiscoverySummary[]> 
   return results;
 }
 
+/**
+ * Discovers a Proxmox node or Docker host right after its first successful connection
+ * test, and links the targets, so its guests appear within seconds instead of at the next
+ * hourly run (D-153: found on the lab host, where a fresh install listed no guest for up
+ * to an hour after the node connected). Runs once per target: after its first discovery,
+ * the hourly task and "Discover now" take over. A failed discovery is recorded on the
+ * target like any other and does not fail the connection test.
+ */
+export async function discoverIfNew(ctx: AppContext, id: string): Promise<DiscoverySummary | null> {
+  const [row] = await ctx.db.select().from(targets).where(eq(targets.id, id));
+  if (!row || (row.kind !== 'proxmox' && row.kind !== 'docker') || !row.lastOkAt || row.lastDiscoveryAt) return null;
+  const summary = await discoverSlots.run(() => discoverTarget(ctx, row));
+  await matchTargets(ctx);
+  return summary;
+}
+
 export async function acknowledgeItem(ctx: AppContext, userId: string, id: string) {
   const [row] = await ctx.db.update(inventoryItems)
     .set({ isNew: false, acknowledgedAt: ctx.clock.now(), acknowledgedBy: userId })
