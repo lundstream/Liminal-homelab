@@ -13,6 +13,7 @@ import { sshConnect, shq } from '../transport/ssh';
 import { DockerApi } from '../transport/docker-api';
 import { LINUX_READINESS_SCRIPT, linuxReadinessLines } from './readiness';
 import { dockerReadiness } from './docker-update';
+import { PACKAGE_PROCESSES } from './linux-patch';
 
 const enabled = process.env.LIMINAL_IT_SSH === '1';
 const keysDir = path.resolve(import.meta.dirname, '..', '..', '..', '.dev', 'test-target');
@@ -50,6 +51,33 @@ test('real Debian container: the preflight reads sudo, locks, space and reboot, 
     ssh.close();
   }
   assert.equal(fingerprint('liminal-homelab-dev-linux-target-1'), before, 'nothing changed on the target');
+});
+
+test('real Debian container: the idle unattended-upgrades shutdown helper does not count as busy, a real run does (D-156)', { skip: !enabled && 'set LIMINAL_IT_SSH=1', timeout: 120_000 }, async () => {
+  const c = 'liminal-homelab-dev-linux-target-1';
+  const dx = (cmd: string) => execFileSync('docker', ['exec', c, 'sh', '-c', cmd], { encoding: 'utf8' });
+  // Processes whose names the kernel truncates to "unattended-upgr", like the real ones on Debian.
+  dx('cp /bin/sleep /tmp/unattended-upgrade-shutdown && cp /bin/sleep /tmp/unattended-upgrade');
+  execFileSync('docker', ['exec', '-d', c, '/tmp/unattended-upgrade-shutdown', '300']);
+  const ssh = await open(2222);
+  try {
+    await new Promise((r) => setTimeout(r, 500));
+    const idle = linuxReadinessLines((await ssh.exec(`sh -c ${shq(LINUX_READINESS_SCRIPT)}`, { timeoutMs: 60_000 })).stdout, '127.0.0.1');
+    assert.equal(idle.find((l) => l.name === 'Package manager free')?.ok, true, JSON.stringify(idle.find((l) => l.name === 'Package manager free')));
+    assert.equal((await ssh.exec(`sh -c ${shq(PACKAGE_PROCESSES)}`)).stdout.trim(), '', 'the patch job sees no package process either');
+
+    execFileSync('docker', ['exec', '-d', c, '/tmp/unattended-upgrade', '300']);
+    await new Promise((r) => setTimeout(r, 500));
+    const busy = linuxReadinessLines((await ssh.exec(`sh -c ${shq(LINUX_READINESS_SCRIPT)}`, { timeoutMs: 60_000 })).stdout, '127.0.0.1');
+    const line = busy.find((l) => l.name === 'Package manager free');
+    assert.equal(line?.ok, false);
+    assert.match(String(line?.detail), /\/tmp\/unattended-upgrade 300/);
+    assert.doesNotMatch(String(line?.detail), /shutdown/);
+  } finally {
+    ssh.close();
+    // By name: "pkill -f <path>" would also match this sh -c line and kill it.
+    dx('pkill -x unattended-upgr; rm -f /tmp/unattended-upgrade-shutdown /tmp/unattended-upgrade; true');
+  }
 });
 
 test('real Docker host: compose projects and free space, read only', { skip: !enabled && 'set LIMINAL_IT_SSH=1', timeout: 120_000 }, async () => {

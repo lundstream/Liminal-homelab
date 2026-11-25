@@ -1405,3 +1405,30 @@ allowed. The line now names each missing privilege with what it is for ("VM.Migr
 guests between the nodes of a cluster; not used on a single node)"). Main has the same
 wording.
 
+**D-156 Debian's idle unattended-upgrades helper is not a package operation.** Found at
+scenario A's preflight on the lab: "Package manager free: In use: 764 unattended-upgr", and a
+patch job would have stopped on the same check. Debian's `unattended-upgrades.service` keeps
+`unattended-upgrade-shutdown --wait-for-signal` running all the time; it holds no lock and acts
+only at shutdown, but `pgrep -x` matches the kernel's 15-character process name, which is
+"unattended-upgr" for it and for a real `unattended-upgrade` run alike. The dev container has
+no systemd, so this never showed. Both the owner's preflight and the patch job now use one
+snippet (`PACKAGE_PROCESSES` in `providers/linux-patch.ts`) that lists full command lines
+(`pgrep -a`) and leaves the shutdown helper out; a real run still counts, and the lock check
+with `fuser` stays the authority. Tested against the dev Debian container with processes named
+like both (`readiness.it.test.ts`, fails with the old command) and by a guard that keeps every
+script on the shared snippet. Main has the same defect: on a stock Debian VM every patch job
+would have stopped in preflight.
+
+**D-157 A generated SSH key is thrown away and made again when ssh2 writes it malformed.** A
+full test run during the lab session failed ten module tests in their setup with "Private key
+could not be read: Malformed OpenSSH private key". Measured: ssh2 1.17.0 writes an ed25519
+public key that starts with a zero byte (1 key in 256) without that byte (31 bytes instead of
+32, as if it were an integer), so 22 of 5000 and 74 of 20 000 generated keys did not parse,
+and the owner's "New key for this target" would have failed about once in 230. Every key that
+parsed was whole (in 19 926 of 19 926 its public half matched the seed), so `generateKeyPair`
+generates again when its own parse check rejects the key, up to eight times; a malformed key
+never leaves it. Considered: writing the OpenSSH format ourselves from `crypto` (more code to
+get right for the same result), a newer ssh2 (a dependency change, not allowed in this brief).
+Test: 3000 keys in a row, each with a 32-byte public key (fails without the fix). Main has the
+same defect.
+

@@ -299,12 +299,22 @@ export async function linuxApply(ssh: () => Promise<SshSession>, io: JobIO, pack
   }
 }
 
+/**
+ * Lists running package-manager processes, one per line as "<pid> <command line>". pgrep -x
+ * matches the 15-character process name, and on Debian the unattended-upgrades service keeps
+ * `unattended-upgrade-shutdown --wait-for-signal` running all the time under the same name
+ * as a real run ("unattended-upgr"). That helper holds no lock and only acts at shutdown, so
+ * it is left out; a real `unattended-upgrade` run still counts (D-156: found on the lab host,
+ * where every preflight and patch job on a stock Debian VM stopped on it).
+ */
+export const PACKAGE_PROCESSES = `pgrep -x -a 'apt-get|apt|dpkg|unattended-upgr|dnf|yum' 2>/dev/null | grep -v 'unattended-upgrade-shutdown' | cut -c1-120`;
+
 export async function linuxPreflight(ssh: SshSession, io: JobIO): Promise<CheckLine[]> {
   const res = await ssh.exec(`sh -c ${shq(`
 ${SUDO}
 echo "##df"; df -Pk / /var /boot 2>/dev/null | awk 'NR>1 {print $6"="$4}'
 echo "##pm"; if command -v apt-get >/dev/null 2>&1; then echo apt; elif command -v dnf >/dev/null 2>&1; then echo dnf; else echo none; fi
-echo "##busy"; pgrep -x -l 'apt-get|apt|dpkg|unattended-upgr|dnf|yum' 2>/dev/null | head -n 3
+echo "##busy"; ${PACKAGE_PROCESSES} | head -n 3
 echo "##sudo"; if [ "$(id -u)" = 0 ] || sudo -n true 2>/dev/null; then echo ok; else echo no; fi
 echo "##services"; systemctl list-units --type=service --state=running --no-legend --plain 2>/dev/null | awk '{print $1}'
 echo "##failed"; systemctl list-units --state=failed --no-legend --plain 2>/dev/null | awk '{print $1}'
