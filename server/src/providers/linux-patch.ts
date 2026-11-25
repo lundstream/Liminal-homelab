@@ -312,6 +312,18 @@ export async function linuxApply(ssh: () => Promise<SshSession>, io: JobIO, pack
  */
 export const PACKAGE_PROCESSES = `pgrep -x -a 'apt-get|apt|dpkg|unattended-upgr|dnf|yum' 2>/dev/null | grep -v 'unattended-upgrade-shutdown' | cut -c1-120`;
 
+/**
+ * The services the health check holds a machine to: running services whose unit is enabled
+ * (started by the machine itself: nginx, docker, ssh, a database). Per-login managers
+ * (user@1000.service), services that start on demand and stop when idle
+ * (systemd-hostnamed.service) and timer runs (apt-daily.service) are static and left out; a
+ * crash of any unit still shows under "Failed units". D-165: on the lab, a rollback was
+ * reported "still not healthy" because the lab admin's login session and hostnamed had been
+ * running at the preflight; in a patch job the same would roll back a good update whenever
+ * someone logged out during it. The same idea as Windows, which compares automatic services.
+ */
+export const ENABLED_RUNNING_SERVICES = `systemctl list-units --type=service --state=running --no-legend --plain 2>/dev/null | awk '{print $1}' | while read -r u; do case "$(systemctl is-enabled "$u" 2>/dev/null)" in enabled|enabled-runtime|generated|alias) echo "$u" ;; esac; done`;
+
 export async function linuxPreflight(ssh: SshSession, io: JobIO): Promise<CheckLine[]> {
   const res = await ssh.exec(`sh -c ${shq(`
 ${SUDO}
@@ -319,7 +331,7 @@ echo "##df"; df -Pk / /var /boot 2>/dev/null | awk 'NR>1 {print $6"="$4}'
 echo "##pm"; if command -v apt-get >/dev/null 2>&1; then echo apt; elif command -v dnf >/dev/null 2>&1; then echo dnf; else echo none; fi
 echo "##busy"; ${PACKAGE_PROCESSES} | head -n 3
 echo "##sudo"; if [ "$(id -u)" = 0 ] || sudo -n true 2>/dev/null; then echo ok; else echo no; fi
-echo "##services"; systemctl list-units --type=service --state=running --no-legend --plain 2>/dev/null | awk '{print $1}'
+echo "##services"; ${ENABLED_RUNNING_SERVICES}
 echo "##failed"; systemctl list-units --state=failed --no-legend --plain 2>/dev/null | awk '{print $1}'
 `)}`, { timeoutMs: 60_000 });
   const sec: Record<string, string[]> = {};
@@ -382,7 +394,7 @@ echo "##failed"; systemctl list-units --state=failed --no-legend --plain 2>/dev/
   const running = new Set(sec.services ?? []);
   if (before.length) {
     const missing = before.filter((s) => !running.has(s));
-    lines.push({ name: 'Services', ok: missing.length === 0, detail: missing.length ? `Not running any more: ${missing.join(', ')}` : `${before.length} services that ran before still run` });
+    lines.push({ name: 'Services', ok: missing.length === 0, detail: missing.length ? `Not running any more: ${missing.join(', ')}` : `${before.length} enabled services that ran before still run` });
   }
   const newFailed = (sec.failed ?? []).filter((u) => !failedBefore.has(u));
   lines.push({ name: 'Failed units', ok: newFailed.length === 0, detail: newFailed.length ? `Newly failed: ${newFailed.join(', ')}` : 'no new failed units' });

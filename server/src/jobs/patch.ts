@@ -112,7 +112,7 @@ const preflight: StepDef = {
       safetyNet: `Proxmox snapshot of ${s.ref.guest!.type} ${s.ref.guest!.vmid} on ${s.ref.guest!.node} without RAM state${pbs ? '' : '; if the storage cannot snapshot, a verified backup instead'}; kept ${retention} h after success`,
       apply: s.target.kind === 'linux' ? 'Non-interactive full upgrade (apt-get dist-upgrade or dnf upgrade) as a transient unit' : 'Windows Update through the SYSTEM helper',
       reboot: 'Only if the updates require it; then wait for the target to come back',
-      health: ['reachable', 'services that ran before still run', ...checks.map((c) => `${c.kind} check`)],
+      health: ['reachable', 'services that ran before still run (enabled ones on Linux, automatic ones on Windows)', ...checks.map((c) => `${c.kind} check`)],
       onFailure: io.memo.noAutoRollback ? 'Stop and ask the owner (more than one domain controller)' : 'Roll back to the safety net, start the guest, check again, notify the owner',
     });
     if (failed.length) throw new StopJob(`Preflight failed: ${failed.map((f) => `${f.name}: ${f.detail}`).join('; ')}`, 'preflight_failed');

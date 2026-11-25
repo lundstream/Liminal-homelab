@@ -1512,3 +1512,20 @@ in the patch and container rollback mails, which had the same shape. Test: the w
 script test asserts "expected 0. The guest was rolled back" (fails without the fix). The patch
 and container mails on main have the same shape.
 
+**D-165 The Linux health check holds a machine to its enabled services, not to everything that
+happened to run.** Found when scenario D step 4 was run again from a clean snapshot: the
+rollback ended "still unhealthy after rollback" and mailed "STILL NOT HEALTHY", because the
+baseline taken at the preflight held `user@1000.service` (the lab admin had just logged in to
+check the VM) and `systemd-hostnamed.service` (started on demand, stops when idle), and neither
+ran after the rollback. The same baseline in a patch job would have rolled back a good update
+whenever someone logged out of the VM, or an on-demand service went idle, during the job; the
+earlier runs only passed because nothing transient was running at their preflights. The
+baseline is now the running services whose unit is enabled, enabled at runtime, generated or an
+alias: the services the machine starts by itself (nginx, docker, ssh, a database). Static units
+(per-login managers, D-Bus services that exit when idle, timer runs such as apt-daily, and core
+units like dbus and journald) are left out of the comparison; a crash of any unit still shows
+under "Failed units". It matches Windows, which compares automatic services. Tests: the shell
+logic against the dev Debian container with a stand-in systemctl answering like lab-linux
+(`readiness.it.test.ts`), and a guard that the preflight uses the shared snippet. Main has the
+same defect.
+

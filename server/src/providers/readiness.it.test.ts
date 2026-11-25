@@ -13,7 +13,7 @@ import { sshConnect, shq } from '../transport/ssh';
 import { DockerApi } from '../transport/docker-api';
 import { LINUX_READINESS_SCRIPT, linuxReadinessLines } from './readiness';
 import { dockerReadiness } from './docker-update';
-import { PACKAGE_PROCESSES } from './linux-patch';
+import { ENABLED_RUNNING_SERVICES, PACKAGE_PROCESSES } from './linux-patch';
 
 const enabled = process.env.LIMINAL_IT_SSH === '1';
 const keysDir = path.resolve(import.meta.dirname, '..', '..', '..', '.dev', 'test-target');
@@ -77,6 +77,29 @@ test('real Debian container: the idle unattended-upgrades shutdown helper does n
     ssh.close();
     // By name: "pkill -f <path>" would also match this sh -c line and kill it.
     dx('pkill -x unattended-upgr; rm -f /tmp/unattended-upgrade-shutdown /tmp/unattended-upgrade; true');
+  }
+});
+
+test('the health baseline keeps enabled services and drops per-login and on-demand ones (D-165)', { skip: !enabled && 'set LIMINAL_IT_SSH=1', timeout: 120_000 }, () => {
+  // The container has no systemd, so a stand-in systemctl answers like lab-linux did.
+  const c = 'liminal-homelab-dev-linux-target-1';
+  const fake = [
+    '#!/bin/sh',
+    'if [ "$1" = list-units ]; then',
+    '  for u in ssh.service user@1000.service systemd-hostnamed.service nginx.service apt-daily.service serial-getty@ttyS0.service dbus.service; do echo "$u loaded active running x"; done; exit 0',
+    'fi',
+    'case "$2" in',
+    '  ssh.service|nginx.service) echo enabled ;;',
+    '  serial-getty@ttyS0.service) echo enabled-runtime ;;',
+    '  *) echo static ;;',
+    'esac',
+  ].join('\n');
+  execFileSync('docker', ['exec', '-i', c, 'sh', '-c', 'mkdir -p /tmp/fakesd && cat > /tmp/fakesd/systemctl && chmod +x /tmp/fakesd/systemctl'], { input: fake });
+  try {
+    const out = execFileSync('docker', ['exec', c, 'sh', '-c', `PATH=/tmp/fakesd:$PATH; ${ENABLED_RUNNING_SERVICES}`], { encoding: 'utf8' });
+    assert.deepEqual(out.trim().split('\n'), ['ssh.service', 'nginx.service', 'serial-getty@ttyS0.service']);
+  } finally {
+    execFileSync('docker', ['exec', c, 'rm', '-rf', '/tmp/fakesd']);
   }
 });
 
