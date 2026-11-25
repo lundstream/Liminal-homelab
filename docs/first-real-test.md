@@ -62,14 +62,18 @@ In the app:
    **Save**.
 2. Tab **Targets**, **Add target**. Type *Proxmox node*, Name `pve` (or your
    node's name), Address: the node's IP address, API token: `proxmox token`, SSH
-   key for the node: *None (inventory only, no host patching)*. **Save**.
-3. On the new row, **Test**. It stops at *Confirm identity* with the TLS
-   certificate's fingerprint. Compare it with the Proxmox UI: the node, **System**,
-   **Certificates**, `pve-ssl.pem`, *Fingerprint*. If they match, **Trust and
-   continue**.
+   key for the node: *None (inventory only, no host patching)*. The form's button
+   is **Add target**.
+3. The connection test opens by itself (later: the row's **Test**). It stops at
+   *Confirm identity* with the TLS certificate's fingerprint. Compare it with the
+   Proxmox UI: the node, **System**, **Certificates**, `pve-ssl.pem`, *Fingerprint*
+   (or in the node's shell: `openssl x509 -in /etc/pve/local/pve-ssl.pem -noout
+   -fingerprint -sha256`). If they match, **Trust and continue**.
 
-**You should see:** *Connected*, with *API*, *Token privileges* and *Nodes* ticked. A warning *Optional privileges* (VM.Migrate, only for clusters) is fine.
-Within a minute the Overview lists the node and its guests with their numbers.
+**You should see:** *Connected*, with *API*, *Token privileges* and *Nodes* ticked. Two
+warnings are fine: *Optional privileges* ("Missing VM.Migrate (moving guests between the
+nodes of a cluster; not used on a single node)") and *SSH* (no key: inventory only).
+Right after the test the Overview lists the node and its guests with their numbers.
 
 **If it fails:** *Token privileges* names each missing privilege; run the
 `pveum role modify LiminalPatch -append 1 -privs "<the missing ones>"` command it
@@ -113,8 +117,9 @@ The key comes next, from the app.
 
 1. **Targets**, **Add target**. Type *Linux*, Name: the VM's name, Address: its
    IP address, SSH key: *New key for this target (recommended)*, SSH user on the
-   target: `liminal`. Leave *Runs in Proxmox guest* on *Match automatically*.
-   **Save**.
+   target: `liminal`. **Add target**. (The link to the Proxmox VM is made
+   automatically by the VM's address; *Runs in Proxmox guest* is in the target's
+   **Edit** form, for the rare case it does not match.)
 2. A dialog *Install the key for <name>* shows the public key. **Copy** it, and in
    the VM:
 
@@ -131,7 +136,8 @@ The key comes next, from the app.
 
 **You should see:** *Connected*, with *SSH*, *Operating system*, *Package manager*
 (apt), *Root access* (Passwordless sudo works) and *systemd* ticked. On the
-Overview, the target appears under its VM in the tree.
+Overview, the target appears under its VM in the tree right away (a VM created after
+the app last looked at the node is found during this test).
 
 **If it fails:** *Authentication failed* means the key line or its permissions are
 wrong (check the three commands above, and that the user is `liminal`). *Root
@@ -156,8 +162,8 @@ On the target's row, **Preflight**.
 | Line | Expected |
 | --- | --- |
 | sudo for the patch commands | ticked: sh, apt-get, systemctl, systemd-run, journalctl |
-| Package manager free | ticked |
-| Free space on /, /var, /boot | ticked (1 GB, 1 GB, 150 MB) |
+| Package manager free | ticked: "No package operation running, no lock held" (Debian's idle unattended-upgrades helper does not count) |
+| Free space on / | ticked (1 GB needed); also lines for /var (1 GB) and /boot (150 MB) when they are separate file systems |
 | Reboot possible | ticked: systemctl reboot (kvm) |
 | Token privileges for the guest | ticked, on `/vms/<number>` |
 | Token privileges on the node | ticked: Sys.Audit |
@@ -178,7 +184,10 @@ show the plan**). The job page opens.
 
 **You should see:** the job finishes in seconds as *succeeded*, *Dry run:
 preflight passed; the plan is ready*. Only *Preflight* ran; every other step says
-*dry run*. The *Plan* lists the updates (name, from, to), the safety net
+*dry run*. Its log starts with "Collecting the pending updates now": every patch job
+reads the pending updates afresh (a dry run refreshes the package lists at most every 6
+hours, as the hourly collection does; it installs nothing). The *Plan* lists the
+updates (name, from, to, security), the safety net
 ("Proxmox snapshot of qemu <number> on <node> without RAM state"), how updates are
 applied, the reboot rule, the health checks and what happens on failure.
 
@@ -204,12 +213,16 @@ scroll back down). Step by step:
    …", "Setting up …". The job reads it every 3 seconds at first, then every 10.
 4. **Reboot**: only if an update needs it (a new kernel, for example). The job
    waits for the VM to go down and come back and checks that the uptime reset.
-5. **Health check**: reachable, every service that ran before still runs, no newly
-   failed systemd units.
+5. **Health check**: reachable, every *enabled* service that ran before still runs
+   ("N enabled services that ran before still run": services you or the system enabled,
+   such as ssh or nginx; login sessions and services that start on demand are not
+   counted), no newly failed systemd units.
 6. *Roll back* and *Health check after rollback*: skipped (not needed).
 7. **Clean up**: "The safety net is kept for 24 hours, then deleted".
 
-The job ends *succeeded*: "Installed N updates; healthy". Stop the recording.
+The job ends *succeeded*: "Installed N updates; healthy" ("..., rebooted; healthy" when
+it rebooted). Stop the recording. (On the lab, 126 updates of a Debian 13.0 VM, a kernel
+among them, took 1 min 22 s including the reboot.)
 
 **Capture:** the finished job page; the Proxmox Snapshots tab with `liminal_…`; in
 the VM, `apt list --upgradable` (now empty, or only what was held back).
@@ -236,9 +249,10 @@ reads, so it cannot harm the VM, and after the rollback it passes again.
   before A: Proxmox, the VM, **Snapshots**, `before-test`, **Rollback**, then
   **Start**. If the VM's disks are on ZFS, Proxmox only rolls back to the newest
   snapshot: first select the `liminal_…` snapshot from scenario A and **Remove** it
-  (the app notices it is gone and does not try to delete it again). In the app, open
-  the target's update count on the Overview and **Collect now**: the updates show
-  as pending again, with the dates they were first seen.
+  (the app notices it is gone and does not try to delete it again). In the app, click
+  the target's update count on the Overview (it may still read "up to date") and
+  **Collect now**: the updates show as pending again, with the dates they were first
+  seen.
 - Unattended upgrades off for the test, so nothing else installs a package between
   the marker and the job: in the VM, `sudo systemctl stop unattended-upgrades apt-daily.timer apt-daily-upgrade.timer`
   (they start again at the next boot).
@@ -327,7 +341,9 @@ back by hand to `before-test` (Proxmox, the VM, **Snapshots**, **Rollback**,
   the agent), and in Proxmox, the VM, **Options**, **QEMU Guest Agent** on, then a
   full shutdown and start.
 - 5 GB free on C:.
-- A `before-test` snapshot taken by hand.
+- Your `before-test` snapshot comes after step 2 below, not now: sshd makes its host keys
+  when it first starts (step 1), so a snapshot from before that gives the VM new host
+  keys after every rollback, and the app then stops on "Host key changed".
 
 ### 1. OpenSSH Server, on the VM
 
@@ -356,7 +372,7 @@ guide only tried to create the rule, which did nothing there).
 1. **Targets**, **Add target**. Type *Windows*, Name: the VM's name, Address: its
    IP address, SSH key: *New key for this target (recommended)*, SSH user on the
    target: an account in the local Administrators group, for example
-   `Administrator`. **Save**.
+   `Administrator`. **Add target**.
 2. The dialog shows the public key. **Copy** it. In the administrator PowerShell:
 
    ```powershell
@@ -378,9 +394,16 @@ guide only tried to create the rule, which did nothing there).
 ticked; *Windows helper* is a warning: not installed yet. On the Overview the target
 sits under its VM.
 
+**Your snapshot:** now, with OpenSSH limited to the app's VM, the key in place and the
+updates still pending, take `before-test` by hand (Proxmox, the VM, **Snapshots**, **Take
+Snapshot**, *Include RAM* off), as in scenario A step 3.
+
 **If it fails:** *Authentication failed* is nearly always the file's permissions
 (run the `icacls` lines again) or a key put in the user's own
-`.ssh\authorized_keys`, which Windows ignores for administrators.
+`.ssh\authorized_keys`, which Windows ignores for administrators. *Timed out
+connecting* is the firewall: run step 1's `Set-NetFirewallRule` line again. *Host key
+changed* after you rolled the VM back to a snapshot from before step 1 is expected:
+compare the new key on the VM as above, then **Replace the trusted identity**.
 
 ### 3. Install the helper
 
@@ -489,8 +512,10 @@ container, with a fake snapshot.
 On the script's row, **Schedule…**. The form opens with the script and v1 chosen.
 
 - Name `scenario D`.
+- *On which machines*: *Machines*, tick the VM. The script's parameters appear above it
+  once a machine is ticked.
 - `API_TOKEN`: `scenario-d-secret-4711` (it is sealed; you will not see it again).
-- *On which machines*: *Machines*, tick the VM.
+  `WHO` shows its default as a hint; leave it empty.
 - *When*: *Once*, today, about 10 minutes from now (the app's time zone is shown under
   the next run).
 - *Safety*: leave the safety net on.
@@ -511,8 +536,16 @@ the script's output (`hello scenario D`, `token: [secret]`, `token length 22`, t
 healthy". On the VM, `ls -l /var/tmp/scenario-d-ran` shows the file.
 
 **Check the secret:** on the job page, **Copy log as text**, and search it for
-`4711`: it is not there. On the VM, `sudo grep -r 4711 /var/lib/liminal-jobs /tmp`
-finds nothing.
+`4711`: it is not there. On the VM:
+
+```sh
+sudo sh -c 'p=4711; s="scenario-d-secret-$p"; journalctl --no-pager | grep -c -- "$s"; grep -rlF -- "$s" /var/lib/liminal-jobs /tmp /var/tmp /var/log /root /home /etc'
+```
+
+prints `0` and no file name: the secret is in no log, no journal and no file, and the
+job's folder is gone. (The pattern is put together when the command runs, because sudo
+writes every command line it runs into the journal: `sudo grep 4711 ...` would leave
+"4711" there itself.)
 
 ### 4. A version that fails, rolled back
 

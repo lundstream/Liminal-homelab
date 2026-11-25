@@ -165,7 +165,7 @@ $state = 'missing'; $result = $null
 if (Test-Path "${HELPER_ROOT}\\done\\$id.result.json") { $state = 'done'; $result = Get-Content -Raw "${HELPER_ROOT}\\done\\$id.result.json" | ConvertFrom-Json }
 elseif (Test-Path "${HELPER_ROOT}\\running\\$id.job.json") { $state = 'running' }
 elseif (Test-Path "${HELPER_ROOT}\\inbox\\$id.job.json") { $state = 'queued' }
-$log = @(); if (Test-Path "${HELPER_ROOT}\\logs\\$id.log") { $log = @(Get-Content "${HELPER_ROOT}\\logs\\$id.log" | Select-Object -Skip ${Math.max(0, Math.floor(skipLines))}) }
+$log = @(); if (Test-Path "${HELPER_ROOT}\\logs\\$id.log") { $log = @(Get-Content "${HELPER_ROOT}\\logs\\$id.log" | Select-Object -Skip ${Math.max(0, Math.floor(skipLines))} | ForEach-Object { $_.ToString() }) }
 $task = Get-ScheduledTask ${TASK} -ErrorAction SilentlyContinue
 ${emitJson('[ordered]@{ state = $state; result = $result; log = $log; taskRunning = [bool]($task -and $task.State -eq "Running") }')}
 `, { timeoutMs: 60_000, label: `Windows helper: poll job ${id}` });

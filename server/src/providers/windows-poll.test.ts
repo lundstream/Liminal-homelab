@@ -1,0 +1,66 @@
+// D-169, found on the lab's Windows Server 2025 during scenario C: the app's poll of a helper
+// job never answered once the helper's log had lines. These run the app's real PowerShell in
+// this workstation's Windows PowerShell 5.1, against a temporary folder: read only, nothing is
+// installed, no task is created, nothing runs as SYSTEM.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import type { ExecResult, SshSession } from '../transport/ssh';
+import { POWERSHELL_COMMAND } from '../transport/powershell';
+import { HELPER_ROOT, helperOver } from './windows-helper';
+
+const onWindows = process.platform === 'win32';
+const encoded = POWERSHELL_COMMAND.split(' ').pop()!;
+
+/** An SSH session that runs the app's PowerShell here, with the helper's folder moved to `root`. */
+function localSession(root: string): SshSession {
+  return {
+    hostKey: 'SHA256:local',
+    async exec(_command: string, opts: { stdin?: string; timeoutMs?: number } = {}): Promise<ExecResult> {
+      const script = String(opts.stdin ?? '').split(HELPER_ROOT).join(root);
+      const r = spawnSync('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded], { input: script, encoding: 'utf8', timeout: 90_000 });
+      return { code: r.status, signal: null, stdout: r.stdout ?? '', stderr: r.stderr ?? '', truncated: false };
+    },
+    close() {},
+  } as unknown as SshSession;
+}
+
+test('the poll returns the helper\'s log lines as plain text, quickly (D-169)', { skip: !onWindows && 'needs Windows PowerShell' }, async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'liminal-poll-'));
+  try {
+    for (const d of ['logs', 'running', 'done', 'inbox']) fs.mkdirSync(path.join(root, d));
+    const lines = Array.from({ length: 8 }, (_, i) => `2026-11-25T22:27:51Z [info] Selected: update ${i + 1}`);
+    fs.writeFileSync(path.join(root, 'logs', 'job1.log'), `${lines.join('\r\n')}\r\n`);
+    fs.writeFileSync(path.join(root, 'running', 'job1.job.json'), '{}');
+    const t0 = Date.now();
+    const r = await helperOver(localSession(root)).poll('job1', 2);
+    const ms = Date.now() - t0;
+    assert.equal(r.state, 'running');
+    // Before the fix each line came back as an object with PSPath, PSDrive and PSProvider, and
+    // on the lab the poll did not finish within its 60 s.
+    assert.deepEqual(r.log, lines.slice(2));
+    assert.ok(ms < 30_000, `the poll took ${ms} ms`);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('the runner reads its version as plain text (D-169)', { skip: !onWindows && 'needs Windows PowerShell' }, () => {
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'liminal-runner-'));
+  try {
+    fs.mkdirSync(path.join(data, 'LiminalHelper', 'bin'), { recursive: true });
+    fs.writeFileSync(path.join(data, 'LiminalHelper', 'bin', 'VERSION'), '9.9.9\r\n');
+    const runner = path.resolve(import.meta.dirname, '..', '..', '..', 'deploy', 'windows', 'helper', 'runner.ps1');
+    // Dot-sourced, the runner only defines its functions and variables (as deploy/dev/helper-check.ps1 uses it).
+    const r = spawnSync('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', `. '${runner}'; $Version | ConvertTo-Json -Compress`], {
+      encoding: 'utf8', timeout: 90_000, env: { ...process.env, ProgramData: data },
+    });
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout.trim(), '"9.9.9"');
+  } finally {
+    fs.rmSync(data, { recursive: true, force: true });
+  }
+});

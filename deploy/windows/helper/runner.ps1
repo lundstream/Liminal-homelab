@@ -22,7 +22,11 @@ $Inbox = Join-Path $Root 'inbox'
 $Running = Join-Path $Root 'running'
 $Done = Join-Path $Root 'done'
 $Logs = Join-Path $Root 'logs'
-$Version = (Get-Content (Join-Path $Root 'bin\VERSION') -ErrorAction SilentlyContinue | Select-Object -First 1)
+# A plain string: Get-Content's lines carry PSPath, PSDrive and PSProvider, which ConvertTo-Json
+# would write out in every status and result file (D-169).
+$Version = ''
+$firstLine = Get-Content (Join-Path $Root 'bin\VERSION') -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($firstLine) { $Version = $firstLine.ToString().Trim() }
 # Values of secret parameters of the job being run: never written to a log here.
 $script:Redact = @()
 

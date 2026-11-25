@@ -174,6 +174,8 @@ export async function rowButton(page, targetName, button) {
   if (!ok) throw new Error(`no ${button} button on the row of ${targetName}`);
   await sleep(400);
 }
+/** The host key the machine presents now, from the connection test dialog (not the "expected" one of a changed key). */
+const presentedKey = (text) => (text.match(/SSH host key of [^\n]*:\s*(SHA256:[A-Za-z0-9+/=]+)/) ?? text.match(/SHA256:[A-Za-z0-9+/=]+/))?.slice(-1)[0];
 /** The text of the open dialog. */
 export const dialogText = (page) => page.evaluate('document.querySelector(".modal")?.innerText ?? ""');
 export const jobIdFromUrl = async (page) => {
@@ -324,7 +326,7 @@ async function linux(name, address) {
     say('public key installed on the VM with the guide\'s commands');
     await page.click('I installed it: test the connection');
     await page.waitText('Confirm identity', 30_000);
-    const shown = (await dialogText(page)).match(/SHA256:[A-Za-z0-9+/=]+/)?.[0];
+    const shown = presentedKey(await dialogText(page));
     const real = ssh(name, 'ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub').split(/\s+/)[1];
     say(`host key shown: ${shown}; on the VM: ${real}`);
     if (!shown || shown !== real) throw new Error('the host key does not match the VM: not trusting it');
@@ -664,7 +666,7 @@ async function windows(name, address) {
     say(`the key installed with the guide's commands; icacls:\n${acl}`);
     await page.click('I installed it: test the connection');
     await page.waitText('Confirm identity', 60_000);
-    const shown = (await dialogText(page)).match(/SHA256:[A-Za-z0-9+/=]+/)?.[0];
+    const shown = presentedKey(await dialogText(page));
     const real = winPs('& "$env:WINDIR\\System32\\OpenSSH\\ssh-keygen.exe" -lf C:\\ProgramData\\ssh\\ssh_host_ed25519_key.pub').split(/\s+/)[1];
     say(`host key shown: ${shown}; on the VM: ${real}`);
     if (!shown || shown !== real) throw new Error('the host key does not match the VM: not trusting it');
@@ -675,7 +677,8 @@ async function windows(name, address) {
     } else {
       await page.click('Trust and continue');
     }
-    await page.waitFor('document.querySelector(".modal")?.innerText.includes("Connected.") || document.querySelector(".modal .alert.bad")', 120_000);
+    // The result line of the new test, not the red "changed" notice that is already there.
+    await page.waitFor('/(^|\\n)(Connected|Failed)\\. /.test(document.querySelector(".modal")?.innerText ?? "")', 120_000);
     saveText(`C-2-${name}-connected`, await dialogText(page));
     await shot(page, `C-2-${name}-connected`);
   } finally { await page.close(); }
@@ -704,12 +707,19 @@ async function winTrust(name) {
     await signIn(page);
     await rowButton(page, name, 'Test');
     await page.waitText('Confirm identity', 120_000);
-    const shown = (await dialogText(page)).match(/SHA256:[A-Za-z0-9+/=]+/)?.[0];
+    const shown = presentedKey(await dialogText(page));
     const real = winPs('& "$env:WINDIR\\System32\\OpenSSH\\ssh-keygen.exe" -lf C:\\ProgramData\\ssh\\ssh_host_ed25519_key.pub').split(/\s+/)[1];
     say(`host key shown: ${shown}; on the VM: ${real}`);
     if (!shown || shown !== real) throw new Error('the host key does not match the VM: not trusting it');
-    await page.click('Trust and continue');
-    await page.waitFor('document.querySelector(".modal")?.innerText.includes("Connected.") || document.querySelector(".modal .alert.bad")', 120_000);
+    if ((await dialogText(page)).includes('different from the one trusted before')) {
+      say('the app says the host key changed (the VM was rolled back past the first start of sshd); compared above, replacing it');
+      await shot(page, `C-2-${name}-changed-identity`);
+      await page.click('Replace the trusted identity');
+    } else {
+      await page.click('Trust and continue');
+    }
+    // The result line of the new test, not the red "changed" notice that is already there.
+    await page.waitFor('/(^|\\n)(Connected|Failed)\\. /.test(document.querySelector(".modal")?.innerText ?? "")', 120_000);
     saveText(`C-2-${name}-connected`, await dialogText(page));
     await shot(page, `C-2-${name}-connected`);
   } finally { await page.close(); }

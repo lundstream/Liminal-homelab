@@ -1,0 +1,66 @@
+Preflight: lab-win
+✕
+
+Reads only: nothing is installed, started, snapshotted or changed on lab-win or its hypervisor. It checks what the first real patch job will need, and says what to change where it is not there yet.
+
+Ready
+Ready for a patch job. Nothing was changed on the target.
+CONNECTION
+✓
+passed
+	SSH	Host key SHA256:5Sx3oPlCKDg3ASlR8X+O/piAlEbwhn4n53X3I1x91mA
+✓
+passed
+	PowerShell	PowerShell 5.1.26100.7462 on Microsoft Windows Server 2025 Standard Evaluation (build 26100.32230)
+✓
+passed
+	Administrator	LAB-WIN\Administrator is an administrator
+✓
+passed
+	Windows Update service	wuauserv start type: Manual
+✓
+passed
+	Scheduled tasks	Available (the helper runs as an on-demand SYSTEM task)
+✓
+passed
+	Windows helper	Version 1.1.1
+READY TO PATCH
+✓
+passed
+	Windows helper	Version 1.1.1
+✓
+passed
+	Helper task	\Liminal\LiminalHelper is Ready
+✓
+passed
+	Windows Update service	wuauserv start type Manual; the Windows Update API answers
+✓
+passed
+	Free space on C:	46.9 GB free, 5 GB needed
+✓
+passed
+	winget (software installs)	v1.11.510, found in App Installer package folder Microsoft.DesktopAppInstaller_1.26.510.0_x64__8wekyb3d8bbwe; run as SYSTEM from there
+✓
+passed
+	Token privileges for the guest	VM.Audit, VM.Snapshot, VM.Snapshot.Rollback, VM.Backup, VM.PowerMgmt on /vms/9003
+✓
+passed
+	Token privileges on the node	Sys.Audit on /nodes/pve-p1
+✓
+passed
+	Snapshot possible	Every disk of VM 9003 on pve-p1 is on storage that can snapshot
+✓
+passed
+	Free space on local-lvm	375 GiB free of 395 GiB (lvmthin); the guest's disks there: 60 GiB
+✓
+passed
+	Backup storage	local (dir): 29 GiB free; the guest's disks are 60 GiB before compression; only a fallback, the snapshot comes first
+✓
+passed
+	QEMU guest agent	Answers: snapshots and backups freeze the file systems first, and the guest IP can be read
+
+Checked Nov 25, 2026, 11:26 PM.
+
+Next: dry run
+Run again
+Close

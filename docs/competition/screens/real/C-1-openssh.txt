@@ -8,6 +8,13 @@ RestartNeeded : False
 
 
 
+RemoteAddress
+-------------
+192.168.1.220
+
+
+
+
 Status  Name DisplayName       
 ------  ---- -----------       
 Running sshd OpenSSH SSH Server
@@ -15,4 +22,4 @@ Running sshd OpenSSH SSH Server
 
 
 firewall rules for port 22:
-OpenSSH-Server-In-TCP enabled=True remote=Any
+OpenSSH-Server-In-TCP enabled=True remote=192.168.1.220

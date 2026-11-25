@@ -1,23 +1,14 @@
 Liminal Homelab: job log
-Job:      82795038-b206-4af3-ad5d-8e298345a325
+Job:      eff9c4f2-2e0a-41e8-b429-1d7a79b35902
 Type:     Windows helper install (windows_helper)
 Target:   lab-win (windows, 192.168.1.189)
 Zone:     00000000-0000-4000-8000-000000000001, executor core
 Trigger:  manual
-Status:   failed
-Created:  2026-11-25T22:13:16.635Z
-Started:  2026-11-25T22:13:20.284Z
-Finished: 2026-11-25T22:13:25.199Z
-Summary:  Install the helper failed: PowerShell "Windows helper: install" failed with exit code 1.
-
-Error:
-PowerShell "Windows helper: install" failed with exit code 1.
-Command: powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand <UTF-8 stdin bootstrap>, script on stdin
-stderr:
-#< CLIXML
-<Objs Version="1.1.0.1" xmlns="http://schemas.microsoft.com/powershell/2004/04"><S S="Error">Split-Path : Cannot bind argument to parameter 'Path' because it is null._x000D__x000A_</S><S S="Error">At line:15 char:30_x000D__x000A_</S><S S="Error">+   $here = Split-Path -Parent $MyInvocation.MyCommand.Path_x000D__x000A_</S><S S="Error">+                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~_x000D__x000A_</S><S S="Error">    + CategoryInfo          : InvalidData: (:) [Split-Path], ParentContainsErrorRecordException_x000D__x000A_</S><S S="Error">    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.SplitPathCo _x000D__x000A_</S><S S="Error">   mmand_x000D__x000A_</S><S S="Error"> _x000D__x000A_</S></Objs>
-stdout:
-(empty)
+Status:   succeeded
+Created:  2026-11-25T22:25:51.472Z
+Started:  2026-11-25T22:25:52.127Z
+Finished: 2026-11-25T22:26:00.657Z
+Summary:  Helper 1.1.1 installed and verified
 
 Plan:
 {
@@ -30,27 +21,18 @@ Plan:
 }
 
 Steps:
-  1. Check the installed helper: succeeded, 2026-11-25T22:13:20.323Z to 2026-11-25T22:13:23.297Z
-  2. Install the helper: failed, 2026-11-25T22:13:23.299Z to 2026-11-25T22:13:25.195Z
-       PowerShell "Windows helper: install" failed with exit code 1.
-       Command: powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand <UTF-8 stdin bootstrap>, script on stdin
-       stderr:
-       #< CLIXML
-       <Objs Version="1.1.0.1" xmlns="http://schemas.microsoft.com/powershell/2004/04"><S S="Error">Split-Path : Cannot bind argument to parameter 'Path' because it is null._x000D__x000A_</S><S S="Error">At line:15 char:30_x000D__x000A_</S><S S="Error">+   $here = Split-Path -Parent $MyInvocation.MyCommand.Path_x000D__x000A_</S><S S="Error">+                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~_x000D__x000A_</S><S S="Error">    + CategoryInfo          : InvalidData: (:) [Split-Path], ParentContainsErrorRecordException_x000D__x000A_</S><S S="Error">    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.SplitPathCo _x000D__x000A_</S><S S="Error">   mmand_x000D__x000A_</S><S S="Error"> _x000D__x000A_</S></Objs>
-       stdout:
-       (empty)
-  3. Verify the helper: skipped
+  1. Check the installed helper: succeeded, 2026-11-25T22:25:52.134Z to 2026-11-25T22:25:54.971Z
+  2. Install the helper: succeeded, 2026-11-25T22:25:54.973Z to 2026-11-25T22:25:57.686Z
+  3. Verify the helper: succeeded, 2026-11-25T22:25:57.690Z to 2026-11-25T22:26:00.653Z
 
 Log:
-2026-11-25T22:13:20.327Z INFO  [step 1 Check the installed helper] Check the installed helper (zone Default, executor core)
-2026-11-25T22:13:23.284Z INFO  [step 1 Check the installed helper] Before: not installed; this version of the app bundles 1.1.1
-2026-11-25T22:13:23.302Z INFO  [step 2 Install the helper] Install the helper (zone Default, executor core)
-2026-11-25T22:13:23.465Z INFO  [step 2 Install the helper] Running PowerShell "Windows helper: install": install.ps1 for helper 1.1.1 (runner.ps1 embedded as base64), sent as powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand <UTF-8 stdin bootstrap>, script on stdin
-2026-11-25T22:13:25.196Z ERROR [step 2 Install the helper] Install the helper failed: PowerShell "Windows helper: install" failed with exit code 1.
-    Command: powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand <UTF-8 stdin bootstrap>, script on stdin
-    stderr:
-    #< CLIXML
-    <Objs Version="1.1.0.1" xmlns="http://schemas.microsoft.com/powershell/2004/04"><S S="Error">Split-Path : Cannot bind argument to parameter 'Path' because it is null._x000D__x000A_</S><S S="Error">At line:15 char:30_x000D__x000A_</S><S S="Error">+   $here = Split-Path -Parent $MyInvocation.MyCommand.Path_x000D__x000A_</S><S S="Error">+                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~_x000D__x000A_</S><S S="Error">    + CategoryInfo          : InvalidData: (:) [Split-Path], ParentContainsErrorRecordException_x000D__x000A_</S><S S="Error">    + FullyQualifiedErrorId : ParameterArgumentValidationErrorNullNotAllowed,Microsoft.PowerShell.Commands.SplitPathCo _x000D__x000A_</S><S S="Error">   mmand_x000D__x000A_</S><S S="Error"> _x000D__x000A_</S></Objs>
-    stdout:
-    (empty)
-2026-11-25T22:13:25.201Z WARN  [job] Job failed: Install the helper failed: PowerShell "Windows helper: install" failed with exit code 1.
+2026-11-25T22:25:52.139Z INFO  [step 1 Check the installed helper] Check the installed helper (zone Default, executor core)
+2026-11-25T22:25:54.966Z INFO  [step 1 Check the installed helper] Before: not installed; this version of the app bundles 1.1.1
+2026-11-25T22:25:54.976Z INFO  [step 2 Install the helper] Install the helper (zone Default, executor core)
+2026-11-25T22:25:55.118Z INFO  [step 2 Install the helper] Running PowerShell "Windows helper: install": install.ps1 for helper 1.1.1 (runner.ps1 embedded as base64), sent as powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand <UTF-8 stdin bootstrap>, script on stdin
+2026-11-25T22:25:57.682Z INFO  [step 2 Install the helper] install.ps1 output:
+    helper=1.1.1
+2026-11-25T22:25:57.684Z INFO  [step 2 Install the helper] Installed helper version 1.1.1
+2026-11-25T22:25:57.694Z INFO  [step 3 Verify the helper] Verify the helper (zone Default, executor core)
+2026-11-25T22:26:00.641Z INFO  [step 3 Verify the helper] Verified: helper 1.1.1 and its scheduled task are present
+2026-11-25T22:26:00.659Z INFO  [job] Job succeeded: Helper 1.1.1 installed and verified

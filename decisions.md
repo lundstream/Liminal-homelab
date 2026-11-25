@@ -1557,3 +1557,32 @@ it). Shared and pasted keys are never deleted with a target. A new per-target ke
 taken anyway (a key kept on purpose) is called "<name> key 2", and so on. Test: add, delete, add
 again (500 before the fix), a shared key kept, a numbered name. Main has the same defect.
 
+**D-168 On Windows, `before-test` is taken after OpenSSH and the key, like scenario A's.** The
+guide listed the snapshot among scenario C's prerequisites, before step 1. On Windows Server
+2025, sshd makes its host keys when it first starts, which is step 1; rolling back to a
+snapshot from before that gives the VM new host keys at the next start, and the app rightly
+stops on "Host key changed" (seen on the lab: it showed expected and new key side by side, and
+the identity was replaced only after comparing the new one on the VM). Every rerun from such a
+snapshot would also lose the key and the firewall rule. The guide now takes it after step 2
+(OpenSSH limited to the app's VM, the key in place, the updates still pending, no helper), as
+scenario A takes it after the user and the key. lab-win's `before-test` was moved there.
+
+**D-169 Lines read with Get-Content are made plain text before they become JSON (helper
+1.1.2).** Found at scenario C step 5, the first real Windows Update through the helper: the
+helper ran and logged its six selected updates, but the job page showed only "Poll failed (will
+retry): Command timed out after 60s", and on the VM each poll's powershell.exe went on burning
+CPU (130 s for one) after its SSH session had closed. In Windows PowerShell 5.1 every line from
+`Get-Content` carries PSPath, PSParentPath, PSDrive and PSProvider, and `ConvertTo-Json -Depth 8`
+walks those provider objects for every line, so a log of eight lines took minutes; an empty log
+(the helper install) was fast, which is why nothing showed before. The app would never have seen
+the helper's progress or its result, and the job would have ended at its time limit. The poll
+now turns each line into a plain string (`$_.ToString()`). The runner had the same trap in
+`$Version` (from `Get-Content | Select-Object -First 1`), which goes into every status and result
+file; it is read as plain text now, and because runner.ps1 changed the helper is 1.1.2 (a target
+with 1.1.1 is told to update it; job types need no newer version than before). Tests, in this
+workstation's Windows PowerShell 5.1, read only: the app's real poll script against a temporary
+helper folder with an eight-line log (without the fix it ran into the 90 s limit, as on the lab;
+with it, 1.6 s and plain lines), and the runner's `$Version` serialized as `"9.9.9"`. runner.ps1
+parses in 5.1 and 7; deploy/dev/helper-check.ps1 passes. Main has both: there, every Windows
+patch job would have run until its time limit without a word from the helper.
+

@@ -1,11 +1,11 @@
 Connection test: lab-win
 ✕
 Connected. Connected to LAB-WIN (1 warning)
-Next step: Link each guest to its Proxmox VM. Not linked yet: lab-win. Matching uses IP or host name; set it by hand under Edit if it does not match.
-Open targets
+Next step: Put targets and containers in a ring. 2 target(s) and 0 container(s) have no ring, so they are never patched automatically.
+Assign rings
 ✓
 passed
-	SSH	Host key SHA256:mNjnOF/lM4G25+HPPakvwG3nrn7rhn9vXeL0MPna/Wk
+	SSH	Host key SHA256:5Sx3oPlCKDg3ASlR8X+O/piAlEbwhn4n53X3I1x91mA
 ✓
 passed
 	PowerShell	PowerShell 5.1.26100.7462 on Microsoft Windows Server 2025 Standard Evaluation (build 26100.32230)
