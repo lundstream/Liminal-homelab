@@ -2,5 +2,9 @@
   "name": "Liminal Homelab",
   "shortName": "Liminal",
   "vendor": "PostLiminal Systems",
-  "url": "https://github.com/lundstream/Liminal-homelab"
+  "url": "https://github.com/lundstream/Liminal-homelab",
+  "mark": "brand/mark.svg",
+  "favicon": "brand/favicon.svg",
+  "themeColorLight": "#faf5ee",
+  "themeColorDark": "#121a3a"
 }

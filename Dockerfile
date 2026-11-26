@@ -10,8 +10,9 @@ COPY package.json package-lock.json ./
 COPY server/package.json server/
 COPY web/package.json web/
 RUN npm ci --no-audit --no-fund
-# brand.json holds the visible product name; both bundles embed it (docs/rebrand.md).
+# brand.json holds the visible product name and names the mark and favicon in brand/; both bundles embed it (docs/rebrand.md).
 COPY brand.json ./
+COPY brand brand
 COPY server server
 COPY web web
 RUN npm run build -w web && npm run build -w server

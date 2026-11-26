@@ -1855,3 +1855,19 @@ no real secret anywhere; the low findings in the tree were fixed: the dev script
 and the 16 screenshots from the development environment, which showed both, were removed: the
 lab's screenshots replace them, and item 31 takes the full set. The history itself was not
 rewritten (the brief forbids it); going-public.md gives the owner the optional commands.
+
+**D-187 Item 31: the night and the morning, and the mark through the brand.** The app takes the
+website's identity (docs/design.md): the dark theme is the night (the website's colours exactly), the
+light theme the morning (derived from the dawn tone and the ink, toned down for long tables, with
+darker failure and healthy colours). Fonts are the website's WOFF2 files, served by the app from
+`web/public/fonts` with their OFL licence, so the page asks no one else for anything (the CSP
+already allows only its own origin). The mark and the favicon are brand files: `brand.json` names
+`brand/mark.svg` and `brand/favicon.svg`, `vite.config.ts` serves and builds them under
+`/brand/<file name>` and fills the favicon and the two theme colours into `index.html`, and the
+app draws the mark only as `BRAND.markUrl`, as a CSS mask in the theme's `--mark` colour, so one
+file serves both themes (an `<img>` could not follow the theme; inlining the SVG would have put
+markup from a brand file into React). Considered and left: Syne for every label (it is wide at
+12 px; table heads and form labels stay in Plex Sans), and a third accent colour (the night's
+moonlight and the morning's night blue carry links and the primary button, so failure and healthy
+keep their meaning). `scripts/contrast.mjs` checks 66 colour pairs in both themes; the lowest
+text contrast is 4.73:1. Relative times are set in the mono face like logs and code.
