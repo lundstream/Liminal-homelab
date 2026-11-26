@@ -52,7 +52,7 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 26 | 27 | Scenarios C and E on Windows | done |
 | 27 | 28 | Make the results count | done |
 | 28 | 29 | The website's promises on real machines (brief continuation 5) | in progress: all but the deadline test, which needs real time (D-185) |
-| 29 | 30 | Licence, and getting ready to be public | in progress |
+| 29 | 30 | Licence, and getting ready to be public | done |
 | 30 | 31 | The app takes on the product's identity | not started |
 | 31 | 32 | Module: vulnerability watch | not started |
 | 32 | 33 | Module: reports written with a language model | not started |
@@ -472,6 +472,36 @@ whether main has it.
   passed once more from `before-test` with the final code, and its safety net was deleted by
   the app after a 1-hour retention, the first real run of that cleanup. How to reset a scenario
   and remove the lab: docs/lab.md sections 4 and 5.
+
+### 29 to 34. The website's promises, going public, the identity, two modules (brief continuation 5)
+Step 0: the release gate (`node scripts/lab.mjs gate <label>`, D-178) passed on `item-16`, which was
+merged into main (d13a733); all work since is on `next`. Every item is exercised on lab-app from the
+branch, through the API and the UI in headless Edge; screenshots in docs/competition/screens/real.
+
+- **29. The website's promises on real machines: in progress (only the deadline test is left).**
+  The planner made and ran jobs by itself in a window (automatic), waited for approval and ran when
+  approved; a Windows job that ran past its 15-minute window now says so (D-190). A verified backup
+  as the safety net: the first real restore was refused by Proxmox (SDN.Use, D-180) and left the VM
+  stopped with only an unmailed event (D-181); fixed, then restored for real and checked from inside.
+  Docker on the lab: a good update and a broken one rolled back to the previous image and
+  configuration, the digest held. LXC: a real snapshot rollback and a real patch. A failed snapshot
+  deletion is in the verdict (D-183); the helper install timeout of D-176 found and fixed (D-184).
+  Also found: the guide's inventory-only node was mailed as unreachable (D-179), the plan said
+  "snapshot" for a backup (D-182). The deadline test runs after 22:10 (D-185).
+- **30. Licence, and getting ready to be public: done.** LICENSE (AGPL v3 from gnu.org),
+  `AGPL-3.0-only` everywhere, README notice, the source link in the app (AGPL section 13),
+  CONTRIBUTING.md, SECURITY.md, docs/licensing.md; the history scanned with pinned gitleaks and by
+  hand (docs/going-public.md: no real secret; the low findings in the tree fixed; the 16 old
+  screenshots removed); D-186. On the lab: the sign-in page with the licence line in both themes.
+- **31. The app takes on the product's identity: in progress.** Night and morning themes, the
+  website's fonts served by the app, the mark and favicon through brand.json (D-187); contrast
+  checked by script (docs/design.md); the lab set in both themes remains.
+- **32. Module: vulnerability watch: in progress.** Built and tested against recorded answers
+  (D-188); the first real fetch ran on the lab; screenshots remain.
+- **33. Module: reports written with a language model: in progress.** One language model for the
+  app, the log module moved onto it, the report module with its rule checked in code (D-189); a
+  report kept with the real model on the lab, one dropped; the scheduled mail remains.
+- **34. Close the session: not started.**
 
 The original scope, for reference:
 Schedules: now, once at a time, daily/weekly/monthly/cron, or the next

@@ -449,6 +449,37 @@ export async function identitySet(prefix, succeeded, rolledBack, rolledBackConta
   }
 }
 
+/** Reports: "By mail" every day or week at an hour, Save. */
+export async function reportSchedule(schedule, hour, day) {
+  const page = await browser();
+  try {
+    await signIn(page);
+    await open(page, '/m/reports', 'Reports');
+    await page.evaluate(`(() => { const s = document.querySelector('select[aria-label="Schedule"]'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, ${JSON.stringify(schedule)}); s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    await sleep(300);
+    if (schedule === 'weekly') await page.evaluate(`(() => { const s = document.querySelector('select[aria-label="Day"]'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, ${JSON.stringify(String(day ?? 1))}); s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    await page.evaluate(`(() => { const s = document.querySelector('select[aria-label="Hour"]'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, ${JSON.stringify(String(hour))}); s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    await sleep(300);
+    await page.click('Save');
+    await sleep(1000);
+    say(`reports by mail: ${schedule} at ${hour}:00`);
+  } finally { await page.close(); }
+}
+
+/** The sign-in page as a visitor sees it (not signed in), in one theme. */
+export async function signinShot(scheme, shotName) {
+  const page = await browser({ scheme, width: 1360, height: 800 });
+  try {
+    await page.goto('https://192.168.1.220/');
+    await page.waitText('Sign in', 20_000);
+    await sleep(1200);
+    const notice = await page.evaluate('document.querySelector(".source-notice")?.innerText ?? ""');
+    const href = await page.evaluate('document.querySelector(".source-notice a")?.href ?? ""');
+    say(`${scheme}: "${notice}" -> ${href}`);
+    await shot(page, shotName);
+  } finally { await page.close(); }
+}
+
 /** What identifies the guest from inside: written before the job, compared after the restore. */
 function identity(alias) {
   return ssh(alias, `cat /var/tmp/item29-identity 2>/dev/null || echo none; uname -r; dpkg-query -W -f='\${Package} \${Version}\\n' libc6 openssh-server; apt list --upgradable 2>/dev/null | grep -c 'upgradable from'; stat -c 'dpkg status %Y' /var/lib/dpkg/status; test /var/lib/dpkg/status -ot /var/tmp/before-patch; echo "marker check $?"`);
@@ -510,6 +541,8 @@ const commands = {
   'identity-set': () => identitySet(rest[0], rest[1], rest[2], rest[3]),
   'llm-set': () => llmSet(rest[0], rest[1], rest[2], rest[3]),
   'report-now': () => reportNow(rest[0]),
+  'signin-shot': () => signinShot(rest[0], rest[1]),
+  'report-schedule': () => reportSchedule(rest[0], Number(rest[1]), rest[2]),
   'report-last': async () => {
     await apiLogin();
     const o = await get('/api/v1/modules/reports/overview');

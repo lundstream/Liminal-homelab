@@ -278,6 +278,10 @@ dl.kv dd { margin: 0; }
 .attention-list > li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--border); }
 .attention-list .sev { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--warn); margin-right: 8px; vertical-align: 1px; }
 .attention-list li.critical .sev { background: var(--bad); }
+/* A detail can hold a Proxmox task id or a volume name with no space in it: break it rather than
+   push the page sideways at phone width (found on the lab, item 31). */
+.attention-list > li > div { min-width: 0; overflow-wrap: anywhere; }
+.attention-list > li > .btn { flex: none; }
 
 .attention-list > li:last-child { border-bottom: 0; }
 .not-yet { background: transparent; box-shadow: none; border-style: dashed; }
@@ -402,4 +406,5 @@ dl.kv dd { margin: 0; }
 .report-section { margin-top: 14px; }
 .report-section p { margin-bottom: 6px; max-width: 900px; }
 .report-facts { margin: 4px 0 0; padding-left: 18px; }
+.report p, .report li, .report .alert { overflow-wrap: anywhere; }
 .report-cite { font-family: var(--mono); font-size: 11.5px; padding: 0 4px; margin: 0 1px; border: 1px solid var(--border-strong); border-radius: 4px; text-decoration: none; }

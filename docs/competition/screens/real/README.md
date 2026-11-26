@@ -146,3 +146,60 @@ Innan något slås ihop med `main` körs scenario B på nytt från `before-test`
 | `gate-item-16-2-dry-run.png`, `.txt` | Torrkörningen med 126 uppdateringar. |
 | `gate-item-16-3-rolled-back.png`, `.txt` | Jobbet: "Rolled back after a failed health check; healthy again". |
 | `gate-item-16.txt` | Kontrollen utifrån: Proxmox uppgifter `qmsnapshot`, `qmrollback` och `qmstart` av `liminal@pve` med OK, den gamla kärnan 6.12.41 och libc6 2.41-12 tillbaka, 125 paket att uppgradera, markörkontrollen godkänd, 126 versioner hållna i appen. Grinden godkändes och `item-16` slogs ihop med `main` (d13a733). |
+
+### Punkt 29: löftena från webbplatsen på riktiga maskiner
+
+Planeraren, en kontrollerad backup som skyddsnät, Docker, en LXC-container och två frågor som
+förra rapporten lämnade öppna. Tre nya gäster i labbet för detta: `lab-nosnap` (en disk som inte
+kan ta ögonblicksbilder), `lab-docker` (en Docker-värd) och `lab-lxc` (en container).
+
+| Fil | Vad den visar |
+| --- | --- |
+| `P1-1-ring-automatic.png` | Formuläret för en ny ring, "Lab nightly": automatisk, ingen fördröjning, fönster varje dag 07.53 i en timme. |
+| `P1-2-membership.png` | `lab-linux` läggs i ringen: status "due", nästa fönster om sex minuter. |
+| `P1-3-overview-due.png`, `.txt` | Översikten före fönstret: "1 due, next window 07:53". Den visar också `pve-p1` som onåbar, ett fel som rättades (D-179). |
+| `P1-4-planner-job.png`, `.txt` | Jobbet som planeraren själv skapade 07.53 (utlösare `policy`): "Installed 126 updates, rebooted; healthy". |
+| `P1-5-overview-after.png`, `.txt` | Översikten efteråt: senaste patchjobbet lyckades. |
+| `P1-6-ring-approve.png` | Samma ring i godkännandeläge. |
+| `P1-7-overview-approval.png`, `.txt` | Översikten: "1 job waiting for your approval: lab-linux". |
+| `P1-8-approval-job-before.png` | Jobbet som väntar på godkännande, med knapparna. |
+| `P1-9-approved-job.png`, `.txt` | Efter godkännandet: "Installed 126 updates, rebooted; healthy". |
+| `P1-10-ring-short-window.png` | Ringen "Lab windows" med ett fönster på en kvart för `lab-win`. |
+| `P1-11-windows-past-window.png`, `.txt` | Windowsjobbet som planeraren startade inom fönstret och som blev klart 21 minuter efter att fönstret stängts (D-190). |
+| `P2-0-backup-storage-setting.png` | Inställningen för backuplagring, `lab-backup`. |
+| `lab-nosnap-1-install-the-key.png`, `lab-nosnap-2-connected.png`, `.txt` | `lab-nosnap` läggs till som mål. |
+| `P2-1-preflight.png`, `.txt` | Förkontrollen: ögonblicksbild går inte, en kontrollerad backup blir skyddsnätet. |
+| `P2-before.txt`, `P2-0-check.png`, `P2-2-dry-run.png`, `.txt` | Förberedelsen inför första körningen: identitetsfil, markör, kontroll och torrkörning. |
+| `P2-3-job.png`, `.txt` | Första körningen: backupen togs och hittades, men Proxmox vägrade återställningen ("403 Permission check failed ... SDN.Use") och maskinen blev stående avstängd (D-180, D-181). |
+| `P2-4-node-test-without-sdn-use.png`, `.txt` | Efter rättningen, med den gamla rollen: anslutningstestet säger att SDN.Use saknas. |
+| `P2-5-preflight-without-sdn-use.png`, `.txt` | Förkontrollen säger samma sak och visar raden som rättar det. |
+| `P2-6-job-stops-without-sdn-use.png`, `.txt` | Ett patchjobb stannar i förkontrollen innan något ändras. |
+| `P2-7-node-test-with-sdn-use.png` | Efter guidens rad på värden: ansluten igen. |
+| `P2b-*.png`, `.txt` | Samma prov igen från ett rent läge: "Rolled back after a failed health check; healthy again"; `P2b-checked-from-outside.txt` visar Proxmox uppgifter `vzdump`, `qmstop`, `qmrestore`, `qmstart` av `liminal@pve` och att den återställda maskinen är den gamla. |
+| `lab-docker-0-add-target.png`, `lab-docker-1-connected.png`, `.txt` | Docker-värden läggs till. |
+| `P3-web-before.txt`, `P3-1-web-dry-run.png`, `P3-2-web-update.png`, `.txt`, `P3-web-after.txt` | En bra uppdatering av containern `web`: nginx 1.27.5 till 1.31.10 med samma inställningar, svarar 200. |
+| `P3-shop-before.txt`, `P3-3-shop-dry-run.png`, `P3-4-shop-broken-update.png`, `.txt`, `P3-shop-after.txt` | En trasig uppdatering av compose-tjänsten `shop-app-1`: den förra avbilden och inställningarna tillbaka, versionen hållen. |
+| `lab-lxc-1-install-the-key.png`, `lab-lxc-2-connected.png`, `.txt` | LXC-containern läggs till. |
+| `P4-*.png`, `.txt` | LXC: en riktig ögonblicksbild och återställning (`vzsnapshot`, `vzrollback`, `vzstart` av `liminal@pve`), och `P4-2-lxc-patched` en lyckad patch av containern. |
+| `P5-helper-*.png`, `.txt` | Hjälparinstallationen på Windows: först felet som återkom (två av tre installationer tog 120 sekunder och avbröts), sedan spårningen och till sist fem lyckade installationer i rad efter rättningen (D-184). |
+
+### Punkt 30: licensen
+
+| Fil | Vad den visar |
+| --- | --- |
+| `I30-signin-light.png`, `I30-signin-dark.png` | Inloggningssidan i morgon- och nattemat med licensraden: copyright PostLiminal Systems, GNU Affero General Public License version 3 och en länk till källkoden (AGPL avsnitt 13). |
+
+### Punkt 32: sårbarhetsbevakningen
+
+| Fil | Vad den visar |
+| --- | --- |
+| `P32-0-modules-before-switching-on.png` | Settings, Modules innan modulen slås på: kortet visar de två adresserna på internet (NVD och CISA) och vad som hämtas från var och en. |
+| `P32-1-sources-not-confirmed.png` | Modulens sida innan ägaren har bekräftat adresserna: ingenting hämtas, sidan säger varför. |
+
+### Punkt 33: rapporter skrivna av en språkmodell
+
+| Fil | Vad den visar |
+| --- | --- |
+| `P33-1-language-model.png` | Settings, Language model: appens enda språkmodell, `qwen2.5:14b` på ägarens egen Ollama, provad med *Test the model* (svar på 6,2 sekunder). Adressen 172.18.0.1 är labbappens väg till en SSH-tunnel som arbetsstationen själv öppnade, eftersom arbetsstationens brandvägg inte släpper in labbet. |
+| `P33-2-report.png`, `.txt` | Den första rapporten som den riktiga modellen skrev i labbet: **kastad** av kontrollen i koden efter ett nytt försök, eftersom en mening nämnde maskiner utan att hänvisa till ett faktum. Regeln höll. |
+| `P33-3-report.png`, `.txt` | Rapporten efter rättningarna: behållen vid första försöket. Varje stycke hänvisar till fakta från appen ([F1] och så vidare, länkar till jobben), och sidan säger att texten är skriven av en språkmodell och vilken. |

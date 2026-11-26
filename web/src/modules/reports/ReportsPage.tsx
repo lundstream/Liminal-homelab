@@ -116,8 +116,8 @@ export function ReportsPage(_props: ModulePageProps) {
           <button onClick={() => write(1)} disabled={!d.model || d.writing || act.busy}>Of the last day</button>
         </div>
         <div className="row" style={{ gap: 8, marginTop: 12 }}>
-          <label className="small" style={{ margin: 0 }}>By mail</label>
-          <select aria-label="Schedule" value={s.schedule} onChange={(e) => setSchedule({ ...s, schedule: e.target.value as Overview['settings']['schedule'] })} style={{ width: 'auto' }}>
+          <label className="small" htmlFor="report-schedule" style={{ margin: 0 }}>By mail</label>
+          <select id="report-schedule" aria-label="Schedule" value={s.schedule} onChange={(e) => setSchedule({ ...s, schedule: e.target.value as Overview['settings']['schedule'] })} style={{ width: 'auto' }}>
             <option value="off">never</option><option value="daily">every day</option><option value="weekly">every week</option>
           </select>
           {s.schedule === 'weekly' && (
