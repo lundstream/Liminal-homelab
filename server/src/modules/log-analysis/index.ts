@@ -3,9 +3,9 @@
 import { ModuleRequestError, type ModuleApi, type ModuleDefinition, type ModuleManifest } from '../api';
 import manifestJson from './manifest.json';
 import { analyzeQueued, collectDue, collectTarget, inWindow, loadSettings, overviewCard, prune, weekly } from './service';
-import { ENDPOINT, testBackend } from './backends';
-import { isLocalAddress, restore } from './privacy';
-import { DEFAULT_MODELS, type Analysis, type Digest, type Settings } from './types';
+import { testBackend } from './backends';
+import { restore } from './privacy';
+import { type Analysis, type Digest, type Settings } from './types';
 
 const manifest = manifestJson as ModuleManifest;
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -13,14 +13,12 @@ const DAY_RE = /^\d{4}-\d\d-\d\d$/;
 const uuid = { type: 'string', pattern: '^[0-9a-f-]{36}$' };
 
 function validate(input: Partial<Settings>, current: Settings): Settings {
-  const s: Settings = { ...current, ...input, backend: { ...current.backend, ...(input.backend ?? {}) }, targets: current.targets };
+  // The model is the app's (Settings, Language model; item 33): a "backend" sent by an older page is ignored.
+  const { backend: _ignored, ...rest } = input as Partial<Settings> & { backend?: unknown };
+  const s: Settings = { ...current, ...rest, targets: current.targets };
   const bad = (m: string): never => {
     throw new ModuleRequestError(400, m);
   };
-  if (!['ollama', 'openai', 'anthropic'].includes(s.backend.kind)) bad('The backend must be Ollama, OpenAI-compatible or Anthropic');
-  if (typeof s.backend.model !== 'string' || s.backend.model.length > 200 || /\s/.test(s.backend.model)) bad('The model name has no spaces');
-  if (!Number.isInteger(s.backend.contextSize) || s.backend.contextSize < 2048 || s.backend.contextSize > 1_048_576) bad('The context size is between 2048 and 1048576 tokens');
-  if (!Number.isInteger(s.backend.maxTokens) || s.backend.maxTokens < 1024 || s.backend.maxTokens > 64000) bad('The answer limit is between 1024 and 64000 tokens');
   if (!HHMM.test(s.collectAt)) bad('The collection time is HH:MM');
   if (s.window && (!HHMM.test(s.window.start) || !HHMM.test(s.window.end) || s.window.start === s.window.end)) bad('The analysis window is two different times, HH:MM');
   if (!Number.isInteger(s.queueDays) || s.queueDays < 1 || s.queueDays > 30) bad('Waiting for the backend is 1 to 30 days');
@@ -68,7 +66,7 @@ export const logAnalysis: ModuleDefinition = {
       method: 'GET', path: '/overview',
       async handler() {
         const s = await loadSettings(api);
-        const ep = await api.http.endpoint(ENDPOINT);
+        const llm = await api.llm.config();
         const targets = await api.targets.list();
         const rows = [];
         for (const t of targets) {
@@ -86,9 +84,10 @@ export const logAnalysis: ModuleDefinition = {
         const queued = (await api.store.find<Analysis>('analyses', { where: { state: 'queued' }, limit: 100 })).length;
         return {
           settings: s,
-          defaults: DEFAULT_MODELS,
-          endpoint: ep ? { url: ep.url, hasSecret: ep.hasSecret, local: isLocalAddress(ep.url) } : null,
-          redactionActive: !!ep && s.redact && !isLocalAddress(ep.url),
+
+          // The app's language model (Settings, Language model; item 33), never its key.
+          model: llm ? { kind: llm.kind, model: llm.model, url: llm.url, local: llm.local } : null,
+          redactionActive: !!llm && s.redact && !llm.local,
           inWindow: inWindow(s.window, api.now()),
           queued,
           targets: rows,
@@ -103,7 +102,7 @@ export const logAnalysis: ModuleDefinition = {
         const current = await loadSettings(api);
         const next = validate((req.body ?? {}) as Partial<Settings>, current);
         await api.settings.set('config', next);
-        await api.audit('settings', { backend: next.backend, redact: next.redact, collectAt: next.collectAt, window: next.window, queueDays: next.queueDays, retainRawDays: next.retainRawDays, mailHighSeverity: next.mailHighSeverity }, req.userId);
+        await api.audit('settings', { redact: next.redact, collectAt: next.collectAt, window: next.window, queueDays: next.queueDays, retainRawDays: next.retainRawDays, mailHighSeverity: next.mailHighSeverity }, req.userId);
         return { settings: next };
       },
     });
@@ -167,7 +166,7 @@ export const logAnalysis: ModuleDefinition = {
       async handler() {
         const s = await loadSettings(api);
         try {
-          return await testBackend(api.http, s.backend);
+          return await testBackend(api);
         } catch (err) {
           throw new ModuleRequestError(400, (err as Error).message);
         }

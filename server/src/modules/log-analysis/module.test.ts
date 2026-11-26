@@ -37,6 +37,9 @@ let dc01: TargetRow;
 let dockerHost: TargetRow;
 
 const MOD = '/api/v1/modules/log-analysis';
+/** The app's one language model (Settings, Language model; item 33). */
+const setModel = (url: string, kind: string, model: string, key?: string | null) =>
+  call('PUT', '/api/v1/settings/llm', { kind, url, model, contextSize: 8192, maxTokens: 16000, ...(key !== undefined ? { key } : {}) });
 const call = (method: 'GET' | 'POST' | 'PUT', url: string, payload?: unknown) =>
   app.inject({ method, url, headers: { cookie, 'x-liminal': '1' }, payload: payload as object });
 
@@ -115,18 +118,18 @@ test('the module is on, adds its page, and starts with nothing enabled', async (
   const mods = (await call('GET', '/api/v1/modules')).json().modules;
   assert.deepEqual(mods.find((m: { manifest: { id: string } }) => m.manifest.id === 'log-analysis').pages, [{ path: '', title: 'Logs', nav: true }]);
   const o = (await call('GET', `${MOD}/overview`)).json();
-  assert.equal(o.endpoint, null);
+  assert.equal(o.model, null);
   assert.ok(o.targets.every((t: { enabled: boolean }) => !t.enabled), 'off by default for every target');
 });
 
 test('settings, targets and the endpoint are set by the owner', async () => {
-  assert.equal((await call('PUT', `/api/v1/modules/log-analysis/endpoints/llm`, { url: base })).statusCode, 200);
-  const s = await call('PUT', `${MOD}/settings`, { backend: { kind: 'ollama', model: 'llama3.1:8b', contextSize: 8192, maxTokens: 16000 }, mailHighSeverity: true });
+  assert.equal((await setModel(base, 'ollama', 'llama3.1:8b')).statusCode, 200);
+  const s = await call('PUT', `${MOD}/settings`, { mailHighSeverity: true });
   assert.equal(s.statusCode, 200, s.body);
   assert.equal((await call('PUT', `${MOD}/settings`, { collectAt: '25:00' })).statusCode, 400);
   for (const t of [docker01, dc01, dockerHost]) assert.equal((await call('PUT', `${MOD}/targets/${t.id}`, { enabled: true })).statusCode, 200);
   const o = (await call('GET', `${MOD}/overview`)).json();
-  assert.deepEqual(o.endpoint, { url: base, hasSecret: false, local: true });
+  assert.deepEqual(o.model, { kind: 'ollama', model: 'llama3.1:8b', url: base, local: true });
   assert.equal(o.redactionActive, false, 'a backend on the local network gets no redaction');
   assert.equal(o.targets.filter((t: { enabled: boolean }) => t.enabled).length, 3);
   // Item 22: the overview card before any analysis.
@@ -195,20 +198,20 @@ test('an invalid answer is retried once; a second invalid answer fails the analy
 });
 
 test('while the backend is away the analysis waits in the queue, runs when it is back, and expires after the set days', async () => {
-  await call('PUT', '/api/v1/modules/log-analysis/endpoints/llm', { url: 'http://127.0.0.1:1' });
+  await setModel('http://127.0.0.1:1', 'ollama', 'llama3.1:8b');
   const first = await call('POST', `${MOD}/run/${dc01.id}`);
   assert.equal(first.statusCode, 200, first.body);
   let r = first.json();
   assert.equal(r.analysis.state, 'queued');
   assert.match(r.analysis.error, /Waiting for the model backend/);
 
-  await call('PUT', '/api/v1/modules/log-analysis/endpoints/llm', { url: base });
+  await setModel(base, 'ollama', 'llama3.1:8b');
   answer = () => ollamaReply('{"findings": []}');
   await task('analyze').run(ctx);
   r = (await call('GET', `${MOD}/digest/${dc01.id}/${r.day}`)).json();
   assert.equal(r.analysis.state, 'done');
 
-  await call('PUT', '/api/v1/modules/log-analysis/endpoints/llm', { url: 'http://127.0.0.1:1' });
+  await setModel('http://127.0.0.1:1', 'ollama', 'llama3.1:8b');
   const queued = (await call('POST', `${MOD}/run/${dockerHost.id}`)).json();
   assert.equal(queued.analysis.state, 'queued');
   ctx.clock.advance(4 * 86400_000);
@@ -216,12 +219,11 @@ test('while the backend is away the analysis waits in the queue, runs when it is
   ctx.clock.advance(-4 * 86400_000);
   const expired = (await call('GET', `${MOD}/digest/${dockerHost.id}/${queued.day}`)).json();
   assert.equal(expired.analysis.state, 'expired');
-  await call('PUT', '/api/v1/modules/log-analysis/endpoints/llm', { url: base });
+  await setModel(base, 'ollama', 'llama3.1:8b');
 });
 
 test('Anthropic: Messages API with the key injected by the core, a separate system prompt, a JSON schema output and refusal handling', async () => {
-  await call('PUT', '/api/v1/modules/log-analysis/endpoints/llm', { url: base, secret: 'sk-ant-api03-test-key-0123456789' });
-  await call('PUT', `${MOD}/settings`, { backend: { kind: 'anthropic', model: 'claude-opus-5-5', contextSize: 8192, maxTokens: 16000 } });
+  await setModel(base, 'anthropic', 'claude-opus-5-5', 'sk-ant-api03-test-key-0123456789');
   calls = [];
   answer = (c) => ({ body: { id: 'msg_1', type: 'message', role: 'assistant', stop_reason: 'end_turn', content: [{ type: 'thinking', thinking: '' }, { type: 'text', text: findingsJson(c) }] } });
   const r = (await call('POST', `${MOD}/run/${docker01.id}`)).json();
@@ -251,8 +253,7 @@ test('Anthropic: Messages API with the key injected by the core, a separate syst
 });
 
 test('OpenAI-compatible: /chat/completions with a bearer key and a JSON response format', async () => {
-  await call('PUT', '/api/v1/modules/log-analysis/endpoints/llm', { url: `${base}/v1`, secret: 'local-vllm-key-123456' });
-  await call('PUT', `${MOD}/settings`, { backend: { kind: 'openai', model: 'qwen2.5-14b', contextSize: 8192, maxTokens: 16000 } });
+  await setModel(`${base}/v1`, 'openai', 'qwen2.5-14b', 'local-vllm-key-123456');
   calls = [];
   answer = (c) => ({ body: { choices: [{ message: { role: 'assistant', content: findingsJson(c) } }] } });
   const r = (await call('POST', `${MOD}/run/${docker01.id}`)).json();
@@ -262,8 +263,7 @@ test('OpenAI-compatible: /chat/completions with a bearer key and a JSON response
   assert.deepEqual(calls[0].body.response_format, { type: 'json_object' });
   assert.equal(calls[0].body.messages[0].role, 'system');
   // Back to Ollama for the rest.
-  await call('PUT', '/api/v1/modules/log-analysis/endpoints/llm', { url: base, secret: null });
-  await call('PUT', `${MOD}/settings`, { backend: { kind: 'ollama', model: 'llama3.1:8b', contextSize: 8192, maxTokens: 16000 } });
+  await setModel(base, 'ollama', 'llama3.1:8b', null);
 });
 
 test('an acknowledged finding stays quiet until its pattern grows; then it reopens and a high one is mailed at once', async () => {

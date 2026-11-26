@@ -241,9 +241,11 @@ export interface WeeklyReport {
 const SEVERITY_ORDER = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'UNKNOWN'];
 const PATCH_TYPES = ['patch', 'container_update'];
 
-export async function buildWeeklyReport(ctx: AppContext, from: Date, to: Date): Promise<WeeklyReport> {
-  const base = await mailBaseUrl(ctx);
-  const link = (path: string) => (base ? ` ${base}${path}` : '');
+/**
+ * What happened in a period and what waits now, as data: the weekly mail tells it, and modules
+ * with summary.read get it to tell it their way (item 33: the language-model reports).
+ */
+export async function collectPeriod(ctx: AppContext, from: Date, to: Date) {
   const finished = await ctx.db.select({
     id: jobs.id, type: jobs.type, status: jobs.status, dryRun: jobs.dryRun, subject: jobs.subject, summary: jobs.summary,
     finishedAt: jobs.finishedAt, memo: jobs.memo, targetName: targets.name,
@@ -274,6 +276,14 @@ export async function buildWeeklyReport(ctx: AppContext, from: Date, to: Date): 
     .from(pendingUpdates).innerJoin(targets, eq(targets.id, pendingUpdates.targetId))
     .where(and(isNotNull(pendingUpdates.heldAt), isNull(pendingUpdates.resolvedAt)));
   const noRing = await noRingCounts(ctx);
+  return { finished, patched, rolledBack, failed, openFix, reviews, waiting, unreachable, held, noRing };
+}
+
+export async function buildWeeklyReport(ctx: AppContext, from: Date, to: Date): Promise<WeeklyReport> {
+  const base = await mailBaseUrl(ctx);
+  const link = (path: string) => (base ? ` ${base}${path}` : '');
+  const who = (j: { targetName: string | null; subject: string }) => `${j.subject ? `${j.subject} on ` : ''}${j.targetName ?? 'a removed target'}`;
+  const { patched, rolledBack, failed, openFix, reviews, waiting, unreachable, held, noRing } = await collectPeriod(ctx, from, to);
   // Sections from enabled modules (item 15); one that needs attention makes the week not fine.
   const moduleSections = await ctx.modules.weeklySections(from, to);
 

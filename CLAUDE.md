@@ -152,6 +152,15 @@ machines. Put it in a repo-root `.env` file or the environment.
   its length (`powershellInput`): never make the bootstrap wait for the end of its input (D-184).
   A Proxmox node without an SSH key is inventory only: not state-collected, its reachability
   comes from discovery (D-179).
+- Items 32 and 33: a module that needs the internet lists it in its manifest (`network`), Settings,
+  Modules shows it before switching on, and nothing is fetched until the owner confirms each address
+  as an endpoint (D-188). The app has one language model, set in Settings, Language model
+  (`services/llm.ts`); modules use it through `api.llm` (permission `llm.use`) and never configure a
+  model endpoint of their own (D-189). A report written by a model is checked in code
+  (`modules/reports/check.ts`): no number, machine or CVE outside the app's facts, every factual
+  sentence cites a fact; otherwise one retry, then dropped. `api.summary.period` gives modules what
+  the weekly mail tells; `collectPeriod` (notify.ts) is the one place it is gathered.
+- A job started in its window runs to its end and says when it ran past the window (D-190).
 - The owner's preflight (`POST /api/v1/targets/:id/preflight`, provider `readiness`)
   only reads: GET calls to Proxmox, scripts that list, test or print. Anything that
   would change a target belongs in a job instead (D-127, D-128). A check line that

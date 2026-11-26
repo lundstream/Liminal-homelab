@@ -1922,3 +1922,58 @@ Tests: the parsing against answers recorded from the real NVD and CISA (fixtures
 end to end against a fake NVD and CISA serving them: nothing fetched before a source is confirmed,
 the spacing on the fake clock, the order of a round, nothing asked when fresh, the key in the header
 and never returned, the rows and their order, the overview card, a source that is down.
+
+**D-189 Item 33: one language model for the app, and reports whose prose is checked.**
+- *One place.* The owner sets the language model once, in Settings, Language model (kind, address,
+  model, context size, answer limit, a sealed key, a test). Modules ask for it with the new
+  permission `llm.use`: `api.llm.config()` (kind, model, address, whether it is on the owner's
+  network; never the key) and `api.llm.chat()`. The core sends the request: the three request
+  shapes of item 13d (Ollama's native API with num_ctx and think: false, OpenAI-compatible
+  endpoints, the Anthropic Messages API) moved from the log module to `services/llm.ts`, so no
+  module holds an endpoint or a key for a model and the boundary is kept: a module still cannot
+  reach the network or a secret. Considered: a shared endpoint name that every module may read
+  (each module would still build its own requests and carry its own copy of the shapes); a
+  "model module" others call (modules cannot call each other by design). The log module now
+  uses the app's model (permission `net.endpoints` replaced by `llm.use`; its page names the
+  model and links to Settings); an installation that had set a model in the log module gets it
+  as the app's model once at start, key included (`migrateLlmFromLogModule`).
+- *Secrets.* The core removes the secrets it recognises (`redactSecrets`: keys, tokens, passwords,
+  private keys) from everything sent to a model, for every module. The log module keeps its own
+  pseudonyms for names and addresses when the model is outside the owner's network.
+- *The facts come from the app.* The module `reports` (off by default; permissions summary.read,
+  llm.use, mail.send, findings.read, targets.read) gets what happened from the core through the new
+  `api.summary.period()` (permission `summary.read`: the same data the weekly mail uses, now
+  `collectPeriod` in notify.ts, plus the overview's current verdict), and with the vulnerability
+  watch on (new `api.moduleActive`) the critical and high CVEs from `api.findings.known()`. The app
+  writes every fact as one sentence with its machines, its CVEs and the page where it is checked
+  (F1, F2, ...). The model gets the facts and writes a summary and a paragraph per section, citing
+  fact ids, as JSON with a schema.
+- *The rule, in code* (`check.ts`): every number in the prose (digits, or a number word from two
+  to a thousand) must occur in the facts; a CVE id must be one of the facts'; a machine the app
+  knows that is not in the facts must not be named; every sentence that states something checkable
+  must cite a fact, and every cited id must exist. A report that breaks the rule gets one retry
+  with the violations listed; a second violation drops it: it is stored with its reasons, shown as
+  dropped, and nothing of it is shown or mailed. Considered: letting the model write the numbers
+  and checking them against computed totals (it would invite arithmetic, which the rule forbids).
+- *Marked and linked.* Every kept report says "Written by a language model: <model> (<kind>)", the
+  model's paragraphs link each cited fact to its page in the app, and the app's own list of facts
+  stands under each paragraph. On a schedule (daily or weekly at an hour) the same goes out by mail
+  through the app's mail path (`api.mail.send`, permission `mail.send`, which redacts like every
+  mail and turns `{{app:/path}}` into links with the app's address); once per slot, never a slot
+  that passed before the schedule was set.
+- Module API additions: `llm.use`, `summary.read`, `mail.send` and `api.moduleActive`, all additions;
+  the module API version stays 1.
+
+**D-190 A job that started in its window is finished, and says when it ran past it.** Item 29.1 asked
+what the app does when a window closes before the job can finish. On the lab, the planner started a
+Windows patch at 08:49 in a 15-minute window (08:46 to 09:01); it installed, rebooted and checked
+health until 09:22, 21 minutes after the window closed, and nothing in the job said so. The app
+was right to finish: a window bounds when work may start (an unstarted job is still cancelled when
+its window closes, D-073), while stopping Windows Update or apt halfway, or skipping the health
+check and the rollback, would leave the machine worse off than finishing. What was wrong is that
+the owner could not tell. A job that finishes a minute or more after its window now logs "The
+maintenance window closed at HH:MM UTC; the job had started in it and was finished, not stopped
+halfway", and its summary ends "finished N min after its maintenance window closed". Considered and
+left: predicting a job's length and not starting it late in a window (Windows Update times vary
+from minutes to hours; a guess would skip work for no gain). Test: a job whose window closes while it
+reboots finishes and says so.

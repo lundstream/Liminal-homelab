@@ -5,11 +5,11 @@ import { api } from '../../api';
 import { useAction, useApi } from '../../hooks';
 import { Badge, ErrorNote, TimeAgo, formatDate } from '../../components/ui';
 import type { ModulePageProps } from '../index';
+import { Link } from '../../router';
 
 type Kind = 'ollama' | 'openai' | 'anthropic';
 interface Settings {
   targets: Record<string, boolean>;
-  backend: { kind: Kind; model: string; contextSize: number; maxTokens: number };
   redact: boolean;
   collectAt: string;
   window: { start: string; end: string } | null;
@@ -27,8 +27,7 @@ interface Row {
 }
 interface Overview {
   settings: Settings;
-  defaults: Record<Kind, string>;
-  endpoint: { url: string; hasSecret: boolean; local: boolean } | null;
+  model: { kind: Kind; model: string; url: string; local: boolean } | null;
   redactionActive: boolean;
   inWindow: boolean;
   queued: number;
@@ -46,7 +45,6 @@ interface DayData {
 
 const BASE = '/api/v1/modules/log-analysis';
 const KIND_LABEL: Record<Kind, string> = { ollama: 'Ollama (native API)', openai: 'OpenAI-compatible endpoint', anthropic: 'Anthropic API' };
-const URL_HINT: Record<Kind, string> = { ollama: 'http://ollama.lan:11434', openai: 'http://llm.lan:8000/v1', anthropic: 'https://api.anthropic.com' };
 const SEV: Record<string, string> = { high: 'bad', medium: 'warn', low: 'info' };
 const TREND: Record<string, string> = { new: 'warn', increased: 'bad', unchanged: '', stopped: 'ok' };
 const STATE: Record<string, string> = { done: 'ok', queued: 'info', failed: 'bad', expired: 'warn', skipped: '' };
@@ -86,86 +84,31 @@ export function LogAnalysisPage(_props: ModulePageProps) {
   );
 }
 
-function BackendCard({ o, onSaved }: { o: Overview; onSaved: () => void }) {
-  const [kind, setKind] = useState<Kind>(o.settings.backend.kind);
-  const [model, setModel] = useState(o.settings.backend.model);
-  const [contextSize, setContextSize] = useState(String(o.settings.backend.contextSize));
-  const [maxTokens, setMaxTokens] = useState(String(o.settings.backend.maxTokens));
-  const [url, setUrl] = useState(o.endpoint?.url ?? '');
-  const [key, setKey] = useState('');
+/** The app's one language model (Settings, Language model; item 33): what this module sends goes there. */
+function BackendCard({ o }: { o: Overview; onSaved: () => void }) {
   const [result, setResult] = useState<string | null>(null);
-  const save = useAction();
   const test = useAction();
-
-  const submit = async () => {
-    setResult(null);
-    const ok = await save.run(async () => {
-      await api.put(`/api/v1/modules/log-analysis/endpoints/llm`, { url, ...(key ? { secret: key } : {}) });
-      await api.put(`${BASE}/settings`, { backend: { kind, model, contextSize: Number(contextSize), maxTokens: Number(maxTokens) } });
-      return true;
-    });
-    if (ok) {
-      setKey('');
-      onSaved();
-    }
-  };
   const runTest = async () => {
     setResult(null);
     const r = await test.run(() => api.post<{ ms: number; answer: string }>(`${BASE}/test-backend`));
     if (r) setResult(`Answered in ${(r.ms / 1000).toFixed(1)} s: ${r.answer}`);
   };
-  const ep = o.endpoint;
+  const m = o.model;
   return (
     <div className="card pad section">
-      <h2 style={{ marginTop: 0 }}>Model backend</h2>
-      {ep ? (
-        <div className={`alert ${ep.local ? 'info' : 'warn'}`}>
-          Digests are sent to <span className="mono">{ep.url}</span>, {ep.local ? 'on your own network.' : 'outside your network.'}{' '}
-          {!ep.local && (o.settings.redact
+      <h2 style={{ marginTop: 0 }}>Language model</h2>
+      {m ? (
+        <div className={`alert ${m.local ? 'info' : 'warn'}`}>
+          Digests go to the app's language model, <strong>{m.model}</strong> ({KIND_LABEL[m.kind]}) at <span className="mono">{m.url}</span>,{' '}
+          {m.local ? 'on your own network.' : 'outside your network.'}{' '}
+          {!m.local && (o.settings.redact
             ? 'User names, addresses, host and domain names are replaced by placeholders before sending, and put back here.'
             : 'Redaction is off: names and addresses are sent as they are.')}
         </div>
-      ) : <div className="alert warn">No backend yet. Analyses wait in the queue until one is set up{o.queued ? ` (${o.queued} waiting)` : ''}.</div>}
-      <ErrorNote error={save.error} />
-      <div className="form-grid">
-        <div className="field">
-          <label>Backend</label>
-          <select value={kind} onChange={(e) => { const k = e.target.value as Kind; setKind(k); if (!model || Object.values(o.defaults).includes(model)) setModel(o.defaults[k]); }}>
-            {(Object.keys(KIND_LABEL) as Kind[]).map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
-          </select>
-        </div>
-        <div className="field">
-          <label>Address</label>
-          <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder={URL_HINT[kind]} />
-        </div>
-        <div className="field">
-          <label>Model</label>
-          <input value={model} onChange={(e) => setModel(e.target.value)} placeholder={kind === 'openai' ? 'the model name your endpoint serves' : o.defaults[kind]} />
-        </div>
-        {kind === 'ollama' && (
-          <div className="field">
-            <label>Context size (tokens)</label>
-            <input value={contextSize} inputMode="numeric" onChange={(e) => setContextSize(e.target.value)} />
-            <div className="hint">Sent as num_ctx with every request; the digest is trimmed to fit.</div>
-          </div>
-        )}
-        {kind === 'anthropic' && (
-          <div className="field">
-            <label>Answer limit (tokens)</label>
-            <input value={maxTokens} inputMode="numeric" onChange={(e) => setMaxTokens(e.target.value)} />
-          </div>
-        )}
-        {kind !== 'ollama' && (
-          <div className="field">
-            <label>API key</label>
-            <input type="password" value={key} autoComplete="new-password" onChange={(e) => setKey(e.target.value)} placeholder={ep?.hasSecret ? 'Saved; type to replace' : kind === 'openai' ? 'if the endpoint needs one' : ''} />
-            <div className="hint">Encrypted with the app's key; the module itself never sees it.</div>
-          </div>
-        )}
-      </div>
+      ) : <div className="alert warn">No language model yet. Analyses wait in the queue until one is set up{o.queued ? ` (${o.queued} waiting)` : ''}.</div>}
+      <p className="small muted">The model is set once for the whole app, in <Link to="/settings#llm">Settings, Language model</Link>.</p>
       <div className="row" style={{ gap: 8 }}>
-        <button className="primary" onClick={submit} disabled={save.busy || !url || (kind !== 'openai' && !model)}>Save</button>
-        <button onClick={runTest} disabled={test.busy || !ep}>{test.busy ? 'Asking…' : 'Test the backend'}</button>
+        <button onClick={runTest} disabled={test.busy || !m}>{test.busy ? 'Asking…' : 'Test it with this module\'s request'}</button>
       </div>
       {test.error && <div className="alert bad" style={{ marginTop: 10 }}>{test.error}</div>}
       {result && <div className="alert ok" style={{ marginTop: 10 }}>{result}</div>}

@@ -15,6 +15,7 @@ import { TrivyScanner } from './scanner/trivy';
 import { smtpTransport } from './lib/smtp';
 import { seedDefaultRings } from './services/rings';
 import { ModuleHost } from './modules/host';
+import { migrateLlmFromLogModule } from './services/llm';
 import { BUILTIN_MODULES } from './modules/builtin';
 
 async function main() {
@@ -40,6 +41,8 @@ async function main() {
   // The module host needs the finished context, so it is set right after.
   const ctx: AppContext = { ...base, executors, scanner: new TrivyScanner(cfg.trivyPath, cfg.trivyCacheDir), mailer: smtpTransport, modules: undefined as unknown as ModuleHost };
   // Modules enabled in settings are loaded now; changing that takes a restart (decisions D-109).
+  // Item 33: a log module's own model endpoint becomes the app's language model, once.
+  if (await migrateLlmFromLogModule(ctx)) ctx.log.info('the log module\'s model endpoint is now the app\'s language model (Settings, Language model)');
   ctx.modules = new ModuleHost(ctx, BUILTIN_MODULES);
   await ctx.modules.start();
 

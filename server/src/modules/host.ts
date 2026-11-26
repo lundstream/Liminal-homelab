@@ -20,9 +20,13 @@ import { registerActionJobType } from '../jobs/action';
 import { registerWorkKind, WorkError } from '../jobs/work';
 import { scriptAction, scriptVersionId } from '../services/scripts';
 import { moduleFile, storeUpload } from '../services/files';
+import { getLlmConfig, llmChat, LlmUnavailable } from '../services/llm';
+import { collectPeriod } from '../services/notify';
+import { computeStatus } from '../services/status';
+import { mailBaseUrl, mailReady, sendMail } from '../services/mail';
 import { HttpError } from '../http/errors';
 import {
-  MODULE_API_VERSION, MODULE_PERMISSIONS, ModulePermissionError, ModuleRequestError,
+  MODULE_API_VERSION, MODULE_PERMISSIONS, ModuleLlmError, ModulePermissionError, ModuleRequestError,
   type ModuleActionDetail, type ModuleActionSource,
   type ModuleApi, type ModuleBackgroundTask, type ModuleDefinition, type ModuleFinding, type ModuleJobType,
   type ModuleManifest, type ModuleMigration, type ModulePage, type ModulePermission, type ModuleRoute,
@@ -526,6 +530,66 @@ export class ModuleHost {
         checkName('Audit action', action);
         await audit(ctx, { userId, action: `module.${id}.${action}`, subjectType: 'module', subjectId: id, details });
       },
+
+      // Item 33: one language model for the whole app; the module never sees its key.
+      llm: {
+        async config() {
+          need('llm.use');
+          const c = await getLlmConfig(ctx);
+          return c ? { kind: c.kind, model: c.model, url: c.url, local: c.local, contextSize: c.contextSize, maxTokens: c.maxTokens } : null;
+        },
+        async chat(req) {
+          need('llm.use');
+          try {
+            return await llmChat(ctx, req);
+          } catch (err) {
+            throw new ModuleLlmError(errorMessage(err), err instanceof LlmUnavailable);
+          }
+        },
+      },
+
+      summary: {
+        async period(from, to) {
+          need('summary.read');
+          const p = await collectPeriod(ctx, from, to);
+          const job = (j: (typeof p.finished)[number]) => ({
+            jobId: j.id, target: j.targetName ?? 'a removed target', subject: j.subject, summary: j.summary ?? j.status, status: j.status,
+            finishedAt: j.finishedAt!.toISOString(), link: `/jobs/${j.id}`,
+          });
+          const bySeverity: Record<string, number> = {};
+          for (const f of p.openFix) bySeverity[f.severity] = (bySeverity[f.severity] ?? 0) + 1;
+          const status = await computeStatus(ctx);
+          return {
+            from: from.toISOString(), to: to.toISOString(),
+            patched: p.patched.map(job), rolledBack: p.rolledBack.map(job), failedOrStopped: p.failed.map(job),
+            awaitingApproval: p.waiting.map((w) => ({ jobId: w.id, target: w.targetName ?? 'a removed target', subject: w.subject, since: w.createdAt.toISOString(), link: `/jobs/${w.id}` })),
+            unreachable: p.unreachable.map((u) => ({ target: u.name, since: u.since.toISOString(), link: '/targets' })),
+            heldBack: p.held.map((h) => ({ target: h.targetName, subject: h.subject, name: h.name, version: h.version, link: '/' })),
+            openWithFix: {
+              total: p.openFix.length, bySeverity,
+              worst: p.openFix.slice(0, 20).map((f) => ({ id: f.vulnId, severity: f.severity, target: f.targetName, subject: f.subject, pkg: f.pkg, fixedVersion: f.fixed, link: '/findings' })),
+            },
+            reviewsDue: p.reviews.length,
+            noRing: { ...p.noRing, link: '/rings' },
+            attention: status.items.map((i) => ({ severity: i.severity, title: i.title, detail: i.detail, link: i.link })),
+          };
+        },
+      },
+
+      mail: {
+        async send(m) {
+          need('mail.send');
+          if (!(await mailReady(ctx))) return { sent: false, reason: 'Mail is not set up or turned off (Settings, Mail)' };
+          // "{{app:/jobs/<id>}}" becomes a link into the app (Settings, Mail: the app's address), or the path when none is set.
+          const base = await mailBaseUrl(ctx);
+          const text = m.text.replace(/\{\{app:(\/[^}\s]*)\}\}/g, (_, p: string) => (base ? `${base}${p}` : p));
+          await sendMail(ctx, { subject: m.subject, text });
+          await audit(ctx, { userId: null, action: `module.${id}.mail`, subjectType: 'module', subjectId: id, details: { subject: m.subject } });
+          return { sent: true, reason: null };
+        },
+      },
+
+      moduleActive: (other) => this.loaded.has(other),
     };
     return api;
   }

@@ -35,11 +35,17 @@ export type ModulePermission =
   /** Accept uploaded files (zip packages, item 16.4); the core stores them with their SHA-256 and size. */
   | 'files.store'
   /** Read the findings the core already has (image vulnerabilities, security updates): CVE or advisory, package, machine, severity, fix (item 32). */
-  | 'findings.read';
+  | 'findings.read'
+  /** Use the app's language model, set once in Settings (item 33). */
+  | 'llm.use'
+  /** Read what happened in a period and what waits now, as data (item 33). */
+  | 'summary.read'
+  /** Send a mail to the owner's recipients through the app's mail path (item 33). */
+  | 'mail.send';
 
 export const MODULE_PERMISSIONS: ModulePermission[] = [
   'targets.read', 'targets.collectLogs', 'targets.state', 'findings.write', 'jobs.run', 'events.emit', 'mail.weekly', 'net.endpoints', 'ui.overview',
-  'targets.act', 'files.store', 'findings.read',
+  'targets.act', 'files.store', 'findings.read', 'llm.use', 'summary.read', 'mail.send',
 ];
 
 export interface ModuleManifest {
@@ -475,6 +481,65 @@ export interface ModuleApi {
   createJob(input: { type: string; targetId: string; params?: Record<string, unknown>; dryRun?: boolean; userId?: string | null }): Promise<{ jobId: string }>;
   /** An audit entry, as "module.<id>.<action>". */
   audit(action: string, details: Record<string, unknown>, userId: string | null): Promise<void>;
+  /** The app's one language model, set in Settings (permission llm.use, item 33). */
+  readonly llm: ModuleLlm;
+  /** What happened in a period and what waits now, as data (permission summary.read, item 33). */
+  readonly summary: ModuleSummary;
+  /** A mail to the owner's recipients through the app's mail path (permission mail.send, item 33). */
+  readonly mail: ModuleMail;
+  /** Whether another module is loaded and on (item 33: a report mentions what the vulnerability watch adds only when it is on). */
+  moduleActive(id: string): boolean;
+}
+
+/** The language model the owner configured once for the whole app (Settings, Language model). */
+export interface ModuleLlmConfig {
+  kind: 'ollama' | 'openai' | 'anthropic';
+  model: string;
+  /** The endpoint's address (never its key). */
+  url: string;
+  /** True when the address is inside the owner's network: data sent to it does not leave it. */
+  local: boolean;
+  contextSize: number;
+  maxTokens: number;
+}
+export interface ModuleLlm {
+  config(): Promise<ModuleLlmConfig | null>;
+  /**
+   * One conversation. The core redacts the secrets it recognises from everything sent, sends it to
+   * the configured endpoint with its sealed key, and returns the text. Throws ModuleLlmError.
+   */
+  chat(req: { system: string; messages: Array<{ role: 'user' | 'assistant'; content: string }>; schema?: Record<string, unknown>; timeoutMs?: number }): Promise<{ text: string; model: string; kind: string }>;
+}
+/** `retryable`: the model could not be reached now (try later); otherwise the request itself failed. */
+export class ModuleLlmError extends Error {
+  constructor(message: string, public readonly retryable: boolean) {
+    super(message);
+  }
+}
+
+export interface PeriodJob { jobId: string; target: string; subject: string; summary: string; status: string; finishedAt: string; link: string }
+export interface PeriodSummary {
+  from: string;
+  to: string;
+  patched: PeriodJob[];
+  rolledBack: PeriodJob[];
+  failedOrStopped: PeriodJob[];
+  awaitingApproval: Array<{ jobId: string; target: string; subject: string; since: string; link: string }>;
+  unreachable: Array<{ target: string; since: string; link: string }>;
+  heldBack: Array<{ target: string; subject: string; name: string; version: string | null; link: string }>;
+  /** Open findings with a fix, by severity; the worst first, at most 20 listed. */
+  openWithFix: { total: number; bySeverity: Record<string, number>; worst: Array<{ id: string; severity: string; target: string; subject: string; pkg: string; fixedVersion: string | null; link: string }> };
+  reviewsDue: number;
+  noRing: { targets: number; containers: number; link: string };
+  /** The overview's verdict right now: each thing that needs the owner, with where it is fixed. */
+  attention: Array<{ severity: 'critical' | 'warning'; title: string; detail: string; link: string }>;
+}
+export interface ModuleSummary {
+  period(from: Date, to: Date): Promise<PeriodSummary>;
+}
+export interface ModuleMail {
+  /** Sends to the recipients in Settings, Mail; the body is redacted like every mail, and "{{app:/path}}" becomes a link into the app. `sent: false` with the reason when mail is not set up. */
+  send(m: { subject: string; text: string }): Promise<{ sent: boolean; reason: string | null }>;
 }
 
 export interface ModuleDefinition {

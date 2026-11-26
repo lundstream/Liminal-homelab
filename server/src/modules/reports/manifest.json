@@ -1,0 +1,10 @@
+{
+  "id": "reports",
+  "name": "Reports",
+  "version": "1.0.0",
+  "type": "analysis",
+  "description": "Reports written by a language model: what was patched, what was rolled back and why, what waits for you, and, with the vulnerability watch on, what is unpatched. The numbers and lists come from the app; the model writes the prose around them, and the app checks that the prose names no number, machine or CVE that is not in them, or drops the report. On demand here, and on a schedule by mail. It uses the language model set in Settings, Language model.",
+  "apiVersion": 1,
+  "permissions": ["summary.read", "llm.use", "mail.send", "findings.read", "targets.read"],
+  "license": ""
+}

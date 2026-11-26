@@ -59,6 +59,9 @@ module id. Listing a module does not switch it on.
 | `ui.overview` | One card on the overview while the module is on (`api.overviewCard`): plain data the core draws, so the web app loads no module code for it. |
 | `targets.act` | Items the core can schedule and run on targets (`api.actionSource`, item 16.3): the module says what (a package, a library script, a stored zip, a winget id); the core runs it as root or SYSTEM, only through its schedules, a dry run first, and its job chain (safety net, health check, rollback). The module never runs anything on a target itself. |
 | `findings.read` | Reading the core's open findings (item 32): image vulnerabilities and security updates, with the machine, package, versions, severity, whether a fix exists and the pending update for it (`api.findings.known()`). Read only; never another module's findings. |
+| `llm.use` | Using the app's one language model (item 33), set in Settings, Language model: `api.llm.config()` (kind, model, address, whether it is on the owner's network) and `api.llm.chat()`. The core sends the request with the sealed key and removes recognised secrets from everything sent; the module never holds an endpoint or a key for a model. |
+| `summary.read` | What happened in a period and what waits now, as data (item 33): `api.summary.period(from, to)`, the same facts the weekly mail tells, with links into the app. |
+| `mail.send` | A mail to the recipients in Settings, Mail (item 33): `api.mail.send({ subject, text })`, redacted like every mail; `{{app:/path}}` in the text becomes a link with the app's address. |
 | `files.store` | Uploaded files (item 16.4): an upload route `POST /api/v1/modules/<id>/files` (body `application/octet-stream`, file name in `X-File-Name`) and `api.files.info(id)`. The core stores the file with its SHA-256 and size, refuses anything over the size limit (Settings, General) before storing it, and checks the checksum whenever it reads it; the module sees the name, size and checksum, never the bytes. |
 
 Settings, Modules shows each permission in plain words before the owner switches a
@@ -90,6 +93,8 @@ And what it can use:
 | `api.settings.get / set` | The module's own settings. |
 | `api.files.info(id)` | A file uploaded for this module: name, size, SHA-256, whether it is a zip (permission `files.store`). |
 | `api.http.endpoint / request` | Requests to an endpoint the owner set (Settings or the module's page). The core adds the endpoint's key to a header the module names; the module never sees the key. Requests cannot leave the endpoint's scheme, host and port, do not follow redirects, and time out. |
+| `api.llm`, `api.summary`, `api.mail` | The app's language model, what happened in a period, a mail to the owner (permissions `llm.use`, `summary.read`, `mail.send`; item 33). |
+| `api.moduleActive(id)` | Whether another module is on (item 33: a report adds what is unpatched only when the vulnerability watch is on). |
 | `api.emit`, `api.createJob`, `api.audit`, `api.log`, `api.now` | Events (`<id>.<type>`), jobs of its own types, audit entries (`module.<id>.<action>`), logging, the core's clock. |
 
 ## The rules
@@ -122,13 +127,14 @@ And what it can use:
 
 | Module | What it does |
 | --- | --- |
-| `log-analysis` | Daily log collection and analysis by a language model (docs/log-analysis.md). Permissions: targets.read, targets.collectLogs, targets.state, findings.write, events.emit, mail.weekly, net.endpoints, ui.overview. |
+| `log-analysis` | Daily log collection and analysis by a language model (docs/log-analysis.md). Permissions: targets.read, targets.collectLogs, targets.state, findings.write, events.emit, mail.weekly, llm.use, ui.overview. The model is the app's (Settings, Language model; item 33). |
 | `software` | Software installation (item 16.3 and 16.4): packages of the distribution's package manager, scripts from the library with a detection rule, zip packages and winget, each with versions that never change; installed and removed through the core's schedules and safety chain. Page "Software". Permissions: targets.act, files.store. zip (file rule) and winget installs ran for real on the lab; PowerShell scripts and registry or command detection only against fakes. |
 | `vuln-watch` | Vulnerability watch (item 32): new CVEs per week by severity and those known to be exploited (the NVD and CISA's catalogue, fetched only from the addresses the owner confirms, slowly and from a cache), and the CVEs the app already knows on the owner's machines with severity, date, one line, the machines, what fixes them and how long they have been open. Page "Vulnerabilities", an overview card. Permissions: findings.read, targets.read, net.endpoints, ui.overview. |
+| `reports` | Reports written with a language model (item 33): what was patched, what was rolled back and why, what waits for the owner, and with the vulnerability watch on what is unpatched. The facts come from the app; the model writes the prose; the app checks that it names no number, machine or CVE outside the facts and drops a report that does. On demand on the page "Reports", and daily or weekly by mail. Permissions: summary.read, llm.use, mail.send, findings.read, targets.read. |
 
 The module API grew by `targets.act`, `files.store`, `api.actionSource` and `api.files` in
 item 16 (decisions D-148). They are additions; nothing existing changed, so the module API
-version is still 1. Item 32 added `findings.read` (`api.findings.known`) and the manifest's optional `network` list (D-188), also additions.
+version is still 1. Item 32 added `findings.read` (`api.findings.known`) and the manifest's optional `network` list (D-188), item 33 `llm.use`, `summary.read`, `mail.send` and `api.moduleActive` (D-189); all additions.
 
 ## Removing a module
 
