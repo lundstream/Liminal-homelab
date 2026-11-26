@@ -6,6 +6,7 @@ import type { Me } from '../App';
 import { Placeholder } from '../pages/Placeholder';
 import { TargetsPage } from '../pages/Targets';
 import { OverviewPage } from '../pages/Overview';
+import { StatusPage } from '../pages/Status';
 import { BRAND } from '../brand';
 import { BrandMark } from './BrandMark';
 import { SettingsPage } from '../pages/Settings';
@@ -30,6 +31,7 @@ interface RouteDef {
 
 const NAV: Array<{ to: string; label: string; match: string[] }> = [
   { to: '/', label: 'Overview', match: ['/'] },
+  { to: '/status', label: 'Status', match: ['/status'] },
   { to: '/jobs', label: 'Jobs', match: ['/jobs', '/jobs/:id'] },
   { to: '/schedules', label: 'Schedules', match: ['/schedules', '/schedules/:id'] },
   { to: '/findings', label: 'Findings', match: ['/findings'] },
@@ -40,6 +42,7 @@ const NAV: Array<{ to: string; label: string; match: string[] }> = [
 
 const ROUTES: RouteDef[] = [
   { path: '/', component: OverviewPage },
+  { path: '/status', component: StatusPage },
   { path: '/jobs', component: JobsPage },
   { path: '/jobs/:id', component: JobDetailPage },
   { path: '/schedules', component: SchedulesPage },

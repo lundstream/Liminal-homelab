@@ -452,6 +452,8 @@ const PAGES = [
   ['/findings', 'Findings', 'findings'], ['/rings', 'Membership', 'rings'], ['/targets', 'Add target', 'targets'], ['/settings', 'Settings', 'settings'],
   ['/settings#llm', 'Language model', 'settings-llm'], ['/settings#modules', 'Modules', 'settings-modules'], ['/m/software', 'Add a package', 'software'],
   ['/m/vuln-watch', 'Sources', 'vuln-watch'], ['/m/reports', 'Reports', 'reports'],
+  // Brief continuation 6.
+  ['/status', 'Open the wall view', 'status'], ['/wall', 'machine', 'wall'],
 ];
 
 /** Item 31: every page in both themes at 1360 and 390 px; console errors and horizontal scroll fail it. */

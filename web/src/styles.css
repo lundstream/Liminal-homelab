@@ -408,3 +408,37 @@ dl.kv dd { margin: 0; }
 .report-facts { margin: 4px 0 0; padding-left: 18px; }
 .report p, .report li, .report .alert { overflow-wrap: anywhere; }
 .report-cite { font-family: var(--mono); font-size: 11.5px; padding: 0 4px; margin: 0 1px; border: 1px solid var(--border-strong); border-radius: 4px; text-decoration: none; }
+
+/* Item 37: the Status page and its wall view. Colours only through the tokens. */
+.status-table td { vertical-align: top; }
+.status-name { font-weight: 600; }
+.status-why { min-width: 0; overflow-wrap: anywhere; max-width: 760px; }
+a.btn { display: inline-block; text-decoration: none; }
+a.btn:hover { background: var(--surface-2); text-decoration: none; }
+.wall { min-height: 100vh; padding: 28px 40px 48px; background: var(--bg); color: var(--text); font-size: 22px; line-height: 1.4; }
+.wall-head { display: flex; justify-content: space-between; align-items: center; color: var(--muted); }
+.wall-brand { display: inline-flex; gap: 12px; align-items: center; font-family: var(--display); font-size: 24px; color: var(--text); }
+.wall-clock { font-family: var(--mono); font-size: 34px; color: var(--text); }
+.wall-verdict { font-size: 52px; margin: 26px 0 6px; line-height: 1.15; }
+.wall-verdict.all-fine::before, .wall-verdict.has-bad::before { content: ''; display: inline-block; width: 0.42em; height: 0.42em; border-radius: 50%; margin: 0 0.35em 0.08em 0; vertical-align: middle; }
+.wall-verdict.all-fine::before { background: var(--ok); }
+.wall-verdict.has-bad::before { background: var(--bad); }
+.wall-sub { color: var(--muted); margin: 0 0 26px; }
+.wall-error { color: var(--bad); margin-top: 18px; }
+.wall-cards { list-style: none; padding: 0; margin: 0 0 30px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr)); gap: 18px; }
+.wall-card { background: var(--surface); border: 1px solid var(--border); border-left: 6px solid var(--border-strong); border-radius: var(--radius); padding: 16px 20px; overflow-wrap: anywhere; }
+.wall-card.status-down, .wall-card.status-problem { border-left-color: var(--bad); }
+.wall-card.status-attention { border-left-color: var(--warn); }
+.wall-card.status-busy { border-left-color: var(--info); }
+.wall-card-head { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+.wall-card .badge { font-size: 16px; padding: 2px 10px; }
+.wall-name { font-family: var(--display); font-size: 30px; font-weight: 700; }
+.wall-reason { margin-top: 6px; }
+.wall-meta { margin-top: 6px; color: var(--muted); font-size: 18px; }
+.wall-h2 { font-size: 18px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin: 10px 0 10px; }
+.wall-fine { list-style: none; padding: 0; margin: 0 0 28px; display: flex; flex-wrap: wrap; gap: 10px 26px; }
+.wall-fine li { display: inline-flex; align-items: center; gap: 10px; }
+.wall-fine .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--ok); }
+.wall-fine .status-listed .dot { background: var(--border-strong); }
+@media (max-width: 600px) { .wall { padding: 18px 16px 36px; font-size: 18px; } .wall-verdict { font-size: 34px; } .wall-name { font-size: 24px; } .wall-clock { font-size: 24px; } }
+tr.focused { outline: 2px solid var(--focus); outline-offset: -2px; }

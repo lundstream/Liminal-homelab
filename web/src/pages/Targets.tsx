@@ -8,6 +8,7 @@ import { BRAND } from '../brand';
 import { useZones, ZoneSelect } from '../zones';
 import { HealthChecksDialog, HelperDialog, PatchDialog, PreflightDialog } from '../components/TargetActions';
 import { NextStepHint } from '../components/NextSteps';
+import { useLocation } from '../router';
 
 type Tab = 'targets' | 'credentials' | 'trust';
 const NEW_KEY = '__new__';
@@ -61,6 +62,12 @@ function TargetsTab() {
     creds.reload();
     zones.reload();
   };
+  // Item 37: the Status page links to a machine as /targets?focus=<id>.
+  const focus = useLocation().query.get('focus');
+  const loaded = !!targets.data;
+  useEffect(() => {
+    if (focus && loaded) document.getElementById(`target-${focus}`)?.scrollIntoView({ block: 'center' });
+  }, [focus, loaded]);
 
   return (
     <>
@@ -86,7 +93,7 @@ function TargetsTab() {
           </thead>
           <tbody>
             {targets.data?.targets.map((t) => (
-              <tr key={t.id}>
+              <tr key={t.id} id={`target-${t.id}`} className={focus === t.id ? 'focused' : undefined}>
                 <td style={{ fontWeight: 550 }}>{t.name}</td>
                 <td>{KIND_LABEL[t.kind]}</td>
                 {zones.multi && <td>{zones.name(t.zoneId)}</td>}
