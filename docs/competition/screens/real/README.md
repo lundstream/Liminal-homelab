@@ -247,3 +247,8 @@ labbets riktiga data från grenen `next`.
 | Fil | Vad den visar |
 | --- | --- |
 | `P34-1-inventory-after-remove.png` | `lab-linux` och `lab-win` utan ring, och de tre gästerna som togs bort i punkt 29 borttagna ur inventeringen med knappen *Remove*. |
+| `gate-next-0-check.png` | Grinden för `next` innan den slogs ihop med `main`: hälsokontrollen från scenario B tillagd på `lab-linux`. |
+| `gate-next-1-preflight.png`, `.txt` | Förkontrollen: redo. |
+| `gate-next-2-dry-run.png`, `.txt` | Torrkörningen med 126 uppdateringar: "preflight passed; the plan is ready". |
+| `gate-next-3-rolled-back.png`, `.txt` | Jobbet 22.38 till 22.43: "Rolled back after a failed health check; healthy again". |
+| `gate-next.txt` | Kontrollen utifrån: Proxmox uppgifter `qmsnapshot`, `qmrollback` och `qmstart` av `liminal@pve` med OK, den gamla kärnan 6.12.41 och libc6 2.41-12 tillbaka, 125 paket att uppgradera, markörens kontroll 0, och i appen alla 126 versioner hållna. "GATE PASSED". |

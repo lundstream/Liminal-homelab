@@ -130,6 +130,7 @@ den gren som ska in, kontrollerat utifrån.
 | 11.50 | 351808f | Noden som bara inventeras står som "inventory only" i labbet, efter att det gamla felet rensats (D-179). |
 | 11.56 | 53b45cf | Historiken genomsöktes igen före sammanslagningen: inget nytt som är hemligt. |
 | 22.10 till 22.22 | 208ccc3 | Deadlineprovet i riktig tid: 21 sekunder efter deadline sa översikten att den passerat, mejlet kom efter 32 sekunder, och i nästa fönster uppdaterade planeraren `lab-linux` själv. Punkt 29 klar. |
+| 22.29 till 22.50 | e035be4, grindens protokoll, sammanslagningen | Punkt 34: grindens sista steg rättat (D-195), labbet städat genom gränssnittet, grinden kördes på `next` och gick igenom (återställd och frisk, kontrollerat utifrån), och `next` slogs ihop med `main` med en merge-commit. Därefter `main` i labbet och färska ögonblicksbilder `before-test` på alla tre maskinerna. |
 
 ## Det som gick fel
 

@@ -56,7 +56,7 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 30 | 31 | The app takes on the product's identity | done |
 | 31 | 32 | Module: vulnerability watch | done |
 | 32 | 33 | Module: reports written with a language model | done |
-| 33 | 34 | Close the session | in progress: the gate, the merge and the lab left for the owner |
+| 33 | 34 | Close the session | done |
 | – | 10 | Proxmox host patching | on hold, waiting for real-machine test |
 
 ## 1. Skeleton and continuity files: done
@@ -515,10 +515,14 @@ branch, through the API and the UI in headless Edge; screenshots in docs/competi
   scheduled report mailed at 10:08. Found in that mail: it called the CVEs medium where the
   watch said critical (fixed, D-191); its summary listed every fact (the prompt now keeps it
   general). Afterwards the schedule set to never and the path to the model server closed.
-- **34. Close the session: in progress.** A second reading of `next` by a separate reviewer found nine
+- **34. Close the session: done.** A second reading of `next` by a separate reviewer found nine
   defects, all fixed with tests (D-194). The Swedish process.md and verktyg.md, the entry draft,
-  first-real-test.md and the screenshots README have their session 5 parts; the gate, the merge and
-  the lab left for the owner remain.
+  first-real-test.md and the screenshots README have their session 5 parts. Before the gate, its
+  last step was found to start the apt timers that D-178 says stay off; fixed (D-195). The lab
+  tidied through the UI (no ring members, the vanished guests removed). The gate passed on `next`
+  (e035be4): rolled back and healthy, checked from outside; its record is a docs-only commit,
+  and `next` was merged into main with a merge commit. Then main on lab-app and a fresh
+  `before-test` on all three VMs (docs/lab.md section 4).
 
 The original scope, for reference:
 Schedules: now, once at a time, daily/weekly/monthly/cron, or the next

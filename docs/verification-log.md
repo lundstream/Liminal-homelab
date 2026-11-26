@@ -139,6 +139,7 @@ followed jobs; root and the lab admin prepared and checked from outside.
 | `scripts/lab.mjs`, the gate's "Afterwards", read before the closing gate | the script, D-178 | **defect**: it still started `apt-daily.timer` and `apt-daily-upgrade.timer`, which D-178 says the lab keeps off; after a passing gate, unattended-upgrades would have patched lab-linux by itself. Fixed: only the marker goes (D-195) | the script, not the app |
 | Rings, *Membership*: lab-linux and lab-win to *No ring*; the Overview's inventory, *Remove* on each guest marked "Vanished" (9004 to 9006) | lab-app | no member in any ring; the three gone from the inventory, "2 targets without a ring" (`P34-1`) | real |
 | lab-win rolled back to `before-test` by root, *Collect now* | lab-win, lab-app | 6 pending (2 security), KB890830 held back: as item 28 left it | real |
+| `node scripts/lab.mjs gate next`: deploy `next` (e035be4), lab-linux to `before-test`, scenario B as the guide says (`gate-next-*`) | lab-app, lab-linux, `pve-p1` | **passed**: the dry run "preflight passed"; the job 22:38:38 to 22:43:04 local "Rolled back after a failed health check; healthy again"; Proxmox tasks `qmsnapshot`, `qmrollback`, `qmstart` by `liminal@pve` OK; from outside kernel 6.12.41, libc6 2.41-12, 125 upgradable, marker check 0; in the app 126 pending, all 126 held, then released by the gate's last step. Afterwards the apt timers inactive and still 125 upgradable: the fixed "Afterwards" (D-195) | **real** |
 
 ## 2026-11-25, the first real test on the lab host (brief continuation 4, items 24 to 28)
 

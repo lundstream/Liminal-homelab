@@ -20,7 +20,8 @@ still on the branch `item-16`, main unchanged) and **docs/brief-continuation-5.m
 to 34: the website's promises on real machines, the licence and going public, the product's
 identity, the modules vulnerability watch and language-model reports, closing; `item-16` was
 merged into main after the release gate; work is on the branch `next`, and reaches main only
-through the gate: `node scripts/lab.mjs gate <label>`, then a merge commit, D-178). What has been verified for
+through the gate: `node scripts/lab.mjs gate <label>`, then a merge commit, D-178; items 29 to
+34 are done, and `next` was merged into main after the gate passed on it on 26 November, D-195). What has been verified for
 real and what only against fakes is in **docs/verification-log.md**; add to it
 whenever something is checked against a real service. **docs/competition/** is the
 owner's SweClockers entry material, in Swedish (no dashes as punctuation): keep it
