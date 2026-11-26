@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { POWERSHELL_COMMAND, PowerShellError, readablePowerShellText } from './powershell';
@@ -16,6 +17,37 @@ test('PowerShell\'s CLIXML error stream reads as plain lines in errors and job l
   const err = new PowerShellError('Windows helper: install', { code: 1, signal: null, stdout: '', stderr: CLIXML, truncated: false });
   assert.doesNotMatch(err.message, /CLIXML|<Objs|_x000D_/);
   assert.match(err.message, /stderr:\nSplit-Path : Cannot bind argument/);
+});
+
+test('install.ps1 can run again over an earlier install: the files keep their permissions (D-176)', { skip: process.platform !== 'win32' && 'needs Windows PowerShell' }, () => {
+  // The script's own ACL lines, run twice on a temporary folder as an update does. To run
+  // without elevation, SYSTEM and Administrators are replaced by this user's SID; nothing else changes.
+  const install = fs.readFileSync(path.resolve(import.meta.dirname, '..', '..', '..', 'deploy', 'windows', 'helper', 'install.ps1'), 'utf8');
+  const acl = install.slice(install.indexOf('# BEGIN acl'), install.indexOf('# END acl'));
+  assert.ok(acl.includes('icacls.exe'), 'install.ps1 has its ACL block');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'liminal-acl-'));
+  try {
+    const script = [
+      '$ErrorActionPreference = "Stop"',
+      `$Root = '${root}'`,
+      '$me = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value',
+      'New-Item -ItemType Directory -Force -Path (Join-Path $Root "bin") | Out-Null',
+      `$acl = @'\n${acl}\n'@ -replace 'S-1-5-18', $me -replace 'S-1-5-32-544', $me`,
+      // First install: then the runner is written; the update runs the ACL lines again and writes it again.
+      'Invoke-Expression $acl; Set-Content -Path (Join-Path $Root "bin\\runner.ps1") -Value "v1"',
+      'Invoke-Expression $acl; Set-Content -Path (Join-Path $Root "bin\\runner.ps1") -Value "v2"',
+      '(Get-Content (Join-Path $Root "bin\\runner.ps1")) + " " + @((Get-Acl (Join-Path $Root "bin\\runner.ps1")).Access).Count',
+    ].join('\r\n');
+    const file = path.join(os.tmpdir(), `liminal-acl-${process.pid}.ps1`);
+    fs.writeFileSync(file, script);
+    const r = spawnSync('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', file], { encoding: 'utf8', timeout: 90_000 });
+    fs.rmSync(file, { force: true });
+    assert.equal(r.status, 0, readablePowerShellText(r.stderr));
+    assert.match(r.stdout.trim(), /^v2 [1-9]/, 'the update wrote the runner, and the file has access entries');
+  } finally {
+    spawnSync('icacls.exe', [root, '/reset', '/T', '/C', '/Q']);
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test('install.ps1 finds the runner the app sets before it, through the app\'s own bootstrap (D-166)', { skip: process.platform !== 'win32' && 'needs Windows PowerShell' }, () => {

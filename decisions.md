@@ -1665,3 +1665,19 @@ dot-sourced on this workstation (the newest x64 folders, in manifest order, firs
 runner.ps1 parses in 5.1 and 7, helper-check.ps1 passes; the real check is the rerun on
 lab-win. Main has no winget installs.
 
+**D-176 The helper can be updated: its files keep their permissions when install.ps1 runs
+again.** Found when lab-win's helper was to go from 1.1.2 to 1.1.3: "Set-Content : Access to
+the path 'C:\ProgramData\LiminalHelper\bin\runner.ps1' is denied" (readable thanks to D-166),
+and on the VM that file had no access entries at all. install.ps1 ran `icacls $Root
+/inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' /T`: on a first install the
+folders are empty, but on an update `/T` reaches the existing files, strips what they
+inherited and cannot apply the folder-only `(OI)(CI)` grants to a file, which leaves an empty
+access list; nobody, SYSTEM included, could write the runner again (the Administrators group,
+as owner, can still change the list). The grants now go on the folder alone and everything
+below it is reset to inherit them (`icacls "$Root\*" /reset /T`), which also repairs a helper
+folder an earlier version broke. Test: the script's own ACL lines run twice on a temporary
+folder, with this unelevated user's SID in place of SYSTEM and Administrators, and the runner
+written after each (fails with the old line). install.ps1 parses in 5.1 and 7. Main has the
+same defect: updating the helper from the app, as scenario E's prerequisites ask, fails
+there.
+
