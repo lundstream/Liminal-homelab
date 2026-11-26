@@ -1689,3 +1689,39 @@ them). Not changed, noted: a runner that cannot open its lock for any reason exi
 word, and when an SSH-run PowerShell call times out on Windows, its powershell.exe keeps
 running after the session closes.
 
+**D-177 Item 28: a fakes label goes only where the lab reached, and the lab is left ready to
+run again.** The "verified only against fakes" warnings were one blanket line for every
+Windows script and install. They are now decided per action (`windowsFakesOnly` in
+`providers/windows-action.ts`, used by the real and the fake provider alike): a zip with a file
+rule, and winget, ran for real on lab-win (item 27) and carry no warning, and so does a zip
+with no rule, which runs the same install with the detection step left out; a
+PowerShell script, and a zip whose detection is a registry value or a command, keep it,
+because those paths never ran on a real Windows machine. The Software page lost its "fakes
+only" badge for Windows packages, the Scripts page keeps it for PowerShell, and the overview's
+"Built, not yet tried on a real machine" names what is still untried instead of everything on
+Windows. The full list of real and fake is in docs/verification-log.md.
+
+The brief asks for each lab guest to be left running "with a fresh before-test snapshot". Read
+as: a snapshot at the guide's starting point that is proven to work with the final code, and
+the guest left at that point. lab-linux's and lab-win's `before-test` (taken at the guide's
+points, D-168) were not retaken, since a new one would hold the same disk; instead each guest
+was rolled back to it at the end, tested and collected through the app with the final code
+(the host keys and the app's keys in the snapshots still match), and left running there.
+lab-linux's holds from scenario B were released in the browser (*Offer all 126 again*), so a
+new run starts as the guide expects; lab-win keeps KB890830 held, the update whose hang
+caused the first rollback (D-172). lab-app had no snapshot; it got `before-test` last, after
+the final deploy, so the owner can also reset the app itself. Rolling lab-app back is safe for
+the cleanup: deleting a snapshot that is already gone is a no-op (`deleteSnapshot`).
+
+Scenario A ran once more from `before-test` with the final code (D-165 had changed the Linux
+health baseline after A first ran): "Installed 126 updates, rebooted; healthy". For that run
+only, `patch.snapshotRetentionHours` was set to 1 (the lowest the setting allows) through the
+settings API and put back to 24 afterwards, so that the app's own deletion of a safety-net
+snapshot after its retention, never run for real before, would run on the lab before the
+session ended. It did: the snapshot expired at 02:31:21 UTC and the cleanup deleted it at
+02:32:55 through the token (Proxmox task `qmdelsnapshot` by `liminal@pve!patch`, OK), while
+lab-linux had already been rolled back to `before-test`, so the deleted snapshot was off the
+VM's current branch. The run's log said "kept for 1 hours"; it now says "1 hour". Noted, not
+changed: a deletion that fails is stored in `safety_nets.delete_error` and logged by the app,
+but nothing on the overview or in mail says so; snapshots would pile up unseen.
+

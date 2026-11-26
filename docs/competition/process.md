@@ -94,7 +94,8 @@ Labbet och hur det återställs eller tas bort står i `docs/lab.md`, resultaten
 | 23.53 till 01.02 (26 november) | 261ff19, c0d2a15, 7acafaf | Gamla byggrester städas bort vid uppdatering (D-171). Windows eget verktyg mot skadlig kod hänger sig en timme och stoppas för hand; appen rullar tillbaka hela Windows-maskinen, den första riktiga återställningen av Windows (D-172, D-173). |
 | 01.51 | 7735b50, def588c | Scenario C igen från en ren ögonblicksbild: "Installed 5 updates, rebooted; healthy". Scenario E: zip-paketet installeras, hoppas över och tas bort på riktigt; winget faller och rättas (D-175). |
 | 01.56 till 02.18 | 04fd952, 86f0138 | Hjälparen går att uppdatera (D-176); winget installerar, hoppar över och tar bort 7-Zip. Scenario E klart. |
-| | | Punkt 28: verifieringsloggen, etiketterna i gränssnittet, guiden och de här texterna; labbet återställs för ägarens egen demo. |
+| 02.26 till 02.38 | cbd1e2a, 25773e7 | Punkt 28: verifieringsloggen skiljer på riktigt och låtsat, etiketten "Verified only against fakes" tas bort där labbet nådde fram och bara där (D-177), guiden och de här texterna rättas. |
+| 02.30 till 03.33 | punktens sista commit | Scenario A en sista gång från `before-test` med den färdiga koden: "Installed 126 updates, rebooted; healthy". Appen tar själv bort sin ögonblicksbild efter en timme, första gången på riktigt. Labbet lämnas igång för ägarens egen demo, varje maskin vid sin `before-test`. |
 
 ## Det som gick fel
 
@@ -321,10 +322,12 @@ rubriken om läget efter labbet. Efter session 4 har alla fem scenarierna i
 `docs/first-real-test.md` körts på riktiga maskiner i labbet: ögonblicksbild och
 återställning genom Proxmox för både Linux och Windows, Windows Update genom hjälparen
 med omstart, schemalagda skript med hemligheter på Linux, och paket med zip och winget
-på Windows. Det som fortfarande bara är provat mot låtsasvärlden:
+på Windows. Dessutom har appen själv tagit bort en gammal ögonblicksbild när dess tid gick
+ut. Det som fortfarande bara är provat mot låtsasvärlden:
 
 * Proxmox: backup med vzdump och återställning från den (där ögonblicksbild inte går),
-  borttagning av gamla ögonblicksbilder efter sin tid, LXC-containrar, kluster och Proxmox
+  en borttagning av en gammal ögonblicksbild som misslyckas (den sparas och loggas men syns
+  inte på översikten), LXC-containrar, kluster och Proxmox
   Backup Server.
 * Windows: PowerShell-skript genom hjälparen, att känna igen en installation med ett
   registervärde eller ett kommando, händelseloggar i logganalysen, och Windows Server 2019

@@ -100,6 +100,20 @@ mailbox.
 | Updating the helper to 1.1.3 (*Helper*, *Install*) | lab-win | **failed**: "Access to the path ... runner.ps1 is denied": the earlier reinstall had left the helper's files with empty access lists (D-176). Fixed; the first attempt with the fix timed out (cause not found), the next ones repaired the folder and installed 1.1.3; a `runner.lock` with an empty access list then made the runner exit at once; repaired, and install.ps1 now removes a leftover lock | real |
 | E step 4 again with helper 1.1.3 | lab-win | **passed**: "Its framework packages on PATH: Microsoft.WindowsAppRuntime.1.8_..., Microsoft.VCLibs.140.00_..., Microsoft.VCLibs.140.00.UWPDesktop_...", winget "Found 7-Zip [7zip.7zip] Version 26.06", "Successfully verified installer hash", "Successfully installed"; "Installed 7zip.7zip (7zip.7zip is installed); healthy"; `C:\Program Files\7-Zip\7z.exe` exists, "7-Zip 26.06 (x64 edition)" in the installed programs. Again: "Nothing to do: 7zip.7zip is installed; healthy". *Remove from…*: "Removed 7zip.7zip (7zip.7zip is not installed); healthy", `7z.exe` gone, the helper's folders empty | **real: first real winget install as SYSTEM** |
 
+### Item 28: the final code, and the lab left for the owner
+
+| Check | Against | Result | Real or fake |
+| --- | --- | --- | --- |
+| `deploy` of the final commits (`git bundle`, `git pull`, `update.sh`) | lab-app | "update.sh exit 0", old build layers removed (D-171) | real |
+| lab-linux rolled back to `before-test` as root, *Test*, the Overview's update count, *Collect now* | lab-linux, lab-app | *Connected* with the snapshot's host key and the app's key; 126 updates (47 security), all 126 still held from B | real |
+| *Offer all 126 again* in the browser (D-170) | lab-app | "nothing is held back any more": 126 pending, 0 held | real |
+| Settings API: `patch.snapshotRetentionHours` 24 to 1 (the lowest allowed), for this run only | lab-app | read back as 1; after the run set to 24 and read back as 24 | real |
+| Scenario A again from `before-test` with the final code: *Preflight*, *Next: dry run*, *Patch now* | lab-linux, `pve-p1` | **passed**: preflight all green; dry run "the plan is ready" (126 updates); "Installed 126 updates, rebooted; healthy" in 2 min 02 s, "Back after 33 s", "7 enabled services that ran before still run" (the D-165 baseline), no new failed units, snapshot `liminal_e587948e0b64` "kept until 03:31". The log said "kept for 1 hours" (now "1 hour"). From outside: kernel 6.12.118, Debian 13.8, nothing upgradable, no failed units | real |
+| lab-linux rolled back to `before-test` again, *Test*, *Collect now* | lab-linux, lab-app | *Connected*; 126 pending, 0 held: ready for A or B | real |
+| lab-win rolled back to `before-test` as root, *Test*, *Collect now* | lab-win, lab-app | guest agent after 10 s, sshd running; *Connected* with the same host key, "Windows helper: Not installed yet" (as the guide expects before step 3); 6 updates, KB890830 held | real |
+| lab-app's `before-test` (`qm snapshot 9001 before-test --vmstate 0` as root) | `pve-p1`, lab-app | "freeze guest filesystem", "thaw guest filesystem"; the app answered right after | real |
+| The app deletes its safety net after the retention (the background cleanup, every 15 min), with lab-linux meanwhile rolled back to `before-test`, so the snapshot was off the VM's current branch | lab-app, `pve-p1` | **passed**: `liminal_e587948e0b64` expired 02:31:21 UTC and was deleted at 02:32:55 (`safety_nets.deleted_at`, no `delete_error`; audit `safety_net.delete` by the system); on the host the task `qmdelsnapshot:9002:liminal@pve!patch` ended OK and `qm listsnapshot 9002` no longer lists it (checked every minute from outside: gone at 02:33:52) | **real: the first real deletion of a safety net after its retention** |
+
 ### Now verified for real, and still only against fakes (after the lab, 2026-11-26)
 
 **Ran for real** on the lab (Proxmox VE 9.2.26, Debian 13 VM with systemd, Windows Server 2025),
@@ -107,6 +121,7 @@ with only the guide's privileges: the Proxmox connection test and its privilege 
 discovery of a node and its VMs with addresses from the guest agent; every Proxmox line of the
 preflight (privileges per path, snapshot capability, storage, guest agent); snapshot create
 and verify, snapshot rollback and starting the guest, through the token, with the task waits;
+the app deleting its own snapshot after the retention (item 28, a 1-hour retention);
 `deploy/install.sh` and `deploy/update.sh` on a VM with systemd, the backup timer installed;
 Linux: apt through `systemd-run`, a real reboot and the wait for it, the enabled-services and
 failed-units checks, a real rollback (B), holds of 126 versions honoured by a later plan; a
@@ -121,10 +136,9 @@ mails into a lab catcher; resuming a job after an app restart (`update.sh` durin
 
 **Still only against fakes or stubs**, honestly:
 - **Proxmox**: a verified backup as the safety net (vzdump) and its restore (the lab's
-  storage could snapshot, so it was never needed); deleting the app's snapshots after their
-  retention (24 hours or 7 days: not yet reached when the session ended; they are on the lab
-  for the app to delete); LXC containers; clusters and migration; the backup-server rule;
-  the domain-controller rule.
+  storage could snapshot, so it was never needed); a deletion that fails (it is stored and
+  logged, not shown on the overview: D-177); LXC containers; clusters and migration; the
+  backup-server rule; the domain-controller rule.
 - **Windows**: PowerShell scripts through the helper; zip detection by a registry value or a
   command; Windows event log collection for the log module; Windows Server 2019 and 2022.
 - **Linux**: dnf (Fedora, RHEL family); Linux package installs and library-script installs

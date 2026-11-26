@@ -116,3 +116,21 @@ sekunderna, då skärmen var svart. De bilderna är borttagna; omstarten syns i 
 | `E-4-winget-checked-on-the-vm.txt` | I maskinen: `7z.exe` finns och 7-Zip 26.06 står bland de installerade programmen. |
 | `E-4-winget-again.png`, `.txt` | Andra körningen: inget att göra. |
 | `E-4-winget-remove-schedule.png`, `E-4-winget-remove-dry-run.png`, `.txt`, `E-4-winget-removed.png`, `.txt`, `E-4-winget-removed-checked-on-the-vm.txt` | Borttagningen och kontrollen i maskinen. |
+
+## Till sist: scenario A en gång till, med den färdiga koden (punkt 28)
+
+Efter alla rättningar kördes scenario A en sista gång på `lab-linux`, från samma
+ögonblicksbild `before-test` som första gången, med den kod som grenen slutade på. Innan dess
+hade de 126 versionerna som scenario B höll tillbaka släppts med knappen "Offer all 126
+again". För just den här körningen sattes tiden som appen behåller sin ögonblicksbild till en
+timme, så att appens egen borttagning av den hann köras på riktigt innan sessionen tog slut
+(D-177).
+
+| Fil | Vad den visar |
+| --- | --- |
+| `final-a-preflight.png`, `.txt` | Förkontrollen: allt grönt, kontrollerad 26 november 02.30. |
+| `final-a-dry.png`, `.txt` | Torrkörningen: planen med 126 uppdateringar. |
+| `final-a-patch.png`, `.txt` | Patchjobbet: "Installed 126 updates, rebooted; healthy", tillbaka efter 33 sekunder, "7 enabled services that ran before still run" (baslinjen efter D-165), ögonblicksbilden "kept for 1 hours" (nu "1 hour"). |
+| `final-a-checked-from-outside.txt` | Kontrollen i maskinen efteråt: kärna 6.12.118, Debian 13.8, inga paket kvar att uppgradera, inga trasiga tjänster. |
+| (ingen bild) | Klockan 03.32 tog appen själv bort ögonblicksbilden från körningen, genom sin egen token, när timmen hade gått. Proxmox uppgift `qmdelsnapshot` av `liminal@pve!patch` slutade OK; det står i `docs/verification-log.md`. |
+| `final-c-reset-test.png`, `.txt` | `lab-win` återställd till sin `before-test` och testad med den färdiga koden: ansluten, samma värdnyckel, hjälparen ännu inte installerad, som guiden förväntar sig inför steg 3. |

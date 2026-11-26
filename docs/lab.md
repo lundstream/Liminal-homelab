@@ -84,7 +84,10 @@ regenerates host keys.
 
 The lab's budget: at most 20 GB of RAM and 150 GB of disk in total. With the three VMs the
 lab uses 10 GB of RAM and 100 GB of thin-provisioned disk, plus about 10 GB of images and
-ISOs on `local`.
+ISOs on `local`. At the end of item 28, with every snapshot, `local-lvm` (0 % used before the
+lab) was 8.3 % used: about 33 GB written. LVM warns on every rollback that the "sum of all thin
+volume sizes" exceeds the pool: that counts each snapshot at its full size, not what it
+holds.
 
 `lab-win` has no lab admin user: it is reached from outside only through the QEMU guest agent
 (`qm guest exec 9003 ...` as root on the host), and its Administrator password (set by the
@@ -115,8 +118,9 @@ check free memory and free space on `local-lvm` before creating.
 
 | VM | Snapshot | When |
 | --- | --- | --- |
-| 9002 `lab-linux` | `before-test` | scenario A step 3: the `liminal` user, its sudo rule and the app's key in place, 125 updates pending, no RAM state (2026-11-25 21:55) |
+| 9002 `lab-linux` | `before-test` | scenario A step 3: the `liminal` user, its sudo rule and the app's key in place, 125 upgradable packages (126 updates in the app: the new kernel adds one package), no RAM state (2026-11-25 21:55) |
 | 9003 `lab-win` | `before-test` | after scenario C step 2 (D-168): OpenSSH limited to lab-app, the app's key in place, 5 updates pending, no helper yet, no RAM state (2026-11-25 23:25) |
+| 9001 `lab-app` | `before-test` | end of item 28: the app on `25773e7` (the branch's last code change; later commits change only docs), lab-linux and lab-win at their `before-test`, retention 24 hours; file systems frozen by the guest agent, no RAM state (2026-11-26 02:43) |
 
 The app's own `liminal_…` snapshots come and go with its jobs (kept 24 hours after success,
 7 days after trouble, then deleted by the app).
@@ -137,17 +141,41 @@ Everything below runs on the owner's workstation from the repository folder, wit
 
 ## 4. Resetting a scenario
 
+### How the lab was left (2026-11-26, end of item 28)
+
+All three VMs are running. lab-linux and lab-win were rolled back to their `before-test` at the
+end, tested and collected through the app with the final code of `item-16`, and left there:
+
+| VM | State | In the app |
+| --- | --- | --- |
+| 9001 `lab-app` | the final code of `item-16`, *Software installation* switched on; `before-test` taken right after (section 2) | targets `pve-p1`, `lab-linux`, `lab-win`, none in a ring (nothing is patched by itself); the script `scenario-d`, the packages `Scenario E` (zip) and `7-Zip` (winget); schedules `scenario D` (script v2, lab-linux), `scenario E zip install`, `scenario E zip remove`, `scenario E winget install`, `scenario E winget remove` (lab-win), all *Only when you click Run now*; snapshot retention back at 24 hours |
+| 9002 `lab-linux` | at `before-test`: 125 upgradable packages | 126 updates pending (47 security), none held |
+| 9003 `lab-win` | at `before-test`: OpenSSH and the app's key, no helper | 6 updates pending; KB890830 (the removal tool that hung, D-172) held back |
+
+The app's own `liminal_…` snapshots from the test are still on 9002 and 9003, except the one
+of the final scenario A run, which the app deleted itself after a 1-hour retention (D-177). It
+deletes the others when their time is up: those of successful jobs from 26 November 22:10 (Swedish
+time) to 27 November 02:15, those of rolled-back jobs from 2 to 3 December. A failed deletion
+shows only in the app's log (`docker compose logs app` on lab-app: "could not be deleted
+yet"), not on the overview (D-177).
+
+### Starting a scenario again
+
 Each VM's `before-test` is the starting point of its scenarios. In the Proxmox UI: the VM,
 **Snapshots**, `before-test`, **Rollback**, then **Start**; or as root on the host:
 
 ```sh
-qm rollback 9002 before-test && qm start 9002   # lab-linux: scenarios A, B, D
-qm rollback 9003 before-test && qm start 9003   # lab-win: scenarios C, E
+qm stop 9002; qm rollback 9002 before-test && qm start 9002   # lab-linux: scenarios A, B, D
+qm stop 9003; qm rollback 9003 before-test && qm start 9003   # lab-win: scenarios C, E
+qm stop 9001; qm rollback 9001 before-test && qm start 9001   # lab-app: the app as left
 ```
+
+Rolling back lab-app forgets what the app did since (jobs, holds, deleted snapshots); it is
+only needed to reset the app itself. lab-linux and lab-win need no app rollback.
 
 Then in the app:
 
-- **A or B again**: the Overview, lab-linux's update count, **Collect now** (the 125 updates
+- **A or B again**: the Overview, lab-linux's update count, **Collect now** (the 126 updates
   show again). If an earlier B left versions held back: in the same dialog **Offer all N
   again**. For B, the marker and the check as the guide says, then **Patch now**.
 - **D again**: the script `scenario-d` and the schedule `scenario D` exist. To see the
@@ -156,8 +184,9 @@ Then in the app:
   version: **Edit**, v2, *Run now only*, **Save**, then **Run now** once its dry run has
   passed.
 - **C again**: the helper is not in `before-test`: **Helper**, **Install**, then
-  **Preflight**, **Patch**. The updates in the snapshot are the five (six with the day's
-  Defender definitions) of the first run.
+  **Preflight**, **Patch**. Six updates are pending in the snapshot; KB890830 is held back
+  (D-172), so the job installs the other five, as the second run of C did (about 35 minutes
+  with the reboot). To try KB890830 again: lab-win's update count, **Offer again** next to it.
 - **E again**: as C, then the packages `Scenario E` and `7-Zip` and their schedules exist;
   **Run now** on each schedule.
 
@@ -180,9 +209,22 @@ rm -rf /root/liminal-lab
 ```
 
 Nothing else on the host was changed: no packages, no storage, no network, no other guest.
-Then revoke this workstation's root access: on the host, remove the workstation's key line
-(the one whose comment or fingerprint matches `~/.ssh/liminal_lab.pub` on the workstation)
-from `/root/.ssh/authorized_keys`; on the workstation, delete the `Host liminal-lab` block
-from `~/.ssh/config`, `~/.ssh/liminal_lab*`, and the folder `.dev/lab/` of the repository
-(it holds the lab's token secret, passwords and keys).
+
+Then revoke this workstation's root access. On the host, `/root/.ssh/authorized_keys` is a
+link to `/etc/pve/priv/authorized_keys`: edit the file it points to, and keep a second root
+session open until you have checked that your own key still works. Two lines there carry the
+comment `claude-code-lab` (2026-11-26): `SHA256:8nqoZMfQciYhtLU4Q9WoVKGvZAa8XB2OLzp6FIrC6Ow`
+is the key the `liminal-lab` alias used (`~/.ssh/liminal_lab.pub` on the workstation);
+`SHA256:9Jgoa1BF9uA08fUHwQw1EYQqrBQgDKfFwG8aDVOK6GE` was there too and was never used by these
+sessions. Remove both if both were made for Claude:
+
+```sh
+grep -n claude-code-lab /etc/pve/priv/authorized_keys              # the two lines
+grep -v claude-code-lab /etc/pve/priv/authorized_keys > /root/ak.new
+cat /root/ak.new > /etc/pve/priv/authorized_keys && rm /root/ak.new  # writes in place, keeps the link
+```
+
+On the workstation, delete the `Host liminal-lab` block from `~/.ssh/config`,
+`~/.ssh/liminal_lab` and `~/.ssh/liminal_lab.pub`, and the folder `.dev/lab/` of the
+repository (it holds the lab's token secret, passwords and keys).
 

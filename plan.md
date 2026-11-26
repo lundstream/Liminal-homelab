@@ -11,7 +11,10 @@ Proxmox snapshot, backup and restore calls on real machines) and
 the first real test, the live job view, history on the overview, and the competition
 material; the owner runs the first real test himself) and
 **docs/brief-continuation-3.md** (item 16 built now, in five parts 16.1 to 16.5, on the
-branch `item-16`; main stays the demo candidate; item 10 stays on hold). Each item leaves the
+branch `item-16`; main stays the demo candidate; item 10 stays on hold) and
+**docs/brief-continuation-4.md** (items 24 to 28: the first real test, scenarios A to E, run
+on a lab hypervisor the owner lent, still on `item-16`; main unchanged until the owner
+merges; docs/lab.md describes the lab). Each item leaves the
 app runnable and ends with a commit and push. Item numbers are stable; the table
 is in execution order. Status values: **done**, **in progress**, **not started**,
 **on hold**. "Deferred" lists anything consciously left for later.
@@ -44,7 +47,7 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 24 | 25 | Scenarios A and B on the lab | done |
 | 25 | 26 | Scenario D on the lab | done |
 | 26 | 27 | Scenarios C and E on Windows | done |
-| 27 | 28 | Make the results count | not started |
+| 27 | 28 | Make the results count | done |
 | – | 10 | Proxmox host patching | on hold, waiting for real-machine test |
 
 ## 1. Skeleton and continuity files: done
@@ -449,7 +452,17 @@ whether main has it.
   installed, nothing to do, removed; winget failed with 0xC0000135 and was rolled back (D-175),
   then with helper 1.1.3 installed, nothing to do, removed. Defects: D-161, D-162, D-166 to
   D-176 (D-171 and D-174 found on the side). Helper 1.1.3.
-- **28. Make the results count: not started.**
+- **28. Make the results count: done.** docs/verification-log.md has the lab's checks per item
+  and a list of what now ran for real and what still only against fakes. The UI's fakes labels
+  were removed only where the lab reached (zip with a file rule, winget; D-177); PowerShell
+  scripts and registry or command detection keep theirs. docs/first-real-test.md and the
+  Windows guide follow the lab's corrections (D-153 to D-176). docs/competition/process.md has
+  session 4 and its defects in Swedish, screens/real/README.md says what each picture shows.
+  The lab is left running for the owner: lab-linux and lab-win rolled back to their
+  `before-test` and checked with the final code, lab-app with a new `before-test`; scenario A
+  passed once more from `before-test` with the final code, and its safety net was deleted by
+  the app after a 1-hour retention, the first real run of that cleanup. How to reset a scenario
+  and remove the lab: docs/lab.md sections 4 and 5.
 
 The original scope, for reference:
 Schedules: now, once at a time, daily/weekly/monthly/cron, or the next
