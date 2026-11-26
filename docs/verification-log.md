@@ -19,7 +19,7 @@ How to repeat it: `scripts/verify-dev.mjs` drives the running dev API over HTTP
 (`linux`, `docker`, `compose`, `stop`, `mail`, `logs-on`, `logs`, `log <job id>`),
 and `scripts/read-mailpit.mjs <since>` prints the mails mailpit received.
 
-## 2026-11-26, brief continuation 5: items 29 to 33 on the lab (branch next)
+## 2026-11-26, brief continuation 5: items 29 to 34 on the lab (branch next)
 
 The same lab host as items 24 to 28 (docs/lab.md), with three guests added for this item:
 `lab-nosnap` (a disk that cannot snapshot), `lab-docker` (a Docker host) and `lab-lxc` (an LXC
@@ -131,6 +131,14 @@ followed jobs; root and the lab admin prepared and checked from outside.
 | The same mail's summary cited all 27 facts in one general sentence; the prompt now says the summary is general and needs no ids. Two reports in dev with the real model (7 days, 60 facts; 1 day, 43 facts) | the dev environment, the workstation's Ollama | both kept at the first attempt, summaries without ids | real model, dev data |
 | After the review's fixes (D-194: the rule checked per sentence against the facts each sentence cites, no links or code): reports in dev with the real model, 1 day and 7 days | the dev environment, the workstation's Ollama | the first try of the hyphen check dropped one report for "non-existent" (narrowed); then 5 of 5 kept, each within the one allowed correction | real model, dev data |
 | The hosted backends (OpenAI-compatible, Anthropic) | fake model servers | request shapes, keys in their headers, redaction | fake |
+
+### Item 34: closing, the gate and the lab left for the owner
+
+| Check | Against | Result | Real or fake |
+| --- | --- | --- | --- |
+| `scripts/lab.mjs`, the gate's "Afterwards", read before the closing gate | the script, D-178 | **defect**: it still started `apt-daily.timer` and `apt-daily-upgrade.timer`, which D-178 says the lab keeps off; after a passing gate, unattended-upgrades would have patched lab-linux by itself. Fixed: only the marker goes (D-195) | the script, not the app |
+| Rings, *Membership*: lab-linux and lab-win to *No ring*; the Overview's inventory, *Remove* on each guest marked "Vanished" (9004 to 9006) | lab-app | no member in any ring; the three gone from the inventory, "2 targets without a ring" (`P34-1`) | real |
+| lab-win rolled back to `before-test` by root, *Collect now* | lab-win, lab-app | 6 pending (2 security), KB890830 held back: as item 28 left it | real |
 
 ## 2026-11-25, the first real test on the lab host (brief continuation 4, items 24 to 28)
 

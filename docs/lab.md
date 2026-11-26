@@ -51,7 +51,7 @@ Everything here is removed by section 5. Nothing was installed with apt on the h
 
 | What | How it was made | Used by |
 | --- | --- | --- |
-| User `liminal@pve`, role `LiminalPatch`, ACL `/` | exactly as docs/first-real-test.md, "The Proxmox token", for Proxmox VE 9 (`VM.GuestAgent.Audit`): Sys.Audit, VM.Audit, VM.Snapshot, VM.Snapshot.Rollback, VM.Backup, VM.PowerMgmt, Datastore.Audit, Datastore.AllocateSpace, VM.GuestAgent.Audit | the app, and only the app |
+| User `liminal@pve`, role `LiminalPatch`, ACL `/` | exactly as docs/first-real-test.md, "The Proxmox token", for Proxmox VE 9 (`VM.GuestAgent.Audit`): Sys.Audit, VM.Audit, VM.Snapshot, VM.Snapshot.Rollback, VM.Backup, VM.PowerMgmt, Datastore.Audit, Datastore.AllocateSpace, VM.GuestAgent.Audit, and since item 29 SDN.Use (D-180) | the app, and only the app |
 | Token `liminal@pve!patch`, privilege separation off | `pveum user token add liminal@pve patch --privsep 0`; the secret went straight into `.dev/lab/proxmox-token.json` on the workstation and was typed into the app's credential form from there | the app |
 | User `lab-viewer@pve`, built-in role `PVEAuditor` on `/` | read only; password in `.dev/lab/pve-viewer.json` | screenshots of the Proxmox UI (snapshots, task list) for the "Capture" points; never by the app |
 
@@ -109,7 +109,7 @@ check free memory and free space on `local-lvm` before creating.
 
 | What | Where |
 | --- | --- |
-| The code | `/opt/liminal-homelab`, branch `item-16`, cloned from the local bare repository `/srv/git/liminal-homelab.git` (its `origin`). No GitHub credentials anywhere in the lab: the code arrives as a git bundle over SSH (section 4) |
+| The code | `/opt/liminal-homelab`, branch `main` since the close of item 34 (before: `item-16`, then `next`), cloned from the local bare repository `/srv/git/liminal-homelab.git` (its `origin`). No GitHub credentials anywhere in the lab: the code arrives as a git bundle over SSH (section 4) |
 | The app | as the README describes: Docker from Docker's repository, `/etc/liminal/secret.key` (a copy, as the README's step 1 asks, in `.dev/lab/lab-app-secret.key` on the workstation), the self-signed certificate in `/etc/liminal/tls/`, `.env`, the daily backup timer |
 | The admin | user `owner`, created on the setup page; password in `.dev/lab/lab.json` |
 | Mail catcher | container `lab-mailcatcher` (`axllent/mailpit:v1.33.0`, the image the dev environment already pins) on the app's compose network `liminal-homelab_default`; the app sends to `lab-mailcatcher:1025` without TLS or login (Settings, Mail and notifications); its inbox listens on 127.0.0.1:8025 of lab-app only. No mail leaves the lab: the owner's SMTP credentials were not available, so every mail of the test went to this catcher |
@@ -119,9 +119,9 @@ check free memory and free space on `local-lvm` before creating.
 
 | VM | Snapshot | When |
 | --- | --- | --- |
-| 9002 `lab-linux` | `before-test` | scenario A step 3: the `liminal` user, its sudo rule and the app's key in place, 125 upgradable packages (126 updates in the app: the new kernel adds one package), no RAM state (2026-11-25 21:55) |
-| 9003 `lab-win` | `before-test` | after scenario C step 2 (D-168): OpenSSH limited to lab-app, the app's key in place, 5 updates pending, no helper yet, no RAM state (2026-11-25 23:25) |
-| 9001 `lab-app` | `before-test` | end of item 28: the app on `25773e7` (the branch's last code change; later commits change only docs), lab-linux and lab-win at their `before-test`, retention 24 hours; file systems frozen by the guest agent, no RAM state (2026-11-26 02:43) |
+| 9002 `lab-linux` | `before-test` | taken again at the close of item 34 (D-195), right after rolling back to the first one (scenario A step 3, 2026-11-25 21:55), so the same starting point: the `liminal` user, its sudo rule and the app's key in place, 125 upgradable packages (126 updates in the app: the new kernel adds one package), the apt timers off, no RAM state |
+| 9003 `lab-win` | `before-test` | taken again at the close of item 34, right after rolling back to the first one (after scenario C step 2, D-168, 2026-11-25 23:25): OpenSSH limited to lab-app, the app's key in place, updates pending (6 in the app), no helper yet, no RAM state |
+| 9001 `lab-app` | `before-test` | taken last at the close of item 34: the app on `main` (the merge of `next` after its gate), tidied as section 4 says, lab-linux and lab-win at their new `before-test` and collected; file systems frozen by the guest agent, no RAM state. The first one (end of item 28, the code of `item-16`) was replaced |
 
 The app's own `liminal_…` snapshots come and go with its jobs (kept 24 hours after success,
 7 days after trouble, then deleted by the app).
@@ -179,27 +179,27 @@ Everything below runs on the owner's workstation from the repository folder, wit
 | A shell on lab-app or lab-linux (lab admin, sudo) | `ssh -F .dev/lab/ssh_config lab-app` or `lab-linux` |
 | lab-win | the Proxmox console, or as root on the host `qm guest exec 9003 -- powershell -Command "..."`; Administrator's password in `.dev/lab/win-admin.json` |
 | The Proxmox UI, read only | https://192.168.1.12:8006/ , user `lab-viewer`, realm *Proxmox VE authentication server*, password in `.dev/lab/pve-viewer.json` |
-| A new version of the branch on lab-app | commit on `item-16`, then `node scripts/lab.mjs deploy`: a git bundle over SSH into `/srv/git/liminal-homelab.git`, then `git pull` and `./deploy/update.sh` in `/opt/liminal-homelab`, as the README's "Update" says |
+| A new version on lab-app | commit, then `node scripts/lab.mjs deploy` from the branch checked out on the workstation: a git bundle over SSH into `/srv/git/liminal-homelab.git`, then `git checkout <that branch>`, `git pull` and `./deploy/update.sh` in `/opt/liminal-homelab`, as the README's "Update" says. Since the close of item 34 lab-app follows `main`; work happens on a branch that reaches main only through the gate (`node scripts/lab.mjs gate <label>`, D-178) |
 
 ## 4. Resetting a scenario
 
-### How the lab was left (2026-11-26, end of item 28)
+### How the lab was left (2026-11-26, close of item 34)
 
-All three VMs are running. lab-linux and lab-win were rolled back to their `before-test` at the
-end, tested and collected through the app with the final code of `item-16`, and left there:
+All three VMs are running, each at a `before-test` taken at the very end (section 2, D-195).
+lab-linux and lab-win were rolled back to their earlier `before-test` first, collected through
+the app on `main`, and left there:
 
 | VM | State | In the app |
 | --- | --- | --- |
-| 9001 `lab-app` | the final code of `item-16`, *Software installation* switched on; `before-test` taken right after (section 2) | targets `pve-p1`, `lab-linux`, `lab-win`, none in a ring (nothing is patched by itself); the script `scenario-d`, the packages `Scenario E` (zip) and `7-Zip` (winget); schedules `scenario D` (script v2, lab-linux), `scenario E zip install`, `scenario E zip remove`, `scenario E winget install`, `scenario E winget remove` (lab-win), all *Only when you click Run now*; snapshot retention back at 24 hours |
-| 9002 `lab-linux` | at `before-test`: 125 upgradable packages | 126 updates pending (47 security), none held |
+| 9001 `lab-app` | `main`, deployed with the README's update; modules *Software installation* and *Reports* on, *Vulnerability watch* and *Log analysis* off; `before-test` taken right after (section 2) | targets `pve-p1` (inventory only, D-179), `lab-linux`, `lab-win`, none in a ring, so nothing is patched by itself (the rings "Lab nightly" and "Lab windows" of item 29 are there without members); the guests of item 29 removed from the inventory as well; the script `scenario-d`, the packages `Scenario E` (zip) and `7-Zip` (winget) and the five schedules of item 28, all *Only when you click Run now*; Reports: schedule off, and Settings, Language model still names the owner's model behind the relay of item 33, which is closed, so no report can be written until a model is set; the vulnerability watch's two sources unconfirmed; snapshot retention 24 hours, no backup storage set |
+| 9002 `lab-linux` | at `before-test`: 125 upgradable packages, the apt timers off | 126 updates pending (47 security), none held |
 | 9003 `lab-win` | at `before-test`: OpenSSH and the app's key, no helper | 6 updates pending; KB890830 (the removal tool that hung, D-172) held back |
 
-The app's own `liminal_…` snapshots from the test are still on 9002 and 9003, except the one
-of the final scenario A run, which the app deleted itself after a 1-hour retention (D-177). It
-deletes the others when their time is up: those of successful jobs from 26 November 22:10 (Swedish
-time) to 27 November 02:15, those of rolled-back jobs from 2 to 3 December. A failed deletion
-shows only in the app's log (`docker compose logs app` on lab-app: "could not be deleted
-yet"), not on the overview (D-177).
+The overview still says what the tests left: scenario D's schedule failed in its last run (on
+purpose, item 26), the hold on lab-win, and the targets without a ring. The app's own
+`liminal_…` snapshots from the tests are still on 9002 and 9003. The app deletes them when
+their time is up (24 hours after a success, 7 days after trouble, D-194); one that is already
+gone counts as deleted, and a deletion that fails shows on the overview (D-183).
 
 ### Starting a scenario again
 
@@ -237,17 +237,11 @@ Then in the app:
 As root on the host (`ssh liminal-lab`), in this order:
 
 ```sh
-for id in 9001 9002 9003 9004 9005; do qm stop $id; qm destroy $id --purge --destroy-unreferenced-disks 1; done   # 9004, 9005 only if still there (item 29)
-pct stop 9006; pct destroy 9006 --purge                       # lab-lxc, only if still there (item 29)
-rm -f /var/lib/lab-backup/dump/vzdump-qemu-9004-*.protected     # the protected baseline of lab-nosnap
-pvesm remove lab-nosnap; pvesm remove lab-backup               # the two storages item 29 added (definitions only)
-rm -rf /var/lib/lab-nosnap /var/lib/lab-backup                 # their folders: only the lab's disks and backups
-rm -f /var/lib/vz/template/cache/debian-13-standard_13.6-1_amd64.tar.zst
+for id in 9001 9002 9003; do qm stop $id; qm destroy $id --purge --destroy-unreferenced-disks 1; done
 rm -f /var/lib/vz/import/debian-13-genericcloud-amd64-20250814-2204.qcow2 \
       /var/lib/vz/import/debian-13-genericcloud-amd64-latest.qcow2 \
       /var/lib/vz/import/old.sha512 /var/lib/vz/import/latest.sha512 \
       /var/lib/vz/template/iso/lab-app-seed.iso /var/lib/vz/template/iso/lab-linux-seed.iso \
-      /var/lib/vz/template/iso/lab-nosnap-seed.iso /var/lib/vz/template/iso/lab-docker-seed.iso \
       /var/lib/vz/template/iso/WindowsServer2025-eval-26100.32230-en-us.iso \
       /var/lib/vz/template/iso/virtio-win-0.1.302.iso
 pveum user delete liminal@pve        # removes its token too
@@ -256,8 +250,11 @@ pveum role delete LiminalPatch
 rm -rf /root/liminal-lab
 ```
 
-Nothing else on the host was changed: no packages, no network, no other guest; the only storage
-definitions touched are the two the lab itself added in item 29.
+What item 29 added (9004 to 9006, the storages `lab-nosnap` and `lab-backup` with their folders,
+the LXC template, two seed ISOs, the protected backup) was already removed on 26 November
+(section 2, D-193). Nothing else on the host was changed: no packages, no network, no other
+guest; the only storage definitions touched are the two the lab itself added in item 29 and
+removed again.
 
 Then revoke this workstation's root access. On the host, `/root/.ssh/authorized_keys` is a
 link to `/etc/pve/priv/authorized_keys`: edit the file it points to, and keep a second root

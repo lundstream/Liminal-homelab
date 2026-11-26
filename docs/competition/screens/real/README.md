@@ -241,3 +241,9 @@ labbets riktiga data från grenen `next`.
 | `P33-7-language-model-light.png`, `-dark.png` | Settings, Language model i båda temana. |
 | `P33-8-report-kept-light.png`, `-dark.png` | Samma rapport på sidan, med sammanfattningen utan listor av hänvisningar och varje stycke med sina fakta under sig. |
 | `P33-9-report-dropped-light.png`, `-dark.png` | Den första rapporten i labbet, kastad: sidan säger varför och visar bara appens egna fakta, ingen text från modellen. |
+
+### Punkt 34: avslutningen
+
+| Fil | Vad den visar |
+| --- | --- |
+| `P34-1-inventory-after-remove.png` | `lab-linux` och `lab-win` utan ring, och de tre gästerna som togs bort i punkt 29 borttagna ur inventeringen med knappen *Remove*. |

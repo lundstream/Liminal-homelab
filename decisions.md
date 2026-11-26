@@ -2085,3 +2085,23 @@ checked against the code before anything changed, and each fix has a test that f
 - *The model endpoint's answers in error messages* are cut shorter and redacted like everything else.
 Left as it is: a module with `findings.rate` can replace another module's rating of a CVE; only the
 vulnerability watch has the permission.
+
+**D-195 Closing the session: the gate's last step, its record, and the lab left fresh.** Three choices
+in item 34. *The gate's "Afterwards".* D-178 says the lab keeps the apt timers off and the gate removes
+only the marker afterwards, but `scripts/lab.mjs` still started `apt-daily.timer` and
+`apt-daily-upgrade.timer`; the code was never changed. Read before the closing gate: had it run,
+unattended-upgrades would have installed all 125 updates on lab-linux minutes after the gate,
+without the app, and left it unfit for the owner's recording of scenario B. Now only the marker
+goes. *The gate's record.* Its result can only be written after it ran, so it goes into one commit
+on `next` that changes only docs and screenshots (checked: no file outside `docs/` and the
+Markdown files differs from the gated commit), and that commit is part of the merge. Running the
+gate again for it would test the same code twice and only wear lab-linux. *"Fresh before-test
+snapshots".* Each VM's `before-test` is taken again at the very end, after main is deployed to
+lab-app. lab-linux and lab-win are first rolled back to their earlier `before-test`, so the new
+snapshot holds the starting point every scenario used (125 upgradable on lab-linux; the app's key
+and no helper on lab-win), only newer. lab-app's holds the app on main, tidied: no ring has
+members (the two rings of item 29 stay, empty), the vanished guests of item 29 removed from the
+inventory, lab-linux and lab-win collected at their starting point, nothing held on lab-linux.
+Rolled back together, the three agree. The earlier snapshots go in the process (a snapshot name
+is unique per VM); for lab-linux and lab-win they held the same starting point, for lab-app the
+code of `item-16`.

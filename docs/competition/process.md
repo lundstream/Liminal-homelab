@@ -125,6 +125,11 @@ den gren som ska in, kontrollerat utifrån.
 | 10.22 | cdd6a46 | Punkt 31 klar med bilderna från labbet i båda temana. Låset togs bort och nästa städning tog bort ögonblicksbilden. |
 | 10.36 till 10.42 | 21276d2, e1597c2 | Med alla tolv veckor hämtade visade det sig att sidans förklaring av NVD:s siffror var fel; nu står andelen ur datan (D-192). Punkt 32 och 33 klara; modulen avslagen och vägen till språkmodellen stängd. |
 | 10.50 | 48f07e3 | De extra gästerna togs bort (D-193), deadlineprovet förbereddes, och en gammal felmarkering på Proxmox-noden rättades (D-179). |
+| 11.31 | 3a59f0e | En separat granskare läste det som `next` lägger till och hittade nio fel; alla rättades, vart och ett med ett test (D-194). |
+| 11.36 | 3857397 | Fönstret som stänger innan jobbet är klart kördes om på riktigt efter rättningen: "finished 20 min after its maintenance window closed". |
+| 11.50 | 351808f | Noden som bara inventeras står som "inventory only" i labbet, efter att det gamla felet rensats (D-179). |
+| 11.56 | 53b45cf | Historiken genomsöktes igen före sammanslagningen: inget nytt som är hemligt. |
+| 22.10 till 22.22 | 208ccc3 | Deadlineprovet i riktig tid: 21 sekunder efter deadline sa översikten att den passerat, mejlet kom efter 32 sekunder, och i nästa fönster uppdaterade planeraren `lab-linux` själv. Punkt 29 klar. |
 
 ## Det som gick fel
 
@@ -419,6 +424,12 @@ en rättning och ett test som hade fångat det, och körningen gjordes om från 
   mening hänvisar till. Dessutom: ett jobb vars maskin inte kom tillbaka efter återställningen
   mejlades inte direkt, och skyddsnätet efter ett misslyckat jobb kunde tas bort efter ett dygn
   fast det kanske var enda vägen tillbaka. Alla nio rättades, var och en med ett test.
+* **Grinden gjorde inte det som beslutet om den sa (D-195).** Enligt D-178 håller labbet Debians
+  uppdateringstimrar avstängda, och grinden tar bara bort markören efter scenario B. Men skriptet
+  startade fortfarande timrarna; koden hade aldrig ändrats. Hade den sista grinden körts så, hade
+  unattended-upgrades installerat alla 125 uppdateringar på `lab-linux` några minuter efteråt,
+  utan appen, och maskinen hade inte varit redo för ägarens inspelning av scenario B. Det hittades
+  när skriptet lästes igen före grinden. Nu tar grinden bara bort markören.
 
 ## Vad som fortfarande bara är provat mot låtsasvärlden
 

@@ -9,6 +9,7 @@
 //   node scripts/lab-promises.mjs overview <shot>          the Overview, whole page
 //   node scripts/lab-promises.mjs at <minutes>             the lab's wall-clock time that many minutes from now
 //   node scripts/lab-promises.mjs follow <job id> <shot>   follows a job to its end, then its page and log
+//   node scripts/lab-promises.mjs forget-vanished [shot]   the inventory's *Remove* on every vanished guest
 import fs from 'node:fs';
 import path from 'node:path';
 import { browser, signIn, open, shot, say, sleep, get, apiLogin, targetByName, waitJob, job, saveText, logText, root, ssh } from './lab.mjs';
@@ -595,8 +596,40 @@ async function backupRun(alias, vmid, label) {
   ssh(alias, 'sudo rm -f /var/tmp/before-patch');
 }
 
+/**
+ * The Overview's inventory: *Remove* on every guest marked "Vanished", as the owner would (the
+ * button's confirm dialog answered OK), then a shot of the page.
+ */
+async function forgetVanished(shotName) {
+  const page = await browser();
+  try {
+    await signIn(page);
+    await open(page, '/', 'Inventory');
+    await sleep(1500);
+    await page.evaluate('window.confirm = () => true');
+    for (let i = 0; i < 20; i++) {
+      const name = await page.evaluate(`(() => {
+        const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Remove' && !x.disabled
+          && x.parentElement?.textContent.includes('Vanished'));
+        if (!b) return null;
+        const row = b.parentElement;
+        const text = (row?.textContent ?? '?').replace(/\\s+/g, ' ').trim().slice(0, 60);
+        b.click();
+        return text;
+      })()`);
+      if (!name) break;
+      say(`removed ${name} from the inventory`);
+      await sleep(2000);
+    }
+    const left = await page.evaluate('document.body.innerText.includes("Vanished")');
+    if (shotName) await shot(page, shotName);
+    if (left) throw new Error('a guest still shows "Vanished"');
+  } finally { await page.close(); }
+}
+
 const [cmd, ...rest] = process.argv.slice(2);
 const commands = {
+  'forget-vanished': () => forgetVanished(rest[0]),
   ring: () => ring(...rest),
   member: () => member(rest[0], rest[1], rest[2]),
   'policy-wait': () => policyWait(rest[0], rest[1], Number(rest[2] ?? 30)),

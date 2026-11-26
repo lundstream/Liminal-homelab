@@ -1231,9 +1231,11 @@ async function gate(label) {
   lines.push(ok ? 'GATE PASSED' : 'GATE FAILED');
   saveText(`gate-${label}`, lines.join('\n'));
   say(`\n${lines.join('\n')}`);
-  // B's "Afterwards", so the lab is ready for the next run.
+  // B's "Afterwards", so the lab is ready for the next run: only the marker goes. The guide's
+  // line also starts the apt timers again, but the lab keeps them off (D-178): the persistent
+  // upgrade timer would fire at once and install every pending update without the app.
   await checkRemove('lab-linux');
-  ssh('lab-linux', 'sudo rm -f /var/tmp/before-patch; sudo systemctl start apt-daily.timer apt-daily-upgrade.timer');
+  ssh('lab-linux', 'sudo rm -f /var/tmp/before-patch');
   await releaseAll('lab-linux');
   if (!ok) throw new Error('the release gate failed');
 }
