@@ -41,6 +41,18 @@ The same lab host and guests (docs/lab.md). The app ran on lab-app from `next`, 
 - **Recovered**: the 35 earlier local calls from Ollama's server log, matched to the app's records
   (`docs/competition/lokala-token.csv`, D-196).
 
+### Item 36: screenshots for the website and the entry
+
+- **Real**: five shots on lab-app in the night theme at 1360 px (`W-1` to `W-5`, D-197): a first
+  connection's identity dialog (a new target for lab-app's own address; the fingerprint compared from
+  inside; not trusted; the target deleted again), lab-linux's preflight with every line passed, the
+  overview on plan after a real patch of lab-linux (126 updates, healthy, job 49dc57f6) and scenario D
+  passing on v1, the closing gate's rollback job, and the Rings page with two rings and their windows.
+- **Real**: postliminalsystems.com 088b72d (identity.png, preflight.png), its Action green, Portainer's
+  git redeploy of stack 64 only, `nginx -t` ok, the three image addresses 200 with
+  `Cache-Control: no-cache` at the origin (192.168.1.20:6443) and through Cloudflare, and loaded in
+  headless Edge. overview.png left as it was (D-197).
+
 ## 2026-11-26, brief continuation 5: items 29 to 34 on the lab (branch next)
 
 The same lab host as items 24 to 28 (docs/lab.md), with three guests added for this item:

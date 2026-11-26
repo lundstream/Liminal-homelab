@@ -58,8 +58,8 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 32 | 33 | Module: reports written with a language model | done |
 | 33 | 34 | Close the session | done |
 | 34 | 35 | Token accounting made complete (brief continuation 6) | done |
-| 35 | 36 | The screenshots the website and the entry still lack | not started |
-| 36 | 37 | A status page that says why, and a wall view | not started |
+| 35 | 36 | The screenshots the website and the entry still lack | done |
+| 36 | 37 | A status page that says why, and a wall view | in progress |
 | 37 | 38 | Liminal's own state, shown openly | not started |
 | 38 | 39 | Backup status from Proxmox Backup Server, read only | not started |
 | 39 | 40 | External service status (module) | not started |
@@ -561,8 +561,11 @@ address by the owner (the vulnerability watch's pattern, D-188).
   one to one with the app's records (`docs/competition/lokala-token.csv`). tokens.md rewritten. Real on the
   lab: three calls recorded with the same counts as Ollama's log; found that `prompt_eval_count` is the
   whole prompt (D-196).
-- **36. Screenshots for the website and the entry: not started.** Five shots (W-*) on the lab, then
-  three images replaced on postliminalsystems.com, its Action, the Portainer redeploy, checked.
+- **36. Screenshots for the website and the entry: done.** Five shots (W-*) on the lab in the night
+  theme (D-197): a first connection, a preflight all passed, the calm overview (after a real patch of
+  lab-linux), a finished rollback, the planner. On postliminalsystems.com identity.png and preflight.png
+  replaced (088b72d), the Action green, stack 64 redeployed, `nginx -t` ok, the images 200 and
+  `no-cache`; overview.png left, because its caption describes failures and the text may not change.
 - **37. Status page and wall view: not started.**
 - **38. Liminal's own state: not started.**
 - **39. Backup status from Proxmox Backup Server: not started.**

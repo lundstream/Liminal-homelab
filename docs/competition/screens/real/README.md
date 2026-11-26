@@ -252,3 +252,26 @@ labbets riktiga data från grenen `next`.
 | `gate-next-2-dry-run.png`, `.txt` | Torrkörningen med 126 uppdateringar: "preflight passed; the plan is ready". |
 | `gate-next-3-rolled-back.png`, `.txt` | Jobbet 22.38 till 22.43: "Rolled back after a failed health check; healthy again". |
 | `gate-next.txt` | Kontrollen utifrån: Proxmox uppgifter `qmsnapshot`, `qmrollback` och `qmstart` av `liminal@pve` med OK, den gamla kärnan 6.12.41 och libc6 2.41-12 tillbaka, 125 paket att uppgradera, markörens kontroll 0, och i appen alla 126 versioner hållna. "GATE PASSED". |
+
+## Fortsättning 6: tokens, webbplatsens bilder, statussidan och resten (26 och 27 november)
+
+### Punkt 35: tokenräkningen
+
+| Fil | Vad den visar |
+| --- | --- |
+| `T35-1-test-the-model.png` | Settings, Language model: *Test the model* mot ägarens Ollama genom labbets relä. |
+| `T35-2-report.png`, `.txt` | En rapport på riktigt, två försök, kastad av regeln i koden; anropen räknades ändå. |
+| `T35-3-tokens-used-dark.png`, `-light.png` | *Tokens used*: tre anrop med de tal Ollama själv rapporterade, på eget nätverk. |
+
+### Punkt 36: bilderna som webbplatsen och bidraget saknade
+
+Alla i nattemat i ett 1360 pixlar brett fönster, med riktiga data från labbet. Varje bild har en textfil med samma namn som säger vad den visar och när.
+
+| Fil | Vad den visar |
+| --- | --- |
+| `W-1-identity-first-connection.png` | Identitetsdialogen när en maskin ansluts första gången (`lab-app`, appens egen VM): värdnyckelns fingeravtryck att jämföra; jämfört inifrån maskinen, inte betrodd, målet borttaget igen. Nu `identity.png` på webbplatsen. |
+| `W-2-preflight-all-passed.png` | Förkontrollen av `lab-linux` med varje rad godkänd. Nu `preflight.png` på webbplatsen. |
+| `W-3-overview-calm.png` | Översikten i lugnt läge: "Everything is on plan." efter en riktig patchning av `lab-linux`. |
+| `W-4-job-finished-rollback.png` | Jobbsidan för en färdig återställning: grindens scenario B den 26 november. |
+| `W-5-planner-ring-window.png` | Planeraren på sidan Rings: två ringar med medlemmar och underhållsfönster. |
+| `T36-patch-lab-linux.png`, `.txt` | Patchningen av `lab-linux` som gav det lugna läget: 126 uppdateringar, omstart, frisk. |

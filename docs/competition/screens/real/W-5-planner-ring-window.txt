@@ -1,0 +1,1 @@
+Item 36 (5), 26 November 2026, on the lab (lab-app, the app on the branch next): the planner on the Rings page, with the rings Lab nightly (lab-linux, every day 03:00 for 2 hours) and Lab windows (lab-win, every day 02:00 for 3 hours), each automatic with a delay of 7 days and a deadline of 14 days. Night theme, 1360 px wide, the whole page.

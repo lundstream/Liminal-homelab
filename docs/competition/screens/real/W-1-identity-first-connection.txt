@@ -1,0 +1,24 @@
+Item 36 (1), 26 November 2026, on the lab (lab-app, the app on the branch next): the identity dialog of a first connection. A new Linux target, lab-app (the app's own VM, 192.168.1.220), was added through Targets, Add target, with a new key; its connection test stopped at Confirm identity because nothing was trusted for that address yet. Night theme, 1360 px wide window; the dialog cut out.
+
+The dialog's text:
+
+Connection test: lab-app
+✕
+Confirm identity. New host key SHA256:zYXeU0dqtq5EGqkeu59yUb5Hi7QVWCmYLOegESJOzzk: confirm it to trust this machine
+
+Compare the fingerprint with the machine (ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub) before trusting it.
+
+SSH host key of 192.168.1.220:22:
+
+SHA256:zYXeU0dqtq5EGqkeu59yUb5Hi7QVWCmYLOegESJOzzk
+
+Compare it on the machine: ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub (Windows: C:\ProgramData\ssh\ssh_host_ed25519_key.pub).
+
+Trust and continue
+✕
+failed
+	SSH 192.168.1.220:22	New host key SHA256:zYXeU0dqtq5EGqkeu59yUb5Hi7QVWCmYLOegESJOzzk: confirm it to trust this machine
+Test again
+Close
+
+Compared from inside the machine (ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub): SHA256:zYXeU0dqtq5EGqkeu59yUb5Hi7QVWCmYLOegESJOzzk. Not trusted; the target and its key were deleted again.

@@ -2162,3 +2162,32 @@ created from current main" without a second branch name, a force-push or a histo
   says so. The three recorded calls matched the server log exactly (29 + 6, 1 234 + 304, 1 744 + 262).
 - *Not measured* (tokens.md says so): planning in chat with Claude, and ChatGPT's own estimate for
   six rounds of design review.
+
+**D-197 Item 36: five screenshots from the lab, two of them on the website; the overview image left.**
+- *How each was made, for real.* (1) A first connection needs an address the app has never trusted,
+  and the app has no way to forget a trusted identity (no route removes one), so the dialog was
+  shown by adding a new Linux target for `lab-app`, the app's own VM (192.168.1.220), with a new key:
+  its test stopped at *Confirm identity*. The fingerprint shown was compared with the VM's key from
+  inside, not trusted, and the target was deleted again (its new key went with it), so nothing in the
+  app changed. (2) The preflight of lab-linux, every line passed. (3) The calm overview needed four
+  things to be true, each done as an owner would: lab-linux patched for real (126 updates, healthy;
+  that also ends "rolled back this week", which counts until a later success), scenario D's schedule
+  pinned back to v1 (a dry run, then *Run now*: passed), lab-win's held KB890830 offered again, both
+  machines in the rings Lab nightly and Lab windows (automatic, delay 7 days, deadline 14 days, so
+  nothing runs by itself during the session), and the inventory's new items acknowledged. (4) The
+  closing gate's rollback of 26 November. (5) The Rings page with those two rings. The rings lose
+  their members again in item 43.
+- *The website.* identity.png and preflight.png were replaced as the brief says, cut out of the
+  1360 px window at the dialog's own size like the files they replaced: 820 px wide, the height the
+  dialog has (478 and 865; the old ones were 581 and 850). The page sets `height: auto`, so nothing is
+  stretched. **overview.png was left as it was**, although the calm shot shows the calm state far
+  better: its caption says "The overview of the lab in the middle of a day of deliberate failures"
+  and its alt text says "five things need attention", and the brief forbids changing text there; a
+  calm image under that caption would make the page say something false. The same applies, more
+  mildly, to identity.png, whose caption and alt text describe a changed host key; it was replaced
+  because the brief asks for it without a condition. The final report gives the owner the exact text
+  for both captions and alt texts, and the overview swap, to apply together.
+- *Rolled out* as on 26 November: the site's Action built the image (success), Portainer's git
+  redeploy of stack 64 only (6.6 s; container fd0a09f25675 replaced by e4629b856b8b), `nginx -t` in
+  the new container passed, and identity.png, preflight.png and overview.png answer 200 with
+  `Cache-Control: no-cache` at the origin and through Cloudflare; headless Edge loads all of them.
