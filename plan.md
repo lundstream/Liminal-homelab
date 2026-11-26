@@ -57,6 +57,15 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 31 | 32 | Module: vulnerability watch | done |
 | 32 | 33 | Module: reports written with a language model | done |
 | 33 | 34 | Close the session | done |
+| 34 | 35 | Token accounting made complete (brief continuation 6) | in progress |
+| 35 | 36 | The screenshots the website and the entry still lack | not started |
+| 36 | 37 | A status page that says why, and a wall view | not started |
+| 37 | 38 | Liminal's own state, shown openly | not started |
+| 38 | 39 | Backup status from Proxmox Backup Server, read only | not started |
+| 39 | 40 | External service status (module) | not started |
+| 40 | 41 | A page of admin portals | not started |
+| 41 | 42 | Notifications beyond mail: ntfy and Discord | not started |
+| 42 | 43 | Close: review, gate, merge, docs, lab left ready | not started |
 | – | 10 | Proxmox host patching | on hold, waiting for real-machine test |
 
 ## 1. Skeleton and continuity files: done
@@ -537,6 +546,28 @@ chain as patching, on by default, switchable off per job with a warning; targets
 without a snapshot path run only in approve mode unless allowed per job. Dry run
 first; everything audited and shown in the job history. Software installation
 later moves behind the module interface (item 15).
+
+### 35 to 43. Tokens, screenshots, status, own state, backups, outside services, portals, more channels (brief continuation 6)
+The owner is away all day; the session is the last large one before the entry closes (30 November;
+no new work after the evening of 28 November), so finished and verified beats ambitious. Work on
+`next` (fast-forwarded to main 54ac553), reaching main only through the gate in item 43. Every new
+page checked in both themes at 1360 and 390 px; every internet fetch off by default and confirmed per
+address by the owner (the vulnerability watch's pattern, D-188).
+
+- **35. Token accounting made complete: in progress.** The script names subagents in full, gives
+  their parent session and counts them through it; it agrees with ccusage to the token (D-196). The
+  app records every language-model call with the provider's own counts (`llm_calls`, Settings,
+  Language model, *Tokens used*). Earlier local calls recovered from Ollama's own server log, matched
+  one to one with the app's records (`docs/competition/lokala-token.csv`). tokens.md rewritten.
+- **36. Screenshots for the website and the entry: not started.** Five shots (W-*) on the lab, then
+  three images replaced on postliminalsystems.com, its Action, the Portainer redeploy, checked.
+- **37. Status page and wall view: not started.**
+- **38. Liminal's own state: not started.**
+- **39. Backup status from Proxmox Backup Server: not started.**
+- **40. External service status (module): not started.**
+- **41. Portals: not started.**
+- **42. ntfy and Discord: not started.**
+- **43. Close: not started.**
 
 ### 9. Notifications and the weekly report: done
 - Mail settings under Settings: SMTP host, port, security (TLS, STARTTLS, none),

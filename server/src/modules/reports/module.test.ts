@@ -12,7 +12,7 @@ import type { FastifyInstance } from 'fastify';
 import { createTestContext, type TestContext } from '../../test/helpers';
 import { addFakeTarget } from '../../test/fixtures';
 import { seedDemoWorld } from '../../providers/fake/world';
-import { findings, jobs, settings, users, vulnRatings } from '../../db/schema';
+import { findings, jobs, llmCalls, settings, users, vulnRatings } from '../../db/schema';
 import { buildApp } from '../../http/app';
 import { ensureSetupToken } from '../../auth/sessions';
 import { discoverAll } from '../../services/inventory';
@@ -197,6 +197,10 @@ test('a report that brings in a number of its own is corrected once, or dropped'
   assert.equal(report.summary, '', 'nothing of a dropped report is shown');
   const again = (await call('GET', `${MOD}/reports/${report.id}`)).json();
   assert.equal(again.mail, null, 'and nothing of it is mailed');
+  // Item 35b: every attempt is counted, named after the module that made it.
+  const purposes = (await ctx.db.select({ p: llmCalls.purpose }).from(llmCalls)).map((r) => r.p);
+  assert.ok(purposes.includes('reports.report') && purposes.includes('reports.report-retry'), purposes.join());
+  assert.ok(purposes.every((p) => p.startsWith('reports.')), purposes.join());
 });
 
 test('a machine the facts do not name is not let through', async () => {

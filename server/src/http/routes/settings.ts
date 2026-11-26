@@ -7,7 +7,7 @@ import { audit } from '../../lib/audit';
 import { badRequest } from '../errors';
 import { and, desc, eq, like, lt } from 'drizzle-orm';
 import { auditLog, users } from '../../db/schema';
-import { clearLlmConfig, DEFAULT_MODELS, getLlmConfig, LlmError, saveLlmConfig, testLlm, type LlmKind } from '../../services/llm';
+import { clearLlmConfig, DEFAULT_MODELS, getLlmConfig, LlmError, llmUsage, saveLlmConfig, testLlm, type LlmKind } from '../../services/llm';
 
 /** Editable numeric settings and their allowed range. */
 const RANGES = {
@@ -99,6 +99,8 @@ export async function settingsRoutes(app: FastifyInstance, ctx: AppContext) {
 
   // Item 33: the one language model of the app (D-189). The key is sealed and never returned.
   app.get('/api/v1/settings/llm', async () => ({ llm: await getLlmConfig(ctx), defaults: DEFAULT_MODELS }));
+  // Item 35b: the tokens every call used, as the provider reported them.
+  app.get('/api/v1/settings/llm/usage', async () => llmUsage(ctx));
   app.put<{ Body: { kind: LlmKind; url: string; model: string; contextSize: number; maxTokens: number; key?: string | null } }>('/api/v1/settings/llm', {
     schema: {
       body: {

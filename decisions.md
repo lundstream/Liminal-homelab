@@ -2109,3 +2109,50 @@ docs/lab.md had not said exactly (lab-win's update list had changed from 6 to 5 
 the overview also lists the gate's own rollback). They were corrected in one more docs-only commit,
 merged the same way: nothing outside the docs differs from the gated commit e035be4. A second gate
 for it would only put another rollback on the overview the owner records.
+
+## Brief continuation 6 (items 35 to 43)
+
+Work is on `next`, which was fast-forwarded to main (54ac553) at the start: `next` was already an
+ancestor of main (merged by c160624 and 54ac553), so a fast-forward is "a branch named next,
+created from current main" without a second branch name, a force-push or a history rewrite.
+
+**D-196 Item 35: tokens counted completely, in the cloud and on the owner's network.**
+- *The script.* `scripts/token-usage.ps1` showed a subagent's log with its name cut to eight
+  characters, so two subagents of session 5 both read `agent-af`. A subagent's log is
+  `<project>/<session id>/subagents/agent-<17 hex>.jsonl`; it is now shown with its whole name, the
+  session that started it (`Huvudsession`) and its task from the `.meta.json` beside it, and is
+  counted when its parent session is counted, whether or not it mentions the repository itself (a
+  log that mentions it is still counted, as before). A second table gives each session with its
+  subagents, which is how ccusage counts a session. Each message id is still counted once, across
+  all files. Checked: for the same logs the totals are what the old script gave, and per session
+  exactly what ccusage gives (352 576 931, 322 717 308, 357 852 720 and 546 625 438). A new
+  `-Until` reproduces the owner's ccusage run of 26 November at 21:20 to the token: 1 546 875 777.
+  `-OutDir` lets a test run it on made-up logs (`server/src/test/token-usage-script.test.ts`, which
+  skips without PowerShell).
+- *The app counts its own calls.* Every call to the app's language model is a row in `llm_calls`:
+  time, kind, model, whether the address is on the owner's network, what it was for
+  (`<module>.<purpose>`, the module id put there by the host so a module cannot pose as another;
+  `settings.test` for the test button), the outcome, the duration, and the tokens as the provider
+  reports them: Ollama's `prompt_eval_count` and `eval_count`, an OpenAI-compatible endpoint's
+  `usage.prompt_tokens` and `usage.completion_tokens`, Anthropic's `usage.input_tokens` (plus the
+  cache reads and writes it counts apart) and `usage.output_tokens`. The provider's numeric usage
+  fields are kept as reported beside them. Never the prompt or the answer. A call with no answer is
+  counted with no tokens. Recording can never fail the call it records. *"The reports settings
+  page"* is read as Settings, Language model, where the model the reports use is set: the counts
+  belong to the core (the reports module cannot read them across the boundary, D-111), and that
+  page is where an owner looks for what the model costs. It shows the split into the owner's network
+  and outside it, totals per model and purpose, and the last 20 calls.
+- *Before the app counted (35c).* The app's own stored data has no token counts: neither the
+  reports nor the log analyses kept any. But the provider's own log does: Ollama's server log on
+  the workstation prints, for every request, the prompt's tokens, how many of them it had to
+  evaluate, and the answer's tokens. Those are real numbers, written when the calls were made, so
+  they were used instead of re-running the prompts. Every request to qwen2.5:14b or qwen3-vl:8b
+  from the workstation since 20 November (35) was matched, to the second, with a record in the app
+  or a command in the session logs: the 4 reports on lab-app (6 calls, 2 of them second attempts)
+  and its test of the model, the 11 reports in the dev database (18 calls), the 4 log analyses and
+  3 model tests in the dev database, and 3 integration-test calls. None was left over; the owner's
+  other programs use other models or other machines. Each call is in
+  `docs/competition/lokala-token.csv`. Prompt eval counts below the prompt's size are Ollama's
+  cache, the local equivalent of cache reads.
+- *Not measured* (tokens.md says so): planning in chat with Claude, and ChatGPT's own estimate for
+  six rounds of design review.

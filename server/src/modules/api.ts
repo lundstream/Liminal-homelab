@@ -538,7 +538,7 @@ export interface ModuleLlm {
    * One conversation. The core redacts the secrets it recognises from everything sent, sends it to
    * the configured endpoint with its sealed key, and returns the text. Throws ModuleLlmError.
    */
-  chat(req: { system: string; messages: Array<{ role: 'user' | 'assistant'; content: string }>; schema?: Record<string, unknown>; timeoutMs?: number }): Promise<{ text: string; model: string; kind: string }>;
+  chat(req: { system: string; messages: Array<{ role: 'user' | 'assistant'; content: string }>; schema?: Record<string, unknown>; timeoutMs?: number; /** What the call is for, recorded with its token counts as "<module id>.<purpose>" (item 35b). */ purpose?: string }): Promise<{ text: string; model: string; kind: string }>;
 }
 /** `retryable`: the model could not be reached now (try later); otherwise the request itself failed. */
 export class ModuleLlmError extends Error {

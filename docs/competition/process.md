@@ -10,7 +10,13 @@ Code, som också körde testerna och verifieringen.
 Uppdragen finns ordagrant i repot och läses i den här ordningen: `docs/brief.md`,
 `docs/brief-amendment.md`, `docs/brief-continuation-1.md`,
 `docs/brief-continuation-2.md`, `docs/brief-continuation-3.md`, `docs/brief-continuation-4.md` och
-`docs/brief-continuation-5.md`.
+`docs/brief-continuation-5.md` och `docs/brief-continuation-6.md`.
+
+**Loggarna bakom tokenmätningen.** Antalet token i `tokens.md` räknas ur Claude Codes egna
+sessionsloggar på arbetsstationen. Claude Code raderar sina sessionsloggar efter 30 dagar som
+standard. Ägaren har en säkerhetskopia av loggarna och har satt `cleanupPeriodDays` till 365 i
+Claude Codes inställningar, så att de finns kvar efter tävlingen. Skriptet
+`scripts/token-usage.ps1` och ccusage ger samma antal token för varje session, på token när.
 
 ## Tidslinje
 

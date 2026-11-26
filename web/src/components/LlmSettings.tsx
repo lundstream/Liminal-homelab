@@ -110,6 +110,73 @@ export function LlmSettings() {
       </div>
       {test.error && <div className="alert bad" style={{ marginTop: 10 }}>{test.error}</div>}
       {result && <div className="alert ok" style={{ marginTop: 10 }}>{result}</div>}
+      <LlmUsage key={result ?? test.error ?? ''} />
     </div>
+  );
+}
+
+interface UsageRow { kind: string; model: string; local: boolean; purpose: string; calls: number; counted: number; promptTokens: number; completionTokens: number; first: string; last: string }
+interface UsageSum { calls: number; promptTokens: number; completionTokens: number }
+interface Usage {
+  rows: UsageRow[]; local: UsageSum; cloud: UsageSum;
+  recent: Array<{ at: string; kind: string; model: string; local: boolean; purpose: string; outcome: string; promptTokens: number | null; completionTokens: number | null; durationMs: number }>;
+}
+const n = (v: number) => v.toLocaleString('en-US');
+const PURPOSE: Record<string, string> = {
+  'reports.report': 'a report', 'reports.report-retry': 'a report, corrected once', 'log-analysis.analysis': 'log analysis', 'settings.test': 'Test the model',
+};
+
+/** Item 35b: every call's tokens as the provider reported them; no prompt or answer is kept. */
+function LlmUsage() {
+  const u = useApi<Usage>('/api/v1/settings/llm/usage');
+  if (!u.data) return <ErrorNote error={u.error} />;
+  const { rows, local, cloud, recent } = u.data;
+  return (
+    <section style={{ marginTop: 22 }} aria-labelledby="llm-usage">
+      <h3 id="llm-usage">Tokens used</h3>
+      <p className="small muted">
+        Every call to the model, counted as the model's server reported it (Ollama: prompt_eval_count and eval_count; the others: their
+        usage fields). Only the counts, the model and what the call was for are kept, never what was sent or answered.
+      </p>
+      {rows.length === 0 ? <p className="small">No calls yet.</p> : (
+        <>
+          <table className="small">
+            <thead><tr><th>Where</th><th>Calls</th><th>Prompt tokens</th><th>Answer tokens</th></tr></thead>
+            <tbody>
+              <tr><td>On your own network</td><td>{n(local.calls)}</td><td>{n(local.promptTokens)}</td><td>{n(local.completionTokens)}</td></tr>
+              <tr><td>Outside your network</td><td>{n(cloud.calls)}</td><td>{n(cloud.promptTokens)}</td><td>{n(cloud.completionTokens)}</td></tr>
+            </tbody>
+          </table>
+          <table className="small" style={{ marginTop: 12 }}>
+            <thead><tr><th>Model</th><th>For</th><th>Calls</th><th>With counts</th><th>Prompt tokens</th><th>Answer tokens</th><th>Between</th></tr></thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={`${r.kind}|${r.model}|${r.local}|${r.purpose}`}>
+                  <td><span className="mono wrap-any">{r.model}</span> <span className="muted">({r.kind}{r.local ? ', local' : ', outside'})</span></td>
+                  <td>{PURPOSE[r.purpose] ?? r.purpose}</td>
+                  <td>{n(r.calls)}</td><td>{n(r.counted)}</td><td>{n(r.promptTokens)}</td><td>{n(r.completionTokens)}</td>
+                  <td className="mono">{r.first.slice(0, 10)}{r.last.slice(0, 10) !== r.first.slice(0, 10) ? ` to ${r.last.slice(0, 10)}` : ''}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <details style={{ marginTop: 10 }}>
+            <summary className="small">The last {recent.length} calls</summary>
+            <table className="small">
+              <thead><tr><th>When (UTC)</th><th>For</th><th>Outcome</th><th>Prompt</th><th>Answer</th><th>Took</th></tr></thead>
+              <tbody>
+                {recent.map((r, i) => (
+                  <tr key={i}>
+                    <td className="mono">{r.at.slice(0, 16).replace('T', ' ')}</td><td>{PURPOSE[r.purpose] ?? r.purpose}</td><td>{r.outcome}</td>
+                    <td>{r.promptTokens === null ? 'not reported' : n(r.promptTokens)}</td><td>{r.completionTokens === null ? 'not reported' : n(r.completionTokens)}</td>
+                    <td>{(r.durationMs / 1000).toFixed(1)} s</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </details>
+        </>
+      )}
+    </section>
   );
 }

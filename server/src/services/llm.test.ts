@@ -7,8 +7,8 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { eq } from 'drizzle-orm';
 import { createTestContext, type TestContext } from '../test/helpers';
-import { settings } from '../db/schema';
-import { clearLlmConfig, getLlmConfig, isLocalAddress, llmChat, LlmError, LlmUnavailable, migrateLlmFromLogModule, saveLlmConfig } from './llm';
+import { llmCalls, settings } from '../db/schema';
+import { clearLlmConfig, getLlmConfig, isLocalAddress, llmChat, LlmError, LlmUnavailable, llmUsage, migrateLlmFromLogModule, saveLlmConfig, testLlm, usageOf } from './llm';
 
 let ctx: TestContext;
 let server: http.Server;
@@ -22,9 +22,9 @@ before(async () => {
     req.on('end', () => {
       bodies.push({ url: req.url ?? '', headers: req.headers, body: JSON.parse(data) });
       res.setHeader('content-type', 'application/json');
-      if (req.url === '/v1/messages') res.end(JSON.stringify({ stop_reason: 'end_turn', content: [{ type: 'text', text: '{"ok":true}' }] }));
-      else if (req.url === '/chat/completions') res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: '{"ok":true}' } }] }));
-      else res.end(JSON.stringify({ message: { role: 'assistant', content: '{"ok":true}' } }));
+      if (req.url === '/v1/messages') res.end(JSON.stringify({ stop_reason: 'end_turn', content: [{ type: 'text', text: '{"ok":true}' }], usage: { input_tokens: 11, output_tokens: 7, cache_read_input_tokens: 3, cache_creation_input_tokens: 0 } }));
+      else if (req.url === '/chat/completions') res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: '{"ok":true}' } }], usage: { prompt_tokens: 21, completion_tokens: 5, total_tokens: 26 } }));
+      else res.end(JSON.stringify({ message: { role: 'assistant', content: '{"ok":true}' }, prompt_eval_count: 31, eval_count: 9, total_duration: 123456 }));
     });
   });
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()));
@@ -118,4 +118,46 @@ test('what counts as the owner\'s own network (found in review)', () => {
   for (const u of ['http://[2606:4700:4700::1111]:11434', 'https://fdn-llm.example.com', 'https://fe80cloud.example.net', 'https://api.anthropic.com', 'http://8.8.8.8', 'http://172.32.0.1']) {
     assert.equal(isLocalAddress(u), false, u);
   }
+});
+
+test('every call is recorded with the provider\'s own token counts, never with what was sent or answered (item 35b)', async () => {
+  await ctx.db.delete(llmCalls);
+  const said = 'the words of the prompt 7f3a';
+  await saveLlmConfig(ctx, null, { kind: 'ollama', url: base, model: 'qwen2.5:14b', contextSize: 8192, maxTokens: 4096 });
+  await llmChat(ctx, { system: said, messages: [{ role: 'user', content: said }], purpose: 'reports.report' });
+  await saveLlmConfig(ctx, null, { kind: 'openai', url: base, model: 'local-vllm', contextSize: 8192, maxTokens: 4096 });
+  await llmChat(ctx, { system: said, messages: [{ role: 'user', content: said }], purpose: 'log-analysis.analysis' });
+  await saveLlmConfig(ctx, null, { kind: 'anthropic', url: base, model: 'claude-sonnet-5-5', contextSize: 8192, maxTokens: 4096, key: 'sk-ant-test-0000000000' });
+  await testLlm(ctx);
+  // No answer at all: recorded as a call, with no counts.
+  await saveLlmConfig(ctx, null, { kind: 'ollama', url: 'http://127.0.0.1:9', model: 'qwen2.5:14b', contextSize: 8192, maxTokens: 4096 });
+  await assert.rejects(llmChat(ctx, { system: 's', messages: [{ role: 'user', content: 'x' }], timeoutMs: 5000, purpose: 'reports.report' }), LlmUnavailable);
+
+  const rows = await ctx.db.select().from(llmCalls).orderBy(llmCalls.id);
+  assert.deepEqual(rows.map((r) => [r.kind, r.model, r.purpose, r.outcome, r.promptTokens, r.completionTokens]), [
+    ['ollama', 'qwen2.5:14b', 'reports.report', 'ok', 31, 9],
+    ['openai', 'local-vllm', 'log-analysis.analysis', 'ok', 21, 5],
+    ['anthropic', 'claude-sonnet-5-5', 'settings.test', 'ok', 11 + 3, 7], // its input plus the cache read it counts apart
+    ['ollama', 'qwen2.5:14b', 'reports.report', 'unavailable', null, null],
+  ]);
+  assert.deepEqual(rows[0].usage, { prompt_eval_count: 31, eval_count: 9 });
+  assert.deepEqual(rows[2].usage, { input_tokens: 11, output_tokens: 7, cache_read_input_tokens: 3, cache_creation_input_tokens: 0 });
+  assert.ok(rows.every((r) => r.local), 'all on 127.0.0.1');
+  assert.ok(!JSON.stringify(rows).includes('7f3a') && !JSON.stringify(rows).includes('"ok":true'), 'neither the prompt nor the answer is kept');
+
+  const u = await llmUsage(ctx);
+  assert.deepEqual(u.local, { calls: 4, promptTokens: 31 + 21 + 14, completionTokens: 9 + 5 + 7 });
+  assert.deepEqual(u.cloud, { calls: 0, promptTokens: 0, completionTokens: 0 });
+  const report = u.rows.find((r) => r.kind === 'ollama' && r.purpose === 'reports.report')!;
+  assert.equal(report.calls, 2);
+  assert.equal(report.counted, 1, 'the call with no answer has no counts');
+  assert.equal(u.recent[0].outcome, 'unavailable');
+});
+
+test('usageOf reads each provider\'s fields and nothing else', () => {
+  assert.deepEqual(usageOf('ollama', { prompt_eval_count: 5, eval_count: 2, eval_duration: 99 }), { prompt: 5, completion: 2, raw: { prompt_eval_count: 5, eval_count: 2 } });
+  // Ollama leaves prompt_eval_count out when the whole prompt came from its cache: said as "not reported".
+  assert.deepEqual(usageOf('ollama', { eval_count: 2 }), { prompt: null, completion: 2, raw: { eval_count: 2 } });
+  assert.deepEqual(usageOf('openai', { usage: { prompt_tokens: 3, completion_tokens: '4' } }), { prompt: 3, completion: null, raw: { prompt_tokens: 3 } });
+  assert.deepEqual(usageOf('anthropic', null), { prompt: null, completion: null, raw: {} });
 });

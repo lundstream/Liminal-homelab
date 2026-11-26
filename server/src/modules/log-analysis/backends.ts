@@ -18,7 +18,7 @@ export interface ChatMessage {
 /** Sends one conversation and returns the model's text. */
 export async function chat(api: ModuleApi, system: string, messages: ChatMessage[], timeoutMs = 10 * 60_000): Promise<string> {
   try {
-    return (await api.llm.chat({ system, messages, schema: FINDINGS_SCHEMA, timeoutMs })).text;
+    return (await api.llm.chat({ system, messages, schema: FINDINGS_SCHEMA, timeoutMs, purpose: 'analysis' })).text;
   } catch (err) {
     if (err instanceof ModuleLlmError) throw err.retryable ? new BackendUnavailable(err.message) : new BackendError(err.message);
     throw err;

@@ -564,7 +564,9 @@ export class ModuleHost {
         async chat(req) {
           need('llm.use');
           try {
-            return await llmChat(ctx, req);
+            // The purpose always carries the module's id, so a module cannot pose as another (item 35b).
+            const what = typeof req.purpose === 'string' && /^[a-z0-9-]{1,40}$/.test(req.purpose) ? req.purpose : 'chat';
+            return await llmChat(ctx, { ...req, purpose: `${id}.${what}` });
           } catch (err) {
             throw new ModuleLlmError(errorMessage(err), err instanceof LlmUnavailable);
           }
