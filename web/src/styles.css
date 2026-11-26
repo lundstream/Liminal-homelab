@@ -259,6 +259,7 @@ dl.kv dd { margin: 0; }
 }
 .safety-label { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
 .safety-line .mono { font-size: 12.5px; overflow-wrap: anywhere; }
+.safety-line .safety-delete { flex-basis: 100%; margin: 4px 0 0; }
 .job-steps { counter-reset: none; }
 .job-steps > li { border-left: 3px solid transparent; }
 .step-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }

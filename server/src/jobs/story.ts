@@ -17,6 +17,8 @@ export interface JobSafetyNet {
   /** Snapshots are deleted after their retention; null for backups and recorded images. */
   keptUntil: string | null;
   deletedAt: string | null;
+  /** Why the cleanup could not delete it yet (it tries again); null when nothing failed. */
+  deleteError: string | null;
   /** Container jobs: a snapshot of the Docker host VM taken as well. */
   hostSnapshot: string | null;
 }
@@ -66,14 +68,16 @@ export async function jobSafetyNet(ctx: AppContext, job: JobRow, steps: StepRow[
     const host = rows[0];
     return {
       kind: 'image', name: String(net.ref.imageId ?? '').replace(/^sha256:/, '').slice(0, 12), where: `container ${String(net.ref.name ?? job.subject)}`,
-      takenAt: stepDone?.toISOString() ?? null, keptUntil: null, deletedAt: null, hostSnapshot: host ? `${host.ref} of ${where(host)}` : null,
+      takenAt: stepDone?.toISOString() ?? null, keptUntil: null, deletedAt: null, deleteError: host?.deletedAt ? null : host?.deleteError ?? null,
+      hostSnapshot: host ? `${host.ref} of ${where(host)}` : null,
     };
   }
   const r = rows[0];
   if (r) {
     return {
       kind: r.kind, name: r.ref, where: where(r), takenAt: r.createdAt.toISOString(),
-      keptUntil: r.kind === 'snapshot' ? r.expiresAt.toISOString() : null, deletedAt: r.deletedAt?.toISOString() ?? null, hostSnapshot: null,
+      keptUntil: r.kind === 'snapshot' ? r.expiresAt.toISOString() : null, deletedAt: r.deletedAt?.toISOString() ?? null,
+      deleteError: r.deletedAt ? null : r.deleteError ?? null, hostSnapshot: null,
     };
   }
   return null;

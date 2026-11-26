@@ -3,7 +3,7 @@
 // Computed from the data every time; nothing here is stored.
 import { and, desc, eq, gte, inArray, isNotNull, isNull, lte, notInArray } from 'drizzle-orm';
 import type { AppContext } from '../context';
-import { findings, inventoryItems, jobs, pendingUpdates, targets, targetStates } from '../db/schema';
+import { findings, inventoryItems, jobs, pendingUpdates, safetyNets, targets, targetStates } from '../db/schema';
 import { evaluateAll } from './rings';
 import { noRingCounts } from './onboarding';
 import { unreachableTargets } from './notify';
@@ -46,6 +46,8 @@ const PATCH_TYPES = ['patch', 'container_update'];
 const CORE_SOURCES = ['trivy', 'apt', 'dnf', 'wua'];
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const names = (list: string[], max = 4) => list.slice(0, max).join(', ') + (list.length > max ? ` and ${list.length - max} more` : '');
+/** The first line of an error, without its trailing full stop, short enough for the verdict. */
+const firstLine = (s: string) => (s.split('\n')[0] ?? '').replace(/[.\s]+$/, '').slice(0, 200);
 
 export async function computeStatus(ctx: AppContext): Promise<Status> {
   const now = ctx.clock.now();
@@ -153,6 +155,22 @@ export async function computeStatus(ctx: AppContext): Promise<Status> {
       key: 'held', severity: 'warning', link: '/',
       title: `${plural(held.length, 'update')} held back after a rollback`,
       detail: `${names(held.map((h) => `${h.name} on ${h.subject ? `${h.subject} on ` : ''}${h.targetName}`))}. Newer versions are offered as usual; release a hold under the target's updates.`,
+    });
+  }
+
+  // Safety-net snapshots the cleanup could not delete (D-100, D-177): they would pile up on
+  // the storage unseen. The job page says why and what to do; the cleanup keeps trying.
+  const stuck = await ctx.db.select({ jobId: safetyNets.jobId, ref: safetyNets.ref, vmid: safetyNets.vmid, node: safetyNets.node, guestType: safetyNets.guestType, error: safetyNets.deleteError, targetName: targets.name })
+    .from(safetyNets).innerJoin(targets, eq(targets.id, safetyNets.targetId))
+    .where(and(isNull(safetyNets.deletedAt), isNotNull(safetyNets.deleteError)));
+  if (stuck.length) {
+    const first = stuck[0];
+    items.push({
+      key: 'safety_net_delete', severity: 'warning',
+      link: stuck.length === 1 && first.jobId ? `/jobs/${first.jobId}` : '/jobs',
+      title: `${plural(stuck.length, 'safety-net snapshot')} could not be deleted`,
+      detail: `${names(stuck.map((s) => `${s.ref} of ${s.targetName} (${s.guestType === 'lxc' ? 'container' : 'VM'} ${s.vmid} on ${s.node})`), 2)}: ${firstLine(first.error ?? '')}. `
+        + 'The app tries again every 15 minutes; a snapshot you delete in Proxmox yourself counts as deleted.',
     });
   }
 

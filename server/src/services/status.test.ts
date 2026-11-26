@@ -2,12 +2,13 @@
 // each problem shows up once, with where to look, and goes away when it is solved.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { createTestContext, type TestContext } from '../test/helpers';
 import { addFakeTarget } from '../test/fixtures';
 import { seedDemoWorld } from '../providers/fake/world';
-import { inventoryItems, jobs, rings, users } from '../db/schema';
+import { inventoryItems, jobs, rings, safetyNets, users } from '../db/schema';
+import { cleanupSafetyNets } from '../jobs/planner';
 import { buildApp } from '../http/app';
 import { ensureSetupToken } from '../auth/sessions';
 import { createJob, JobRunner } from '../jobs/engine';
@@ -44,6 +45,11 @@ after(async () => {
 const call = (method: 'GET' | 'PUT', url: string, payload?: unknown) =>
   app.inject({ method, url, headers: { cookie, 'x-liminal': '1' }, payload: payload as object });
 const keys = async () => (await computeStatus(ctx)).items.map((i) => i.key);
+async function signInAgain() {
+  const res = await app.inject({ method: 'POST', url: '/api/v1/auth/login', headers: { 'x-liminal': '1' }, payload: { username: 'owner', password: 'correct horse battery' } });
+  assert.equal(res.statusCode, 200);
+  cookie = String(res.headers['set-cookie']).split(';')[0];
+}
 
 async function runToEnd(id: string) {
   for (let i = 0; i < 30; i++) {
@@ -130,6 +136,34 @@ test('a rollback needs attention until a later job of the same kind succeeds', a
   s = await computeStatus(ctx);
   assert.equal(s.items.some((i) => i.key === 'rolled_back'), false);
   assert.equal(s.facts.lastJob?.status, 'succeeded');
+});
+
+test('a safety-net snapshot the cleanup cannot delete is in the verdict until it is gone (item 29, D-177)', async () => {
+  // The successful job of the test above left a snapshot kept 24 hours.
+  const [net] = (await ctx.db.select().from(safetyNets).where(and(isNull(safetyNets.deletedAt), eq(safetyNets.kind, 'snapshot'))))
+    .sort((a, b) => a.expiresAt.getTime() - b.expiresAt.getTime());
+  assert.ok(net, 'a snapshot from the successful job');
+  const guest = ctx.world.guest(net.vmid)!;
+  guest.deleteFails = `VM ${net.vmid} is locked (backup)`;
+  ctx.clock.advance(25 * 3600_000);
+  await signInAgain(); // the session did not survive a day on the fake clock
+  const r = await cleanupSafetyNets(ctx);
+  assert.ok(r.failed >= 1);
+  let item = (await computeStatus(ctx)).items.find((i) => i.key === 'safety_net_delete');
+  assert.ok(item, 'a failed deletion is in the verdict, not only in the log');
+  assert.equal(item.severity, 'warning');
+  assert.match(item.title, /1 safety-net snapshot could not be deleted/);
+  assert.match(item.detail, new RegExp(`${net.ref} of docker01 \\(VM ${net.vmid} on pve\\): VM ${net.vmid} is locked \\(backup\\)\\. The app tries again`));
+  assert.equal(item.link, `/jobs/${net.jobId}`);
+  const page = await call('GET', `/api/v1/jobs/${net.jobId}`);
+  assert.equal(page.json().safetyNet.deleteError, `VM ${net.vmid} is locked (backup)`, 'the job page says why');
+
+  // The cause goes away: the next cleanup deletes it and the line goes with it.
+  delete guest.deleteFails;
+  await cleanupSafetyNets(ctx);
+  item = (await computeStatus(ctx)).items.find((i) => i.key === 'safety_net_delete');
+  assert.equal(item, undefined);
+  assert.equal((await call('GET', `/api/v1/jobs/${net.jobId}`)).json().safetyNet.deleteError, null);
 });
 
 test('an unreachable target and a job waiting for approval show up', async () => {

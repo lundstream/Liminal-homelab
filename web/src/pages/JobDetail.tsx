@@ -20,7 +20,7 @@ interface StepRow {
 interface LogRow { id: number; seq: number | null; ts: string; level: string; message: string }
 interface SafetyNetInfo {
   kind: 'snapshot' | 'backup' | 'image'; name: string; where: string; takenAt: string | null;
-  keptUntil: string | null; deletedAt: string | null; hostSnapshot: string | null;
+  keptUntil: string | null; deletedAt: string | null; deleteError: string | null; hostSnapshot: string | null;
 }
 interface Outcome { kind: string; cause: 'health' | 'apply' | 'reboot' | null; failedChecks: string[] }
 interface JobDetail {
@@ -219,6 +219,17 @@ function SafetyNetLine({ d }: { d: JobDetail }) {
           : 'the old container is kept until the new one is healthy'}
         {n.hostSnapshot ? `; also host snapshot ${n.hostSnapshot}` : ''}
       </span>
+      {n.deleteError && (
+        <div className="alert warn safety-delete" role="note">
+          <strong>Could not be deleted after its retention.</strong> {n.deleteError.split('\n')[0]}
+          <div className="small">
+            The app tries again every 15 minutes. If the cause stays (a lock, a missing privilege, a snapshot Proxmox will not
+            remove), delete it in Proxmox yourself: the VM, <em>Snapshots</em>,{' '}
+            <span className="mono">{n.kind === 'image' ? (n.hostSnapshot ?? '').split(' ')[0] : n.name}</span>, <em>Remove</em>.
+            The app then counts it as deleted.
+          </div>
+        </div>
+      )}
     </div>
   );
 }

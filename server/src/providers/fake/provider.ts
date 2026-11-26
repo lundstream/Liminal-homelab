@@ -546,6 +546,7 @@ export class FakeProvider implements Provider {
       async deleteSnapshot(_node, _type, vmid, name) {
         w.record(`hv:deleteSnapshot:${vmid}:${name}`);
         const g = guest(vmid);
+        if (g.deleteFails) throw new Error(g.deleteFails);
         g.snapshots = (g.snapshots ?? []).filter((s) => s.name !== name);
       },
       async listSnapshots(_node, _type, vmid) {
