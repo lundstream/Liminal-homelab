@@ -13,6 +13,7 @@ import { healthChecksFor, isBackupServer, otherDomainControllers, runHealth, unh
 import { getSetting } from '../services/settings';
 import { redactJob } from './secrets';
 import { sentence } from '../lib/sentence';
+import { safetyNetPlanText } from './story';
 
 const minutes = (n: number) => n * 60_000;
 
@@ -97,7 +98,7 @@ export function registerActionJobType(def: ActionJobDef) {
         netPlan = `None: this target is ${s.guestProblem}; ${s.job.dryRun && !allowedWithout ? 'a real run waits for your approval' : s.job.params.allowWithoutSnapshot ? 'the schedule allows running without one' : 'you approved running without one'}`;
         lines.push({ name: 'Safety net', ok: true, warning: true, detail: netPlan });
       } else {
-        netPlan = `Proxmox snapshot of ${s.ref.guest!.type} ${s.ref.guest!.vmid} on ${s.ref.guest!.node} without RAM state${pbs ? '' : '; if the storage cannot snapshot, a verified backup instead'}; kept ${retention} h after success`;
+        netPlan = safetyNetPlanText(s.ref.guest!, undefined, pbs, retention);
       }
 
       // Reachability, free space, root access, the helper, and what runs now (for the health check).
@@ -110,6 +111,7 @@ export function registerActionJobType(def: ActionJobDef) {
         }
         lines.push(l);
       }
+      if (net && !s.guestProblem) netPlan = safetyNetPlanText(s.ref.guest!, lines.find((l) => l.name === 'Safety net'), pbs, retention);
       if (pbs) lines.push({ name: 'Backup server', ok: true, warning: true, detail: 'This is the backup server: only a Proxmox snapshot can be its safety net' });
       const dcs = await otherDomainControllers(s);
       io.memo.noAutoRollback = dcs.length > 0;
@@ -138,7 +140,8 @@ export function registerActionJobType(def: ActionJobDef) {
           : 'Roll back to the safety net, start the guest, check again, notify the owner',
         nothingToDo: io.memo.nothingToDo ? io.memo.nothingSummary : null,
       });
-      if (failed.length) throw new StopJob(`Preflight failed: ${failed.map((f) => `${f.name}: ${f.detail}`).join('; ')}`, 'preflight_failed');
+      // No usable safety net is mailed at once like a failed one (item 29); other preflight failures are optional mail.
+      if (failed.length) throw new StopJob(`Preflight failed: ${failed.map((f) => `${f.name}: ${f.detail}`).join('; ')}`, failed.some((f) => f.name === 'Safety net') ? 'safety_net_failed' : 'preflight_failed');
       return { kind: 'done', output: { checks: lines } };
     },
   };

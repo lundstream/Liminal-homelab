@@ -17,6 +17,7 @@ import { createJob, JobRunner } from './engine';
 import { PATCH } from './patch';
 import { approveJob, cleanupSafetyNets, planPolicyJobs } from './planner';
 import { jobOutcome, jobSafetyNet } from './story';
+import { IMMEDIATE } from '../services/notify';
 
 let ctx: TestContext;
 let userId: string;
@@ -170,6 +171,56 @@ test('storage without snapshots: a verified backup, restored on failure', async 
   assert.ok(ctx.world.calls.some((c) => c.startsWith('hv:backupGuest:101:pbs')));
   assert.ok(ctx.world.calls.some((c) => c.startsWith('hv:restoreBackup:101')));
   assert.match(String(done.summary), /failed install/);
+  // Item 29: the plan says a backup, not "Proxmox snapshot ... kept 24 h" (seen on the lab).
+  assert.equal(done.plan?.safetyNet, "A verified backup of qemu 101 on pve to pbs, because its storage cannot snapshot; restoring it replaces the whole guest; the backup is kept by the storage's own retention");
+});
+
+test('a backup the token cannot restore is no safety net: the job stops before changing anything (item 29)', async () => {
+  // Found on the lab: Proxmox VE 9 took the backup with the guide's role, then refused the
+  // restore ("403 Permission check failed (/sdn/zones/localnetwork/vmbr0, SDN.Use)") after the
+  // VM had been stopped for it.
+  const pve = ctx.world.host('pve');
+  pve.missingPrivileges = ['SDN.Use'];
+  const host = ctx.world.host('docker01');
+  host.updates = [{ name: 'libsdn', currentVersion: '1', newVersion: '2', security: false, severity: null }];
+  await collectAllStates(ctx);
+  ctx.world.guest(101).snapshotCapable = false;
+  const applies = ctx.world.calls.filter((c) => c === 'linux:applyUpdates:docker01').length;
+  const backups = ctx.world.calls.filter((c) => c.startsWith('hv:backupGuest:101')).length;
+  try {
+    const j = await patchJob(docker01);
+    const done = await runToEnd(j.id);
+    assert.equal(done.status, 'stopped');
+    assert.match(String(done.summary), /could be taken but not restored: the token lacks SDN\.Use on \/sdn\/zones\/localnetwork\/vmbr0/);
+    assert.match(String(done.error ?? done.summary), /pveum role modify LiminalPatch -append 1 -privs "SDN\.Use"/);
+    assert.equal(ctx.world.calls.filter((c) => c === 'linux:applyUpdates:docker01').length, applies, 'nothing was applied');
+    assert.equal(ctx.world.calls.filter((c) => c.startsWith('hv:backupGuest:101')).length, backups, 'no backup was taken');
+    assert.deepEqual(await eventsOf(j.id), ['safety_net_failed']);
+  } finally {
+    pve.missingPrivileges = [];
+  }
+});
+
+test('a rollback that fails is mailed at once as "rollback failed" (item 29)', async () => {
+  const host = ctx.world.host('docker01');
+  host.updates = [{ name: 'libroll', currentVersion: '1', newVersion: '2', security: false, severity: null }];
+  await collectAllStates(ctx);
+  host.healthFailsAfterApply = true;
+  ctx.world.guest(101).rollbackFails = 'Rollback to liminal_x failed: task ended with exit status "VM is locked (backup)"';
+  try {
+    const j = await patchJob(docker01);
+    const done = await runToEnd(j.id);
+    assert.equal(done.status, 'failed');
+    assert.deepEqual(await eventsOf(j.id), ['rollback_failed']);
+    const [ev] = await ctx.db.select().from(events).where(eq(events.jobId, j.id));
+    assert.equal(ev.severity, 'critical');
+    assert.equal(ev.title, 'docker01: rollback failed');
+    assert.match(ev.body, /Check it now: it may be stopped, or still have the change that failed/);
+    assert.ok(IMMEDIATE.rollback_failed, 'mailed at once, not only weekly');
+  } finally {
+    delete ctx.world.guest(101).rollbackFails;
+    ctx.world.guest(101).status = 'running';
+  }
 });
 
 test('the PBS guest never uses a backup as its safety net', async () => {

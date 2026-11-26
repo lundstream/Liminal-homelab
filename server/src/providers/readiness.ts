@@ -132,7 +132,18 @@ export async function guestReadiness(ops: HypervisorOps, g: GuestRef, opts: { ba
       detail: `${wanted.id} (${wanted.type})${st ? `: ${gib(st.availBytes)} free; the guest's disks are ${gib(totalBytes)} before compression` : ''}${needed ? '; this backup is the safety net' : '; only a fallback, the snapshot comes first'}`,
       fix: enough ? undefined : `Free space on ${wanted.id}, or choose another backup storage in Settings, Patching.`,
     });
-    if (needed) lines.push(await privilegeLine(ops, `${p}Token privileges on ${wanted.id}`, `/storage/${wanted.id}`, STORAGE_PRIVILEGES));
+    if (needed) {
+      lines.push(await privilegeLine(ops, `${p}Token privileges on ${wanted.id}`, `/storage/${wanted.id}`, STORAGE_PRIVILEGES));
+      // The restore checks the guest's network bridges too (Proxmox VE 8 and later, item 29).
+      const blockers = await ops.restoreBlockers(g.node, g.type, g.vmid);
+      lines.push(blockers.length
+        ? {
+            name: `${p}Token privileges to restore`, ok: false,
+            detail: `Missing ${blockers.join(', ')} (to restore the backup over the guest: Proxmox checks every bridge it uses)`,
+            fix: privilegeFix([...new Set(blockers.map((b) => b.split(' ')[0]))], blockers[0].split(' on ')[1] ?? '/'),
+          }
+        : { name: `${p}Token privileges to restore`, ok: true, detail: 'The backup can be restored over the guest (bridge access included)' });
+    }
   }
 
   if (g.type === 'qemu') {

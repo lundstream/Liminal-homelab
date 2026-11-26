@@ -9,7 +9,11 @@
 //   node scripts/lab-promises.mjs overview <shot>          the Overview, whole page
 //   node scripts/lab-promises.mjs at <minutes>             the lab's wall-clock time that many minutes from now
 //   node scripts/lab-promises.mjs follow <job id> <shot>   follows a job to its end, then its page and log
-import { browser, signIn, open, shot, say, sleep, get, apiLogin, targetByName, waitJob, job, saveText, logText } from './lab.mjs';
+import fs from 'node:fs';
+import path from 'node:path';
+import { browser, signIn, open, shot, say, sleep, get, apiLogin, targetByName, waitJob, job, saveText, logText, root, ssh } from './lab.mjs';
+
+const LAB = path.resolve(import.meta.dirname, '..', '.dev', 'lab');
 
 const TZ = 'Europe/Stockholm'; // lab-app's TZ (deploy/install.sh took it from the VM)
 
@@ -121,6 +125,191 @@ async function follow(jobId, shotName) {
   await job(jobId, shotName);
 }
 
+/**
+ * A new lab guest becomes reachable as the lab admin: its address through the QEMU guest agent
+ * (no scanning), its SSH host key read from inside through the agent and pinned before the first
+ * connection, and a Host block in .dev/lab/ssh_config.
+ */
+export async function addGuest(vmid, alias) {
+  const end = Date.now() + 10 * 60_000;
+  let ip = null;
+  while (!ip) {
+    try {
+      const ifs = JSON.parse(root(`qm guest cmd ${vmid} network-get-interfaces`));
+      ip = ifs.flatMap((i) => i['ip-addresses'] ?? []).find((a) => a['ip-address-type'] === 'ipv4' && !a['ip-address'].startsWith('127.'))?.['ip-address'] ?? null;
+    } catch { /* the agent is not up yet */ }
+    if (!ip) {
+      if (Date.now() > end) throw new Error(`VM ${vmid}: no address from the guest agent within 10 minutes`);
+      await sleep(10_000);
+    }
+  }
+  const out = JSON.parse(root(`qm guest exec ${vmid} -- cat /etc/ssh/ssh_host_ed25519_key.pub`));
+  const key = String(out['out-data'] ?? '').trim().split(/\s+/).slice(0, 2).join(' ');
+  if (!key.startsWith('ssh-ed25519 ')) throw new Error(`VM ${vmid}: no host key read through the agent`);
+  const kh = path.join(LAB, 'known_hosts');
+  const lines = fs.readFileSync(kh, 'utf8').split('\n').filter((l) => l.trim() && !l.startsWith(`${ip} `));
+  fs.writeFileSync(kh, `${[...lines, `${ip} ${key}`].join('\n')}\n`);
+  const cfgFile = path.join(LAB, 'ssh_config');
+  let sshCfg = fs.readFileSync(cfgFile, 'utf8').replace(new RegExp(`Host ${alias}\\n  HostName [^\\n]+\\n`), '');
+  sshCfg = sshCfg.replace('Host lab-*\n', `Host ${alias}\n  HostName ${ip}\nHost lab-*\n`);
+  fs.writeFileSync(cfgFile, sshCfg);
+  say(`${alias} (VM ${vmid}) at ${ip}; host key pinned from inside: ${key.slice(0, 40)}...`);
+  return ip;
+}
+
+/** Settings, Patching and schedules: one field by its label, Save. */
+export async function setting(label, value, shotName) {
+  const page = await browser();
+  try {
+    await signIn(page);
+    await open(page, '/settings', 'Patching and schedules');
+    await page.click('Patching and schedules');
+    await page.waitText(label);
+    await page.fill(label, value);
+    await page.click('Save');
+    await page.waitText('Saved.');
+    if (shotName) await shot(page, shotName);
+    say(`Settings: "${label}" = "${value}", saved`);
+  } finally { await page.close(); }
+}
+
+/**
+ * docs/setup-docker.md: Add target, type Docker host, a new key for it, the key installed with
+ * the guide's lines (limited to the app VM's address), Test, the host key compared before
+ * trusting.
+ */
+export async function dockerTarget(name, address, hostSnapshot = true) {
+  const page = await browser();
+  try {
+    await signIn(page);
+    await open(page, '/targets', 'Add target');
+    await page.click('Add target');
+    await page.waitText('SSH user on the target');
+    await page.fill('Type', 'docker');
+    await page.waitText('Docker socket');
+    await page.fill('Name', name);
+    await page.fill('Address', address);
+    await page.fill('SSH key', 'New key for this target (recommended)');
+    await page.fill('SSH user on the target', 'liminal');
+    if (hostSnapshot) await page.click('Snapshot the Docker host VM before each batch of container updates', { exact: false });
+    await shot(page, `${name}-0-add-target`);
+    await page.click('Add target', { within: '.modal' });
+    await page.waitText(`Install the key for ${name}`, 30_000);
+    const pub = await page.evaluate('document.querySelector(".modal pre.log")?.textContent.trim()');
+    if (!pub?.startsWith('ssh-ed25519 ')) throw new Error('no public key in the dialog');
+    const appIp = '192.168.1.220';
+    ssh(name, `echo 'from="${appIp}" ${pub}' | sudo tee /home/liminal/.ssh/authorized_keys >/dev/null && sudo chown liminal:liminal /home/liminal/.ssh/authorized_keys && sudo chmod 600 /home/liminal/.ssh/authorized_keys`);
+    say(`key installed for liminal on ${name}, from="${appIp}" as docs/setup-docker.md shows`);
+    await page.click('I installed it: test the connection');
+    await page.waitText('Confirm identity', 30_000);
+    const text = await page.evaluate('document.querySelector(".modal")?.innerText ?? ""');
+    const shown = (text.match(/SSH host key of [^\n]*:\s*(SHA256:[A-Za-z0-9+/=]+)/) ?? text.match(/SHA256:[A-Za-z0-9+/=]+/))?.slice(-1)[0];
+    const real = ssh(name, 'ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub').split(/\s+/)[1];
+    say(`host key shown: ${shown}; on the VM: ${real}`);
+    if (!shown || shown !== real) throw new Error('the host key does not match the VM: not trusting it');
+    await page.click('Trust and continue');
+    await page.waitFor('document.querySelector(".modal")?.innerText.includes("Connected.") || document.querySelector(".modal .alert.bad")', 90_000);
+    saveText(`${name}-1-connected`, await page.evaluate('document.querySelector(".modal")?.innerText ?? ""'));
+    await shot(page, `${name}-1-connected`);
+  } finally { await page.close(); }
+}
+
+/** Scenario A step 1 on a new Linux guest: the app's user and sudo rule, the guide's commands. */
+export function appUser(alias) {
+  ssh(alias, "id liminal >/dev/null 2>&1 || sudo useradd -m -s /bin/bash liminal; sudo install -d -m 700 -o liminal -g liminal /home/liminal/.ssh; echo 'liminal ALL=(ALL) NOPASSWD:ALL' | sudo tee /etc/sudoers.d/liminal >/dev/null; sudo chmod 440 /etc/sudoers.d/liminal");
+  say(`${alias}: the user liminal and its sudo rule, as the guide says`);
+}
+
+/** The Overview: a target's state count (any kind), then "Collect now" in its dialog. */
+export async function collectAny(name) {
+  const page = await browser();
+  try {
+    await signIn(page);
+    await open(page, '/', 'Inventory');
+    await page.waitText(name, 20_000);
+    const clicked = await page.evaluate(`(() => {
+      const row = [...document.querySelectorAll('.tree-row')].find((r) => r.querySelector('.name')?.textContent.trim() === ${JSON.stringify(name)} && [...r.querySelectorAll('button')].some((x) => /update|up to date|Collect now/.test(x.textContent)));
+      const b = row && [...row.querySelectorAll('button')].find((x) => /update|up to date|Collect now/.test(x.textContent));
+      if (!b) return 'none'; b.click(); return b.textContent.trim();
+    })()`);
+    if (clicked === 'none') throw new Error(`no state button for ${name} on the overview`);
+    if (clicked !== 'Collect now') {
+      await page.click('Collect now', { within: '.modal' });
+      await page.waitFor('!(document.querySelector(".modal")?.innerText ?? "").includes("Collecting…")', 300_000);
+    } else {
+      await page.waitFor(`![...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Collecting…')`, 300_000);
+    }
+    say(`${name}: collected (clicked "${clicked}")`);
+  } finally { await page.close(); }
+}
+
+/** The Overview: a container's "Update…", then "Dry run" or "Update now"; follows the job. */
+export async function containerUpdate(container, mode, shotName) {
+  const page = await browser({ height: 1000 });
+  let id;
+  try {
+    await signIn(page);
+    await open(page, '/', 'Inventory');
+    await page.waitText(container, 20_000);
+    const ok = await page.evaluate(`(() => {
+      const row = [...document.querySelectorAll('.tree-row')].find((r) => r.querySelector('.name')?.textContent.trim() === ${JSON.stringify(container)});
+      const b = row && [...row.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Update…');
+      if (!b) return row ? 'no Update… in: ' + row.innerText.replace(/\\n/g, ' ') : 'no row';
+      b.click(); return 'ok';
+    })()`);
+    if (ok !== 'ok') throw new Error(`${container}: ${ok}`);
+    await page.waitText('Image rollback does not undo data changes');
+    await page.click(mode === 'dry' ? 'Dry run' : 'Update now', { within: '.modal' });
+    await page.waitFor('/^\\/jobs\\/[0-9a-f-]{36}$/.test(location.pathname)', 30_000);
+    id = (await page.evaluate('location.pathname')).split('/').pop();
+    say(`${container}: ${mode === 'dry' ? 'dry run' : 'update'} job ${id}`);
+  } finally { await page.close(); }
+  const j = await waitJob(id);
+  await job(id, shotName);
+  return j;
+}
+
+/** What identifies the guest from inside: written before the job, compared after the restore. */
+function identity(alias) {
+  return ssh(alias, `cat /var/tmp/item29-identity 2>/dev/null || echo none; uname -r; dpkg-query -W -f='\${Package} \${Version}\\n' libc6 openssh-server; apt list --upgradable 2>/dev/null | grep -c 'upgradable from'; stat -c 'dpkg status %Y' /var/lib/dpkg/status; test /var/lib/dpkg/status -ot /var/tmp/before-patch; echo "marker check $?"`);
+}
+
+/**
+ * Item 29.2: a patch job on a guest whose disk cannot be snapshotted. The scenario B check makes
+ * the health check fail after any install, so the app must restore its backup over the guest.
+ */
+async function backupRun(alias, vmid, label) {
+  const { checkAdd, checkRemove, preflight: pf, dry, patch } = await import('./lab.mjs');
+  const started = Math.floor(Date.now() / 1000);
+  const token = `item29-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  ssh(alias, `echo ${token} | sudo tee /var/tmp/item29-identity >/dev/null; sudo touch /var/tmp/before-patch`);
+  const before = identity(alias);
+  saveText(`${label}-before`, `From inside ${alias} before the job (lab admin):\n${before}`);
+  await checkRemove(alias);
+  await checkAdd(alias, '0', 'test /var/lib/dpkg/status -ot /var/tmp/before-patch', `${label}-0-check`);
+  await pf(alias, `${label}-1-preflight`);
+  const d = await dry(alias, `${label}-2-dry-run`);
+  if (d.status !== 'succeeded') throw new Error(`dry run ${d.status}: ${d.summary}`);
+  const j = await patch(alias, `${label}-3-job`);
+  const tasks = JSON.parse(root(`pvesh get /nodes/pve-p1/tasks --vmid ${vmid} --limit 30 --output-format json`))
+    .filter((t) => t.starttime >= started).reverse().map((t) => `Proxmox task ${t.type} by ${t.user}: ${t.status}`);
+  const backups = root(`ls -l --time-style=+%H:%M:%S /var/lib/lab-backup/dump/ 2>/dev/null | grep -- '-${vmid}-' || true`);
+  const type = root(`pct status ${vmid} >/dev/null 2>&1 && echo lxc || echo qemu`);
+  const disk = type === 'lxc'
+    ? root(`pct listsnapshot ${vmid}`)
+    : root(`ls -li --time-style=+%H:%M:%S /var/lib/lab-nosnap/images/${vmid}/ 2>/dev/null || qm listsnapshot ${vmid}`);
+  const { waitGuest } = await import('./lab.mjs');
+  await waitGuest(alias);
+  const after = identity(alias);
+  const same = after.split('\n')[0] === token;
+  const lines = [`Job ${j.id}: ${j.status}: ${j.summary}`, ...tasks, 'Backups on lab-backup:', backups || '(none)', `${type === 'lxc' ? 'Snapshots of container' : 'Disk or snapshots of VM'} ${vmid}:`, disk,
+    `From inside ${alias} after the job:`, after, same ? `The identity written before the job (${token}) is there: the restored guest is the old one.` : 'IDENTITY DIFFERS'];
+  saveText(`${label}-checked-from-outside`, lines.join('\n'));
+  say(`\n${lines.join('\n')}`);
+  await checkRemove(alias);
+  ssh(alias, 'sudo rm -f /var/tmp/before-patch');
+}
+
 const [cmd, ...rest] = process.argv.slice(2);
 const commands = {
   ring: () => ring(...rest),
@@ -130,6 +319,14 @@ const commands = {
   overview: () => overview(rest[0]),
   at: async () => console.log(at(Number(rest[0]))),
   follow: () => follow(rest[0], rest[1]),
+  'add-guest': () => addGuest(rest[0], rest[1]),
+  setting: () => setting(rest[0], rest[1], rest[2]),
+  'docker-target': () => dockerTarget(rest[0], rest[1], rest[2] !== 'no-snapshot'),
+  'backup-run': () => backupRun(rest[0], rest[1], rest[2]),
+  'rollback-run': () => backupRun(rest[0], rest[1], rest[2]),
+  'collect-any': () => collectAny(rest[0]),
+  'container-update': () => containerUpdate(rest[0], rest[1], rest[2]),
+  'app-user': async () => appUser(rest[0]),
   log: async () => process.stdout.write(await logText(rest[0])),
   'first-seen': async () => {
     const t = await targetByName(rest[0]);

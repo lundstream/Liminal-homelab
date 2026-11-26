@@ -109,8 +109,11 @@ export async function collectTargetState(ctx: AppContext, row: TargetRow, opts: 
 const slots = new Semaphore(4);
 
 export async function collectAllStates(ctx: AppContext): Promise<CollectResult[]> {
-  // Only targets that passed a connection test (lastOkAt) and still have a credential.
-  const ready = (await ctx.db.select().from(targets).where(isNotNull(targets.lastOkAt))).filter((t) => t.credentialId);
+  // Only targets that passed a connection test (lastOkAt) and still have a credential. A Proxmox
+  // node without an SSH key is inventory only (the guide's setup): its packages and kernel need
+  // SSH, so there is nothing to collect, and trying every hour only recorded a failure (item 29).
+  const ready = (await ctx.db.select().from(targets).where(isNotNull(targets.lastOkAt)))
+    .filter((t) => t.credentialId && !(t.kind === 'proxmox' && !t.sshCredentialId));
   return Promise.all(ready.map((t) => slots.run(() => collectTargetState(ctx, t))));
 }
 

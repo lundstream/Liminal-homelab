@@ -44,6 +44,9 @@ export async function guestSafetyNet(a: Access, io: JobIO, opts: GuestNetOptions
   const wanted = opts.backupStorage ?? (io.memo.backupStorage as string | null | undefined) ?? null;
   const storage = (wanted ? storages.find((s) => s.id === wanted) : null) ?? storages[0];
   if (!storage) throw new StopJob(`The storage cannot snapshot this guest (${cap.reason}) and no backup storage is configured`, 'safety_net_failed');
+  // A backup that cannot be restored is no safety net (item 29): check before taking it.
+  const blockers = await ops.restoreBlockers(node, type, vmid);
+  if (blockers.length) throw new StopJob(restoreBlockedText(storage.id, blockers), 'safety_net_failed');
   await io.log(`Taking a backup to ${storage.id} instead`);
   const b = await ops.backupGuest(node, type, vmid, { storage: storage.id, notes: `Safety net for job ${io.jobId}` });
   if (!b.ok || !b.volid) {
@@ -64,9 +67,21 @@ export async function guestNetPreflight(a: Access, io: JobIO): Promise<{ name: s
   const storages = await ops.backupStorages(node);
   const wanted = io.memo.backupStorage as string | null | undefined;
   const storage = (wanted ? storages.find((s) => s.id === wanted) : null) ?? storages[0];
-  return storage
-    ? { name: 'Safety net', ok: true, detail: `Snapshot not possible (${cap.reason}); a backup to ${storage.id} will be taken and verified` }
-    : { name: 'Safety net', ok: false, detail: `Snapshot not possible (${cap.reason}) and no backup storage is available` };
+  if (!storage) return { name: 'Safety net', ok: false, detail: `Snapshot not possible (${cap.reason}) and no backup storage is available` };
+  const blockers = await ops.restoreBlockers(node, type, vmid);
+  if (blockers.length) return { name: 'Safety net', ok: false, detail: restoreBlockedText(storage.id, blockers) };
+  return { name: 'Safety net', ok: true, detail: `Snapshot not possible (${cap.reason}); a backup to ${storage.id} will be taken and verified` };
+}
+
+/**
+ * Item 29, found on the lab: with the guide's role, Proxmox VE 9 took the backup and then refused
+ * the restore ("403 Permission check failed (/sdn/zones/localnetwork/vmbr0, SDN.Use)"), after the
+ * guest had been stopped for it. Such a backup is not a safety net, so nothing may change.
+ */
+export function restoreBlockedText(storage: string, blockers: string[]): string {
+  const privs = [...new Set(blockers.map((b) => b.split(' ')[0]))];
+  return `Snapshot not possible, and a backup to ${storage} could be taken but not restored: the token lacks ${blockers.join(', ')}. ` +
+    `Add it to the role (as root on the node: pveum role modify LiminalPatch -append 1 -privs "${privs.join(' ')}") and run the job again`;
 }
 
 export async function guestRollback(a: Access, net: SafetyNet, io: JobIO): Promise<void> {
@@ -79,6 +94,12 @@ export async function guestRollback(a: Access, net: SafetyNet, io: JobIO): Promi
     await ops.rollbackSnapshot(node, type, vmid, name);
   } else if (net.kind === 'backup') {
     const volid = String(net.ref.volid);
+    // Restoring stops the guest first; never stop it for a restore Proxmox will refuse (item 29).
+    const blockers = await ops.restoreBlockers(node, type, vmid);
+    if (blockers.length) {
+      throw new Error(`The backup ${volid} cannot be restored: the token lacks ${blockers.join(', ')}. The guest was left running as it is. ` +
+        `Add the privilege (pveum role modify LiminalPatch -append 1 -privs "${[...new Set(blockers.map((b) => b.split(' ')[0]))].join(' ')}"), then restore the backup in Proxmox: the guest, Backup, ${volid}, Restore`);
+    }
     await io.log(`Restoring ${type} ${vmid} from backup ${volid}`);
     await ops.restoreBackup(node, type, vmid, volid);
   } else {

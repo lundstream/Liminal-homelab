@@ -279,6 +279,12 @@ export interface HypervisorOps {
   backupStorages(node: string): Promise<Array<{ id: string; type: string; shared: boolean }>>;
   backupGuest(node: string, type: 'qemu' | 'lxc', vmid: number, opts: { storage: string; notes: string }): Promise<{ ok: boolean; volid: string | null; storage: string; log: string }>;
   restoreBackup(node: string, type: 'qemu' | 'lxc', vmid: number, volid: string): Promise<void>;
+  /**
+   * What the token lacks to restore a backup over this guest, as "<privilege> on <path>" (empty:
+   * nothing). Read only. Proxmox VE 8 and later check SDN.Use on every bridge the restored
+   * configuration uses (item 29: found on the lab, where the guide's role could not restore).
+   */
+  restoreBlockers(node: string, type: 'qemu' | 'lxc', vmid: number): Promise<string[]>;
   guestStatus(node: string, type: 'qemu' | 'lxc', vmid: number): Promise<'running' | 'stopped' | 'unknown'>;
   startGuest(node: string, type: 'qemu' | 'lxc', vmid: number): Promise<void>;
   /** Other guests on the node: used to detect a second domain controller, etc. */

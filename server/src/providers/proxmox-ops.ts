@@ -16,6 +16,17 @@ export function upidStartTime(upid: string): number | null {
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
+/** The bridges a guest's network devices use (net0: "virtio=...,bridge=vmbr0" or "name=eth0,bridge=vmbr0,..."). */
+export function guestBridges(config: Record<string, unknown>): string[] {
+  const out = new Set<string>();
+  for (const [key, raw] of Object.entries(config)) {
+    if (!/^net\d+$/.test(key)) continue;
+    const m = /(?:^|,)bridge=([^,]+)/.exec(String(raw));
+    if (m) out.add(m[1]);
+  }
+  return [...out];
+}
+
 /** Waits for a Proxmox task; on failure the error carries the task id, exit status and log. */
 async function task(api: ProxmoxApi, node: string, upid: string, what: string, timeoutMs = 30 * 60_000) {
   const r = await api.waitTask(node, upid, { timeoutMs });
@@ -101,6 +112,20 @@ export function proxmoxOps(api: ProxmoxApi): HypervisorOps {
         ? await api.post<string>(`/nodes/${enc(node)}/qemu`, { vmid, archive: volid, force: 1 })
         : await api.post<string>(`/nodes/${enc(node)}/lxc`, { vmid, ostemplate: volid, restore: 1, force: 1 });
       await task(api, node, upid, `Restoring ${volid}`, 4 * 3600_000);
+    },
+    async restoreBlockers(node, type, vmid) {
+      const v = await api.get<{ version: string }>('/version');
+      if (Number(String(v.version).split('.')[0]) < 8) return [];
+      const config = await api.get<Record<string, unknown>>(`${base(node, type, vmid)}/config`);
+      const missing: string[] = [];
+      for (const bridge of guestBridges(config)) {
+        // A plain Linux bridge lives in the built-in zone "localnetwork"; an SDN VNet in its own
+        // zone, which needs SDN.Audit to look up, so a VNet is checked at /sdn/zones as a whole.
+        const path = /^vmbr\d+$/.test(bridge) ? `/sdn/zones/localnetwork/${bridge}` : '/sdn/zones';
+        const all = await api.get<Record<string, Record<string, number>>>('/access/permissions', { path });
+        if (!all[path]?.['SDN.Use']) missing.push(`SDN.Use on ${path}`);
+      }
+      return missing;
     },
     async guestStatus(node, type, vmid) {
       const s = await api.get<{ status: string }>(`${base(node, type, vmid)}/status/current`);

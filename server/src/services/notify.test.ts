@@ -8,7 +8,7 @@ import type { FastifyInstance } from 'fastify';
 import { createTestContext, type TestContext } from '../test/helpers';
 import { addFakeTarget } from '../test/fixtures';
 import { seedDemoWorld } from '../providers/fake/world';
-import { events, findings, rings, settings, users } from '../db/schema';
+import { events, findings, rings, settings, targetStates, users } from '../db/schema';
 import { buildApp } from '../http/app';
 import { ensureSetupToken } from '../auth/sessions';
 import { emitEvent } from '../jobs/engine';
@@ -219,6 +219,37 @@ test('time the app itself was down does not count as the target being unreachabl
   assert.doesNotMatch(ev.body, /\.\./);
   ctx.world.host('docker01').stateError = null;
   await collectAllStates(ctx);
+});
+
+test('a Proxmox node added for inventory only is never "unreachable" while its API answers (item 29)', async () => {
+  // On the lab the guide's node (token, no SSH key) failed its hourly state collection by
+  // design, and after four hours the app mailed "pve-p1: unreachable for more than 4 hours".
+  await setSetting(ctx, userId, 'notify.unreachableHours', 4);
+  const node = await addFakeTarget(ctx, userId, 'proxmox', 'pve-inv', 'pve-inv', { inventoryOnly: true });
+  await discoverAll(ctx);
+  const count = async () => (await ctx.db.select().from(events).where(eq(events.type, 'target_unreachable'))).length;
+  const before = await count();
+  for (let i = 0; i < 6; i++) {
+    await collectAllStates(ctx);
+    ctx.clock.advance(3600_000);
+  }
+  await discoverAll(ctx);
+  await detectEvents(ctx);
+  assert.equal(await count(), before, 'no outage: nothing is collected over SSH, and discovery works');
+  const [st] = await ctx.db.select().from(targetStates).where(eq(targetStates.targetId, node.id));
+  assert.equal(st, undefined, 'no failed collection is recorded for an inventory-only node');
+
+  // Its discovery through the API is what tells whether it answers.
+  ctx.world.host('pve-inv').reachable = false;
+  await discoverAll(ctx);
+  ctx.clock.advance(5 * 3600_000);
+  await discoverAll(ctx);
+  await detectEvents(ctx);
+  assert.equal(await count(), before + 1);
+  const [ev] = await ctx.db.select().from(events).where(eq(events.type, 'target_unreachable')).orderBy(desc(events.createdAt)).limit(1);
+  assert.match(ev.title, /^pve-inv: unreachable for more than 4 hours/);
+  ctx.world.host('pve-inv').reachable = true;
+  await discoverAll(ctx);
 });
 
 test('a held-back version reads as a package version or a short image digest', () => {

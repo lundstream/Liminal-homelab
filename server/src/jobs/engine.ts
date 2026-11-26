@@ -369,7 +369,17 @@ export class JobRunner {
         await io.saveMemo();
         return true;
       }
-      await sctx.emit({ type: 'job_failed', severity: 'warning', title: `${target.name}: ${def.title} failed`, body: named });
+      if (step.key === 'rollback') {
+        // A rollback that failed leaves the target in a state nobody chose (stopped, or still
+        // changed): always mailed at once, never only in the weekly mail (item 29: on the lab a
+        // refused restore left a VM stopped and raised only an unmailed "job failed").
+        await sctx.emit({
+          type: 'rollback_failed', severity: 'critical', title: `${target.name}: rollback failed`,
+          body: `${named}\n\nThe job could not put ${target.name} back. Check it now: it may be stopped, or still have the change that failed. The job page has the whole log.`,
+        });
+      } else {
+        await sctx.emit({ type: 'job_failed', severity: 'warning', title: `${target.name}: ${def.title} failed`, body: named });
+      }
       await this.finish(job.id, 'failed', firstLine(named), message);
       return false;
     }

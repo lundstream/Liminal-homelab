@@ -32,6 +32,25 @@ export interface JobOutcome {
   failedChecks: string[];
 }
 
+/**
+ * The plan's sentence about the safety net. When the preflight found that the guest's storage
+ * cannot snapshot, the plan says it will be a backup, where, and that a backup is kept by its
+ * storage's retention (D-075). Item 29: on the lab, a guest on a raw directory disk read "Proxmox
+ * snapshot ...; kept 24 h after success" in its plan while the job took a backup.
+ */
+export function safetyNetPlanText(
+  g: { type: string; vmid: number; node: string },
+  netLine: { ok: boolean; detail: string } | undefined,
+  pbs: boolean,
+  retentionHours: number,
+): string {
+  const storage = netLine?.ok && /^Snapshot not possible/.test(netLine.detail) ? /a backup to (\S+) will be taken/.exec(netLine.detail)?.[1] : null;
+  if (storage) {
+    return `A verified backup of ${g.type} ${g.vmid} on ${g.node} to ${storage}, because its storage cannot snapshot; restoring it replaces the whole guest; the backup is kept by the storage's own retention`;
+  }
+  return `Proxmox snapshot of ${g.type} ${g.vmid} on ${g.node} without RAM state${pbs ? '' : '; if the storage cannot snapshot, a verified backup instead'}; kept ${retentionHours} h after success`;
+}
+
 const failedLines = (h: HealthResult | undefined) => (h?.checks ?? []).filter((c) => !c.ok && !c.warning).map((c) => `${c.name}: ${c.detail}`);
 
 export function jobOutcome(job: JobRow): JobOutcome {

@@ -121,6 +121,8 @@ export interface FakeGuest {
   snapshots?: Array<{ name: string; description: string; image: FakeHostImage }>;
   /** Set: deleting a snapshot fails with this message (Proxmox's "VM is locked", item 29). */
   deleteFails?: string;
+  /** Set: a snapshot rollback or a restore fails with this message (item 29). */
+  rollbackFails?: string;
 }
 
 export interface FakeNode {

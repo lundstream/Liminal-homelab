@@ -13,7 +13,7 @@ case "$name" in lab-*) ;; *) echo "lab VM names start with lab-" >&2; exit 2 ;; 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 key="$(head -n1 "$keyfile")"
-sed "s|__LAB_ADMIN_KEY__|$key|" "$userdata" > "$work/user-data"
+sed -e "s|__LAB_ADMIN_KEY__|$key|" -e "s|__NAME__|$name|g" "$userdata" > "$work/user-data"
 printf 'instance-id: %s-1\nlocal-hostname: %s\n' "$name" "$name" > "$work/meta-data"
 genisoimage -quiet -output "/var/lib/vz/template/iso/$name-seed.iso" -volid cidata -joliet -rock \
   "$work/user-data" "$work/meta-data"

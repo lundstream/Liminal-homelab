@@ -1,0 +1,22 @@
+Connection test: lab-nosnap
+✕
+Connected. Connected to lab-nosnap
+Next step: Put targets and containers in a ring. 2 target(s) and 0 container(s) have no ring, so they are never patched automatically.
+Assign rings
+✓
+passed
+	SSH	Signed in as liminal; host key SHA256:h9yRRuLLaBJW07osxY8qeOiDTQaayzIB7BUal4eAJd8
+✓
+passed
+	Operating system	Debian GNU/Linux 13 (trixie), kernel 6.12.41+deb13-cloud-amd64
+✓
+passed
+	Package manager	apt
+✓
+passed
+	Root access	Passwordless sudo works
+✓
+passed
+	systemd	Running
+Test again
+Close

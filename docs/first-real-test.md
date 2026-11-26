@@ -47,13 +47,18 @@ In a shell on the Proxmox node, as root:
 
 ```sh
 pveum user add liminal@pve --comment "Homelab patching"
-pveum role add LiminalPatch -privs "Sys.Audit VM.Audit VM.Snapshot VM.Snapshot.Rollback VM.Backup VM.PowerMgmt Datastore.Audit Datastore.AllocateSpace VM.GuestAgent.Audit"
+pveum role add LiminalPatch -privs "Sys.Audit VM.Audit VM.Snapshot VM.Snapshot.Rollback VM.Backup VM.PowerMgmt Datastore.Audit Datastore.AllocateSpace SDN.Use VM.GuestAgent.Audit"
 pveum acl modify / -user liminal@pve -role LiminalPatch
 pveum user token add liminal@pve patch --privsep 0
 ```
 
 On Proxmox VE 8, write `VM.Monitor` instead of `VM.GuestAgent.Audit`. The last
 command prints the token secret once; copy it.
+
+`SDN.Use` lets the app restore a backup over a guest whose storage cannot snapshot: Proxmox
+VE 8 and later check it on the guest's network bridge. A role made from an earlier version of
+this guide lacks it, and the connection test then names it; add it with
+`pveum role modify LiminalPatch -append 1 -privs "SDN.Use"`.
 
 In the app:
 

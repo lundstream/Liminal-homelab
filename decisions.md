@@ -1725,3 +1725,87 @@ VM's current branch. The run's log said "kept for 1 hours"; it now says "1 hour"
 changed: a deletion that fails is stored in `safety_nets.delete_error` and logged by the app,
 but nothing on the overview or in mail says so; snapshots would pile up unseen.
 
+
+## The website's promises on real machines, and going public (items 29 to 34, brief continuation 5)
+
+**D-178 A release gate before main, and one branch for the session.** Brief continuation 5 lets
+work reach main only through a gate: the branch deployed to lab-app, lab-linux rolled back to
+`before-test`, scenario B run as the guide says, and the result checked from outside as in item
+25. `node scripts/lab.mjs gate <label>` does exactly that and throws unless the job ended rolled
+back and healthy, a `qmrollback` by `liminal@pve` ended OK, the marker check passes again and
+the app holds every version it tried; it then does the guide's "Afterwards" so the lab is ready
+again. It passed on `item-16` (838f36e) on 26 November, and `item-16` was merged into main with a
+merge commit (d13a733). Everything since is on the branch `next`, made from main. Found on the
+way: the guide's "Afterwards" starts the apt timers again, and `apt-daily-upgrade.timer` is
+persistent, so its missed run fired at once and unattended-upgrades installed all 125 pending
+updates on lab-linux within three minutes. The lab keeps those timers off on purpose (docs/lab.md),
+so the gate removes only the marker; on an owner's own VM the guide's line is right. `deploy` now
+follows the current branch (`git checkout <branch>` on lab-app, then the README's `git pull` and
+`update.sh`).
+
+**D-179 A Proxmox node added for inventory only is never "unreachable" while its API answers.**
+Found on the lab at the start of item 29: the overview's verdict said "1 target cannot be reached:
+pve-p1 (no answer since 2026-11-25 21:46 UTC)", and the lab catcher held "pve-p1: unreachable for
+more than 4 hours" from 01:48 that night, while the node answered its API every hour. The guide
+adds the node with the token and no SSH key ("inventory only"); the hourly state collection then
+failed by design ("No SSH key set for this Proxmox node: package and kernel state need SSH"), and
+the unreachable rule read the failed collection as an outage. Every owner who follows the guide
+would get that mail on the first night. Now the hourly collection leaves such a node out, and
+whether it answers comes from its discovery through the API: it is unreachable when discovery has
+failed for longer than the setting. A node with an SSH key is collected as before. Test: an
+inventory-only node through six hourly collections and a discovery has no state row and no event;
+with its discovery failing for five hours it is mailed as unreachable (fails without the fix).
+Main has the same defect.
+
+**D-180 A backup that cannot be restored is no safety net.** Found in item 29.2, the first real
+backup safety net: lab-nosnap's disk is raw on a directory storage, so the job took a backup to
+`lab-backup` (vzdump by `liminal@pve`, OK, found on the storage), applied 125 updates, failed the
+health check as planned, stopped the VM for the restore, and then Proxmox VE 9.2 refused the
+restore task: "403 Permission check failed (/sdn/zones/localnetwork/vmbr0, SDN.Use)". Since
+Proxmox VE 8 a restore checks SDN.Use on every bridge the restored configuration uses, and the
+guide's role did not have it. The job ended "Roll back failed" with the VM stopped; its disk was
+untouched (started by root afterwards: the updated system). With the guide's privileges a backup
+could never have been restored, on main as well. Four changes:
+- The role in docs/first-real-test.md, docs/least-privilege.md and docs/setup-proxmox.md gains
+  `SDN.Use`, with a line for roles made earlier; the connection test requires it on Proxmox VE 8
+  and later (`REQUIRED_PRIVILEGES_PVE8`), so an existing install names it at the next test.
+- `HypervisorOps.restoreBlockers` (read only) lists what the token lacks to restore over a guest:
+  SDN.Use on `/sdn/zones/localnetwork/<bridge>` for each plain bridge, on `/sdn/zones` for an SDN
+  VNet (its zone would need SDN.Audit to look up), nothing before Proxmox VE 8.
+- The job's preflight and its safety-net step treat such a backup as no safety net: the job stops
+  before anything changes, with the `pveum` line, and the owner's preflight shows "Token
+  privileges to restore". A preflight that fails on its safety-net line now raises
+  `safety_net_failed`, which is mailed at once like a safety net that failed one step later; other
+  preflight failures stay optional mail.
+- The rollback checks the same before it stops the guest, so a restore Proxmox will refuse never
+  leaves a machine stopped; it fails with the guest running as it is, and says what to do.
+Tests: the fake node without SDN.Use stops the job in preflight with no backup and nothing applied
+(`safety_net_failed`); `restoreBlockers` against a stub for Proxmox VE 9 with and without the
+privilege, Proxmox VE 7, and a container with a plain bridge and a VNet. Both fail without the fix.
+Not done: the app does not start a guest that a refused restore left stopped, because it cannot
+tell a restore refused before it wrote from one that stopped halfway; D-181 makes sure the owner
+hears of it.
+
+**D-181 A rollback that fails is mailed at once.** In the same run the job's only event was
+`job_failed`, which is mailed only when the owner turns on failure mail: the worst outcome the
+app can have (a machine stopped, or still carrying the change that failed) would have reached the
+owner in the weekly mail. A failing step with the key `rollback` (patch, scripts and installs,
+container restore) now raises `rollback_failed`, critical and in `IMMEDIATE`: "<name>: rollback
+failed", the error, and "Check it now: it may be stopped, or still have the change that failed".
+Test: a fake rollback that fails gives exactly that event. Main has the same gap.
+
+**D-182 The plan says "backup" when the safety net will be a backup.** The job page's plan for
+lab-nosnap read "Proxmox snapshot of qemu 9004 on pve-p1 without RAM state; if the storage cannot
+snapshot, a verified backup instead; kept 24 h after success", while the preflight line above it
+already said a snapshot was impossible and the job took a backup, which is kept by the storage's
+own retention (D-075), not 24 hours. `safetyNetPlanText` (`jobs/story.ts`) now says "A verified
+backup of qemu 9004 on pve-p1 to lab-backup, because its storage cannot snapshot; restoring it
+replaces the whole guest; the backup is kept by the storage's own retention" when the preflight
+line says so, for patch jobs, scripts and installs. Test: the plan of the fake backup job.
+
+**D-183 A safety-net snapshot the cleanup cannot delete is in the verdict.** D-177 left it open:
+a failed deletion was stored in `safety_nets.delete_error` and logged, and snapshots would pile up
+unseen. `computeStatus` has a warning line per such snapshot, linked to its job; the job page's
+safety-net line says why and what to do (the app retries every 15 minutes; a snapshot deleted in
+Proxmox by hand counts as deleted, D-129). Test: the fake node refuses the deletion like a locked
+VM, the line and the job API name it, and both go once the next cleanup succeeds.

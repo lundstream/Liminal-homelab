@@ -10,6 +10,7 @@ import { getSetting } from '../services/settings';
 import { collectTargetState } from '../services/state';
 import { holdUpdates } from '../services/rings';
 import { sentence } from '../lib/sentence';
+import { safetyNetPlanText } from './story';
 
 export const PATCH = 'patch';
 
@@ -109,13 +110,14 @@ const preflight: StepDef = {
       checks: lines,
       updates: pending.map((p) => ({ name: p.name, from: p.currentVersion, to: p.newVersion, security: p.security })),
       heldBack: held.map((p) => ({ name: p.name, version: p.newVersion })),
-      safetyNet: `Proxmox snapshot of ${s.ref.guest!.type} ${s.ref.guest!.vmid} on ${s.ref.guest!.node} without RAM state${pbs ? '' : '; if the storage cannot snapshot, a verified backup instead'}; kept ${retention} h after success`,
+      safetyNet: safetyNetPlanText(s.ref.guest!, lines.find((l) => l.name === 'Safety net'), pbs, retention),
       apply: s.target.kind === 'linux' ? 'Non-interactive full upgrade (apt-get dist-upgrade or dnf upgrade) as a transient unit' : 'Windows Update through the SYSTEM helper',
       reboot: 'Only if the updates require it; then wait for the target to come back',
       health: ['reachable', 'services that ran before still run (enabled ones on Linux; on Windows automatic ones that start with the machine)', ...checks.map((c) => `${c.kind} check`)],
       onFailure: io.memo.noAutoRollback ? 'Stop and ask the owner (more than one domain controller)' : 'Roll back to the safety net, start the guest, check again, notify the owner',
     });
-    if (failed.length) throw new StopJob(`Preflight failed: ${failed.map((f) => `${f.name}: ${f.detail}`).join('; ')}`, 'preflight_failed');
+    // No usable safety net is mailed at once like a failed one (item 29); other preflight failures are optional mail.
+    if (failed.length) throw new StopJob(`Preflight failed: ${failed.map((f) => `${f.name}: ${f.detail}`).join('; ')}`, failed.some((f) => f.name === 'Safety net') ? 'safety_net_failed' : 'preflight_failed');
     if (!pending.length) io.memo.nothingToDo = true;
     return { kind: 'done', output: { checks: lines } };
   },
