@@ -5,7 +5,7 @@
 import { and, eq, inArray, isNull, notInArray } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import type { AppContext } from '../context';
-import { findings, moduleMigrations, pendingUpdates, settings, targets, targetStates } from '../db/schema';
+import { findings, moduleMigrations, pendingUpdates, settings, targets, targetStates, vulnRatings } from '../db/schema';
 import { createJob, emitEvent, registerJobType, type StepDef } from '../jobs/engine';
 import { executorFor, getTargetRow, type TargetRow } from '../services/targets';
 import type { PeriodicTask } from '../services/scheduler';
@@ -440,11 +440,34 @@ export class ModuleHost {
               : pending.find((u) => u.targetId === f.targetId && u.subject === '' && (u.name === f.pkg || u.name === f.vulnId));
             return p ? { name: p.name, version: p.newVersion, held: !!p.heldAt } : null;
           };
+          const ids = [...new Set(rows.map((r) => r.f.vulnId))];
+          const ratings = new Map((ids.length ? await ctx.db.select().from(vulnRatings).where(inArray(vulnRatings.vulnId, ids)) : [])
+            .map((r) => [r.vulnId, { severity: r.severity, score: r.score, source: r.source, summary: r.summary, updatedAt: r.updatedAt }]));
           return rows.map(({ f, targetName }) => ({
             id: f.id, targetId: f.targetId, targetName, subject: f.subject, source: f.source, vulnId: f.vulnId, pkg: f.pkg,
             installedVersion: f.installedVersion, fixedVersion: f.fixedVersion, severity: f.severity, fixAvailable: f.fixAvailable,
             title: f.title, firstSeenAt: f.firstSeenAt, acknowledged: !!f.ackAt, pendingUpdate: pendingFor(f),
+            rating: ratings.get(f.vulnId) ?? null,
           }));
+        },
+        async rate(list) {
+          need('findings.rate');
+          if (!Array.isArray(list) || list.length > 500) throw new Error('findings.rate takes a list of at most 500 ratings');
+          const now = ctx.clock.now();
+          for (const r of list) {
+            if (!/^CVE-\d{4}-\d{4,}$/.test(r.vulnId ?? '')) throw new Error(`Only CVE ids can be rated: ${String(r.vulnId).slice(0, 40)}`);
+            if (!['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'UNKNOWN'].includes(r.severity)) throw new Error(`Unknown severity for ${r.vulnId}`);
+            if (r.score != null && !(Number.isFinite(r.score) && r.score >= 0 && r.score <= 10)) throw new Error(`A score is 0 to 10 (${r.vulnId})`);
+            if (typeof r.source !== 'string' || !r.source.trim() || r.source.length > 40) throw new Error(`A rating needs a short source (${r.vulnId})`);
+          }
+          for (const r of list) {
+            const row = {
+              vulnId: r.vulnId, severity: r.severity, score: r.score ?? null, source: r.source.trim(),
+              summary: (r.summary ?? '').replace(/\s+/g, ' ').trim().slice(0, 400), moduleId: id, updatedAt: now,
+            };
+            await ctx.db.insert(vulnRatings).values(row).onConflictDoUpdate({ target: vulnRatings.vulnId, set: row });
+          }
+          return list.length;
         },
       },
 

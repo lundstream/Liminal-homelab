@@ -22,7 +22,7 @@ import { MODULE_API_VERSION, ModulePermissionError, ModuleRequestError, type Mod
 
 const manifest = (over: Partial<ModuleManifest> = {}): ModuleManifest => ({
   id: 'sample', name: 'Sample', version: '1.0.0', type: 'analysis', description: 'A test module',
-  apiVersion: MODULE_API_VERSION, permissions: ['targets.read', 'findings.write', 'events.emit', 'mail.weekly', 'net.endpoints', 'jobs.run', 'targets.state', 'ui.overview'], license: '',
+  apiVersion: MODULE_API_VERSION, permissions: ['targets.read', 'findings.write', 'findings.read', 'findings.rate', 'events.emit', 'mail.weekly', 'net.endpoints', 'jobs.run', 'targets.state', 'ui.overview'], license: '',
   ...over,
 });
 
@@ -142,6 +142,23 @@ test('every capability is checked against the manifest', async () => {
   // Item 16.3: running work on targets and storing files are permissions too.
   assert.throws(() => otherApi.actionSource({ name: 'pkg', title: 'Pkg', list: async () => [], get: async () => null }), ModulePermissionError);
   await assert.rejects(otherApi.files.info('00000000-0000-4000-8000-000000000000'), ModulePermissionError);
+  // D-191: attaching a public rating to a CVE is a permission of its own.
+  await assert.rejects(otherApi.findings.rate([{ vulnId: 'CVE-2024-3094', severity: 'LOW', source: 'me' }]), ModulePermissionError);
+});
+
+test('findings.rate: only CVE ids and sane values; findings.known gives the rating beside the scanner\'s severity', async () => {
+  await assert.rejects(sampleApi.findings.rate([{ vulnId: 'KB5027690', severity: 'HIGH', source: 'NVD' }]), /Only CVE ids/);
+  await assert.rejects(sampleApi.findings.rate([{ vulnId: 'CVE-2024-3094', severity: 'HIGH', score: 11, source: 'NVD' }]), /0 to 10/);
+  await assert.rejects(sampleApi.findings.rate([{ vulnId: 'CVE-2024-3094', severity: 'HIGH', source: ' ' }]), /short source/);
+  await assert.rejects(sampleApi.findings.rate([{ vulnId: 'CVE-2024-3094', severity: 'SEVERE' as 'HIGH', source: 'NVD' }]), /Unknown severity/);
+  assert.equal(await sampleApi.findings.rate([{ vulnId: 'CVE-2024-3094', severity: 'CRITICAL', score: 10, source: 'NVD', summary: '  xz\n backdoor ' }]), 1);
+  assert.equal(await sampleApi.findings.rate([{ vulnId: 'CVE-2024-3094', severity: 'CRITICAL', score: 10, source: 'NVD', summary: 'xz backdoor' }]), 1, 'again: replaced, not added');
+  const now = ctx.clock.now();
+  await ctx.db.insert(findings).values({ targetId, subject: '', source: 'apt', vulnId: 'CVE-2024-3094', pkg: 'xz-utils', installedVersion: '5.6.0', fixedVersion: '5.6.1', severity: 'MEDIUM', fixAvailable: true, title: 'xz', firstSeenAt: now, lastSeenAt: now });
+  const known = (await sampleApi.findings.known()).find((f) => f.vulnId === 'CVE-2024-3094')!;
+  assert.equal(known.severity, 'MEDIUM', 'the scanner\'s own');
+  assert.deepEqual({ ...known.rating, updatedAt: undefined }, { severity: 'CRITICAL', score: 10, source: 'NVD', summary: 'xz backdoor', updatedAt: undefined });
+  await ctx.db.delete(findings).where(eq(findings.vulnId, 'CVE-2024-3094'));
 });
 
 test('migrations run once and add the index', async () => {

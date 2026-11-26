@@ -59,6 +59,7 @@ module id. Listing a module does not switch it on.
 | `ui.overview` | One card on the overview while the module is on (`api.overviewCard`): plain data the core draws, so the web app loads no module code for it. |
 | `targets.act` | Items the core can schedule and run on targets (`api.actionSource`, item 16.3): the module says what (a package, a library script, a stored zip, a winget id); the core runs it as root or SYSTEM, only through its schedules, a dry run first, and its job chain (safety net, health check, rollback). The module never runs anything on a target itself. |
 | `findings.read` | Reading the core's open findings (item 32): image vulnerabilities and security updates, with the machine, package, versions, severity, whether a fix exists and the pending update for it (`api.findings.known()`). Read only; never another module's findings. |
+| `findings.rate` | Attaching a public rating to a CVE the core knows (D-191): `api.findings.rate([{ vulnId, severity, score, source, summary }])`. `known()` then gives it as `rating` beside the scanner's own `severity`, which is never changed. Only CVE ids, a score from 0 to 10, a short source ("NVD"). The vulnerability watch uses it so that the reports say what its page says. |
 | `llm.use` | Using the app's one language model (item 33), set in Settings, Language model: `api.llm.config()` (kind, model, address, whether it is on the owner's network) and `api.llm.chat()`. The core sends the request with the sealed key and removes recognised secrets from everything sent; the module never holds an endpoint or a key for a model. |
 | `summary.read` | What happened in a period and what waits now, as data (item 33): `api.summary.period(from, to)`, the same facts the weekly mail tells, with links into the app. |
 | `mail.send` | A mail to the recipients in Settings, Mail (item 33): `api.mail.send({ subject, text })`, redacted like every mail; `{{app:/path}}` in the text becomes a link with the app's address. |
@@ -88,7 +89,7 @@ And what it can use:
 | | |
 | --- | --- |
 | `api.targets.list / collectLogs / facts` | Targets, logs through the executor, collected facts. |
-| `api.findings.report / resolveOthers / list / known` | Findings beside the core's; `report(..., { reopen: true })` clears an acknowledgement after a material change (audited). `known()` reads the core's open findings (permission `findings.read`). |
+| `api.findings.report / resolveOthers / list / known / rate` | Findings beside the core's; `report(..., { reopen: true })` clears an acknowledgement after a material change (audited). `known()` reads the core's open findings with any public rating (permission `findings.read`); `rate()` attaches one (permission `findings.rate`, D-191). |
 | `api.store.put / get / find / remove` | The module's own JSON records, in named collections. Every query is scoped to the module by the core. |
 | `api.settings.get / set` | The module's own settings. |
 | `api.files.info(id)` | A file uploaded for this module: name, size, SHA-256, whether it is a zip (permission `files.store`). |
@@ -129,12 +130,12 @@ And what it can use:
 | --- | --- |
 | `log-analysis` | Daily log collection and analysis by a language model (docs/log-analysis.md). Permissions: targets.read, targets.collectLogs, targets.state, findings.write, events.emit, mail.weekly, llm.use, ui.overview. The model is the app's (Settings, Language model; item 33). |
 | `software` | Software installation (item 16.3 and 16.4): packages of the distribution's package manager, scripts from the library with a detection rule, zip packages and winget, each with versions that never change; installed and removed through the core's schedules and safety chain. Page "Software". Permissions: targets.act, files.store. zip (file rule) and winget installs ran for real on the lab; PowerShell scripts and registry or command detection only against fakes. |
-| `vuln-watch` | Vulnerability watch (item 32): new CVEs per week by severity and those known to be exploited (the NVD and CISA's catalogue, fetched only from the addresses the owner confirms, slowly and from a cache), and the CVEs the app already knows on the owner's machines with severity, date, one line, the machines, what fixes them and how long they have been open. Page "Vulnerabilities", an overview card. Permissions: findings.read, targets.read, net.endpoints, ui.overview. |
+| `vuln-watch` | Vulnerability watch (item 32): new CVEs per week by severity and those known to be exploited (the NVD and CISA's catalogue, fetched only from the addresses the owner confirms, slowly and from a cache), and the CVEs the app already knows on the owner's machines with severity, date, one line, the machines, what fixes them and how long they have been open. Page "Vulnerabilities", an overview card; it gives the NVD's rating of each CVE found here to the core (`findings.rate`). Permissions: findings.read, findings.rate, targets.read, net.endpoints, ui.overview. |
 | `reports` | Reports written with a language model (item 33): what was patched, what was rolled back and why, what waits for the owner, and with the vulnerability watch on what is unpatched. The facts come from the app; the model writes the prose; the app checks that it names no number, machine or CVE outside the facts and drops a report that does. On demand on the page "Reports", and daily or weekly by mail. Permissions: summary.read, llm.use, mail.send, findings.read, targets.read. |
 
 The module API grew by `targets.act`, `files.store`, `api.actionSource` and `api.files` in
 item 16 (decisions D-148). They are additions; nothing existing changed, so the module API
-version is still 1. Item 32 added `findings.read` (`api.findings.known`) and the manifest's optional `network` list (D-188), item 33 `llm.use`, `summary.read`, `mail.send` and `api.moduleActive` (D-189); all additions.
+version is still 1. Item 32 added `findings.read` (`api.findings.known`) and the manifest's optional `network` list (D-188), item 33 `llm.use`, `summary.read`, `mail.send` and `api.moduleActive` (D-189), and `findings.rate` with `KnownFinding.rating` (D-191); all additions.
 
 ## Removing a module
 

@@ -45,7 +45,7 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 19 | 21 | The job view shows the run live | done |
 | 20 | 22 | The overview shows history and the log analysis | done |
 | 21 | 23 | Competition material (docs/competition, Swedish) | done |
-| 22 | 16 | Scheduled jobs: scripts and software installation (branch item-16) | done on the branch item-16; not merged (waits for the first real test) |
+| 22 | 16 | Scheduled jobs: scripts and software installation (branch item-16) | done; merged into main after the release gate (d13a733) |
 | 23 | 24 | The lab host: check it, build the lab (brief continuation 4) | done |
 | 24 | 25 | Scenarios A and B on the lab | done |
 | 25 | 26 | Scenario D on the lab | done |
@@ -53,9 +53,9 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 27 | 28 | Make the results count | done |
 | 28 | 29 | The website's promises on real machines (brief continuation 5) | in progress: all but the deadline test, which needs real time (D-185) |
 | 29 | 30 | Licence, and getting ready to be public | done |
-| 30 | 31 | The app takes on the product's identity | not started |
-| 31 | 32 | Module: vulnerability watch | not started |
-| 32 | 33 | Module: reports written with a language model | not started |
+| 30 | 31 | The app takes on the product's identity | in progress: the lab set in both themes |
+| 31 | 32 | Module: vulnerability watch | in progress: the lab screenshots |
+| 32 | 33 | Module: reports written with a language model | in progress: the scheduled mail on the lab |
 | 33 | 34 | Close the session | not started |
 | – | 10 | Proxmox host patching | on hold, waiting for real-machine test |
 

@@ -36,6 +36,11 @@ export type ModulePermission =
   | 'files.store'
   /** Read the findings the core already has (image vulnerabilities, security updates): CVE or advisory, package, machine, severity, fix (item 32). */
   | 'findings.read'
+  /**
+   * Attach a public rating (severity, score, one line, who rated it) to a CVE, which `findings.known()`
+   * then gives every module with findings.read; the finding's own severity is not changed (D-191).
+   */
+  | 'findings.rate'
   /** Use the app's language model, set once in Settings (item 33). */
   | 'llm.use'
   /** Read what happened in a period and what waits now, as data (item 33). */
@@ -45,7 +50,7 @@ export type ModulePermission =
 
 export const MODULE_PERMISSIONS: ModulePermission[] = [
   'targets.read', 'targets.collectLogs', 'targets.state', 'findings.write', 'jobs.run', 'events.emit', 'mail.weekly', 'net.endpoints', 'ui.overview',
-  'targets.act', 'files.store', 'findings.read', 'llm.use', 'summary.read', 'mail.send',
+  'targets.act', 'files.store', 'findings.read', 'findings.rate', 'llm.use', 'summary.read', 'mail.send',
 ];
 
 export interface ModuleManifest {
@@ -174,7 +179,27 @@ export interface ModuleFindings {
   list(query?: { targetId?: string; open?: boolean }): Promise<ModuleFinding[]>;
   /** The open findings of the core (image vulnerabilities, security updates), read only (permission findings.read). */
   known(query?: { targetId?: string }): Promise<KnownFinding[]>;
+  /**
+   * Attaches public ratings to CVEs (permission findings.rate): replaces what is stored for each id.
+   * Only CVE ids; at most 500 per call. Returns how many were stored.
+   */
+  rate(ratings: VulnRatingInput[]): Promise<number>;
 }
+
+/** A public rating of one CVE, as a module gives it (`findings.rate`). */
+export interface VulnRatingInput {
+  vulnId: string;
+  severity: FindingSeverity;
+  /** The CVSS base score, 0 to 10, when known. */
+  score?: number | null;
+  /** Who rated it, for example "NVD"; shown beside the rating. */
+  source: string;
+  /** One line on what it is. */
+  summary?: string;
+}
+
+/** A rating as `findings.known()` gives it. */
+export interface VulnRating { severity: FindingSeverity; score: number | null; source: string; summary: string; updatedAt: Date }
 
 /** One open finding of the core, as a module with findings.read sees it. */
 export interface KnownFinding {
@@ -201,6 +226,11 @@ export interface KnownFinding {
    * version was held back after a rollback.
    */
   pendingUpdate: { name: string; version: string | null; held: boolean } | null;
+  /**
+   * A public rating of this CVE that a module attached (`findings.rate`, D-191), for example the
+   * NVD's through the vulnerability watch; `severity` above stays the scanner's own. Null when none.
+   */
+  rating: VulnRating | null;
 }
 
 export interface ModuleRecord<T = Record<string, unknown>> {

@@ -159,7 +159,10 @@ machines. Put it in a repo-root `.env` file or the environment.
   model endpoint of their own (D-189). A report written by a model is checked in code
   (`modules/reports/check.ts`): no number, machine or CVE outside the app's facts, every factual
   sentence cites a fact; otherwise one retry, then dropped. `api.summary.period` gives modules what
-  the weekly mail tells; `collectPeriod` (notify.ts) is the one place it is gathered.
+  the weekly mail tells; `collectPeriod` (notify.ts) is the one place it is gathered. A finding's
+  `severity` is the scanner's; the NVD's rating reaches other modules only through `findings.rate`
+  (table `vuln_ratings`, `KnownFinding.rating`), and anything that states a CVE's severity says whose
+  it is (D-191).
 - A job started in its window runs to its end and says when it ran past the window (D-190).
 - Item 31, the look (docs/design.md, D-187): colours only as tokens in `web/src/styles.css` (night
   under `:root[data-theme='dark']` and the `prefers-color-scheme` block, morning under `:root`);

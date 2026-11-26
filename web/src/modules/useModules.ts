@@ -1,7 +1,7 @@
 // What the server says about modules: manifests, which are loaded, their pages.
 import { useApi } from '../hooks';
 
-export type ModulePermission = 'targets.read' | 'targets.collectLogs' | 'targets.state' | 'findings.write' | 'jobs.run' | 'events.emit' | 'mail.weekly' | 'net.endpoints' | 'ui.overview' | 'targets.act' | 'files.store' | 'findings.read' | 'llm.use' | 'summary.read' | 'mail.send';
+export type ModulePermission = 'targets.read' | 'targets.collectLogs' | 'targets.state' | 'findings.write' | 'jobs.run' | 'events.emit' | 'mail.weekly' | 'net.endpoints' | 'ui.overview' | 'targets.act' | 'files.store' | 'findings.read' | 'findings.rate' | 'llm.use' | 'summary.read' | 'mail.send';
 
 export interface ModuleInfo {
   manifest: {
@@ -36,6 +36,7 @@ export const PERMISSION_TEXT: Record<ModulePermission, string> = {
   'targets.act': 'Install and remove software on targets as root or SYSTEM, always through the schedules, the dry run first and the safety net, health check and rollback',
   'files.store': 'Accept uploaded files (zip packages), stored by the app with their checksum; a size limit applies',
   'findings.read': 'Read the findings the app already has (CVE or update, package, which machine, severity, fix); read only',
+  'findings.rate': 'Attach a public rating (severity, score, one line, and who rated it) to the CVEs the app already knows; the scanner\'s own rating is kept',
   'llm.use': 'Use the language model set in Settings, Language model (the app sends the request and holds the key)',
   'summary.read': 'Read what happened in a period and what waits for you, as the weekly mail does',
   'mail.send': 'Send mail to the recipients in Settings, Mail',

@@ -43,13 +43,21 @@ export async function buildFacts(api: ModuleApi, from: Date, to: Date): Promise<
     const known = await api.findings.known();
     const byCve = new Map<string, KnownFinding[]>();
     for (const f of known) if (/^CVE-\d{4}-\d{4,}$/.test(f.vulnId)) byCve.set(f.vulnId, [...(byCve.get(f.vulnId) ?? []), f]);
-    const top = [...byCve].sort(([, a], [, b]) => Math.max(...b.map((f) => SEV_RANK[f.severity])) - Math.max(...a.map((f) => SEV_RANK[f.severity])))
-      .filter(([, list]) => list.some((f) => f.severity === 'CRITICAL' || f.severity === 'HIGH')).slice(0, 10);
+    // The rating the vulnerability watch's page shows (the NVD's, D-191), else the scanner's own: a
+    // report must not call a CVE medium that the page beside it calls critical (found on the lab).
+    const rated = (list: KnownFinding[]) => {
+      const r = list.find((f) => f.rating)?.rating;
+      if (r) return { severity: r.severity, text: `${r.severity.toLowerCase()}${r.score != null ? ` ${r.score.toFixed(1)}` : ''}, ${r.source}`, summary: r.summary };
+      const severity = list.map((f) => f.severity).sort((a, b) => SEV_RANK[b] - SEV_RANK[a])[0];
+      return { severity, text: `${severity.toLowerCase()}, the scanner`, summary: '' };
+    };
+    const top = [...byCve].sort(([, a], [, b]) => SEV_RANK[rated(b).severity] - SEV_RANK[rated(a).severity])
+      .filter(([, list]) => ['CRITICAL', 'HIGH'].includes(rated(list).severity)).slice(0, 10);
     for (const [cve, list] of top) {
       const machines = [...new Set(list.map((f) => (f.subject ? `${f.subject} on ${f.targetName}` : f.targetName)))];
-      const sev = list.map((f) => f.severity).sort((a, b) => SEV_RANK[b] - SEV_RANK[a])[0].toLowerCase();
+      const r = rated(list);
       const fix = list.some((f) => f.pendingUpdate) ? 'a pending update or newer image is waiting' : list.some((f) => f.fixAvailable) ? 'a fixed version exists' : 'no fix is published yet';
-      add('unpatched', `${cve} (${sev}) is open on ${machines.join(', ')}; ${fix}.`, '/m/vuln-watch', list.flatMap((f) => [f.targetName, f.subject]), [cve]);
+      add('unpatched', `${cve} (${r.text}) is open on ${machines.join(', ')}; ${fix}.${r.summary ? ` What it is: ${r.summary}` : ''}`, '/m/vuln-watch', list.flatMap((f) => [f.targetName, f.subject]), [cve]);
     }
     const rest = byCve.size - top.length;
     if (rest > 0 && !top.length) add('unpatched', `${rest} CVE${rest === 1 ? ' is' : 's are'} open on your machines, none rated high or critical.`, '/m/vuln-watch', []);

@@ -13,7 +13,7 @@ import type { FastifyInstance } from 'fastify';
 import { createTestContext, type TestContext } from '../../test/helpers';
 import { addFakeTarget } from '../../test/fixtures';
 import { seedDemoWorld } from '../../providers/fake/world';
-import { findings, pendingUpdates, settings, users } from '../../db/schema';
+import { findings, pendingUpdates, settings, users, vulnRatings } from '../../db/schema';
 import { buildApp } from '../../http/app';
 import { ensureSetupToken } from '../../auth/sessions';
 import { discoverAll } from '../../services/inventory';
@@ -120,7 +120,7 @@ test('Settings, Modules shows the addresses it needs before it is switched on', 
   const m = (await call('GET', '/api/v1/modules')).json().modules.find((x: { manifest: { id: string } }) => x.manifest.id === 'vuln-watch');
   assert.deepEqual(m.manifest.network.map((n: { name: string; url: string }) => `${n.name} ${n.url}`), ['nvd https://services.nvd.nist.gov', 'kev https://www.cisa.gov']);
   assert.ok(m.manifest.network.every((n: { purpose: string }) => n.purpose.length > 40), 'each says what it fetches');
-  assert.deepEqual(m.manifest.permissions, ['findings.read', 'targets.read', 'net.endpoints', 'ui.overview']);
+  assert.deepEqual(m.manifest.permissions, ['findings.read', 'findings.rate', 'targets.read', 'net.endpoints', 'ui.overview']);
   assert.deepEqual(m.pages, [{ path: '', title: 'Vulnerabilities', nav: true }]);
 });
 
@@ -197,6 +197,12 @@ test('here: the CVEs on these machines, what matters most first, and what fixes 
   assert.equal(card.tone, 'critical');
   assert.equal(card.headline, '3 CVEs on your machines, 1 known to be exploited');
   assert.match(card.detail, /^CVE-2023-44487 \(high, exploited\) on /);
+
+  // The NVD's ratings went to the core for the other modules (findings.rate, D-191); the CVE the
+  // NVD does not know gets none (the finding keeps its own severity: modules.test.ts).
+  const ratings = (await ctx.db.select().from(vulnRatings)).sort((a, b) => a.vulnId.localeCompare(b.vulnId));
+  assert.deepEqual(ratings.map((r) => [r.vulnId, r.severity, r.source, r.moduleId]), [['CVE-2023-44487', 'HIGH', 'NVD', 'vuln-watch'], ['CVE-2024-3094', 'CRITICAL', 'NVD', 'vuln-watch']]);
+  assert.match(ratings[0].summary, /HTTP\/2 protocol allows a denial of service/);
 });
 
 test('with an NVD key: sealed, put into the header by the core, requests closer together', async () => {

@@ -79,3 +79,11 @@ all 66 pairs pass
 
 The lowest text contrast is 4.73:1 (the flare on the night's table head); the morning's lowest is
 5.28:1 (the faint text on its table head).
+
+## Checked on the lab
+
+Every page (16, with the job pages of a succeeded, a rolled-back and a rolled-back container job)
+in both themes at 1360 and 390 px, on lab-app with the lab's real data, in headless Edge
+(`node scripts/lab-promises.mjs identity-check`): no console errors and no sideways scroll. The
+first run found the overview and the report page too wide at 390 px: a Proxmox task id and a backup
+volume name have no space to break at. Both now break such words (`overflow-wrap: anywhere`).

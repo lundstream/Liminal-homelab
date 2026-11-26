@@ -5,7 +5,7 @@
   "type": "analysis",
   "description": "Answers two questions: what is happening in the world (new CVEs each week by severity, and those known to be exploited), and what of it is unpatched here (the CVEs the app already knows on your machines, with severity, date and a line of description). It needs the internet from the app's VM, which the rest of the app does not; it fetches only from the addresses below, after you confirm them, slowly and from a cache.",
   "apiVersion": 1,
-  "permissions": ["findings.read", "targets.read", "net.endpoints", "ui.overview"],
+  "permissions": ["findings.read", "findings.rate", "targets.read", "net.endpoints", "ui.overview"],
   "license": "",
   "network": [
     {

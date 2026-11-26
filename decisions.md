@@ -1977,3 +1977,24 @@ halfway", and its summary ends "finished N min after its maintenance window clos
 left: predicting a job's length and not starting it late in a window (Windows Update times vary
 from minutes to hours; a guess would skip work for no gain). Test: a job whose window closes while it
 reboots finishes and says so.
+
+**D-191 A report says what the vulnerability watch's page says: the NVD's rating reaches the core.**
+The first scheduled report on the lab (09:08, 26 November, mailed) said "4 CVEs are open on your
+machines, none rated high or critical", while the vulnerability watch's page beside it rated
+CVE-2026-4738 critical, 9.4 from the NVD. The report's facts used the severity on the core's finding,
+which is the image scanner's own (Trivy said medium); the watch shows the NVD's once it has fetched it.
+Both are true, but a report that covers "what is unpatched" because the watch is on must not
+contradict the watch. The two modules cannot read each other's data (the boundary, docs/modules.md),
+so the core carries it: a new permission `findings.rate` lets a module attach a public rating to a CVE
+(`api.findings.rate`: severity, score, a short source such as "NVD", one line), stored in the table
+`vuln_ratings`, one row per CVE id; `api.findings.known()` gives it as `rating`, beside the finding's
+own severity, which is never changed. The vulnerability watch rates every CVE found here from its cache
+at the end of each round (also when the NVD is down). The report's fact then reads "CVE-2026-4738
+(critical 9.4, NVD) is open on ...; What it is: ...", and without a rating "(medium, the scanner)",
+so the reader always knows whose rating it is. Considered: letting the report module read the
+watch's records (breaks the boundary), a generic way for modules to share data (much more than this
+needs), changing the finding's severity to the NVD's (the Findings page and the scanner's own view
+would then disagree with the scanner, and switching the watch off could not undo it). Module API
+version stays 1 (an addition). Tests: the reports test with a finding the scanner calls medium and a
+rating of critical; the vulnerability watch's test that its round stores the NVD's ratings; the
+module host's test of the permission and the checks on what can be rated.

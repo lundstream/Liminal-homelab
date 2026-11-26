@@ -12,7 +12,7 @@ import type { FastifyInstance } from 'fastify';
 import { createTestContext, type TestContext } from '../../test/helpers';
 import { addFakeTarget } from '../../test/fixtures';
 import { seedDemoWorld } from '../../providers/fake/world';
-import { findings, jobs, settings, users } from '../../db/schema';
+import { findings, jobs, settings, users, vulnRatings } from '../../db/schema';
 import { buildApp } from '../../http/app';
 import { ensureSetupToken } from '../../auth/sessions';
 import { discoverAll } from '../../services/inventory';
@@ -216,8 +216,24 @@ test('with the vulnerability watch on, what is unpatched is in the facts', async
   const { report } = await writeNow();
   const unpatched = report.facts.filter((f: { section: string }) => f.section === 'unpatched');
   assert.equal(unpatched.length, 1);
-  assert.match(unpatched[0].text, /^CVE-2024-3094 \(critical\) is open on docker01; a fixed version exists\.$/);
+  assert.match(unpatched[0].text, /^CVE-2024-3094 \(critical, the scanner\) is open on docker01; a fixed version exists\.$/);
   assert.equal(unpatched[0].link, '/m/vuln-watch');
+});
+
+test('a CVE the scanner calls medium and the NVD critical is reported as the vulnerability watch shows it (found on the lab)', async () => {
+  const now = ctx.clock.now();
+  await ctx.db.insert(findings).values({ targetId: docker01.id, subject: '', source: 'dnf', vulnId: 'CVE-2026-4738', pkg: 'zlib', installedVersion: '1.3.2', fixedVersion: '1.4', severity: 'MEDIUM', fixAvailable: true, title: 'zlib', firstSeenAt: now, lastSeenAt: now });
+  script = [good];
+  let unpatched = (await writeNow()).report.facts.filter((f: { section: string }) => f.section === 'unpatched');
+  assert.ok(unpatched.some((f: { text: string }) => f.text === '1 more CVE is open besides the 1 above.'), 'without a rating: the scanner\'s medium');
+  // What the vulnerability watch does after fetching it (findings.rate).
+  await ctx.db.insert(vulnRatings).values({ vulnId: 'CVE-2026-4738', severity: 'CRITICAL', score: 9.4, source: 'NVD', summary: 'Improper restriction of operations within a memory buffer in zlib.', moduleId: 'vuln-watch', updatedAt: now });
+  script = [good];
+  unpatched = (await writeNow()).report.facts.filter((f: { section: string }) => f.section === 'unpatched');
+  assert.equal(unpatched.find((f: { cves: string[] }) => f.cves.includes('CVE-2026-4738'))?.text, 'CVE-2026-4738 (critical 9.4, NVD) is open on docker01; a fixed version exists. What it is: Improper restriction of operations within a memory buffer in zlib.');
+  assert.ok(!unpatched.some((f: { text: string }) => /none rated high or critical/.test(f.text)));
+  await ctx.db.delete(vulnRatings);
+  await ctx.db.delete(findings).where(eq(findings.vulnId, 'CVE-2026-4738'));
 });
 
 test('on a schedule: written and mailed once per slot, never for a slot that passed before', async () => {

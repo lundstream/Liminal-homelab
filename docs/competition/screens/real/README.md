@@ -181,6 +181,9 @@ kan ta ögonblicksbilder), `lab-docker` (en Docker-värd) och `lab-lxc` (en cont
 | `P3-shop-before.txt`, `P3-3-shop-dry-run.png`, `P3-4-shop-broken-update.png`, `.txt`, `P3-shop-after.txt` | En trasig uppdatering av compose-tjänsten `shop-app-1`: den förra avbilden och inställningarna tillbaka, versionen hållen. |
 | `lab-lxc-1-install-the-key.png`, `lab-lxc-2-connected.png`, `.txt` | LXC-containern läggs till. |
 | `P4-*.png`, `.txt` | LXC: en riktig ögonblicksbild och återställning (`vzsnapshot`, `vzrollback`, `vzstart` av `liminal@pve`), och `P4-2-lxc-patched` en lyckad patch av containern. |
+| `P4-5-deletion-failed-overview.png`, `.txt`, `P4-6-deletion-failed-job.png`, `.txt` | En ögonblicksbild som appen inte kan ta bort: root låste containern (`pct set 9006 --lock backup`, samma lås som en pågående backup har) efter ett lyckat jobb, och när tiden gick ut vägrade Proxmox. Domen på översikten säger "1 safety-net snapshot could not be deleted" med en länk till jobbet, och jobbsidan säger varför och hur man tar bort den för hand (D-183). Raden slutade med "Task log (last lines):." och rättades. |
+| `P4-7-deletion-failed-overview-fixed.png`, `.txt` | Samma rad efter rättningen: en hel mening. |
+| `P4-8-deletion-done-overview.png`, `.txt` | Efter att root tagit bort låset: nästa städning tog bort ögonblicksbilden och raden försvann från domen. |
 | `P5-helper-*.png`, `.txt` | Hjälparinstallationen på Windows: först felet som återkom (två av tre installationer tog 120 sekunder och avbröts), sedan spårningen och till sist fem lyckade installationer i rad efter rättningen (D-184). |
 
 ### Punkt 30: licensen
@@ -202,4 +205,5 @@ kan ta ögonblicksbilder), `lab-docker` (en Docker-värd) och `lab-lxc` (en cont
 | --- | --- |
 | `P33-1-language-model.png` | Settings, Language model: appens enda språkmodell, `qwen2.5:14b` på ägarens egen Ollama, provad med *Test the model* (svar på 6,2 sekunder). Adressen 172.18.0.1 är labbappens väg till en SSH-tunnel som arbetsstationen själv öppnade, eftersom arbetsstationens brandvägg inte släpper in labbet. |
 | `P33-2-report.png`, `.txt` | Den första rapporten som den riktiga modellen skrev i labbet: **kastad** av kontrollen i koden efter ett nytt försök, eftersom en mening nämnde maskiner utan att hänvisa till ett faktum. Regeln höll. |
+| `P33-4-scheduled-report.txt`, `P33-5-scheduled-report-mail.png`, `.txt` | Den första schemalagda rapporten: skriven 10.08 efter klockslaget 10.00, behållen efter en rättning och mejlad genom appens vanliga e-postväg till labbets e-postfångare. Här hittades ett fel: rapporten sa att ingen av de fyra öppna CVE:erna var allvarlig, medan sårbarhetsbevakningen kallade en av dem kritisk enligt NVD. Rapporten använde skannerns egen bedömning; det rättades (D-191). |
 | `P33-3-report.png`, `.txt` | Rapporten efter rättningarna: behållen vid första försöket. Varje stycke hänvisar till fakta från appen ([F1] och så vidare, länkar till jobben), och sidan säger att texten är skriven av en språkmodell och vilken. |

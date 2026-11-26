@@ -2,7 +2,7 @@
 // slowly and from a cache, and turning what is cached plus the core's findings into the two
 // views ("the world" and "here") and the overview card. Nothing is fetched from an address the
 // owner has not confirmed as an endpoint; the core keeps requests on it (api.http).
-import type { KnownFinding, ModuleApi, OverviewCard } from '../api';
+import type { KnownFinding, ModuleApi, OverviewCard, VulnRatingInput } from '../api';
 import {
   CVE_ID, SEVERITIES, SEVERITY_RANK, countPath, cvePath, lastWeeks, parseCount, parseCve, parseKev, KEV_PATH,
   type CveInfo, type KevEntry, type Severity, type Week,
@@ -153,8 +153,24 @@ async function doRefresh(d: Deps): Promise<RefreshResult> {
     await saveSource(api, 'nvd', { lastErrorAt: iso(api.now()), lastError: (err as Error).message });
     if (!(err instanceof SourceDown)) api.log.warn('vulnerability watch: fetching failed', { error: (err as Error).message });
   }
+  await rateKnown(api);
   api.log.info('vulnerability watch: fetched', { kev: r.kev, weeks: r.weeks, cves: r.cves, requests: r.requests, errors: r.errors.length });
   return r;
+}
+
+/**
+ * Gives the NVD's rating of each CVE found here (from the cache) to the core, so a module that
+ * writes about these CVEs (the reports) says what this module's page says (D-191).
+ */
+export async function rateKnown(api: ModuleApi): Promise<number> {
+  const ids = [...new Set((await api.findings.known()).map((f) => f.vulnId).filter((id) => CVE_ID.test(id)))];
+  const ratings: VulnRatingInput[] = [];
+  for (const id of ids) {
+    const c = (await api.store.get<CachedCve>('cves', id))?.data;
+    if (c && !c.unknown && c.severity) ratings.push({ vulnId: id, severity: c.severity, score: c.score, source: 'NVD', summary: c.summary });
+  }
+  for (let i = 0; i < ratings.length; i += 500) await api.findings.rate(ratings.slice(i, i + 500));
+  return ratings.length;
 }
 
 async function fetchWeek(d: Deps, w: Week) {

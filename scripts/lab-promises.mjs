@@ -449,6 +449,26 @@ export async function identitySet(prefix, succeeded, rolledBack, rolledBackConta
   }
 }
 
+/**
+ * Pages in both themes at 1360 px: each spec is "<path>|<landmark>|<name>", saved as
+ * <prefix>-<name>-light.png and -dark.png in docs/competition/screens/real.
+ */
+export async function pagesShot(prefix, specs) {
+  for (const scheme of ['light', 'dark']) {
+    const page = await browser({ width: 1360, height: 900, scheme });
+    try {
+      await signIn(page);
+      for (const spec of specs) {
+        const [p, landmark, name] = spec.split('|');
+        await open(page, p, landmark);
+        await sleep(2000);
+        await shot(page, `${prefix}-${name}-${scheme}`);
+      }
+      if (page.errors.length) say(`console errors (${scheme}): ${page.errors.join(' | ')}`);
+    } finally { await page.close(); }
+  }
+}
+
 /** Reports: "By mail" every day or week at an hour, Save. */
 export async function reportSchedule(schedule, hour, day) {
   const page = await browser();
@@ -539,6 +559,7 @@ const commands = {
   'vuln-confirm': vulnConfirm,
   'identity-check': async () => { if ((await identityCheck(rest[0], rest.slice(1))).length) process.exitCode = 1; },
   'identity-set': () => identitySet(rest[0], rest[1], rest[2], rest[3]),
+  'pages-shot': () => pagesShot(rest[0], rest.slice(1)),
   'llm-set': () => llmSet(rest[0], rest[1], rest[2], rest[3]),
   'report-now': () => reportNow(rest[0]),
   'signin-shot': () => signinShot(rest[0], rest[1]),
