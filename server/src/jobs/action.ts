@@ -133,7 +133,7 @@ export function registerActionJobType(def: ActionJobDef) {
         state: insp.detail || null,
         safetyNet: netPlan,
         apply: (actionPlan(action, insp).what as string) ?? def.title,
-        health: ['reachable', 'services that ran before still run (enabled ones on Linux, automatic ones on Windows)', ...checks.map((c) => `${c.kind} check`)],
+        health: ['reachable', 'services that ran before still run (enabled ones on Linux; on Windows automatic ones that start with the machine)', ...checks.map((c) => `${c.kind} check`)],
         onFailure: io.memo.noNet ? 'No safety net: nothing is rolled back; the job fails and says what happened'
           : io.memo.noAutoRollback ? 'Stop and ask the owner (more than one domain controller)'
           : 'Roll back to the safety net, start the guest, check again, notify the owner',

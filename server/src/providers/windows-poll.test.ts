@@ -11,6 +11,7 @@ import { spawnSync } from 'node:child_process';
 import type { ExecResult, SshSession } from '../transport/ssh';
 import { POWERSHELL_COMMAND } from '../transport/powershell';
 import { HELPER_ROOT, helperOver } from './windows-helper';
+import { WINDOWS_BASELINE_SERVICES } from './windows-patch';
 
 const onWindows = process.platform === 'win32';
 const encoded = POWERSHELL_COMMAND.split(' ').pop()!;
@@ -65,6 +66,17 @@ test('a result written by a helper before 1.1.2 is still read: its helperVersion
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('the Windows health baseline leaves out delayed and trigger-started services (D-173)', { skip: !onWindows && 'needs Windows PowerShell' }, () => {
+  // Read only: lists this workstation's services.
+  const script = `$b = ${WINDOWS_BASELINE_SERVICES}; $all = @(Get-CimInstance Win32_Service | Where-Object { $_.StartMode -eq 'Auto' -and $_.State -eq 'Running' }); [ordered]@{ baseline = $b; delayed = @($all | Where-Object { $_.DelayedAutoStart } | ForEach-Object { $_.Name }); triggered = @($all | Where-Object { Test-Path ("HKLM:\\SYSTEM\\CurrentControlSet\\Services\\" + $_.Name + "\\TriggerInfo") } | ForEach-Object { $_.Name }) } | ConvertTo-Json -Compress`;
+  const r = spawnSync('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8', timeout: 120_000 });
+  assert.equal(r.status, 0, r.stderr);
+  const { baseline, delayed, triggered } = JSON.parse(r.stdout) as { baseline: string[]; delayed: string[]; triggered: string[] };
+  assert.ok(baseline.length > 0, 'some services start with the machine');
+  assert.ok(delayed.length + triggered.length > 0, 'this machine runs delayed or trigger-started services, so the filter is tested');
+  for (const s of [...delayed, ...triggered]) assert.equal(baseline.includes(s), false, `${s} starts late or on demand and must not be in the baseline`);
 });
 
 test('the runner reads its version as plain text (D-169)', { skip: !onWindows && 'needs Windows PowerShell' }, () => {

@@ -58,7 +58,8 @@ export async function computeStatus(ctx: AppContext): Promise<Status> {
     finishedAt: jobs.finishedAt, summary: jobs.summary, targetName: targets.name, scheduleId: jobs.scheduleId,
   }).from(jobs).leftJoin(targets, eq(targets.id, jobs.targetId))
     .where(and(isNotNull(jobs.finishedAt), gte(jobs.finishedAt, new Date(now.getTime() - 7 * DAY))))
-    .orderBy(desc(jobs.finishedAt))).filter((j) => !j.scheduleId);
+    // Jobs that finished in the same instant: the later one counts as the last (D-174).
+    .orderBy(desc(jobs.finishedAt), desc(jobs.createdAt))).filter((j) => !j.scheduleId);
   const later = (j: (typeof recent)[number]) => recent.some((o) => o.targetId === j.targetId && o.subject === j.subject && o.type === j.type
     && o.status === 'succeeded' && !o.dryRun && o.id !== j.id && o.finishedAt! >= j.finishedAt!);
   const who = (j: (typeof recent)[number]) => `${j.subject ? `${j.subject} on ` : ''}${j.targetName ?? 'a removed target'}`;

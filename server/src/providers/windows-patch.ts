@@ -51,6 +51,16 @@ export async function windowsApply(openSsh: () => Promise<SshSession>, io: JobIO
   return { changed: installed > 0, rebootRequired: !!result.rebootRequired, summary: result.summary };
 }
 
+/**
+ * The services a Windows health check holds a machine to: automatic services that run, without
+ * "Automatic (Delayed Start)" ones (Windows starts them about two minutes after boot) and
+ * trigger-started ones (they start and stop on events). D-173: on the lab, the check after a
+ * rollback ran 45 s after the restart and found DPS, InventorySvc, MSDTC, StorSvc and UALSVC
+ * "not running any more"; all five were delayed and running three minutes later. The same
+ * after a patch's reboot would roll back a good update. As on Linux (D-165).
+ */
+export const WINDOWS_BASELINE_SERVICES = `@(Get-CimInstance Win32_Service | Where-Object { $_.StartMode -eq 'Auto' -and $_.State -eq 'Running' -and -not $_.DelayedAutoStart -and -not (Test-Path ("HKLM:\\SYSTEM\\CurrentControlSet\\Services\\" + $_.Name + "\\TriggerInfo")) } | ForEach-Object { $_.Name })`;
+
 // Services that start and stop on their own; a change in them says nothing about health.
 const TRANSIENT_SERVICES = new Set([
   'sppsvc', 'RemoteRegistry', 'MapsBroker', 'wuauserv', 'BITS', 'TrustedInstaller', 'UsoSvc', 'WaaSMedicSvc', 'DoSvc',
@@ -60,7 +70,7 @@ const TRANSIENT_SERVICES = new Set([
 export async function windowsPreflight(ssh: SshSession, io: JobIO): Promise<CheckLine[]> {
   const r = await runPowerShellJson<{ freeGb: number; services: string[]; rebootPending: boolean }>(ssh, `
 $c = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='C:'"
-$svc = @(Get-CimInstance Win32_Service | Where-Object { $_.StartMode -eq 'Auto' -and $_.State -eq 'Running' } | ForEach-Object { $_.Name })
+$svc = ${WINDOWS_BASELINE_SERVICES}
 $rp = [bool](Test-Path 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Component Based Servicing\\RebootPending')
 ${emitJson('[ordered]@{ freeGb = [math]::Round($c.FreeSpace / 1GB, 1); services = $svc; rebootPending = $rp }')}
 `, { timeoutMs: 120_000, label: 'Windows preflight' });

@@ -1,0 +1,218 @@
+Liminal Homelab: job log
+Job:      bbf2da85-5220-409d-a4b4-943f1813df88
+Type:     Patch (patch)
+Target:   lab-win (windows, 192.168.1.189)
+Zone:     00000000-0000-4000-8000-000000000001, executor core
+Trigger:  manual
+Status:   rolled_back
+Created:  2026-11-25T22:27:23.047Z
+Started:  2026-11-25T22:27:27.141Z
+Finished: 2026-11-25T23:52:53.032Z
+Summary:  Rolled back after a failed install; still unhealthy after rollback
+
+Plan:
+{
+  "apply": "Windows Update through the SYSTEM helper",
+  "checks": [
+    {
+      "ok": true,
+      "name": "Reachable",
+      "detail": "SSH and PowerShell work"
+    },
+    {
+      "ok": true,
+      "name": "Free space on C:",
+      "detail": "46.9 GB free, 5 GB needed"
+    },
+    {
+      "ok": true,
+      "name": "Windows helper",
+      "detail": "Version 1.1.1"
+    },
+    {
+      "ok": true,
+      "name": "No reboot pending",
+      "detail": "none",
+      "warning": false
+    },
+    {
+      "ok": true,
+      "name": "Safety net",
+      "detail": "Snapshot of qemu 9003 on pve-p1 is possible"
+    },
+    {
+      "ok": true,
+      "name": "Node free",
+      "detail": "No other job on pve-p1"
+    }
+  ],
+  "health": [
+    "reachable",
+    "services that ran before still run (enabled ones on Linux, automatic ones on Windows)"
+  ],
+  "reboot": "Only if the updates require it; then wait for the target to come back",
+  "target": "lab-win",
+  "updates": [
+    {
+      "to": "KB4052623",
+      "from": null,
+      "name": "KB4052623",
+      "security": false
+    },
+    {
+      "to": "KB5007651",
+      "from": null,
+      "name": "KB5007651",
+      "security": false
+    },
+    {
+      "to": "KB890830",
+      "from": null,
+      "name": "KB890830",
+      "security": false
+    },
+    {
+      "to": "KB2267602",
+      "from": null,
+      "name": "KB2267602",
+      "security": false
+    },
+    {
+      "to": "KB5127690",
+      "from": null,
+      "name": "KB5127690",
+      "security": true
+    },
+    {
+      "to": "KB5131080",
+      "from": null,
+      "name": "KB5131080",
+      "security": true
+    }
+  ],
+  "heldBack": [],
+  "onFailure": "Roll back to the safety net, start the guest, check again, notify the owner",
+  "safetyNet": "Proxmox snapshot of qemu 9003 on pve-p1 without RAM state; if the storage cannot snapshot, a verified backup instead; kept 24 h after success"
+}
+
+Steps:
+  1. Preflight: succeeded, 2026-11-25T22:27:27.147Z to 2026-11-25T22:27:37.387Z
+  2. Safety net: succeeded, 2026-11-25T22:27:37.392Z to 2026-11-25T22:27:43.488Z
+  3. Apply updates: failed (attempts: 3), 2026-11-25T22:27:43.490Z to 2026-11-25T23:50:35.160Z
+       Windows Update failed in helper job bbf2da85-5220-409d-a4b4-943f1813df88-update (helper job type windows-update, exit code 1, expected 0): 3 installed, 3 failed. Failed updates: Windows Malicious Software Removal Tool x64 - v5.147 (KB890830); 2026-10 .NET Framework Security Update (KB5127690); 2026-11 Security Update (KB5131080) (26100.33822). The helper log lines above give the result code and HRESULT of every update; on the target the files are C:\ProgramData\LiminalHelper\logs\bbf2da85-5220-409d-a4b4-943f1813df88-update.log and C:\ProgramData\LiminalHelper\done\bbf2da85-5220-409d-a4b4-943f1813df88-update.result.json.
+  4. Reboot: skipped
+  5. Health check: skipped
+  6. Roll back: succeeded, 2026-11-25T23:50:35.169Z to 2026-11-25T23:50:39.271Z
+  7. Health check after rollback: failed (attempts: 3), 2026-11-25T23:50:39.274Z to 2026-11-25T23:52:22.883Z
+       Still not healthy after the rollback. Unhealthy: Services: Not running any more: DPS, InventorySvc, MSDTC, StorSvc, UALSVC
+  8. Clean up: succeeded, 2026-11-25T23:52:22.886Z to 2026-11-25T23:52:53.029Z
+
+Log:
+2026-11-25T22:27:27.151Z INFO  [step 1 Preflight] Preflight (zone Default, executor core)
+2026-11-25T22:27:32.421Z INFO  [step 1 Preflight] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9003/feature feature=snapshot
+2026-11-25T22:27:32.442Z INFO  [step 1 Preflight] Proxmox API: HTTP 200
+2026-11-25T22:27:32.444Z INFO  [step 1 Preflight] Collecting the pending updates now (last collected 1 min ago)
+2026-11-25T22:27:37.379Z INFO  [step 1 Preflight] ok: Reachable: SSH and PowerShell work
+2026-11-25T22:27:37.380Z INFO  [step 1 Preflight] ok: Free space on C:: 46.9 GB free, 5 GB needed
+2026-11-25T22:27:37.381Z INFO  [step 1 Preflight] ok: Windows helper: Version 1.1.1
+2026-11-25T22:27:37.382Z INFO  [step 1 Preflight] ok: No reboot pending: none
+2026-11-25T22:27:37.383Z INFO  [step 1 Preflight] ok: Safety net: Snapshot of qemu 9003 on pve-p1 is possible
+2026-11-25T22:27:37.384Z INFO  [step 1 Preflight] ok: Node free: No other job on pve-p1
+2026-11-25T22:27:37.395Z INFO  [step 2 Safety net] Safety net (zone Default, executor core)
+2026-11-25T22:27:37.397Z INFO  [step 2 Safety net] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9003/feature feature=snapshot
+2026-11-25T22:27:37.406Z INFO  [step 2 Safety net] Proxmox API: HTTP 200
+2026-11-25T22:27:37.407Z INFO  [step 2 Safety net] Creating snapshot liminal_bbf2da855220 of qemu 9003 on pve-p1 (without RAM state)
+2026-11-25T22:27:37.408Z INFO  [step 2 Safety net] Proxmox API: POST /api2/json/nodes/pve-p1/qemu/9003/snapshot snapname=liminal_bbf2da855220 description=Safety net for job bbf2da85-5220-409d-a4b4-943f1813df88. Deleted automatically after its retention period. vmstate=0
+2026-11-25T22:27:37.426Z INFO  [step 2 Safety net] Proxmox API: HTTP 200
+2026-11-25T22:27:43.460Z INFO  [step 2 Safety net] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9003/snapshot
+2026-11-25T22:27:43.481Z INFO  [step 2 Safety net] Proxmox API: HTTP 200
+2026-11-25T22:27:43.483Z INFO  [step 2 Safety net] Snapshot liminal_bbf2da855220 verified
+2026-11-25T22:27:43.493Z INFO  [step 3 Apply updates] Apply updates (zone Default, executor core)
+2026-11-25T22:27:46.206Z INFO  [step 3 Apply updates] Handed to the Windows helper (job bbf2da85-5220-409d-a4b4-943f1813df88-update, type windows-update)
+2026-11-25T22:29:09.691Z INFO  [step 3 Apply updates] Poll failed (will retry): Command timed out after 60s
+2026-11-25T22:30:30.093Z INFO  [step 3 Apply updates] Poll failed again with the same error (will retry)
+2026-11-25T22:31:50.517Z INFO  [step 3 Apply updates] Poll failed again with the same error (will retry)
+2026-11-25T22:33:12.200Z INFO  [step 3 Apply updates] Poll failed again with the same error (will retry)
+2026-11-25T22:34:34.776Z INFO  [step 3 Apply updates] Poll failed again with the same error (will retry)
+2026-11-25T22:35:56.859Z INFO  [step 3 Apply updates] Poll failed again with the same error (will retry)
+2026-11-25T22:36:34.122Z INFO  [step 3 Apply updates] Poll failed (will retry): PowerShell "Windows helper: poll job bbf2da85-5220-409d-a4b4-943f1813df88-update" failed with exit code 1.
+    Command: powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand <UTF-8 stdin bootstrap>, script on stdin
+    stderr:
+    $ErrorActionPreference = "Stop"; $ProgressPreference = "SilentlyContinue"; [Console]::InputEncoding = 
+    [Text.Encoding]::UTF8; [Console]::OutputEncoding = [Text.Encoding]::UTF8; $__s = [Console]::In.ReadToEnd(); & 
+    ([scriptblock]::Create($__s)) : Exception of type 'System.OutOfMemoryException' was thrown.
+        + CategoryInfo          : NotSpecified: (:) [], OutOfMemoryException
+        + FullyQualifiedErrorId : System.OutOfMemoryException
+    stdout:
+    ##LIMINAL-JSON##
+2026-11-25T22:41:27.669Z INFO  [step 3 Apply updates] Apply updates: continuing (attempt 2)
+2026-11-25T22:41:27.678Z INFO  [step 3 Apply updates] Resuming: polling the Windows helper
+2026-11-25T22:41:32.542Z INFO  [step 3 Apply updates] 2026-11-25T22:27:47.7501112Z [info] Job windows-update started by helper 1.1.1
+    2026-11-25T22:27:47.9175947Z [info] Searching for updates
+    2026-11-25T22:27:51.1451268Z [info] Selected: Update for Microsoft Defender Antivirus antimalware platform - KB4052623 (Version 4.18.26100.4) - Current Channel (Broad)
+    2026-11-25T22:27:51.1491390Z [info] Selected: Update for Windows Security platform - KB5007651 (Version 10.0.29680.1000) - Current Channel (Broad)
+    2026-11-25T22:27:51.1583810Z [info] Selected: Windows Malicious Software Removal Tool x64 - v5.147 (KB890830)
+    2026-11-25T22:27:51.2024932Z [info] Selected: Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.470.0) - Current Channel (Broad)
+    2026-11-25T22:27:51.2045009Z [info] Selected: 2026-10 .NET Framework Security Update (KB5127690)
+    2026-11-25T22:27:51.2140467Z [info] Selected: 2026-11 Security Update (KB5131080) (26100.33822)
+    2026-11-25T22:36:51.0787568Z [info] Installing 6 update(s)
+2026-11-25T23:35:58.413Z INFO  [step 3 Apply updates] Poll failed (will retry): PowerShell "Windows helper: poll job bbf2da85-5220-409d-a4b4-943f1813df88-update" failed with exit code 0: the result is not valid JSON: {"state":"done","result":{"exitCode":1,"rebootRequired":false,"installed":["Update for Microsoft Defender Antivirus antimalware platform - KB4052623 (Version 4.18.26100.4) - Current Channel (Broad)",".
+    Command: powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand <UTF-8 stdin bootstrap>, script on stdin
+    stderr:
+    (empty)
+    stdout:
+    ##LIMINAL-JSON##
+    {"state":"done","result":{"exitCode":1,"rebootRequired":false,"installed":["Update for Microsoft Defender Antivirus antimalware platform - KB4052623 (Version 4.18.26100.4) - Current Channel (Broad)","Update for Windows Security platform - KB5007651 (Version 10.0.29680.1000) - Current Channel (Broad)","Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.470.0) - Current Channel (Broad)"],"failed":["Windows Malicious Software Removal Tool x64 - v5.147 (KB890830)","2026-10 .NET Framework Security Update (KB5127690)","2026-11 Security Update (KB5131080) (26100.33822)"],"summary":"3 installed, 3 failed","state":"failed","finishedAt":"2026-11-25T23:35:38.4225257Z","helperVersion":{"value":"1.1.1","PSPath":"C:\\ProgramData\\LiminalHelper\\bin\\VERSION","PSParentPath":"C:\\ProgramData\\LiminalHelper\\bin","PSChildName":"VERSION","PSDrive":{"CurrentLocation":"WINDOWS\\system32","Name":"C","Provider":{"ImplementingType":{"Module":{"MDStreamVersion":131072,"FullyQualifiedName":"C:\\WINDOWS\\Microsoft.Net\\assembly\\GAC_MSIL\\System.Management.Automation\\v4.0_3.0.0.0__31bf3856ad364e35\\System.Management.Automation.dll","ModuleVersionId":"0a210000-3870-4dec-b53e-175f62acb623","MetadataToken":1,"ScopeName":"System.Management.Automation.dll","Name":"System.Management.Automation.dll","Assembly":{"CodeBase":"file:///C:/WINDOWS/Microsoft.Net/assembly/GAC_MSIL/System.Management.Automation/v4.0_3.0.0.0__31bf3856ad364e35/System.Management.Automation.dll","FullName":"System.Management.Automation, Version=3.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35","EntryPoint":null,"DefinedTypes":"\u003c\u003ef__AnonymousType0`2[\u003centry\u003ej__TPar,\u003ccompletionText\u003ej__TPar] \u003c\u003ef__AnonymousType1`2[\u003ccacheEntry\u003ej__TPar,\u003csplittedName\u003ej__TPar] \u003c\u003ef__AnonymousType2`2[\u003c\u003c\u003eh__TransparentIdentifier0\u003ej__TPar,\u003ccachedClassName\u003ej__TPar] \u003c\u003ef__AnonymousType3`2[\u003c\u003c\u003eh__TransparentIdentifier1\u003ej__TPar,\u003ccachedModuleName\u003ej__TPar] \u003c\u003ef__AnonymousType4`2[\u003c\u003c\u003eh__TransparentIdentifier2\u003ej__TPar,\u003ccachedResourceName\u003ej__TPar] \u003c\u003eF{00000200}`5[T1,T2,T3,T4,TResult] Authenticode CatalogStrings AutomationExceptions CimInstanceTypeAdapterResources CmdletizationCoreResources CommandBaseStrings Credential CredentialAttributeStrings ConsoleInfoErrorStrings CredUI DescriptionsStrings DiscoveryExceptions EnumExpressionEvaluatorStrings ErrorCategoryStrings ErrorPackage ExtendedTypeSystem EventingResources FileSystemProviderStrings FormatAndOutXmlLoadingStrings GetErrorText HostInterfaceExceptionsStrings HelpDisplayStrings HistoryStrings InternalHostStrings InternalHostUserInterfaceStrings Logging Metadata MshSignature ParameterBinderStrings ParserStrings InternalCommandStrings PathUtilsStrings PipelineStrings PowerShellStrings ProgressRecordStrings ProviderBaseSecurity ProxyCommandStrings PSCommandStrings PSDataBufferStrings PSListModifierStrings RunspaceStrings RunspaceInit RunspacePoolStrings AuthorizationManagerBase SecuritySupportStrings Serialization SessionStateProviderBaseStrings SessionStateStrings SuggestionStrings MiniShellErrors MshHostRawUserInterfaceStrings MshSnapInCmdletResources MshSnapinInfo TypesXmlStrings TransactionStrings WildcardPatternStrings RemotingErrorIdStrings DebuggerStrings Modules FormatAndOut_MshParameter FormatAndOut_format_xxx FormatAndOut_out_xxx NativeCP RegistryProviderStrings TabCompletionStrings HelpErrors EtwLoggingStrings CoreMshSnapInResources ErrorPackageRemoting System.Management.Automation.NTVerpVars System.Management.Automation.ChildItemCmdletProviderIntrinsics System.Management.Automation.ReturnContainers System.Management.Automation.ProviderIntrinsics System.Management.Automation.IDynamicParameters System.Management.Automation.SwitchParameter System.Management.Automation.CommandInvocationIntrinsics System.Management.Automation.PSCmdlet System.Management.Automation.Cmdlet System.Management.Automation.ShouldProcessReason System.Management.Automation.ActionPreference System.Management.Automation.ConfirmImpact System.Management.Automation.CommandFactory System.Management.Automation.CommandParameterInternal System.Management.Automation.CommandProcessor System.Management.Automation.CommandProcessorBase System.Management.Automation.ContentCmdletProviderIntrinsics System.Management.Automation.DriveManagementIntrinsics System.Management.Automation.FlagsExpression`1[T] System.Management.Automation.EnumMinimumDisambiguation System.Management.Automation.ErrorCategory System.Management.Automation.ErrorCategoryInfo System.Management.Automation.ErrorDetails System.Management.Automation.ErrorRecord System.Management.Automation.IContainsErrorRecord System.Management.Automation.IResourceSupplier System.Management.Automation.InvocationInfo System.Management.Automation.RemoteCommandInfo System.Management.Automation.ItemCmdletProviderIntrinsics System.Management.Automation.CopyContainers System.Management.Automation.NativeCommand System.Management.Automation.PathIntrinsics System.Management.Automation.ProgressRecord System.Management.Automation.ProgressRecordType System.Management.Automation.InformationRecord System.Management.Automation.HostInformationMessage System.Management.Automation.PropertyCmdletProviderIntrinsics System.Management.Automation.CmdletProviderManagementIntrinsics System.Management.Automation.ProxyCommand System.Management.Automation.SessionState System.Management.Automation.SessionStateEntryVisibility System.Management.Automation.IHasSessionStateEntryVisibility System.Management.Automation.PSLanguageMode System.Management.Automation.ScriptCommand System.Management.Automation.ScriptCommandProcessorBase System.Management.Automation.DlrScriptCommandProcessor System.Management.Automation.PagingParameters System.Management.Automation.PSVariableIntrinsics System.Management.Automation.IComma
+    ... (16771216 more characters)
+2026-11-25T23:36:25.337Z INFO  [step 3 Apply updates] Poll failed again with the same error (will retry)
+2026-11-25T23:36:52.312Z INFO  [step 3 Apply updates] Poll failed again with the same error (will retry)
+2026-11-25T23:37:19.248Z INFO  [step 3 Apply updates] Poll failed again with the same error (will retry)
+2026-11-25T23:37:46.213Z INFO  [step 3 Apply updates] Poll failed again with the same error (will retry)
+2026-11-25T23:38:13.123Z INFO  [step 3 Apply updates] Poll failed again with the same error (will retry)
+2026-11-25T23:38:40.021Z INFO  [step 3 Apply updates] Poll failed again with the same error (will retry)
+2026-11-25T23:39:07.049Z INFO  [step 3 Apply updates] Poll failed again with the same error (will retry)
+2026-11-25T23:39:34.000Z INFO  [step 3 Apply updates] Poll failed again with the same error (will retry)
+2026-11-25T23:40:00.931Z INFO  [step 3 Apply updates] Poll failed again with the same error (will retry)
+2026-11-25T23:40:27.944Z INFO  [step 3 Apply updates] Poll failed again with the same error (will retry)
+2026-11-25T23:40:54.876Z INFO  [step 3 Apply updates] Poll failed again with the same error (will retry)
+2026-11-25T23:41:21.775Z INFO  [step 3 Apply updates] Poll failed again with the same error (will retry)
+2026-11-25T23:41:48.685Z INFO  [step 3 Apply updates] Poll failed again with the same error (will retry)
+2026-11-25T23:42:15.494Z INFO  [step 3 Apply updates] Poll failed again with the same error (will retry)
+2026-11-25T23:42:42.328Z INFO  [step 3 Apply updates] Poll failed again with the same error (will retry)
+2026-11-25T23:43:09.281Z INFO  [step 3 Apply updates] Poll failed again with the same error (will retry)
+2026-11-25T23:43:36.085Z INFO  [step 3 Apply updates] Poll failed again with the same error (will retry)
+2026-11-25T23:44:02.855Z INFO  [step 3 Apply updates] Poll failed again with the same error (will retry)
+2026-11-25T23:44:29.719Z INFO  [step 3 Apply updates] Poll failed again with the same error (will retry)
+2026-11-25T23:44:56.499Z INFO  [step 3 Apply updates] Poll failed again with the same error (will retry)
+2026-11-25T23:45:23.835Z INFO  [step 3 Apply updates] Poll failed again with the same error (will retry)
+2026-11-25T23:50:29.288Z INFO  [step 3 Apply updates] Apply updates: continuing (attempt 3)
+2026-11-25T23:50:29.294Z INFO  [step 3 Apply updates] Resuming: polling the Windows helper
+2026-11-25T23:50:35.146Z INFO  [step 3 Apply updates] 2026-11-25T23:35:38.2368609Z [info] Installed: Update for Microsoft Defender Antivirus antimalware platform - KB4052623 (Version 4.18.26100.4) - Current Channel (Broad)
+    2026-11-25T23:35:38.2704788Z [info] Installed: Update for Windows Security platform - KB5007651 (Version 10.0.29680.1000) - Current Channel (Broad)
+    2026-11-25T23:35:38.2842786Z [error] Failed (4, HRESULT -2147023293): Windows Malicious Software Removal Tool x64 - v5.147 (KB890830)
+    2026-11-25T23:35:38.3259612Z [info] Installed: Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.470.0) - Current Channel (Broad)
+    2026-11-25T23:35:38.3435168Z [error] Failed (4, HRESULT -2145124299): 2026-10 .NET Framework Security Update (KB5127690)
+    2026-11-25T23:35:38.3495423Z [error] Failed (4, HRESULT -2145099769): 2026-11 Security Update (KB5131080) (26100.33822)
+    2026-11-25T23:35:38.4067343Z [info] Job finished: failed (3 installed, 3 failed)
+2026-11-25T23:50:35.161Z ERROR [step 3 Apply updates] Apply updates failed: Windows Update failed in helper job bbf2da85-5220-409d-a4b4-943f1813df88-update (helper job type windows-update, exit code 1, expected 0): 3 installed, 3 failed. Failed updates: Windows Malicious Software Removal Tool x64 - v5.147 (KB890830); 2026-10 .NET Framework Security Update (KB5127690); 2026-11 Security Update (KB5131080) (26100.33822). The helper log lines above give the result code and HRESULT of every update; on the target the files are C:\ProgramData\LiminalHelper\logs\bbf2da85-5220-409d-a4b4-943f1813df88-update.log and C:\ProgramData\LiminalHelper\done\bbf2da85-5220-409d-a4b4-943f1813df88-update.result.json.
+2026-11-25T23:50:35.172Z INFO  [step 6 Roll back] Roll back (zone Default, executor core)
+2026-11-25T23:50:35.173Z INFO  [step 6 Roll back] Rolling back because Windows Update failed in helper job bbf2da85-5220-409d-a4b4-943f1813df88-update (helper job type windows-update, exit code 1, expected 0): 3 installed, 3 failed. Failed updates: Windows Malicious Software Removal Tool x64 - v5.147 (KB890830); 2026-10 .NET Framework Security Update (KB5127690); 2026-11 Security Update (KB5131080) (26100.33822). The helper log lines above give the result code and HRESULT of every update; on the target the files are C:\ProgramData\LiminalHelper\logs\bbf2da85-5220-409d-a4b4-943f1813df88-update.log and C:\ProgramData\LiminalHelper\done\bbf2da85-5220-409d-a4b4-943f1813df88-update.result.json.
+2026-11-25T23:50:35.176Z INFO  [step 6 Roll back] Rolling back qemu 9003 to snapshot liminal_bbf2da855220
+2026-11-25T23:50:35.177Z INFO  [step 6 Roll back] Proxmox API: POST /api2/json/nodes/pve-p1/qemu/9003/snapshot/liminal_bbf2da855220/rollback
+2026-11-25T23:50:35.190Z INFO  [step 6 Roll back] Proxmox API: HTTP 200
+2026-11-25T23:50:37.206Z INFO  [step 6 Roll back] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9003/status/current
+2026-11-25T23:50:37.228Z INFO  [step 6 Roll back] Proxmox API: HTTP 200
+2026-11-25T23:50:37.230Z INFO  [step 6 Roll back] Starting the guest
+2026-11-25T23:50:37.231Z INFO  [step 6 Roll back] Proxmox API: POST /api2/json/nodes/pve-p1/qemu/9003/status/start
+2026-11-25T23:50:37.245Z INFO  [step 6 Roll back] Proxmox API: HTTP 200
+2026-11-25T23:50:39.278Z INFO  [step 7 Health check after rollback] Health check after rollback (zone Default, executor core)
+2026-11-25T23:50:46.412Z INFO  [step 7 Health check after rollback] Waiting: waiting for the guest to start after the rollback
+2026-11-25T23:51:09.285Z INFO  [step 7 Health check after rollback] Health check after rollback: continuing (attempt 2)
+2026-11-25T23:51:14.995Z INFO  [step 7 Health check after rollback] ok: Reachable: SSH and PowerShell work
+2026-11-25T23:51:14.997Z INFO  [step 7 Health check after rollback] FAILED: Services: Not running any more: DPS, InventorySvc, MSDTC, StorSvc, UALSVC
+2026-11-25T23:52:19.287Z INFO  [step 7 Health check after rollback] Health check after rollback: continuing (attempt 3)
+2026-11-25T23:52:22.868Z INFO  [step 7 Health check after rollback] ok: Reachable: SSH and PowerShell work
+2026-11-25T23:52:22.879Z INFO  [step 7 Health check after rollback] FAILED: Services: Not running any more: DPS, InventorySvc, MSDTC, StorSvc, UALSVC
+2026-11-25T23:52:22.884Z WARN  [step 7 Health check after rollback] Health check after rollback found a problem: Still not healthy after the rollback. Unhealthy: Services: Not running any more: DPS, InventorySvc, MSDTC, StorSvc, UALSVC
+2026-11-25T23:52:22.890Z INFO  [step 8 Clean up] Clean up (zone Default, executor core)
+2026-11-25T23:52:53.035Z WARN  [job] Job rolled_back: Rolled back after a failed install; still unhealthy after rollback

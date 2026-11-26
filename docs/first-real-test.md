@@ -442,12 +442,17 @@ Open the VM's console in Proxmox so you see the reboot. Start the recording.
 1. *Preflight*, *Safety net* (snapshot `liminal_…`, its name and time on their own
    line).
 2. **Apply updates**: "Handed to the Windows helper", then the helper's lines as it
-   works: the updates it found, downloading, installing, each one's result. This is
-   the long part: from ten minutes to an hour. The job polls every 20 seconds.
+   works: the updates it selected, "Installing N update(s)", and when Windows Update is
+   done each one's result. This is the long part: from ten minutes to an hour (on the
+   lab, a month of Server 2025 updates took about 9 minutes to download and 30 to
+   install). The job polls every 20 seconds. While Windows installs, the log may show
+   nothing new for a long time; Windows Update reports the results only at the end.
 3. **Reboot**: most Windows updates need one. "The updates require a reboot", the
    console shows Windows restarting, the job waits and then logs "Back after N s".
 4. **Health check**: reachable, and every automatic service that ran before the
-   update runs again.
+   update and starts with the machine runs again ("Automatic (Delayed Start)" and
+   trigger-started services are not counted: Windows starts them minutes later or on
+   demand).
 5. **Clean up**: the snapshot is kept for 24 hours.
 
 The job ends *succeeded*: "Installed N updates, rebooted; healthy".
@@ -460,8 +465,11 @@ afterwards.
 update and two files on the VM (`C:\ProgramData\LiminalHelper\logs\<job>.log` and
 `done\<job>.result.json`); keep both and the job's **Copy log as text**. If the
 health check fails after the reboot, the job rolls back to `liminal_…` by itself
-and mails you; the KBs it tried are held back. To put the VM back by hand: Proxmox,
-the VM, **Snapshots**, `before-test`, **Rollback**, **Start**.
+and mails you; the KBs it tried are held back. If one update fails, the whole job
+counts as failed and rolls back, the others included (on the lab: Windows' own Malicious
+Software Removal Tool, KB890830, hung after its scan; to try again without it, release
+the other KBs with **Offer again** and leave that one held). To put the VM back by hand:
+Proxmox, the VM, **Snapshots**, `before-test`, **Rollback**, **Start**.
 
 ## Scenario D: a scheduled script on the Linux VM
 

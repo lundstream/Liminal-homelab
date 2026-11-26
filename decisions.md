@@ -1621,3 +1621,25 @@ verification log, and C was run again with that KB held. Noted for later, not bu
 update hangs, the job page shows only "Installing 6 update(s)"; the helper could log which
 update is being installed.
 
+**D-173 The Windows health check leaves out delayed and trigger-started services.** Found in
+that rollback: the job rolled lab-win back for real (Proxmox tasks by `liminal@pve`, build
+26100.32230 and the older Defender platform back), but the check after it ran 45 s after the
+restart and reported "Not running any more: DPS, InventorySvc, MSDTC, StorSvc, UALSVC", so the
+job ended "still unhealthy after rollback". All five are "Automatic (Delayed Start)" and ran
+three minutes later. After a successful patch's reboot the same would have rolled back a good
+update. The baseline (`WINDOWS_BASELINE_SERVICES`) is now the automatic services that run and
+start with the machine: not delayed (`DelayedAutoStart`) and without trigger information in
+the registry; the existing list of services known to come and go stays. As D-165 on Linux.
+Test: the query on this workstation, read only, keeps none of its running delayed or
+trigger-started services (fails with the old query). Main has the same defect.
+
+**D-174 Jobs that finish in the same instant are ordered by when they were created.** While
+D-173 was being committed, the status test "a rollback needs attention until a later job of the
+same kind succeeds" started failing every time, with only a plan text changed: on the test's
+fake clock the rolled-back and the later successful job finish at the same instant, the
+overview's "last job" was sorted by finish time alone, and Postgres returned the tie in physical
+row order, which the longer plan text happened to change. The recent jobs are now sorted by
+finish time, then creation time. In real use two jobs on one machine rarely finish in the same
+millisecond, but the overview must not depend on row layout. The existing test covers it (it
+failed before the fix, passes after).
+
