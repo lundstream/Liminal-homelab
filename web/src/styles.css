@@ -442,3 +442,9 @@ a.btn:hover { background: var(--surface-2); text-decoration: none; }
 .wall-fine .status-listed .dot { background: var(--border-strong); }
 @media (max-width: 600px) { .wall { padding: 18px 16px 36px; font-size: 18px; } .wall-verdict { font-size: 34px; } .wall-name { font-size: 24px; } .wall-clock { font-size: 24px; } }
 tr.focused { outline: 2px solid var(--focus); outline-offset: -2px; }
+@media (max-width: 640px) {
+  .status-table thead { display: none; }
+  .status-table tr { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+  .status-table td { display: block; padding: 0; border: 0; }
+  .status-table td.status-why, .status-table td:last-child { grid-column: 1 / -1; }
+}

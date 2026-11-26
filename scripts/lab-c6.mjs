@@ -248,6 +248,34 @@ export async function statusShots(prefix, note) {
   }
 }
 
+/**
+ * Item 31's check for the pages given ("<path>|<landmark>|<name>"): both themes at 1360 and 390 px,
+ * a screenshot each into outDir, and a problem for any horizontal page scroll or console error.
+ */
+export async function pagesCheck(outDir, specs) {
+  const { shot } = await import('./lab.mjs');
+  fs.mkdirSync(outDir, { recursive: true });
+  const problems = [];
+  for (const scheme of ['light', 'dark']) {
+    for (const width of [1360, 390]) {
+      const page = await browser({ width, height: 900, scheme });
+      try {
+        await signIn(page);
+        for (const spec of specs) {
+          const [p, landmark, name] = spec.split('|');
+          await open(page, p, landmark);
+          await sleep(1500);
+          if (await page.evaluate('document.documentElement.scrollWidth > document.documentElement.clientWidth + 1')) problems.push(`${name} ${scheme} ${width}: horizontal page scroll`);
+          await shot(page, `${name}-${scheme}-${width}`, { dir: outDir });
+        }
+        if (page.errors.length) problems.push(`${scheme} ${width}: console errors: ${page.errors.join(' | ')}`);
+      } finally { await page.close(); }
+    }
+  }
+  say(problems.length ? `PROBLEMS:\n${problems.join('\n')}` : `${specs.length} page(s), both themes, 1360 and 390 px: no console errors, no horizontal scroll`);
+  return problems;
+}
+
 const [cmd, ...rest] = process.argv.slice(2);
 const opt = (k, d) => { const i = rest.indexOf(`--${k}`); return i >= 0 ? rest[i + 1] : d; };
 const run = {
@@ -262,6 +290,7 @@ const run = {
   'wait-step': () => waitStep(rest[0], rest[1]),
   'discover-now': () => discoverNow(),
   'status-shots': () => statusShots(rest[0], opt('note', '')),
+  'pages-check': () => pagesCheck(rest[0], rest.slice(1)),
 }[cmd];
 if (import.meta.url === `file://${process.argv[1].replace(/\\/g, '/').replace(/^([A-Za-z]):/, '/$1:')}` || process.argv[1]?.endsWith('lab-c6.mjs')) {
   if (!run) { console.error('unknown command'); process.exit(2); }
