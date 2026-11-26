@@ -166,6 +166,13 @@ kan ta ögonblicksbilder), `lab-docker` (en Docker-värd) och `lab-lxc` (en cont
 | `P1-9-approved-job.png`, `.txt` | Efter godkännandet: "Installed 126 updates, rebooted; healthy". |
 | `P1-10-ring-short-window.png` | Ringen "Lab windows" med ett fönster på en kvart för `lab-win`. |
 | `P1-11-windows-past-window.png`, `.txt` | Windowsjobbet som planeraren startade inom fönstret och som blev klart 21 minuter efter att fönstret stängts (D-190). |
+| `P1-12-ring-deadline.png` | Inför provet med en deadline som passerat: ringen "Lab nightly" automatisk, ingen fördröjning, deadline en dag, fönster varje dag 22.20 i en timme. `lab-linux` tillbaka vid `before-test`; dess 126 uppdateringar sågs första gången 25 november 22.10, så deadline passerar 26 november 22.10, före fönstret. |
+| `P1-13-overview-before-deadline.png`, `.txt` | Översikten före deadline: "1 due, next window Nov 26, 2026, 10:20 PM". |
+| `P1-14-overview-after-removal.png`, `.txt` | Översikten efter att de extra gästerna tagits bort. Här syntes "state failed" bredvid `pve-p1`, ett gammalt fel som satt kvar efter rättningen D-179; rättat. |
+| `P1-15-overrun-helper.png`, `.txt` | Fönstret som stänger innan jobbet är klart, en gång till efter rättningen D-190: `lab-win` tillbaka vid `before-test`, hjälparen installerad igen på några sekunder. |
+| `P1-16-overrun-ring.png` | Ringen "Lab windows": automatisk, ett fönster på femton minuter som öppnar om fem minuter. |
+| `P1-18-overrun-finished.png`, `.txt` | Planerarens jobb startade 10.59 i fönstret 10.58 till 11.13 och blev klart 11.32: "Installed 5 updates, rebooted; healthy; finished 20 min after its maintenance window closed". Loggen säger att fönstret stängde och att jobbet kördes klart i stället för att avbrytas mitt i (D-190). |
+| `P1-19-bootstrap-after-review.png`, `.txt` | Efter granskningens rättning av hur PowerShell tar emot sitt skript (D-194): hjälparen installerad igen på `lab-win` med den nya koden. |
 | `P2-0-backup-storage-setting.png` | Inställningen för backuplagring, `lab-backup`. |
 | `lab-nosnap-1-install-the-key.png`, `lab-nosnap-2-connected.png`, `.txt` | `lab-nosnap` läggs till som mål. |
 | `P2-1-preflight.png`, `.txt` | Förkontrollen: ögonblicksbild går inte, en kontrollerad backup blir skyddsnätet. |

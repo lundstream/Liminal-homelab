@@ -82,6 +82,8 @@ followed jobs; root and the lab admin prepared and checked from outside.
 | Check | Against | Result | Real or fake |
 | --- | --- | --- | --- |
 | A ring with a 15-minute window (08:46 to 09:01 local) and lab-win as its member; the planner's job | lab-app, lab-win | the planner started the job at 08:49; Windows Update installed, rebooted, and the health check ran until 09:22, 21 minutes after the window closed, and the job did not say so (D-190). Fixed: such a job now logs that the window closed and that it was finished, not stopped halfway, and its summary says how long after | real (the run); the new wording is tested against the fake clock |
+| The same run again after the fix, from a clean state: lab-win back at `before-test`, *Collect now*, *Helper*, *Install*, a ring with a 15-minute window (10:58 to 11:13 local) | lab-app, lab-win | the planner made the job at 10:59:52; "Installed 5 updates, rebooted; healthy; finished 20 min after its maintenance window closed", and the log: "The maintenance window closed at 10:13 UTC; the job had started in it and was finished, not stopped halfway (20 min past the window)" (`P1-15`, `P1-16`, `P1-18`) | **real** |
+| After the review's PowerShell fix (D-194: input without its length line exits 97), deployed: *Collect now* and *Helper*, *Install* on lab-win | lab-app, lab-win | collected; "Helper 1.1.3 installed and verified" (`P1-19`) | real |
 
 ### Item 30: licence and going public
 
