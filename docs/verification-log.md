@@ -53,6 +53,21 @@ The same lab host and guests (docs/lab.md). The app ran on lab-app from `next`, 
   `Cache-Control: no-cache` at the origin (192.168.1.20:6443) and through Cloudflare, and loaded in
   headless Edge. overview.png left as it was (D-197).
 
+### Item 37: the Status page and the wall view
+
+- **Real**, on lab-app (e5ca1ae and after), each reason from the app's own data, in the night theme
+  at 1360 px (`S37-*`): lab-linux *Being patched* while its real patch job ran (`S37-2`); lab-win
+  *Stopped in Proxmox* after root shut it down (`qm shutdown 9003`) and *Discover now*, at the same
+  time as lab-linux's job (`S37-3`); lab-linux *Check failing*: a real job whose health check could never
+  pass (a stray argument in the lab helper's command, D-198) applied 126 updates, rolled back, and ended
+  "still unhealthy after rollback" (`S37-4`, `S37-5`); then scenario B as the guide says: *Rolled back*
+  after the marker check failed, healthy again, the check and the job named (`S37-7`, `S37-8`). The
+  untargeted lab-app VM *listed*. Both pages in both themes at 1360 and 390 px: no console errors, no
+  horizontal scroll.
+- **Fake**: a node whose API does not answer (down after the unreachable setting, its guests "node
+  unreachable"), a job waiting for approval, past the deadline, a container that is not running: in
+  `services/machine-status.test.ts`.
+
 ## 2026-11-26, brief continuation 5: items 29 to 34 on the lab (branch next)
 
 The same lab host as items 24 to 28 (docs/lab.md), with three guests added for this item:

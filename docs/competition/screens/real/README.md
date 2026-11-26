@@ -275,3 +275,18 @@ Alla i nattemat i ett 1360 pixlar brett fönster, med riktiga data från labbet.
 | `W-4-job-finished-rollback.png` | Jobbsidan för en färdig återställning: grindens scenario B den 26 november. |
 | `W-5-planner-ring-window.png` | Planeraren på sidan Rings: två ringar med medlemmar och underhållsfönster. |
 | `T36-patch-lab-linux.png`, `.txt` | Patchningen av `lab-linux` som gav det lugna läget: 126 uppdateringar, omstart, frisk. |
+
+### Punkt 37: statussidan och väggvyn
+
+Nattema, 1360 pixlar, riktiga händelser på labbet natten mot 27 november. Textfilerna säger vad som hände.
+
+| Fil | Vad den visar |
+| --- | --- |
+| `S37-0-status-calm.png`, `S37-0-wall-calm.png` | Statussidan och väggvyn när allt är friskt. |
+| `S37-2-being-patched-status.png`, `-wall.png` | `lab-linux` medan ett riktigt patchjobb kör. |
+| `S37-3-stopped-and-patching-status.png`, `-wall.png` | `lab-win` avstängd i Proxmox och `lab-linux` som patchas, samtidigt. |
+| `S37-4-rollback-job.png`, `.txt` | Jobbet med en kontroll som aldrig kunde bli godkänd: återställt, men fortfarande inte friskt. |
+| `S37-5-check-failing-and-stopped-status.png`, `-wall.png` | Statussidan säger att maskinen svarar men att en namngiven hälsokontroll fortfarande fallerar efter återställningen. |
+| `S37-6-marker-check.png` | Scenario B:s kontroll, nu rätt. |
+| `S37-7-rollback-healthy-job.png`, `.txt` | Scenario B: återställt efter den misslyckade kontrollen, friskt igen. |
+| `S37-8-rolled-back-healthy-status.png`, `-wall.png` | Statussidan och väggvyn: kontrollen och jobbet namngivna, versionerna spärrade. |

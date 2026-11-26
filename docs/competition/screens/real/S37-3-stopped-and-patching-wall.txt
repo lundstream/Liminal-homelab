@@ -1,0 +1,21 @@
+Item 37, 27 November 2026, on the lab: lab-win shut down in Proxmox by root on the host (qm shutdown 9003), seen by the app's Discover now, while lab-linux's real patch job still runs. Night theme, 1360 px.
+
+The page's text:
+
+Liminal
+12:01 AM
+2 machines need a look
+
+1 down · 1 being worked on · 1 healthy · 1 listed only · updated 12:01 AM
+
+lab-win
+Stopped
+Stopped in Proxmox (the guest is stopped)
+VM 9003 on pve-p1 · 12:01 AM
+lab-linux
+Being patched
+Being patched now: Patch: lab-linux
+VM 9002 on pve-p1 · 12:00 AM
+ON PLAN
+pve-p1
+lab-app

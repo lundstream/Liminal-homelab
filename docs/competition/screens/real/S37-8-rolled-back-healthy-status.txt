@@ -1,0 +1,26 @@
+Item 37, 27 November 2026, 00:15 Swedish time, on the lab: lab-linux after scenario B done for real: the marker check (test /var/lib/dpkg/status -ot /var/tmp/before-patch) failed after 126 updates, the app rolled the VM back to the job's snapshot through the liminal@pve token, and the check passed again. The Status page names the check, the job and the held versions. lab-win running again after it was started by root. Night theme, 1360 px.
+
+The page's text:
+
+Status
+Open the wall view
+
+Every machine and container Liminal knows, problems first. Nothing is probed for this page: each reason comes from the connection tests, the state collection, the discovery in Proxmox and Docker, and the job history with its health checks. It updates every 30 seconds.
+
+1 problem · 2 healthy · 1 listed only · updated 12:15 AM
+
+STATE	MACHINE	WHY	EXPLAINED BY
+Rolled back	lab-linux
+Linux · VM 9002 on pve-p1
+	Rolled back by Patch: lab-linux after the health check failed: Command test /var/lib/dpkg/status -ot /var/tmp/before-patch: exit 1, expected 0; healthy again · at Nov 27, 2026, 12:14 AM
+126 versions held back after a rollback (openssl-provider-legacy, libzstd1, zlib1g and 123 more); newer versions are offered as usual · since Nov 27, 2026, 12:14 AM
+	Open the job
+Healthy	lab-win
+Windows · VM 9003 on pve-p1
+	4 updates waiting for the ring's delay · until Dec 2, 2026, 11:27 PM	–
+Healthy	pve-p1
+Proxmox node
+	Its API answered at the last discovery · at Nov 27, 2026, 12:14 AM	–
+Running	lab-app
+VM · VM 9001 on pve-p1
+	Running in Proxmox; not added as a target, so only listed · seen Nov 27, 2026, 12:14 AM	–

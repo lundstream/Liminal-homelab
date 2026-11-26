@@ -172,6 +172,10 @@ machines. Put it in a repo-root `.env` file or the environment.
   `llm_calls` with the provider's own token counts and never the text; give it a `purpose` (modules
   get theirs prefixed with the module id by the host). Ollama's `prompt_eval_count` is the whole
   prompt (D-196). `scripts/token-usage.ps1` counts the cloud tokens; it must agree with ccusage.
+- Item 37: the Status page (`services/machine-status.ts`, `/api/v1/status/machines`) shows one state
+  per machine and container and why, only from data the app already has (never a new probe); a
+  feature that adds a reason registers it with `addStatusReasons` (keyed by target or inventory item
+  id). The wall view is `/wall`, drawn by `App.tsx` outside the Shell, behind the sign-in (D-198).
 - A job started in its window runs to its end and says when it ran past the window (D-190).
 - Item 31, the look (docs/design.md, D-187): colours only as tokens in `web/src/styles.css` (night
   under `:root[data-theme='dark']` and the `prefers-color-scheme` block, morning under `:root`);

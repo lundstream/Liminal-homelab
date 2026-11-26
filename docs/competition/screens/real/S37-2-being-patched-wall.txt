@@ -1,0 +1,18 @@
+Item 37, 27 November 2026 just after 00:00 Swedish time, on the lab (lab-app, the app on the branch next): the Status page and the wall view while lab-linux is being patched by a real job (scenario B's patch with the marker check). Night theme, 1360 px.
+
+The page's text:
+
+Liminal
+12:00 AM
+1 machine needs a look
+
+1 being worked on · 2 healthy · 1 listed only · updated 12:00 AM
+
+lab-linux
+Being patched
+Being patched now: Patch: lab-linux
+VM 9002 on pve-p1 · 12:00 AM
+ON PLAN
+lab-win
+pve-p1
+lab-app

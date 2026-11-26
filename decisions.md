@@ -2191,3 +2191,39 @@ created from current main" without a second branch name, a force-push or a histo
   redeploy of stack 64 only (6.6 s; container fd0a09f25675 replaced by e4629b856b8b), `nginx -t` in
   the new container passed, and identity.png, preflight.png and overview.png answer 200 with
   `Cache-Control: no-cache` at the origin and through Cloudflare; headless Edge loads all of them.
+
+**D-198 Item 37: a Status page that says why, and a wall view, from what the app already knows.**
+- *One state per row, the worst reason decides.* Down (does not answer, stopped, gone, node offline,
+  not running), problem (rolled back, check failing, job failed, identity changed, sign-in fails),
+  being worked on (a job running now), needs a look (held back, past deadline, waiting for approval,
+  one failed collection, node unreachable, end of life), healthy, listed. Rows are ordered down,
+  problem, needs a look, being worked on, healthy, listed: a machine that is being patched is fine
+  right now, so it comes after the ones that need the owner; inside a row a running job outranks a
+  hold or a deadline, because it is what is happening.
+- *No new probing* (the brief). Health checks run only inside jobs, so "a named health check fails"
+  is the last job's: a job that rolled back and whose check after the rollback still failed gives
+  "Answers, but its health check still fails after the rollback by <job>: <check>: <what it said>".
+  The last job of each kind counts for 7 days, as on the overview's verdict, unless a later job of
+  the same kind succeeded. "Stopped in Proxmox" is the guest's status at the last discovery (hourly,
+  or *Discover now*), with the time it was seen. A Proxmox node whose API does not answer is down;
+  its guests get "its node does not answer, so no snapshot can be taken" (needs a look), because
+  they may still answer themselves.
+- *Every machine the app knows* includes the guests Proxmox reports that are not targets (listed,
+  not managed; templates left out) and the containers of each Docker host, with Liminal's own
+  containers marked as part of the app. A row links to the machine: Targets now takes
+  `?focus=<id>` and outlines that row. A container links to its Docker host; a guest that is not a
+  target to the overview's inventory.
+- *Times.* The server sends each reason's time with a word ("since", "until", "seen", "started")
+  and the browser shows it in its own time zone, so the text carries no time of its own.
+- *The wall view* is `/wall`, drawn by the app outside its frame when signed in: full screen, the
+  night look set on the page without changing the owner's theme, large type, a clock, updated every
+  30 seconds. It is behind the normal sign-in; no unauthenticated link was built (the brief), and
+  docs/status.md says why one would be a password in an address. Items 40 and 41 add their sections
+  below the machines.
+- *Found on the lab.* `lab.mjs check-add` joins every argument after the exit code into the
+  command, so a screenshot name passed after it became part of the check (`test ... S37-1-check-added`,
+  exit 2 before and after the update). The app did the right thing with a check that can never pass:
+  applied, checked three times, rolled back, checked three times, "still unhealthy after rollback",
+  and the Status page said so; that run is kept as the real "check failing" case. In Git Bash the
+  command's paths also need `MSYS_NO_PATHCONV=1`. Scenario B then ran as the guide says. On a 390 px
+  phone the four columns were cramped: the rows stack as small cards there.

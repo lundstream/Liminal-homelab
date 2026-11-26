@@ -59,7 +59,7 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 33 | 34 | Close the session | done |
 | 34 | 35 | Token accounting made complete (brief continuation 6) | done |
 | 35 | 36 | The screenshots the website and the entry still lack | done |
-| 36 | 37 | A status page that says why, and a wall view | in progress |
+| 36 | 37 | A status page that says why, and a wall view | done |
 | 37 | 38 | Liminal's own state, shown openly | not started |
 | 38 | 39 | Backup status from Proxmox Backup Server, read only | not started |
 | 39 | 40 | External service status (module) | not started |
@@ -566,7 +566,11 @@ address by the owner (the vulnerability watch's pattern, D-188).
   lab-linux), a finished rollback, the planner. On postliminalsystems.com identity.png and preflight.png
   replaced (088b72d), the Action green, stack 64 redeployed, `nginx -t` ok, the images 200 and
   `no-cache`; overview.png left, because its caption describes failures and the text may not change.
-- **37. Status page and wall view: not started.**
+- **37. Status page and wall view: done.** Every machine and container with one state and why, from
+  connection tests, collection, discovery, job history and the planner; problems first; links to the
+  machine (Targets?focus) and the job. /wall: full screen, night look, large type, updates itself, behind
+  the sign-in. Real on the lab: being patched, stopped in Proxmox, a named check still failing after a
+  rollback, a rollback after a failed check (D-198). docs/status.md.
 - **38. Liminal's own state: not started.**
 - **39. Backup status from Proxmox Backup Server: not started.**
 - **40. External service status (module): not started.**

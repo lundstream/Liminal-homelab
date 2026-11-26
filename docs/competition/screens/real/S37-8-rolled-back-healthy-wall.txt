@@ -1,0 +1,18 @@
+Item 37, 27 November 2026, 00:15 Swedish time, on the lab: lab-linux after scenario B done for real: the marker check (test /var/lib/dpkg/status -ot /var/tmp/before-patch) failed after 126 updates, the app rolled the VM back to the job's snapshot through the liminal@pve token, and the check passed again. The Status page names the check, the job and the held versions. lab-win running again after it was started by root. Night theme, 1360 px.
+
+The page's text:
+
+Liminal
+12:15 AM
+1 machine needs a look
+
+1 problem · 2 healthy · 1 listed only · updated 12:15 AM
+
+lab-linux
+Rolled back
+Rolled back by Patch: lab-linux after the health check failed: Command test /var/lib/dpkg/status -ot /var/tmp/before-patch: exit 1, expected 0; healthy again
+VM 9002 on pve-p1 · 12:14 AM
+ON PLAN
+lab-win
+pve-p1
+lab-app
