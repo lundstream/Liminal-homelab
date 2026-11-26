@@ -54,8 +54,8 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 28 | 29 | The website's promises on real machines (brief continuation 5) | in progress: all but the deadline test, which needs real time (D-185) |
 | 29 | 30 | Licence, and getting ready to be public | done |
 | 30 | 31 | The app takes on the product's identity | done |
-| 31 | 32 | Module: vulnerability watch | in progress: the lab screenshots |
-| 32 | 33 | Module: reports written with a language model | in progress: the scheduled mail on the lab |
+| 31 | 32 | Module: vulnerability watch | done |
+| 32 | 33 | Module: reports written with a language model | done |
 | 33 | 34 | Close the session | not started |
 | – | 10 | Proxmox host patching | on hold, waiting for real-machine test |
 
@@ -498,11 +498,18 @@ branch, through the API and the UI in headless Edge; screenshots in docs/competi
   script (docs/design.md). On the lab every page in both themes at 1360 and 390 px: the first run
   found two pages too wide on a phone (words with no space to break at), fixed; the set of
   screenshots in both themes (`I31-*`).
-- **32. Module: vulnerability watch: in progress.** Built and tested against recorded answers
-  (D-188); the first real fetch ran on the lab; screenshots remain.
-- **33. Module: reports written with a language model: in progress.** One language model for the
-  app, the log module moved onto it, the report module with its rule checked in code (D-189); a
-  report kept with the real model on the lab, one dropped; the scheduled mail remains.
+- **32. Module: vulnerability watch: done.** Built and tested against recorded answers (D-188);
+  on the lab the first real fetches from the NVD and CISA, all twelve weeks within three rounds
+  (one NVD timeout on the way, kept from the cache as designed, D-188). Found there: the page's
+  claim that the NVD rates most CVEs weeks later was wrong; it now states the rated share from
+  the data (D-192). The NVD's ratings reach other modules through `findings.rate` (D-191).
+  Screenshots in both themes; at the end both sources unconfirmed and the module switched off.
+- **33. Module: reports written with a language model: done.** One language model for the app,
+  the log module moved onto it, the report module with its rule checked in code (D-189). On the
+  lab with the owner's model server: one report dropped by the rule, then kept ones; the first
+  scheduled report mailed at 10:08. Found in that mail: it called the CVEs medium where the
+  watch said critical (fixed, D-191); its summary listed every fact (the prompt now keeps it
+  general). Afterwards the schedule set to never and the path to the model server closed.
 - **34. Close the session: not started.**
 
 The original scope, for reference:

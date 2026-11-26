@@ -344,6 +344,54 @@ export async function vulnConfirm() {
   } finally { await page.close(); }
 }
 
+/** The vulnerability watch: "Stop using it" on every confirmed source. */
+export async function vulnStop() {
+  const page = await browser({ height: 1000 });
+  try {
+    await signIn(page);
+    await open(page, '/m/vuln-watch', 'Sources');
+    await sleep(1000);
+    await page.evaluate('window.confirm = () => true');
+    for (let i = 0; i < 3; i++) {
+      const has = await page.evaluate('[...document.querySelectorAll("button")].some((b) => b.textContent.trim() === "Stop using it")');
+      if (!has) break;
+      await page.click('Stop using it');
+      await sleep(1500);
+    }
+    say('vulnerability watch: no source confirmed');
+  } finally { await page.close(); }
+}
+
+/** Settings, Modules: "Switch off" on one module, then "Restart now". */
+export async function moduleOff(name) {
+  const page = await browser({ height: 1000 });
+  try {
+    await signIn(page);
+    await open(page, '/settings#modules', 'Modules');
+    await page.click('Modules');
+    await page.waitText(name, 20_000);
+    await page.evaluate('window.confirm = () => true');
+    const state = await page.evaluate(`(() => {
+      const card = [...document.querySelectorAll('.card')].find((c) => c.querySelector('h2')?.textContent.includes(${JSON.stringify(name)}));
+      const b = card && [...card.querySelectorAll('button')].find((x) => /Switch (on|off)/.test(x.textContent));
+      if (!b) return 'none';
+      if (b.textContent.includes('Switch off')) { b.click(); return 'switched off'; }
+      return 'already off';
+    })()`);
+    say(`${name}: ${state}`);
+    await sleep(1500);
+    if (await page.evaluate('[...document.querySelectorAll("button")].some((b) => b.textContent.trim() === "Restart now")')) {
+      await page.click('Restart now');
+      say('Restart now: the app restarts');
+      await sleep(5000);
+    }
+  } finally { await page.close(); }
+  for (let i = 0; i < 60; i++) {
+    try { if ((await fetch('https://192.168.1.220/api/v1/health')).ok) break; } catch { /* restarting */ }
+    await sleep(2000);
+  }
+}
+
 /** Findings: "Scan images now" (the pinned Trivy scans the images of the Docker hosts). */
 export async function scanImages() {
   const page = await browser();
@@ -484,7 +532,7 @@ export async function reportSchedule(schedule, hour, day) {
     await page.evaluate(`(() => { const s = document.querySelector('select[aria-label="Schedule"]'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, ${JSON.stringify(schedule)}); s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
     await sleep(300);
     if (schedule === 'weekly') await page.evaluate(`(() => { const s = document.querySelector('select[aria-label="Day"]'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, ${JSON.stringify(String(day ?? 1))}); s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
-    await page.evaluate(`(() => { const s = document.querySelector('select[aria-label="Hour"]'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, ${JSON.stringify(String(hour))}); s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    if (schedule !== 'off') await page.evaluate(`(() => { const s = document.querySelector('select[aria-label="Hour"]'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, ${JSON.stringify(String(hour))}); s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
     await sleep(300);
     await page.click('Save');
     await sleep(1000);
@@ -563,6 +611,8 @@ const commands = {
   'rollback-run': () => backupRun(rest[0], rest[1], rest[2]),
   'collect-any': () => collectAny(rest[0]),
   'vuln-confirm': vulnConfirm,
+  'vuln-stop': vulnStop,
+  'module-off': () => moduleOff(rest.join(' ')),
   'identity-check': async () => { if ((await identityCheck(rest[0], rest.slice(1))).length) process.exitCode = 1; },
   'identity-set': () => identitySet(rest[0], rest[1], rest[2], rest[3]),
   'pages-shot': () => pagesShot(rest[0], rest.slice(1)),

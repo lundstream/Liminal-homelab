@@ -212,6 +212,9 @@ labbets riktiga data från grenen `next`.
 | --- | --- |
 | `P32-0-modules-before-switching-on.png` | Settings, Modules innan modulen slås på: kortet visar de två adresserna på internet (NVD och CISA) och vad som hämtas från var och en. |
 | `P32-1-sources-not-confirmed.png` | Modulens sida innan ägaren har bekräftat adresserna: ingenting hämtas, sidan säger varför. |
+| `P32-2-vulnerabilities-light.png`, `P32-2-vulnerabilities-dark.png` | Sidan med alla tolv veckor hämtade från NVD: nya CVE per vecka efter allvarlighet (staplarna läses nerifrån och upp i förklaringens ordning, och samma siffror finns som tabell), de som CISA lagt till i sin katalog över utnyttjade sårbarheter, och de fyra CVE:erna på labbets maskiner med NVD:s bedömning, datum, en mening om vad det är, var de finns och vad som rättar dem. Sidan säger vad den täcker och inte täcker. |
+| `P32-3-modules-light.png`, `P32-3-modules-dark.png` | Settings, Modules med modulen avslagen igen i slutet av sessionen: kortet visar adresserna på internet och vad som hämtas innan den slås på. |
+| `P32-4-sources-not-confirmed-light.png`, `-dark.png` | Modulens sida efter *Stop using it* på båda adresserna: inget hämtas, sidan visar det som redan hämtats. |
 
 ### Punkt 33: rapporter skrivna av en språkmodell
 
@@ -219,5 +222,9 @@ labbets riktiga data från grenen `next`.
 | --- | --- |
 | `P33-1-language-model.png` | Settings, Language model: appens enda språkmodell, `qwen2.5:14b` på ägarens egen Ollama, provad med *Test the model* (svar på 6,2 sekunder). Adressen 172.18.0.1 är labbappens väg till en SSH-tunnel som arbetsstationen själv öppnade, eftersom arbetsstationens brandvägg inte släpper in labbet. |
 | `P33-2-report.png`, `.txt` | Den första rapporten som den riktiga modellen skrev i labbet: **kastad** av kontrollen i koden efter ett nytt försök, eftersom en mening nämnde maskiner utan att hänvisa till ett faktum. Regeln höll. |
-| `P33-4-scheduled-report.txt`, `P33-5-scheduled-report-mail.png`, `.txt` | Den första schemalagda rapporten: skriven 10.08 efter klockslaget 10.00, behållen efter en rättning och mejlad genom appens vanliga e-postväg till labbets e-postfångare. Här hittades ett fel: rapporten sa att ingen av de fyra öppna CVE:erna var allvarlig, medan sårbarhetsbevakningen kallade en av dem kritisk enligt NVD. Rapporten använde skannerns egen bedömning; det rättades (D-191). |
 | `P33-3-report.png`, `.txt` | Rapporten efter rättningarna: behållen vid första försöket. Varje stycke hänvisar till fakta från appen ([F1] och så vidare, länkar till jobben), och sidan säger att texten är skriven av en språkmodell och vilken. |
+| `P33-4-scheduled-report.txt`, `P33-5-scheduled-report-mail.png`, `.txt` | Den första schemalagda rapporten: skriven 10.08 efter klockslaget 10.00, behållen efter en rättning och mejlad genom appens vanliga e-postväg till labbets e-postfångare. Här hittades ett fel: rapporten sa att ingen av de fyra öppna CVE:erna var allvarlig, medan sårbarhetsbevakningen kallade en av dem kritisk enligt NVD. Rapporten använde skannerns egen bedömning; det rättades (D-191). |
+| `P33-6-report-after-fix.txt` | En rapport skriven efter rättningen (D-191): "CVE-2026-4738, a critical vulnerability in OSGeo gdal, is unpatched on web on lab-docker [F26]", samma bedömning som på sårbarhetssidan, behållen vid första försöket. |
+| `P33-7-language-model-light.png`, `-dark.png` | Settings, Language model i båda temana. |
+| `P33-8-report-kept-light.png`, `-dark.png` | Samma rapport på sidan, med sammanfattningen utan listor av hänvisningar och varje stycke med sina fakta under sig. |
+| `P33-9-report-dropped-light.png`, `-dark.png` | Den första rapporten i labbet, kastad: sidan säger varför och visar bara appens egna fakta, ingen text från modellen. |
