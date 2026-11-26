@@ -134,3 +134,15 @@ timme, så att appens egen borttagning av den hann köras på riktigt innan sess
 | `final-a-checked-from-outside.txt` | Kontrollen i maskinen efteråt: kärna 6.12.118, Debian 13.8, inga paket kvar att uppgradera, inga trasiga tjänster. |
 | (ingen bild) | Klockan 03.32 tog appen själv bort ögonblicksbilden från körningen, genom sin egen token, när timmen hade gått. Proxmox uppgift `qmdelsnapshot` av `liminal@pve!patch` slutade OK; det står i `docs/verification-log.md`. |
 | `final-c-reset-test.png`, `.txt` | `lab-win` återställd till sin `before-test` och testad med den färdiga koden: ansluten, samma värdnyckel, hjälparen ännu inte installerad, som guiden förväntar sig inför steg 3. |
+
+## Fortsättning 5: släppgrinden och löftena från webbplatsen (26 november och framåt)
+
+Innan något slås ihop med `main` körs scenario B på nytt från `before-test` med den gren som ska in, och resultatet kontrolleras utifrån (släppgrinden i `docs/brief-continuation-5.md`). Bilderna togs av `node scripts/lab.mjs gate <namn>`.
+
+| Fil | Vad den visar |
+| --- | --- |
+| `gate-item-16-0-check.png` | Grinden för `item-16`: hälsokontrollen från scenario B tillagd på `lab-linux`. |
+| `gate-item-16-1-preflight.png`, `.txt` | Förkontrollen: redo. |
+| `gate-item-16-2-dry-run.png`, `.txt` | Torrkörningen med 126 uppdateringar. |
+| `gate-item-16-3-rolled-back.png`, `.txt` | Jobbet: "Rolled back after a failed health check; healthy again". |
+| `gate-item-16.txt` | Kontrollen utifrån: Proxmox uppgifter `qmsnapshot`, `qmrollback` och `qmstart` av `liminal@pve` med OK, den gamla kärnan 6.12.41 och libc6 2.41-12 tillbaka, 125 paket att uppgradera, markörkontrollen godkänd, 126 versioner hållna i appen. Grinden godkändes och `item-16` slogs ihop med `main` (d13a733). |

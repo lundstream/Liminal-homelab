@@ -8,3 +8,7 @@ web/dist/
 server/dist/
 .DS_Store
 Thumbs.db
+
+# Not part of the project (brief continuation 5): left alone, never committed
+Claude outputs/
+outputs/

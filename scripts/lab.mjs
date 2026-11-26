@@ -340,7 +340,7 @@ async function linux(name, address) {
 }
 
 /** Targets > the row's Test: the connection test dialog. */
-async function testRow(name, shotName) {
+export async function testRow(name, shotName) {
   const page = await browser();
   try {
     await signIn(page);
@@ -352,7 +352,7 @@ async function testRow(name, shotName) {
   } finally { await page.close(); }
 }
 
-async function preflight(name, shotName) {
+export async function preflight(name, shotName) {
   const page = await browser();
   try {
     await signIn(page);
@@ -364,7 +364,7 @@ async function preflight(name, shotName) {
   } finally { await page.close(); }
 }
 
-async function dry(name, shotName) {
+export async function dry(name, shotName) {
   const page = await browser();
   try {
     await signIn(page);
@@ -382,7 +382,7 @@ async function dry(name, shotName) {
   } finally { await page.close(); }
 }
 
-async function patch(name, shotName, framesDir) {
+export async function patch(name, shotName, framesDir) {
   const page = await browser({ height: 1000 });
   try {
     await signIn(page);
@@ -421,7 +421,7 @@ async function patch(name, shotName, framesDir) {
   } finally { await page.close(); }
 }
 
-async function checkAdd(name, exit, command) {
+export async function checkAdd(name, exit, command, shotName = `${name}-check-added`) {
   const page = await browser();
   try {
     await signIn(page);
@@ -432,12 +432,12 @@ async function checkAdd(name, exit, command) {
     await page.fill('Expected exit code', exit);
     await page.click('Add check');
     await page.waitText(`"${command}" exits ${exit}`);
-    await shot(page, `${name}-check-added`);
+    await shot(page, shotName);
     await page.click('Done');
   } finally { await page.close(); }
 }
 
-async function checkRemove(name) {
+export async function checkRemove(name) {
   const page = await browser();
   try {
     await signIn(page);
@@ -454,7 +454,7 @@ async function checkRemove(name) {
 }
 
 /** The guide's path: the Overview, the target's update count, "Collect now" (D-159). */
-async function collect(name, shotName) {
+export async function collect(name, shotName) {
   const page = await browser();
   try {
     await signIn(page);
@@ -483,7 +483,7 @@ async function collect(name, shotName) {
 }
 
 /** The Overview's update count of a target, opened (read only: nothing is collected). */
-async function updatesShot(name, shotName) {
+export async function updatesShot(name, shotName) {
   const page = await browser();
   try {
     await signIn(page);
@@ -503,7 +503,7 @@ async function updatesShot(name, shotName) {
 }
 
 /** The Overview's update count, "Offer all N again" (D-170): every held version offered again. */
-async function releaseAll(name) {
+export async function releaseAll(name) {
   const page = await browser();
   try {
     await signIn(page);
@@ -527,7 +527,7 @@ async function releaseAll(name) {
   await updates(name);
 }
 
-async function updates(name) {
+export async function updates(name) {
   const t = await targetByName(name);
   const ups = (await get(`/api/v1/targets/${t.id}/updates`)).updates;
   const held = ups.filter((u) => u.heldAt);
@@ -535,7 +535,7 @@ async function updates(name) {
   return ups;
 }
 
-async function shotPage(p, landmark, shotName) {
+export async function shotPage(p, landmark, shotName) {
   const page = await browser();
   try {
     await signIn(page);
@@ -546,7 +546,7 @@ async function shotPage(p, landmark, shotName) {
   } finally { await page.close(); }
 }
 
-async function job(id, shotName) {
+export async function job(id, shotName) {
   const page = await browser();
   try {
     await signIn(page);
@@ -568,7 +568,7 @@ export function mailText(id) {
 }
 
 /** A mail in mailpit's own UI, through an SSH tunnel to lab-app (its inbox listens on 127.0.0.1 only). */
-async function mailShot(subjectText, shotName) {
+export async function mailShot(subjectText, shotName) {
   const list = JSON.parse(ssh('lab-app', 'curl -s http://127.0.0.1:8025/api/v1/messages?limit=200')).messages;
   const m = list.find((x) => x.Subject.includes(subjectText));
   if (!m) throw new Error(`no mail with "${subjectText}"`);
@@ -587,7 +587,7 @@ async function mailShot(subjectText, shotName) {
 }
 
 /** A page of the Proxmox UI, signed in as the read-only lab viewer (PVEAuditor), for the "Capture" points in Proxmox. */
-async function pve(hashPath, landmark, shotName, clickTexts) {
+export async function pve(hashPath, landmark, shotName, clickTexts) {
   const viewer = JSON.parse(fs.readFileSync(path.join(LAB, 'pve-viewer.json'), 'utf8'));
   const res = await fetch('https://192.168.1.12:8006/api2/json/access/ticket', {
     method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -620,7 +620,7 @@ async function pve(hashPath, landmark, shotName, clickTexts) {
 }
 
 /** The VM's screen through QEMU's screendump (read only), as PNG. */
-async function consoleShot(vmid, shotName) {
+export async function consoleShot(vmid, shotName) {
   if (Number(vmid) < 9000 || Number(vmid) > 9099) throw new Error('lab VMs only');
   root(`rm -f /tmp/lab-screen.png; echo "screendump /tmp/lab-screen.png -f png" | qm monitor ${Number(vmid)} >/dev/null`);
   const png = execFileSync('ssh', ['-o', 'BatchMode=yes', 'liminal-lab', 'cat /tmp/lab-screen.png'], { maxBuffer: 64e6 });
@@ -712,7 +712,7 @@ async function windows(name, address) {
 }
 
 /** Targets > the row's Edit > Delete (the owner answers the browser's question with OK). */
-async function deleteTarget(name) {
+export async function deleteTarget(name) {
   const page = await browser();
   try {
     await signIn(page);
@@ -726,7 +726,7 @@ async function deleteTarget(name) {
 }
 
 /** Targets > Test on a Windows target that waits for its host key: compare on the VM, trust, connected. */
-async function winTrust(name) {
+export async function winTrust(name) {
   const page = await browser();
   try {
     await signIn(page);
@@ -780,7 +780,7 @@ async function cWatch(jobId) {
 }
 
 /** Scenario C step 3: Helper, Install; the job page. */
-async function helper(name, shotName) {
+export async function helper(name, shotName) {
   const page = await browser();
   try {
     await signIn(page);
@@ -808,7 +808,7 @@ const chooseCheck = (page, label) => page.evaluate(`(() => {
 })()`);
 
 /** Settings > Modules > Software installation: Switch on, Restart now; waits for the app. */
-async function softwareOn() {
+export async function softwareOn() {
   const page = await browser();
   try {
     await signIn(page);
@@ -1156,19 +1156,93 @@ async function dV2() {
  * the lab), into the local bare repository that is the clone's origin, then updates the app
  * exactly as the README says: `git pull`, then `./deploy/update.sh`.
  */
-async function deploy() {
+export async function deploy() {
   const bundle = path.join(LAB, 'liminal-homelab.bundle');
-  execFileSync('git', ['bundle', 'create', '-q', bundle, 'main', 'item-16'], { cwd: REPO });
+  const branch = currentBranch();
+  const heads = execFileSync('git', ['for-each-ref', '--format=%(refname:short)', 'refs/heads'], { cwd: REPO, encoding: 'utf8' })
+    .split('\n').map((s) => s.trim()).filter((b) => ['main', 'item-16', 'next'].includes(b));
+  execFileSync('git', ['bundle', 'create', '-q', bundle, ...heads], { cwd: REPO });
   execFileSync('scp', ['-F', SSH_CFG, '-q', bundle, 'lab-app:/tmp/liminal-homelab.bundle']);
   ssh('lab-app', 'sudo git -C /srv/git/liminal-homelab.git fetch -q /tmp/liminal-homelab.bundle "+refs/heads/*:refs/heads/*" && rm /tmp/liminal-homelab.bundle');
-  say(ssh('lab-app', 'cd /opt/liminal-homelab && sudo git pull -q && sudo git log --oneline -1'));
+  // The README's update is `git pull` on the branch the clone follows; switching branches is
+  // the owner's `git checkout <branch>` once, before it.
+  say(ssh('lab-app', `cd /opt/liminal-homelab && sudo git fetch -q && (sudo git checkout -q ${branch} 2>/dev/null || sudo git checkout -q -b ${branch} origin/${branch}) && sudo git pull -q && sudo git log --oneline -1`));
   say(ssh('lab-app', 'cd /opt/liminal-homelab && sudo ./deploy/update.sh > /tmp/update.log 2>&1; echo "update.sh exit $?"; tail -2 /tmp/update.log'));
+}
+
+export const currentBranch = () => execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: REPO, encoding: 'utf8' }).trim();
+
+/** Waits until a lab guest answers SSH as the lab admin (after a rollback or a start). */
+export async function waitGuest(host, timeoutMs = 300_000) {
+  const end = Date.now() + timeoutMs;
+  for (;;) {
+    try { if (ssh(host, 'systemctl is-system-running --wait >/dev/null 2>&1; echo up') === 'up') return; } catch { /* not yet */ }
+    if (Date.now() > end) throw new Error(`${host} did not come back within ${timeoutMs / 1000} s`);
+    await sleep(5000);
+  }
+}
+
+/** Rolls a lab guest back to a snapshot as root (preparing, as the owner would by hand), then starts it. */
+export async function resetGuest(vmid, host, snap = 'before-test') {
+  root(`qm stop ${vmid} >/dev/null 2>&1; qm rollback ${vmid} ${snap} && qm start ${vmid}`);
+  say(`VM ${vmid} rolled back to ${snap} and started`);
+  if (host) await waitGuest(host);
+}
+
+const B_CHECK = 'test /var/lib/dpkg/status -ot /var/tmp/before-patch';
+
+/**
+ * The release gate (docs/brief-continuation-5.md): the current branch deployed to lab-app,
+ * lab-linux back at before-test, scenario B exactly as the guide says, and the result checked
+ * from outside as in item 25. Throws unless the job ended rolled back and healthy.
+ */
+async function gate(label) {
+  if (!label) throw new Error('usage: gate <label> (names the screenshots gate-<label>-*)');
+  const started = Math.floor(Date.now() / 1000);
+  say(`release gate "${label}" on branch ${currentBranch()}`);
+  await deploy();
+  await resetGuest(9002, 'lab-linux');
+  await testRow('lab-linux');
+  await collect('lab-linux');
+  if ((await updates('lab-linux')).some((u) => u.heldAt)) await releaseAll('lab-linux');
+  // B's prerequisites and step 1, in the VM, as the guide says.
+  ssh('lab-linux', 'sudo systemctl stop unattended-upgrades apt-daily.timer apt-daily-upgrade.timer; sudo touch /var/tmp/before-patch');
+  const before = ssh('lab-linux', `${B_CHECK}; echo $?`);
+  if (before !== '0') throw new Error(`the marker check printed ${before} before the job, expected 0`);
+  await checkRemove('lab-linux');
+  await checkAdd('lab-linux', '0', B_CHECK, `gate-${label}-0-check`);
+  await preflight('lab-linux', `gate-${label}-1-preflight`);
+  const dryJob = await dry('lab-linux', `gate-${label}-2-dry-run`);
+  if (dryJob.status !== 'succeeded') throw new Error(`the dry run ended ${dryJob.status}: ${dryJob.summary}`);
+  const job = await patch('lab-linux', `gate-${label}-3-rolled-back`);
+  const lines = [`Release gate "${label}", branch ${currentBranch()} (${execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: REPO, encoding: 'utf8' }).trim()}), ${new Date().toISOString()}`,
+    `Job ${job.id}: ${job.status}: ${job.summary}`];
+  // From outside, as root and as the lab admin.
+  const tasks = JSON.parse(root('pvesh get /nodes/pve-p1/tasks --vmid 9002 --limit 20 --output-format json'))
+    .filter((t) => t.starttime >= started && ['qmsnapshot', 'qmrollback', 'qmstart'].includes(t.type));
+  for (const t of tasks.reverse()) lines.push(`Proxmox task ${t.type} by ${t.user}: ${t.status}`);
+  const inside = ssh('lab-linux', `uname -r; dpkg-query -W -f='\${Package} \${Version}\\n' libc6 openssh-server; apt list --upgradable 2>/dev/null | grep -c 'upgradable from'; ${B_CHECK}; echo "marker check $?"`);
+  lines.push(...inside.split('\n').map((l) => `lab-linux: ${l}`));
+  const ups = await updates('lab-linux');
+  lines.push(`In the app: ${ups.length} pending, ${ups.filter((u) => u.heldAt).length} held back`);
+  const ok = job.status === 'rolled_back' && /healthy again/.test(job.summary ?? '')
+    && tasks.some((t) => t.type === 'qmrollback' && t.status === 'OK' && t.user.startsWith('liminal@pve'))
+    && inside.includes('marker check 0') && ups.length > 0 && ups.every((u) => u.heldAt);
+  lines.push(ok ? 'GATE PASSED' : 'GATE FAILED');
+  saveText(`gate-${label}`, lines.join('\n'));
+  say(`\n${lines.join('\n')}`);
+  // B's "Afterwards", so the lab is ready for the next run.
+  await checkRemove('lab-linux');
+  ssh('lab-linux', 'sudo rm -f /var/tmp/before-patch; sudo systemctl start apt-daily.timer apt-daily-upgrade.timer');
+  await releaseAll('lab-linux');
+  if (!ok) throw new Error('the release gate failed');
 }
 
 const [cmd, ...rest] = process.argv.slice(2);
 const flag = (n) => { const i = rest.indexOf(`--${n}`); if (i < 0) return undefined; const v = rest[i + 1]; rest.splice(i, 2); return v; };
 const commands = {
-  cert, setup, mail, proxmox, deploy,
+  cert, setup, mail, proxmox, deploy, gate: () => gate(rest[0]),
+  reset: () => resetGuest(rest[0], rest[1], rest[2]),
   'd-script': dScript, 'd-schedule': () => dSchedule(rest[0]), 'd-reschedule': () => dReschedule(rest[0]), 'd-wait': dWait, 'd-v2': dV2,
   'win-ssh': winSsh, windows: () => windows(rest[0], rest[1]), 'win-trust': () => winTrust(rest[0]), helper: () => helper(rest[0], rest[1]),
   'c-watch': () => cWatch(rest[0]), 'delete-target': () => deleteTarget(rest[0]),
