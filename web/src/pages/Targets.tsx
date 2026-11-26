@@ -184,6 +184,8 @@ function TargetForm(props: {
   const [hostSnapshot, setHostSnapshot] = useState(!!t?.settings.snapshotHostBeforeBatch);
   // Off by default: new containers get no ring unless the owner picks one here (item 18a).
   const [newContainerRing, setNewContainerRing] = useState(t?.settings.newContainerRingId ?? '');
+  // Tags pick machines for schedules (item 16.1).
+  const [tags, setTags] = useState((t?.settings.tags ?? []).join(' '));
   const rings = useApi<{ rings: Array<{ id: string; name: string; zoneId: string | null }> }>(kind === 'docker' ? '/api/v1/rings' : null);
   const [guestLink, setGuestLink] = useState<string>(t?.guestLinkManual ? String(t.guestItemId ?? '') : 'auto');
   const guests = useApi<{ guests: Array<{ id: string; name: string; kind: string; data: Record<string, unknown> }> }>(t && t.kind !== 'proxmox' ? '/api/v1/inventory/guests' : null);
@@ -203,6 +205,7 @@ function TargetForm(props: {
     if (kind === 'docker' && dockerSocket) settings.dockerSocket = dockerSocket;
     if (kind === 'docker') settings.snapshotHostBeforeBatch = hostSnapshot;
     if (kind === 'docker') settings.newContainerRingId = newContainerRing || null;
+    if (kind === 'linux' || kind === 'windows') settings.tags = tags.split(/[\s,]+/).map((x) => x.trim()).filter(Boolean);
     const res = await run(async () => {
       if (!t) {
         const body = {
@@ -229,7 +232,7 @@ function TargetForm(props: {
   };
 
   const remove = async () => {
-    if (!t || !confirm(`Delete target ${t.name}? Its history stays in the audit log.`)) return;
+    if (!t || !confirm(`Delete target ${t.name}? Its history stays in the audit log. A key made for this target alone is deleted with it; remove its public half from the machine yourself.`)) return;
     const res = await run(() => api.del(`/api/v1/targets/${t.id}`));
     if (res) props.onSaved(t, false, null);
   };
@@ -276,6 +279,13 @@ function TargetForm(props: {
           <label>{kind === 'proxmox' ? 'SSH port of the node' : 'SSH port'}</label>
           <input value={port} onChange={(e) => setPort(e.target.value)} inputMode="numeric" />
         </div>
+        {(kind === 'linux' || kind === 'windows') && (
+          <div className="field">
+            <label>Tags (optional)</label>
+            <input value={tags} onChange={(e) => setTags(e.target.value)} placeholder="web lab" />
+            <div className="hint">Separated by spaces. Schedules can pick machines by tag; Proxmox tags of the linked guest count too.</div>
+          </div>
+        )}
         {kind === 'proxmox' && (
           <div className="field">
             <label>API port</label>

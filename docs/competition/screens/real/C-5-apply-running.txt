@@ -1,0 +1,144 @@
+Liminal Homelab: job log
+Job:      adb6041b-65d4-4716-9c46-c245b7ef8055
+Type:     Patch (patch)
+Target:   lab-win (windows, 192.168.1.189)
+Zone:     00000000-0000-4000-8000-000000000001, executor core
+Trigger:  manual
+Status:   running
+Created:  2026-11-26T00:04:59.629Z
+Started:  2026-11-26T00:05:00.489Z
+Finished: -
+Summary:  -
+
+Plan:
+{
+  "apply": "Windows Update through the SYSTEM helper",
+  "checks": [
+    {
+      "ok": true,
+      "name": "Reachable",
+      "detail": "SSH and PowerShell work"
+    },
+    {
+      "ok": true,
+      "name": "Free space on C:",
+      "detail": "46.6 GB free, 5 GB needed"
+    },
+    {
+      "ok": true,
+      "name": "Windows helper",
+      "detail": "Version 1.1.2"
+    },
+    {
+      "ok": true,
+      "name": "No reboot pending",
+      "detail": "none",
+      "warning": false
+    },
+    {
+      "ok": true,
+      "name": "Safety net",
+      "detail": "Snapshot of qemu 9003 on pve-p1 is possible"
+    },
+    {
+      "ok": true,
+      "name": "Node free",
+      "detail": "No other job on pve-p1"
+    },
+    {
+      "ok": true,
+      "name": "Held back",
+      "detail": "Not installed because an earlier job rolled them back: KB890830 KB890830",
+      "warning": true
+    }
+  ],
+  "health": [
+    "reachable",
+    "services that ran before still run (enabled ones on Linux; on Windows automatic ones that start with the machine)"
+  ],
+  "reboot": "Only if the updates require it; then wait for the target to come back",
+  "target": "lab-win",
+  "updates": [
+    {
+      "to": "KB5127690",
+      "from": null,
+      "name": "KB5127690",
+      "security": true
+    },
+    {
+      "to": "KB5131080",
+      "from": null,
+      "name": "KB5131080",
+      "security": true
+    },
+    {
+      "to": "KB4052623",
+      "from": null,
+      "name": "KB4052623",
+      "security": false
+    },
+    {
+      "to": "KB5007651",
+      "from": null,
+      "name": "KB5007651",
+      "security": false
+    },
+    {
+      "to": "KB2267602",
+      "from": null,
+      "name": "KB2267602",
+      "security": false
+    }
+  ],
+  "heldBack": [
+    {
+      "name": "KB890830",
+      "version": "KB890830"
+    }
+  ],
+  "onFailure": "Roll back to the safety net, start the guest, check again, notify the owner",
+  "safetyNet": "Proxmox snapshot of qemu 9003 on pve-p1 without RAM state; if the storage cannot snapshot, a verified backup instead; kept 24 h after success"
+}
+
+Steps:
+  1. Preflight: succeeded, 2026-11-26T00:05:00.498Z to 2026-11-26T00:05:28.857Z
+  2. Safety net: succeeded, 2026-11-26T00:05:28.859Z to 2026-11-26T00:05:38.972Z
+  3. Apply updates: running, 2026-11-26T00:05:38.974Z to -
+  4. Reboot: pending
+  5. Health check: pending
+  6. Roll back: pending
+  7. Health check after rollback: pending
+  8. Clean up: pending
+
+Log:
+2026-11-26T00:05:00.501Z INFO  [step 1 Preflight] Preflight (zone Default, executor core)
+2026-11-26T00:05:08.796Z INFO  [step 1 Preflight] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9003/feature feature=snapshot
+2026-11-26T00:05:08.807Z INFO  [step 1 Preflight] Proxmox API: HTTP 200
+2026-11-26T00:05:08.810Z INFO  [step 1 Preflight] Collecting the pending updates now (last collected 1 min ago)
+2026-11-26T00:05:28.847Z INFO  [step 1 Preflight] ok: Reachable: SSH and PowerShell work
+2026-11-26T00:05:28.849Z INFO  [step 1 Preflight] ok: Free space on C:: 46.6 GB free, 5 GB needed
+2026-11-26T00:05:28.850Z INFO  [step 1 Preflight] ok: Windows helper: Version 1.1.2
+2026-11-26T00:05:28.852Z INFO  [step 1 Preflight] ok: No reboot pending: none
+2026-11-26T00:05:28.852Z INFO  [step 1 Preflight] ok: Safety net: Snapshot of qemu 9003 on pve-p1 is possible
+2026-11-26T00:05:28.853Z INFO  [step 1 Preflight] ok: Node free: No other job on pve-p1
+2026-11-26T00:05:28.854Z INFO  [step 1 Preflight] ok: Held back: Not installed because an earlier job rolled them back: KB890830 KB890830
+2026-11-26T00:05:28.862Z INFO  [step 2 Safety net] Safety net (zone Default, executor core)
+2026-11-26T00:05:28.865Z INFO  [step 2 Safety net] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9003/feature feature=snapshot
+2026-11-26T00:05:28.874Z INFO  [step 2 Safety net] Proxmox API: HTTP 200
+2026-11-26T00:05:28.875Z INFO  [step 2 Safety net] Creating snapshot liminal_adb6041b65d4 of qemu 9003 on pve-p1 (without RAM state)
+2026-11-26T00:05:28.876Z INFO  [step 2 Safety net] Proxmox API: POST /api2/json/nodes/pve-p1/qemu/9003/snapshot snapname=liminal_adb6041b65d4 description=Safety net for job adb6041b-65d4-4716-9c46-c245b7ef8055. Deleted automatically after its retention period. vmstate=0
+2026-11-26T00:05:28.893Z INFO  [step 2 Safety net] Proxmox API: HTTP 200
+2026-11-26T00:05:38.945Z INFO  [step 2 Safety net] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9003/snapshot
+2026-11-26T00:05:38.966Z INFO  [step 2 Safety net] Proxmox API: HTTP 200
+2026-11-26T00:05:38.967Z INFO  [step 2 Safety net] Snapshot liminal_adb6041b65d4 verified
+2026-11-26T00:05:38.978Z INFO  [step 3 Apply updates] Apply updates (zone Default, executor core)
+2026-11-26T00:05:38.982Z INFO  [step 3 Apply updates] Held back in this run: KB890830; installing only KB5127690, KB5131080, KB4052623, KB5007651, KB2267602
+2026-11-26T00:05:41.676Z INFO  [step 3 Apply updates] Handed to the Windows helper (job adb6041b-65d4-4716-9c46-c245b7ef8055-update, type windows-update)
+2026-11-26T00:06:07.958Z INFO  [step 3 Apply updates] 2026-11-26T00:05:43.9201971Z [info] Job windows-update started by helper 1.1.2
+    2026-11-26T00:05:44.1041138Z [info] Searching for updates
+    2026-11-26T00:05:49.3723130Z [info] Selected: Update for Microsoft Defender Antivirus antimalware platform - KB4052623 (Version 4.18.26100.4) - Current Channel (Broad)
+    2026-11-26T00:05:49.3780854Z [info] Selected: Update for Windows Security platform - KB5007651 (Version 10.0.29680.1000) - Current Channel (Broad)
+    2026-11-26T00:05:49.4078468Z [info] Selected: Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.470.0) - Current Channel (Broad)
+    2026-11-26T00:05:49.4118641Z [info] Selected: 2026-10 .NET Framework Security Update (KB5127690)
+    2026-11-26T00:05:49.4221451Z [info] Selected: 2026-11 Security Update (KB5131080) (26100.33822)
+2026-11-26T00:16:06.042Z INFO  [step 3 Apply updates] 2026-11-26T00:15:54.2994690Z [info] Installing 5 update(s)

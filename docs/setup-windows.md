@@ -12,12 +12,23 @@ In an elevated PowerShell on the Windows Server:
 Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0
 Set-Service -Name sshd -StartupType Automatic
 Start-Service sshd
-# The capability normally creates this rule; make sure it exists and is limited to the app's VM:
-New-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -DisplayName 'OpenSSH Server (sshd)' -Enabled True `
-  -Direction Inbound -Protocol TCP -Action Allow -LocalPort 22 -RemoteAddress 192.168.1.50 -ErrorAction SilentlyContinue
+# The capability normally creates this rule open to every address; make sure it exists,
+# then limit it to the app's VM (Set-NetFirewallRule changes the rule that is already there):
+if (-not (Get-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -ErrorAction SilentlyContinue)) {
+  New-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -DisplayName 'OpenSSH Server (sshd)' -Enabled True `
+    -Direction Inbound -Protocol TCP -Action Allow -LocalPort 22 | Out-Null
+}
+Set-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' -Profile Any -RemoteAddress 192.168.1.50
+Get-NetFirewallRule -Name 'OpenSSH-Server-In-TCP' | Get-NetFirewallAddressFilter | Select-Object RemoteAddress
 ```
 
-Replace `192.168.1.50` with the address of the Liminal VM.
+Replace `192.168.1.50` with the address of the Liminal VM. The last line shows that address
+only. The built-in rule applies only to the *Private* network profile, and a new server's
+network is usually *Public*; `-Profile Any` makes the rule apply there too, still for the app's
+VM only. (An earlier version of this guide created the rule with `-ErrorAction
+SilentlyContinue`; on Windows Server 2025, where the rule already exists, that did nothing:
+SSH stayed unreachable on a Public network, or open to every address on a Private one. Run the
+lines above once more if you used it.)
 
 ## 2. Authorize the key
 
@@ -63,6 +74,20 @@ present and its version.
 
 Anyone who can write to the job folders can run code as SYSTEM. That is why only
 SYSTEM and Administrators can.
+
+Helper 1.1 (item 16; this version ships 1.1.3) also runs scheduled scripts and software installs: a PowerShell
+script with its parameters (read from a file the script's wrapper deletes, never on a
+command line), a zip package (its SHA-256 checked before anything is extracted, extracted
+to a temporary folder, the install command run as SYSTEM, everything removed afterwards,
+also when it fails), and winget packages (winget.exe found inside the installed App
+Installer package folder, since it is not on the path for SYSTEM). After a restart of the
+machine it starts Windows Update again, but never an interrupted script or install. A
+machine with helper 1.0.0 keeps patching; scripts and installs need 1.1.0 or later, and the
+preflight says so; winget installs need 1.1.3 (it puts winget's framework packages on its
+PATH, without which winget cannot start as SYSTEM). Zip installs with a file rule and winget
+installs ran for real on Windows Server 2025 (docs/verification-log.md); **PowerShell scripts
+and detection by registry value or command have only been tested against fakes so far**: try
+them on one machine first (docs/first-real-test.md, scenario E).
 
 To deploy the helper by hand or by GPO instead, copy `deploy/windows/helper/` from
 the repository and run, as an administrator:

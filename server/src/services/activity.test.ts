@@ -99,7 +99,7 @@ test('the last 14 days: patches, a rollback with its held versions, new findings
   assert.equal(all.find((m) => m.kind === 'approval')!.label, 'Approval asked: pbs');
 
   assert.equal(all.filter((m) => m.kind === 'patched').length, 1, 'no dry run, no "nothing to install", nothing from three weeks ago');
-  assert.deepEqual(a.totals, { patched: 1, rolled_back: 1, failed: 0, held: 1, findings: 1, approval: 1 });
+  assert.deepEqual(a.totals, { patched: 1, ran: 0, installed: 0, rolled_back: 1, failed: 0, held: 1, findings: 1, approval: 1 });
   assert.equal(dayKey(new Date(2026, 0, 5, 23, 59)), '2026-01-05');
   await ctx.db.delete(events);
 });

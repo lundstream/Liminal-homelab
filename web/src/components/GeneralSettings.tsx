@@ -15,6 +15,7 @@ const FIELDS: Array<{ key: string; label: string; hint?: string; group: 'patch' 
   { key: 'patch.snapshotRetentionHours', label: 'Keep safety-net snapshots for (hours)', hint: 'After a successful job; a rolled-back job keeps its safety net 7 days.', group: 'patch' },
   { key: 'patch.backupStorage', label: 'Backup storage for guests that cannot snapshot', hint: 'Proxmox storage id. Empty: the first backup storage, PBS first.', group: 'patch' },
   { key: 'jobs.maxConcurrent', label: 'Jobs at the same time', hint: 'Never more than one per Proxmox node or Docker host. Takes effect after a restart.', group: 'patch' },
+  { key: 'files.maxUploadMb', label: 'Largest uploaded file (MB)', hint: 'Zip packages for software installation. A larger upload is refused before anything is stored.', group: 'patch' },
   { key: 'policy.intervalMinutes', label: 'Turn due updates into jobs every (minutes)', group: 'schedule' },
   { key: 'inventory.intervalMinutes', label: 'Look for new guests and containers every (minutes)', group: 'schedule' },
   { key: 'state.intervalMinutes', label: 'Collect state every (minutes)', group: 'schedule' },
@@ -74,7 +75,8 @@ export function GeneralSettings() {
         <h2 style={{ marginTop: 0 }}>Schedules</h2>
         <div className="form-grid">{FIELDS.filter((f) => f.group === 'schedule').map(field)}</div>
         <p className="small muted" style={{ marginBottom: 0 }}>
-          Scheduled jobs (scripts and software installation on a schedule) are not in this version.
+          How often the app looks at things. Scheduled scripts and software installs have their own times, set per schedule under Schedules, in the
+          installation's time zone.
         </p>
       </div>
       <div><button className="primary" onClick={save} disabled={busy}>Save</button></div>

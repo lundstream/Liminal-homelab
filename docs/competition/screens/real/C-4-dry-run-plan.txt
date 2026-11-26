@@ -1,0 +1,125 @@
+Liminal Homelab: job log
+Job:      1689d0e4-abb4-46d0-b4e7-566b02e02d26
+Type:     Patch (patch), dry run
+Target:   lab-win (windows, 192.168.1.189)
+Zone:     00000000-0000-4000-8000-000000000001, executor core
+Trigger:  manual
+Status:   succeeded
+Created:  2026-11-26T00:04:26.443Z
+Started:  2026-11-26T00:04:30.484Z
+Finished: 2026-11-26T00:04:45.766Z
+Summary:  Dry run: preflight passed; the plan is ready
+
+Plan:
+{
+  "apply": "Windows Update through the SYSTEM helper",
+  "checks": [
+    {
+      "ok": true,
+      "name": "Reachable",
+      "detail": "SSH and PowerShell work"
+    },
+    {
+      "ok": true,
+      "name": "Free space on C:",
+      "detail": "46.8 GB free, 5 GB needed"
+    },
+    {
+      "ok": true,
+      "name": "Windows helper",
+      "detail": "Version 1.1.2"
+    },
+    {
+      "ok": true,
+      "name": "No reboot pending",
+      "detail": "none",
+      "warning": false
+    },
+    {
+      "ok": true,
+      "name": "Safety net",
+      "detail": "Snapshot of qemu 9003 on pve-p1 is possible"
+    },
+    {
+      "ok": true,
+      "name": "Node free",
+      "detail": "No other job on pve-p1"
+    },
+    {
+      "ok": true,
+      "name": "Held back",
+      "detail": "Not installed because an earlier job rolled them back: KB890830 KB890830",
+      "warning": true
+    }
+  ],
+  "health": [
+    "reachable",
+    "services that ran before still run (enabled ones on Linux; on Windows automatic ones that start with the machine)"
+  ],
+  "reboot": "Only if the updates require it; then wait for the target to come back",
+  "target": "lab-win",
+  "updates": [
+    {
+      "to": "KB5127690",
+      "from": null,
+      "name": "KB5127690",
+      "security": true
+    },
+    {
+      "to": "KB5131080",
+      "from": null,
+      "name": "KB5131080",
+      "security": true
+    },
+    {
+      "to": "KB4052623",
+      "from": null,
+      "name": "KB4052623",
+      "security": false
+    },
+    {
+      "to": "KB5007651",
+      "from": null,
+      "name": "KB5007651",
+      "security": false
+    },
+    {
+      "to": "KB2267602",
+      "from": null,
+      "name": "KB2267602",
+      "security": false
+    }
+  ],
+  "heldBack": [
+    {
+      "name": "KB890830",
+      "version": "KB890830"
+    }
+  ],
+  "onFailure": "Roll back to the safety net, start the guest, check again, notify the owner",
+  "safetyNet": "Proxmox snapshot of qemu 9003 on pve-p1 without RAM state; if the storage cannot snapshot, a verified backup instead; kept 24 h after success"
+}
+
+Steps:
+  1. Preflight: succeeded, 2026-11-26T00:04:30.498Z to 2026-11-26T00:04:45.748Z
+  2. Safety net: skipped
+  3. Apply updates: skipped
+  4. Reboot: skipped
+  5. Health check: skipped
+  6. Roll back: skipped
+  7. Health check after rollback: skipped
+  8. Clean up: skipped
+
+Log:
+2026-11-26T00:04:30.503Z INFO  [step 1 Preflight] Preflight (zone Default, executor core)
+2026-11-26T00:04:37.103Z INFO  [step 1 Preflight] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9003/feature feature=snapshot
+2026-11-26T00:04:37.122Z INFO  [step 1 Preflight] Proxmox API: HTTP 200
+2026-11-26T00:04:37.125Z INFO  [step 1 Preflight] Collecting the pending updates now (last collected 12 min ago)
+2026-11-26T00:04:45.737Z INFO  [step 1 Preflight] ok: Reachable: SSH and PowerShell work
+2026-11-26T00:04:45.739Z INFO  [step 1 Preflight] ok: Free space on C:: 46.8 GB free, 5 GB needed
+2026-11-26T00:04:45.740Z INFO  [step 1 Preflight] ok: Windows helper: Version 1.1.2
+2026-11-26T00:04:45.741Z INFO  [step 1 Preflight] ok: No reboot pending: none
+2026-11-26T00:04:45.742Z INFO  [step 1 Preflight] ok: Safety net: Snapshot of qemu 9003 on pve-p1 is possible
+2026-11-26T00:04:45.743Z INFO  [step 1 Preflight] ok: Node free: No other job on pve-p1
+2026-11-26T00:04:45.744Z INFO  [step 1 Preflight] ok: Held back: Not installed because an earlier job rolled them back: KB890830 KB890830
+2026-11-26T00:04:45.768Z INFO  [job] Job succeeded: Dry run: preflight passed; the plan is ready

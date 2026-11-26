@@ -9,7 +9,12 @@ items 16 and 10 on hold until the owner has tested the Windows helper and the
 Proxmox snapshot, backup and restore calls on real machines) and
 **docs/brief-continuation-2.md** (items 19 to 23: real verification, preflight and
 the first real test, the live job view, history on the overview, and the competition
-material; the owner runs the first real test himself). Each item leaves the
+material; the owner runs the first real test himself) and
+**docs/brief-continuation-3.md** (item 16 built now, in five parts 16.1 to 16.5, on the
+branch `item-16`; main stays the demo candidate; item 10 stays on hold) and
+**docs/brief-continuation-4.md** (items 24 to 28: the first real test, scenarios A to E, run
+on a lab hypervisor the owner lent, still on `item-16`; main unchanged until the owner
+merges; docs/lab.md describes the lab). Each item leaves the
 app runnable and ends with a commit and push. Item numbers are stable; the table
 is in execution order. Status values: **done**, **in progress**, **not started**,
 **on hold**. "Deferred" lists anything consciously left for later.
@@ -37,7 +42,12 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 19 | 21 | The job view shows the run live | done |
 | 20 | 22 | The overview shows history and the log analysis | done |
 | 21 | 23 | Competition material (docs/competition, Swedish) | done |
-| – | 16 | Scheduled jobs: scripts and software installation | on hold, waiting for real-machine test |
+| 22 | 16 | Scheduled jobs: scripts and software installation (branch item-16) | done on the branch item-16; not merged (waits for the first real test) |
+| 23 | 24 | The lab host: check it, build the lab (brief continuation 4) | done |
+| 24 | 25 | Scenarios A and B on the lab | done |
+| 25 | 26 | Scenario D on the lab | done |
+| 26 | 27 | Scenarios C and E on Windows | done |
+| 27 | 28 | Make the results count | done |
 | – | 10 | Proxmox host patching | on hold, waiting for real-machine test |
 
 ## 1. Skeleton and continuity files: done
@@ -290,10 +300,171 @@ differ, the later document wins.
   real helper, the PowerShell error text from a real Windows host, and Proxmox
   tracing and error text from a real node.
 
-### 16. Scheduled jobs: scripts and software installation: on hold, waiting for real-machine test
-Do not start until the owner reports results from testing the Windows helper and the
-Proxmox snapshot, backup and restore calls on real machines (docs/brief-continuation-1.md).
-When built, software installation becomes the second module (item 15).
+### 16. Scheduled jobs: scripts and software installation: done on the branch item-16
+The owner lifted the hold (docs/brief-continuation-3.md): built on the branch `item-16`,
+everything verified only against fakes labelled so, the Windows helper behind one narrow
+interface. Parts, each its own commit:
+
+- **16.1 Scheduler in the core: done.** `schedules` and `schedule_runs` (migration 0012),
+  `jobs.schedule_id` and `schedule_run_id`; kinds of work through a registry
+  (`jobs/work.ts`, D-139); timing in the installation's time zone with explicit daylight
+  saving rules (`policy/timing.ts`, D-140): run now only, once, daily, weekly, monthly, cron,
+  next maintenance window; machines by name, ring, tag (own and Proxmox), zone or OS type,
+  shown before saving and confirmed by saving, resolved again at every run, a later
+  machine waits for approval (D-141); dry run first per schedule, pin and machine (D-142);
+  no snapshot path means approval, one job per machine (now also enforced by the runner),
+  no overlap (D-143); missed runs skipped and reported or run once, never a backlog
+  (D-144). Schedules page: list, form with the machine preview and next runs, detail with
+  run now, pause, resume, edit, delete and history linking to the jobs. Tags on Linux and
+  Windows targets. Tests (fake clock): every kind, both daylight saving transitions in two
+  zones, missed runs, run once when back, late tick, no overlap, busy machine, the runner
+  guard, resolution, the confirmed list, the approval rule, no snapshot path, window
+  schedules, sealed secrets, pause and resume, history, a vanished item.
+- **16.2 Script library and script jobs: done.** `scripts` and `script_versions` (migration
+  0013), versions that never change, parameters with defaults, secret ones sealed (D-145,
+  D-146); the action chain shared with installs (`jobs/action.ts`: preflight with the exact
+  plan, safety net, run, health, rollback, check, cleanup); "script" as a kind of work;
+  provider and executor `inspectAction` / `runAction`; Linux scripts detached as root with
+  parameters from a root-only file and a time limit (`providers/linux-action.ts`), the job
+  folder root-only and removed afterwards; Windows only through the helper interface
+  (`providers/windows-helper.ts`, D-147) and helper 1.1.0 (runner.ps1: scripts with
+  parameters from a file, live output, process-tree time limit, no rerun after a restart;
+  zip, winget and detect for 16.4). Secret values replaced in logs, errors, summaries,
+  events, mail and the text export; the job API shows names only. Script library tab on
+  the Schedules page; the job page tells script runs and rollbacks in their own words, with
+  the plan (script text, parameters, command) and a link to the schedule.
+  Verified for real through the API (`node scripts/verify-dev.mjs scripts`) on the dev
+  Debian target: success with a secret parameter (shown as [secret], found nowhere else),
+  a wrong exit code (rolled back, fake snapshot), a timeout (stopped after 15 s, rolled
+  back); `LIMINAL_IT_SSH=1` `linux-action.it`. Windows scripts: fakes only.
+- **16.3 Software installation as the second module, Linux first: done.** The module
+  `server/src/modules/software` (manifest, permissions `targets.act` and `files.store`,
+  listed in builtin.ts, off by default, imports only the module API; boundary test passes)
+  with packages and immutable versions in its own records, routes, and the page
+  "Software" (one short form, then "Install on…" / "Remove from…" open the schedule form
+  with the package chosen). Module API extensions (D-148): `api.actionSource` (a kind of
+  work and a job type on the core's chain) and `api.files` with the core's upload route,
+  size limit before storing (setting `files.maxUploadMb`, migration 0014 `stored_files`),
+  SHA-256 checked on every read. Linux (D-149): by name through apt or dnf with
+  detection from the package database, or by a library script with a detection rule;
+  "already installed" and "not installed" end the job without a snapshot and say so; a
+  failure names apt's own "E:" line (a defect found in the real run, fixed for patching
+  too). Verified for real through the API (`node scripts/verify-dev.mjs software`) on the
+  dev Debian target: `tree` installed (3 s), the second run "Already installed: tree
+  2.2.1-1 is installed; nothing to do", removed, removed again "nothing to remove", and an
+  install of a package that does not exist rolled back (fake snapshot). Tests: 7 module
+  tests on the fake homelab, 4 unit tests of the Linux pieces, module permissions.
+- **16.4 Windows installation, zip and winget: done (verified against fakes, and the
+  helper's own functions on the workstation).** Zip packages: upload through the core's
+  route (size limit before storing, SHA-256), install and optional uninstall commands,
+  detection by file, registry value or command, expected exit codes; SFTP into the helper's
+  inbox, checksum and zip-slip check by the runner, extraction to a temp folder, command as
+  SYSTEM, cleanup also on failure. winget: id and optional version, machine scope,
+  winget.exe from the App Installer package folder. The job preflight refuses winget when
+  it is missing or Windows is older than build 17763; the owner's preflight shows it as a
+  warning line (D-150); an older helper is named with the version needed. Helper 1.1.1.
+  The Software page's form does all four sources. Tests: 8 Windows tests on the fake
+  homelab (upload and the size limit with nothing stored, a non-zip refused, install,
+  nothing to do, removal, a failing installer rolled back, a stored zip changed on disk
+  never sent, winget, winget missing, an old Windows, an older helper, the helper's job
+  files). Workstation, read only, without elevation (`deploy/dev/helper-check.ps1`, Windows
+  PowerShell 5.1 and 7): checksum, extraction, zip slip, non-zip, winget lookup.
+- **16.5 Fit and finish: done.** The overview's verdict has a line per schedule that needs
+  the owner (failed in its last run, waiting for approval with the reasons, missed, cannot
+  run), linked to the job or the schedule, and the general lines no longer repeat them;
+  the activity strip has ▶ "script ran" and ⇩ "installed or removed", and failed scripts
+  and installs as ✕ and ↺ with their names (D-151). The "not in this version" line for
+  scheduled jobs became "Built, not yet tried on a real machine" with what ran for real
+  and what only against fakes (also on the Jobs page and in Settings). Browser check in
+  headless Edge (`scripts/shoot.mjs` with new shots, `scripts/check-software-ui.mjs`):
+  every new page and dialog in light and dark at 1360 px and at 390 px, no horizontal page
+  scroll, no console errors after one fix (the schedule form's early preview); adding a
+  winget package took 1.3 s, opening the schedule form with its machines 0.6 s, a zip
+  package with a real upload 1.5 s. `scripts/verify-dev.mjs` repeats the real checks of
+  16.2 (`scripts`) and 16.3 (`software`). docs/first-real-test.md scenarios D and E
+  (D-152). docs/competition/process.md and verktyg.md tell session 3 in Swedish.
+  Tests: the verdict and activity for schedules (3).
+
+Item 16 is complete on the branch `item-16`. It stays there until the owner has run
+scenarios A, B and C (and D and E for item 16 itself) and merges it.
+
+### 24 to 28. The first real test on a lent lab host (brief continuation 4)
+The owner lent one Proxmox VE node (`ssh liminal-lab`, root) so that scenarios A to E of
+docs/first-real-test.md run for real without him; the limits are in CLAUDE.md, what was found
+and made in docs/lab.md. All on the branch `item-16`; main does not change. Every owner
+action is a click in headless Edge (`scripts/lab.mjs`); the app uses only the guide's
+privileges. Every defect gets a fix, a test, a rerun from a clean snapshot, and a note
+whether main has it.
+
+- **24. Check the host, build the lab: done.** `pve-p1`, Proxmox VE 9.2.26, not in a cluster,
+  no guests, `local` (directory) and `local-lvm` (LVM-thin, snapshots); the Proxmox Backup
+  Server on the host and its USB disk protected and untouched (docs/lab.md, section 1). The
+  user, role and token exactly as the guide says for Proxmox VE 9. `lab-app` (9001): current
+  Debian 13 at the README's size, the app from `item-16` with `deploy/install.sh` (passed:
+  first install on a real VM with systemd, backup timer active), code moved by git bundle into
+  a local bare repository (`origin`), then updated with `git pull` and `deploy/update.sh`
+  (passed). `lab-linux` (9002): Debian 13.0 image of 2025-08-14, 125 upgrades pending (kernel,
+  libc6, openssh among them), guest agent. Mail to a lab catcher (mailpit) on lab-app; the test
+  mail arrived. The Proxmox node and lab-linux added through the UI as the guide says, each
+  identity compared from outside before trusting it. `before-test` on lab-linux at scenario A
+  step 3. Defects found and fixed: D-153 (a node's guests appeared only at the next hourly
+  discovery: now discovered right after its first good test; confirmed on the lab), D-154
+  (the optional privileges warning blamed IP lookup for a missing VM.Migrate). Both on main too.
+  Differences from the guide noted for item 28: the target form's button is "Add target", not
+  "Save"; "Runs in Proxmox guest" is only in the Edit form; the node's guests now appear right
+  after its test. `lab-win` and its `before-test` are item 27.
+- **25. Scenarios A and B: done, both passed for real.** A: preflight (after D-156) ready, dry
+  run (after D-158) with 126 updates, then "Installed 126 updates, rebooted; healthy": the first
+  real snapshot through the token, apt through systemd-run, a real reboot and service health
+  check; from outside nothing upgradable, the new kernel running. B: rolled back to `before-test`
+  by hand, *Collect now* from the Overview (after D-159), the guide's marker check, then "Rolled
+  back after a failed health check; healthy again": three failed checks, a real rollback to the
+  job's snapshot through the token, the check passing again; from outside the Proxmox tasks by
+  `liminal@pve`, the old kernel and libc back; 126 versions held, a later dry run names them; the
+  mail in the lab catcher. Captures in docs/competition/screens/real (A-*, B-*, 119 frames of the
+  live B page in B-frames/). Defects: D-156 (Debian's idle unattended-upgrades helper blocked
+  every preflight and patch job), D-157 (1 in 256 generated SSH keys malformed; seen as a flaky
+  test), D-158 (a patch job planned from a state never collected), D-159 (no *Collect now* when
+  "up to date"). All four are on main too. Further guide differences for item 28: only "Free
+  space on /" when /var and /boot are on it; the "Afterwards" steps of B are right as written.
+- **26. Scenario D: done, passed for real.** The script through the library form, *Schedule…*
+  (after D-160), the secret, *Once* eight minutes ahead, the dry run's plan with the secret
+  hidden; the scheduled run on time ("hello scenario D", "token: [secret]"); v2 that exits 3,
+  pinned and run now after its dry run, rolled back by a real snapshot (the file it wrote gone,
+  the earlier one there), the rollback mailed. Defects: D-160 (*Schedule…* in the library opened
+  nothing; branch only), D-163 (under systemd a script's output, the secret it printed included,
+  stayed in the target's persistent journal; branch only, main routes only apt output there),
+  D-164 (a script's last line ran into the next sentence of the mail; the patch and container
+  mails on main have the same shape), D-165 (the Linux health baseline held a login session
+  and an on-demand service, so a clean rollback read "still not healthy"; a patch job would have
+  rolled back a good update; on main too). Found while preparing item 27: D-161 (the Windows
+  guides' firewall line did nothing on Server 2025; guide only, on main too) and D-162 (a VM made
+  after the last discovery stayed unlinked; on main too). Each was rerun on the lab from a clean
+  snapshot. Guide differences for item 28: the parameters appear after a machine is ticked; the
+  secret check must include the journal and build its pattern at run time.
+- **27. Scenarios C and E on Windows: done, both passed for real.** lab-win: Windows Server 2025
+  evaluation from Microsoft's page (no form), installed unattended with the VirtIO drivers and
+  guest tools, OpenSSH by the guide (after D-161), 5 updates pending. C: the first real Windows
+  connection, helper install (after D-166), preflight and dry run; the first patch run ended in
+  the first real Windows rollback after Windows' own MRT hung and was stopped (D-172), which also
+  showed D-169 and D-173; again from the clean snapshot (D-168 moved it after step 2): "Installed
+  5 updates, rebooted; healthy", build 26100.33822 checked from outside. E: the zip package
+  installed, nothing to do, removed; winget failed with 0xC0000135 and was rolled back (D-175),
+  then with helper 1.1.3 installed, nothing to do, removed. Defects: D-161, D-162, D-166 to
+  D-176 (D-171 and D-174 found on the side). Helper 1.1.3.
+- **28. Make the results count: done.** docs/verification-log.md has the lab's checks per item
+  and a list of what now ran for real and what still only against fakes. The UI's fakes labels
+  were removed only where the lab reached (zip with a file rule, winget; D-177); PowerShell
+  scripts and registry or command detection keep theirs. docs/first-real-test.md and the
+  Windows guide follow the lab's corrections (D-153 to D-176). docs/competition/process.md has
+  session 4 and its defects in Swedish, screens/real/README.md says what each picture shows.
+  The lab is left running for the owner: lab-linux and lab-win rolled back to their
+  `before-test` and checked with the final code, lab-app with a new `before-test`; scenario A
+  passed once more from `before-test` with the final code, and its safety net was deleted by
+  the app after a 1-hour retention, the first real run of that cleanup. How to reset a scenario
+  and remove the lab: docs/lab.md sections 4 and 5.
+
+The original scope, for reference:
 Schedules: now, once at a time, daily/weekly/monthly/cron, or the next
 maintenance window of the target's ring; targets by machine, ring, tag, zone or OS type;
 next run and last result shown. Versioned script library (PowerShell, shell) with

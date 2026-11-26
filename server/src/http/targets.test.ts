@@ -6,6 +6,7 @@ import { buildApp } from './app';
 import { ensureSetupToken } from '../auth/sessions';
 import { credentials } from '../db/schema';
 import { generateKeyPair } from '../lib/sshkeys';
+import { seedDemoWorld } from '../providers/fake/world';
 
 let ctx: TestContext;
 let app: FastifyInstance;
@@ -123,4 +124,63 @@ test('a credential in use cannot be deleted', async () => {
   const res = await call('DELETE', `/api/v1/credentials/${await credId('homelab key')}`);
   assert.equal(res.statusCode, 409);
   assert.match(res.json().error, /Still used by/);
+});
+
+test('a Proxmox node is discovered right after its first good test, and its guest targets link at once (D-153)', async () => {
+  seedDemoWorld(ctx.world);
+  const pve = (await call('GET', '/api/v1/targets')).json().targets.find((t: { name: string }) => t.name === 'pve');
+  assert.equal((await call('GET', '/api/v1/inventory/guests')).json().guests.length, 0, 'nothing discovered before the node connects');
+
+  const first = (await call('POST', `/api/v1/targets/${pve.id}/test`)).json();
+  assert.equal(first.result.needsTrust.kind, 'tls');
+  await call('POST', '/api/v1/trust', first.result.needsTrust);
+  const ok = (await call('POST', `/api/v1/targets/${pve.id}/test`)).json();
+  assert.equal(ok.result.ok, true, JSON.stringify(ok.result));
+  // Before the fix the guests appeared only at the next hourly discovery.
+  const guests = (await call('GET', '/api/v1/inventory/guests')).json().guests as Array<{ id: string; name: string }>;
+  assert.ok(guests.some((g) => g.name === 'docker01'), `guests right after the test: ${guests.map((g) => g.name).join(', ')}`);
+  assert.ok(ok.target.lastDiscoveryAt, 'the node records its discovery');
+
+  // A guest added afterwards links as soon as its own test passes.
+  const added = (await call('POST', '/api/v1/targets', { name: 'docker01', kind: 'linux', address: 'fake:docker01', credentialId: await credId('homelab key') })).json().target;
+  const t1 = (await call('POST', `/api/v1/targets/${added.id}/test`)).json();
+  await call('POST', '/api/v1/trust', t1.result.needsTrust);
+  const t2 = (await call('POST', `/api/v1/targets/${added.id}/test`)).json();
+  assert.equal(t2.result.ok, true, JSON.stringify(t2.result));
+  assert.equal(t2.target.guestItemId, guests.find((g) => g.name === 'docker01')!.id);
+});
+
+test('a target deleted and added again under its name gets a new key; its own old key went with it (D-167)', async () => {
+  const keyNames = async () => ((await call('GET', '/api/v1/credentials')).json().credentials as Array<{ name: string }>).map((c) => c.name);
+  const first = await call('POST', '/api/v1/targets', { name: 'again01', kind: 'windows', address: 'fake:again01', newKey: { username: 'Administrator' } });
+  assert.equal(first.statusCode, 200, first.body);
+  assert.ok((await keyNames()).includes('again01 key'));
+  assert.equal((await call('DELETE', `/api/v1/targets/${first.json().target.id}`)).statusCode, 200);
+  assert.equal((await keyNames()).includes('again01 key'), false, 'the key made for it alone is deleted with it');
+  // Before the fix: 500 "duplicate key value violates unique constraint credentials_name_uq".
+  const second = await call('POST', '/api/v1/targets', { name: 'again01', kind: 'windows', address: 'fake:again01', newKey: { username: 'Administrator' } });
+  assert.equal(second.statusCode, 200, second.body);
+  // A shared key is never deleted with a target, and a kept key of the same name gets a number.
+  const shared = await call('POST', '/api/v1/targets', { name: 'again02', kind: 'linux', address: 'fake:again02', credentialId: await credId('homelab key') });
+  await call('DELETE', `/api/v1/targets/${shared.json().target.id}`);
+  assert.ok((await keyNames()).includes('homelab key'));
+  await call('POST', '/api/v1/credentials', { name: 'again03 key', kind: 'ssh_key', username: 'root', generate: true });
+  const third = await call('POST', '/api/v1/targets', { name: 'again03', kind: 'linux', address: 'fake:again03', newKey: { username: 'liminal' } });
+  assert.equal(third.statusCode, 200, third.body);
+  assert.equal(third.json().generatedKey.name, 'again03 key 2');
+});
+
+test('a guest made after the last discovery is discovered and linked when its target first passes (D-162)', async () => {
+  // As on the lab: the VM did not exist when the node was discovered.
+  ctx.world.cluster.guests.push({ vmid: 140, name: 'win-new', node: 'pve', type: 'qemu', status: 'running', ips: ['192.168.1.140'], ostype: 'win11', onboot: true });
+  ctx.world.host('win-new', 'windows').facts = { hostname: 'WIN-NEW' };
+  ctx.clock.advance(3 * 60_000);
+  const added = (await call('POST', '/api/v1/targets', { name: 'win-new', kind: 'windows', address: 'fake:win-new', credentialId: await credId('homelab key') })).json().target;
+  const t1 = (await call('POST', `/api/v1/targets/${added.id}/test`)).json();
+  await call('POST', '/api/v1/trust', t1.result.needsTrust);
+  const t2 = (await call('POST', `/api/v1/targets/${added.id}/test`)).json();
+  assert.equal(t2.result.ok, true, JSON.stringify(t2.result));
+  const guest = ((await call('GET', '/api/v1/inventory/guests')).json().guests as Array<{ id: string; name: string }>).find((g) => g.name === 'win-new');
+  assert.ok(guest, 'the new VM is in the inventory right after the test');
+  assert.equal(t2.target.guestItemId, guest!.id, 'and the target is linked to it');
 });

@@ -8,8 +8,9 @@ intervallen står i `package.json`, `server/package.json` och `web/package.json`
 
 | Verktyg | Vad det användes till |
 | --- | --- |
-| Claude Code (Anthropic) | Agentverktyget som läste uppdragen, skrev all kod, alla tester och all dokumentation, körde kommandon, tester och webbläsarkontroller och gjorde varje commit. I session 2 kördes det som tillägg i VS Code. |
-| Claude Opus 5.5 (Anthropic) | Modellen bakom Claude Code i båda sessionerna. Varje commit bär raden `Co-Authored-By: Claude Opus 5.5`. |
+| Claude Code (Anthropic) | Agentverktyget som läste uppdragen, skrev all kod, alla tester och all dokumentation, körde kommandon, tester och webbläsarkontroller och gjorde varje commit. I session 2 och 3 kördes det som tillägg i VS Code. |
+| Claude Opus 5.5 (Anthropic) | Modellen bakom Claude Code i alla tre sessionerna. Varje commit bär raden `Co-Authored-By: Claude Opus 5.5`. |
+| `scripts/token-usage.ps1` | Räknar tokenförbrukningen per session och dag ur Claude Codes egna loggar och skriver `token-usage.md` och `token-usage.csv` (commit 56d3a1f). |
 | ccusage | Räknade tokenförbrukningen för sessionerna ur Claude Codes egna loggar (se `tokens.md`). |
 | Ollama på ägarens nätverk, med modellerna qwen2.5:14b och qwen3-vl:8b | Provkörning av loggmodulen: appen skickar ett sammandrag av loggar och får fynd tillbaka. Bara modeller som redan fanns på servern användes; inget laddades ner eller ändrades. qwen2.5:14b användes i båda sessionerna, qwen3-vl:8b i session 1 (`plan.md`, punkt 13). |
 
@@ -25,6 +26,7 @@ låtsasserver i testerna; ingen nyckel har använts.
 | Visual Studio Code | Redigeraren som Claude Code kördes i (session 2). |
 | Node.js 22 (22.14.0 på arbetsstationen) och npm med workspaces | Kör server, tester och byggen; `server` och `web` är två workspaces. |
 | PowerShell 7 och Git Bash | Kommandon på arbetsstationen. |
+| Windows PowerShell 5.1 och PowerShell 7, med PowerShells egen parser | Session 3: Windows-hjälparens skript kontrolleras med parsern i båda versionerna, och hjälparens funktioner för kontrollsumma, uppackning och att hitta winget körs i en tillfällig mapp utan administratörsrättigheter (`deploy/dev/helper-check.ps1`). Inget installerades och inget kördes som SYSTEM. |
 | Git och GitHub | Versionshantering; en commit och push efter varje färdig punkt. |
 | Docker Desktop (Docker 29.9.2) | Utvecklingsdatabasen och testmaskinerna i `docker-compose.dev.yml`. |
 | Microsoft Edge, huvudlöst, via Chrome DevTools Protocol | Kontroll av gränssnittet i en riktig webbläsare och alla skärmbilder (`scripts/lib/cdp.mjs`, `scripts/shoot.mjs`), utan något extra bibliotek. |
@@ -67,6 +69,11 @@ För utveckling och bygge:
 
 Testerna använder Nodes inbyggda testkörare (`node:test`), inget extra ramverk.
 
+Punkt 16 (session 3) lade inte till något bibliotek. Tidszoner och sommartid räknas
+med Nodes inbyggda `Intl`, cron-uttrycken tolkas av en egen liten funktion, uppladdade
+zip-filer tas emot som en ström och kontrolleras med `node:crypto`, och testerna bygger
+sina zip-filer med `node:zlib`.
+
 ## Containeravbilder och program
 
 | Avbild eller program | Vad det används till |
@@ -89,7 +96,9 @@ Testerna använder Nodes inbyggda testkörare (`node:test`), inget extra ramverk
 | Proxmox VE | REST-API med API-token och fastlåst TLS-certifikat: inventering, ögonblicksbilder, backup, återställning, start av gäster. |
 | Proxmox Backup Server | Som lagring för backup när en gäst inte kan ta ögonblicksbilder. |
 | Linux (Debian, Ubuntu; Fedora och RHEL-familjen) | SSH med nyckel; apt eller dnf. |
-| Windows Server | Den inbyggda OpenSSH-servern och PowerShell; Windows Update Agent via en liten hjälpare som körs som SYSTEM. |
+| Windows Server | Den inbyggda OpenSSH-servern och PowerShell; Windows Update Agent via en liten hjälpare som körs som SYSTEM. Från punkt 16 kör hjälparen också schemalagda skript och programinstallationer; zip-paket kopieras dit med SFTP. Bara provat mot låtsasvärlden. |
+| winget (Windows Package Manager) | Programinstallation på Windows (punkt 16.4); winget.exe hämtas ur App Installer-paketets mapp, eftersom det inte finns i sökvägen för SYSTEM. Bara provat mot låtsasvärlden; på arbetsstationen har bara uppslagningen av winget körts. |
+| apt och dnf, för programinstallation | Punkt 16.3: installation och borttagning av paket efter namn, och en kontroll i paketdatabasen av om det redan är installerat. Provat på riktigt med apt i testcontainern. |
 | Docker Engine | Dockers API över SSH, och `docker compose` för compose-projekt. |
 | Containerregister (till exempel Docker Hub) | Via Docker-värden, för att se om en nyare avbild finns. |
 | SMTP | Ägarens egen e-postserver. |

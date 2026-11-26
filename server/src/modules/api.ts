@@ -26,10 +26,18 @@ export type ModulePermission =
   /** HTTP requests to endpoints the owner configured for this module, and nothing else. */
   | 'net.endpoints'
   /** Show one card on the overview while the module is on (item 22). */
-  | 'ui.overview';
+  | 'ui.overview'
+  /**
+   * Install and remove software on targets (item 16.3): the module says what, the core runs it
+   * through its schedules and its job chain (safety net, health check, rollback), as root or SYSTEM.
+   */
+  | 'targets.act'
+  /** Accept uploaded files (zip packages, item 16.4); the core stores them with their SHA-256 and size. */
+  | 'files.store';
 
 export const MODULE_PERMISSIONS: ModulePermission[] = [
   'targets.read', 'targets.collectLogs', 'targets.state', 'findings.write', 'jobs.run', 'events.emit', 'mail.weekly', 'net.endpoints', 'ui.overview',
+  'targets.act', 'files.store',
 ];
 
 export interface ModuleManifest {
@@ -325,6 +333,73 @@ export interface OverviewCard {
   at?: Date | null;
 }
 
+// ---------------------------------------------------------------------------
+// Item 16.3: work on targets. A module describes items with versions (software
+// packages); the core schedules them and runs them with its own job chain. The
+// module never runs anything on a target itself.
+// ---------------------------------------------------------------------------
+
+/** How to tell that something is installed (Windows zip packages, Linux script installs). */
+export type ModuleDetection =
+  | { kind: 'file'; path: string }
+  | { kind: 'registry'; key: string; value?: string | null; equals?: string | null }
+  | { kind: 'command'; command: string; expectExit: number };
+
+/** What one version of an item does on a target. The core turns it into a job. */
+export type ModuleAction =
+  /** A package of the distribution's package manager (apt or dnf). */
+  | { kind: 'package'; name: string; version: string | null; timeoutSeconds: number }
+  /** A script from the core's library, at a pinned version; installs only. */
+  | { kind: 'library-script'; scriptId: string; scriptVersion: number; detection: ModuleDetection | null }
+  /** A zip the core stores (api.files), its install and optional uninstall command, run as SYSTEM. */
+  | { kind: 'zip'; fileId: string; installCommand: string; uninstallCommand: string | null; detection: ModuleDetection | null; expectedExitCodes: number[]; timeoutSeconds: number }
+  /** A winget package id, optionally a pinned version. */
+  | { kind: 'winget'; id: string; version: string | null; timeoutSeconds: number };
+
+export interface ModuleActionItem {
+  id: string;
+  name: string;
+  description: string;
+  platform: 'linux' | 'windows';
+  ops: Array<'install' | 'uninstall'>;
+  versions: Array<{ version: number; label: string; createdAt: Date }>;
+}
+
+export interface ModuleActionDetail {
+  name: string;
+  platform: 'linux' | 'windows';
+  ops: Array<'install' | 'uninstall'>;
+  /** One line for the schedule form ("apt or dnf package htop"). */
+  summary: string;
+  action: ModuleAction;
+  notes?: string[];
+}
+
+export interface ModuleActionSource {
+  /** Registered as the kind of work and job type "<module id>.<name>". */
+  name: string;
+  title: string;
+  list(): Promise<ModuleActionItem[]>;
+  /** One version of one item; null when there is no such item or version. A saved version must never change. */
+  get(itemId: string, version: number): Promise<ModuleActionDetail | null>;
+}
+
+/** A file the core stores for this module (uploaded through /api/v1/modules/<id>/files). */
+export interface ModuleFile {
+  id: string;
+  name: string;
+  size: number;
+  sha256: string;
+  /** The file starts like a zip archive. */
+  isZip: boolean;
+  createdAt: Date;
+}
+
+export interface ModuleFiles {
+  /** A file this module stored; null when it is not this module's. */
+  info(id: string): Promise<ModuleFile | null>;
+}
+
 export interface ModuleApi {
   readonly manifest: ModuleManifest;
   readonly log: ModuleLog;
@@ -338,8 +413,12 @@ export interface ModuleApi {
   weeklySection(fn: (from: Date, to: Date) => Promise<WeeklySection | null>): void;
   /** Contributes a card to the overview; return null to show nothing. */
   overviewCard(fn: () => Promise<OverviewCard | null>): void;
+  /** Items the core can schedule and run on targets with its safety chain (permission targets.act). */
+  actionSource(def: ModuleActionSource): void;
 
   readonly targets: ModuleTargets;
+  /** Files uploaded for this module (permission files.store). */
+  readonly files: ModuleFiles;
   readonly findings: ModuleFindings;
   readonly store: ModuleStore;
   readonly settings: ModuleSettings;

@@ -6,8 +6,8 @@
 // carries secret material: credentials are named by id and resolved by the
 // executor that holds them.
 import type {
-  ApplyResult, CheckLine, CollectedLogs, CollectLogsOptions, ConnectionTest, DiscoveryResult, HealthCheckDef,
-  HealthResult, JobIO, ProbeResult, ReadinessOptions, SafetyNet, StateOptions, TargetInfo, TargetState,
+  ActionInspection, ActionResult, ApplyResult, CheckLine, CollectedLogs, CollectLogsOptions, ConnectionTest, DiscoveryResult, HealthCheckDef,
+  HealthResult, JobIO, ProbeResult, ReadinessOptions, SafetyNet, StateOptions, TargetAction, TargetInfo, TargetState,
 } from '../providers/types';
 
 /** What core tells an executor about a target. No secrets, only references. */
@@ -47,6 +47,10 @@ export interface Executor {
   readiness(ref: TargetRef, opts: ReadinessOptions): Promise<CheckLine[]>;
   reboot(ref: TargetRef, io: JobIO): Promise<void>;
   probe(ref: TargetRef): Promise<ProbeResult>;
+  /** Item 16: read-only facts about a script or install on the target. */
+  inspectAction(ref: TargetRef, action: TargetAction, io: JobIO): Promise<ActionInspection>;
+  /** Item 16: runs a script or install; an uploaded file is read where this executor keeps it. */
+  runAction(ref: TargetRef, action: TargetAction, io: JobIO): Promise<ActionResult>;
   /** Provider-specific owner actions (install the Windows helper, ...). */
   maintenance(ref: TargetRef, action: string, args: Record<string, unknown>, io?: JobIO): Promise<Record<string, unknown>>;
   /** Deletes a safety-net snapshot after its retention period (by the hypervisor). */

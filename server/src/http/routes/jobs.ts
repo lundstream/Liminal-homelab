@@ -16,6 +16,8 @@ import { badRequest, conflict, HttpError, notFound } from '../errors';
 import '../../jobs/types';
 import { helperFiles } from '../../lib/windows-helper-files';
 import { jobOutcome, jobSafetyNet } from '../../jobs/story';
+import { confirmScheduledMachine } from '../../services/schedules';
+import { openJobSecrets, redactValues } from '../../jobs/secrets';
 
 const idParam = { type: 'object', required: ['id'], properties: { id: { type: 'string', format: 'uuid' } } } as const;
 
@@ -55,7 +57,7 @@ export async function jobRoutes(app: FastifyInstance, ctx: AppContext) {
     // The page follows a running job with afterLogId every few seconds (item 21). The
     // server's time lets it count elapsed seconds without trusting the browser's clock.
     return {
-      job: { ...rest, targetName: target?.name ?? null, targetKind: target?.kind ?? null },
+      job: { ...rest, params: publicParams(job.params), targetName: target?.name ?? null, targetKind: target?.kind ?? null },
       steps, logs,
       safetyNet: await jobSafetyNet(ctx, job, steps),
       outcome: jobOutcome(job),
@@ -133,6 +135,9 @@ export async function jobRoutes(app: FastifyInstance, ctx: AppContext) {
     } catch (err) {
       throw new HttpError(409, (err as Error).message);
     }
+    // A machine that joined a schedule later is confirmed for it once its job is approved (item 16.1).
+    const [job] = await ctx.db.select().from(jobs).where(eq(jobs.id, req.params.id));
+    if (job) await confirmScheduledMachine(ctx, req.user!.id, job);
     return { ok: true };
   });
 
@@ -224,8 +229,15 @@ export async function jobRoutes(app: FastifyInstance, ctx: AppContext) {
     const logs = await ctx.db.select().from(jobLogs).where(eq(jobLogs.jobId, job.id)).orderBy(asc(jobLogs.id));
     reply.header('Content-Type', 'text/plain; charset=utf-8');
     reply.header('Cache-Control', 'no-store');
-    return jobLogText(job, target ?? null, steps, logs);
+    // Secret parameter values are replaced again here, whatever was stored (item 16.2).
+    return redactValues(jobLogText({ ...job, params: publicParams(job.params) }, target ?? null, steps, logs), Object.values(openJobSecrets(ctx, job)));
   });
+}
+
+/** Job parameters as the API shows them: secret values (sealed) are replaced by their names (item 16.2). */
+export function publicParams(params: Record<string, unknown>): Record<string, unknown> {
+  const { secrets, ...rest } = params;
+  return secrets && typeof secrets === 'object' ? { ...rest, secretNames: Object.keys(secrets as object) } : rest;
 }
 
 type JobRowT = typeof jobs.$inferSelect;

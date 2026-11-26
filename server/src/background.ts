@@ -7,6 +7,7 @@ import { scanImages } from './services/findings';
 import { JobRunner } from './jobs/engine';
 import { cleanupSafetyNets, planPolicyJobs } from './jobs/planner';
 import { detectEvents, maybeSendWeekly, sendPendingMail } from './services/notify';
+import { scheduleTick } from './services/schedules';
 import './jobs/types';
 
 export interface Background {
@@ -68,6 +69,15 @@ export function periodicTasks(): PeriodicTask[] {
         if (s.sent) ctx.log.info('notification mail sent', { events: s.sent });
         const weekly = await maybeSendWeekly(ctx);
         if (weekly) ctx.log.info('weekly mail sent', { fine: weekly.fine });
+      },
+    },
+    {
+      // Item 16.1: schedules that are due; missed runs are recorded, never caught up.
+      name: 'schedules',
+      intervalMs: () => 30_000,
+      run: async (ctx) => {
+        const n = await scheduleTick(ctx);
+        if (n) ctx.log.info('schedules started runs', { count: n });
       },
     },
     {

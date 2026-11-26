@@ -24,8 +24,13 @@ your network, that model.
   chosen machines, reduced to patterns and read by a language model you choose
   (Ollama, an OpenAI-compatible endpoint, or Anthropic); findings and mail.
 
-Not in this version: scheduled jobs (scripts and software installation) and
-patching the Proxmox nodes themselves. Node updates are shown, not applied.
+- **Scheduled jobs**: scripts from a versioned library and, with the Software module,
+  installs (apt or dnf, a zip package or winget on Windows), on a schedule, inside the same
+  safety chain.
+
+Not in this version: patching the Proxmox nodes themselves. Node updates are shown, not
+applied. What has run on real machines and what only against fakes:
+docs/verification-log.md.
 
 ## Requirements
 

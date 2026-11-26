@@ -28,6 +28,8 @@ export const DEFAULTS = {
   'notify.weeklyHour': 8,
   /** Also mail at once when a job fails or stops for a reason other than its safety net. */
   'notify.immediateJobFailures': false,
+  /** Item 16.4: the largest file (zip package) the app accepts, in MB; refused before anything is stored. */
+  'files.maxUploadMb': 200,
 } as const satisfies Record<string, unknown>;
 
 export type SettingKey = keyof typeof DEFAULTS;

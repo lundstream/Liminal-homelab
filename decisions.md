@@ -1129,3 +1129,599 @@ model server, for the owner to decide before publishing. The log analysis module
 switched on for the screenshots and off again afterwards, so a dev run does not call
 the model on its own.
 
+## Scheduled jobs: scripts and software installation (item 16, brief continuation 3)
+
+**D-138 Item 16 is built on the branch item-16; main stays the demo candidate.** The
+owner lifted the hold on item 16 (docs/brief-continuation-3.md) on these terms: all work
+on `item-16`, main unchanged except the token usage commit (step 0), everything verified
+only against fakes labelled so in the UI where the owner would rely on it and in
+docs/verification-log.md, and everything that talks to the Windows helper behind one
+narrow interface. The Windows helper and the Proxmox safety-net calls have still only
+run against fakes; that has not changed. Item 10 stays on hold.
+
+**D-139 Schedules live in the core and name their work through a registry.** A
+schedule is a row in `schedules`: what runs (`what`: a registered kind of work, an item
+id, a pinned version, an operation and plain parameter values), which machines
+(`targeting`), when (`timing`), the safety switches and the missed-run policy. Kinds of
+work register themselves (`jobs/work.ts`): the core's script library is one, a module's
+action source another; each says what an item version is, which platforms it runs on,
+its parameters, and the job type that runs one machine's share. The scheduler knows
+nothing else about scripts or packages, so the module boundary holds and tests can
+schedule a test kind. Every run is a row in `schedule_runs` (scheduled, run now, dry run
+after saving, missed, not started) listing each machine with its job or the reason it has
+none; jobs carry `schedule_id` and `schedule_run_id`, so the history links to the job page.
+
+**D-140 Times are wall-clock times in the installation's time zone; the daylight saving
+rules are explicit.** The zone is `TZ` (the compose file sets it), else the system's: the
+same clock as the maintenance windows. A schedule stores "03:00", not an instant. A time
+that does not exist (the hour skipped in spring) runs when the clock jumps past it; a
+time that happens twice (the hour repeated in autumn) runs at its first occurrence only.
+So a daily 02:30 neither skips nor doubles at either transition; an hourly cron runs once
+in the repeated hour. Computed with `Intl.DateTimeFormat` alone (no dependency) in
+`policy/timing.ts`, tested at both transitions in Stockholm and New York. Kinds: run now
+only, once, daily, weekly, monthly (day 1 to 28 or the last day: 29 to 31 would skip
+months), cron (five fields, Vixie rules when both day fields are set), and the next
+maintenance window of each machine's ring (each machine once, in its own window).
+
+**D-141 The machines a schedule means are shown before saving, and saving needs exactly
+that list.** The form asks the server for the resolution (`POST /api/v1/schedules/preview`)
+and shows the machines with why each is included ("tag web, from Proxmox") and the ones
+left out with the reason (a Docker host or Proxmox node, the wrong OS for the script, or
+excluded from automatic work). Saving sends that list; the server resolves again and
+refuses with 409 and the fresh list if it differs, so nothing the owner did not see is
+saved. The rule (ring, tag, zone, OS type) is applied again at every run; a machine that
+matches later but is not in the saved list gets its job waiting for approval, with an
+approval event, and approving it adds the machine to the list (audited). Excluded
+targets are left out of group rules, because exclusion means "nothing automatic here",
+and are included when named on their own. Tags are the owner's (`settings.tags`, edited
+on the target) plus the Proxmox tags of the linked guest.
+
+**D-142 Dry run first, per schedule, version and machine.** Saving a new schedule, and
+saving one whose pinned version, operation, plain parameters or machines changed, starts
+a dry run on its machines at once. At a real run, a machine runs for real only when a job
+of this schedule with the same pin (kind, item, version, operation and a fingerprint of
+the plain parameters) has succeeded there; otherwise it gets a dry run again and the run
+says so. Secret values are not part of the pin, so changing a password does not need a
+new dry run.
+
+**D-143 The safety rules of patching apply, and a machine runs one job at a time.** The
+safety net is on by default and can be switched off per schedule, with a plain warning in
+the form and on the schedule page. A machine with no snapshot path (not linked to a
+Proxmox guest) gets its real runs waiting for approval unless the schedule allows it,
+independent of the safety-net switch (the safer reading). A machine with an active job is
+left out of a run with that reason; the runner now also refuses to start a job while
+another started job on the same target and subject is running or waiting, so two jobs
+created at once still run one after the other. A run is not started while an earlier run
+of the same schedule still has jobs queued or running (recorded as "not started"); jobs
+waiting for approval do not block it, their machines are busy instead.
+
+**D-144 Missed runs are never caught up.** The scheduler looks every 30 seconds. A run
+time it finds more than 10 minutes late was missed (the app was not running). Default:
+all missed times are recorded in one "missed" run and an event `schedule_missed` names
+them in the installation's time zone; the next run is at its usual time. "Run once when
+back" runs once now for all of them. A window schedule whose window passed while the app
+was down waits for the next window of each machine and says so. Pausing clears the next
+run and resuming counts from then, so a paused period is not "missed".
+
+**D-145 The script library: versions never change, and scripts run inside the patch
+chain.** A script has a name, a description, a language (shell for Linux, as root;
+PowerShell for Windows, as SYSTEM) and versions; a version holds the body, parameters
+(name, description, default, secret, required), expected exit codes and a time limit, and
+there is no way to edit one (no route, no service function): a change is a new version, and
+a schedule runs its pinned version until the owner moves it. Old versions stay; a script
+can be archived (hidden from pickers; pinned schedules keep running). Script jobs (and the
+software module's installs) use one chain (`jobs/action.ts`): preflight with the exact plan
+(the script text, every parameter with secret ones as "(secret, hidden)", exit codes, time
+limit, the command that runs), safety net, the run, health check, rollback on failure, check
+after the rollback, cleanup; the memo keys are the patch job's, so the job page tells the
+same story. A wrong exit code or a timeout is a failure of the run and leads to the
+rollback; with the safety net off nothing is rolled back and the summary says so. A
+parameter may not be named like a variable the shell itself depends on (PATH, IFS, HOME,
+LD_*...), because it would change how the script runs, not what it is told.
+
+**D-146 Secret parameters: sealed at rest, opened only to run, replaced everywhere else.**
+A secret value is sealed on the schedule (`schedule:<id>:secret:<name>`) or as a script
+version's default (`script_version:<id>:param:<name>`), resealed to each job
+(`job:<id>:secret:<name>`), and never returned by any API (schedules show which secrets
+are set; jobs show the names). The step that hands a script its parameters opens them and
+registers the values for that job (`jobs/secrets.ts`); from then on every log line, step
+error, summary and event of the job has them replaced by `[secret]` (as well as the pattern
+redaction of D-092), and mail and the text export open them again and replace them once
+more. On Linux the values reach the script as environment variables from a file only root
+can read, written through stdin and deleted before the script starts; the job folder is
+mode 700 and removed after the run, so nothing secret is on a command line or left behind
+(checked for real against the dev Debian container: `ps` never shows the value, no file on
+the target holds it afterwards). On Windows they travel inside the job file (base64 in the
+script on stdin, never on a command line), the runner moves them into a separate file the
+script's wrapper reads and deletes, splats them as named parameters, and hides secret ones
+in the helper's own log. A secret shorter than 4 characters is refused: it could not be
+replaced reliably. Values a script transforms (base64, reversed) cannot be recognised;
+that limit is stated in the library form. To make the job folder root-only, the detached
+run is now polled as root as well (the patch path too; re-verified against the dev Debian
+container).
+
+**D-147 Everything that talks to the Windows helper is behind one interface.**
+`providers/windows-helper.ts` (`helperOver(ssh)`: status, install, put an attachment over
+SFTP, submit, poll, start the task, where winget is, read-only detection; and
+`runHelperJob`, the resumable submit-and-follow loop) and `deploy/windows/helper/runner.ps1`
+are the only two files that know the helper's folders, task, job file and result files.
+Windows Update, Windows scripts and installs all go through them, so a later change to
+the helper (another delivery, another layout) touches those two files. The runner's
+winget lookup is written once, in runner.ps1 between `# BEGIN Resolve-Winget` and
+`# END Resolve-Winget`, and the app sends that same block for its read-only preflight. The
+helper is version 1.1.0: the new job types (script with parameters from a file, detect,
+install-zip, uninstall-zip, winget), live output while a program runs, a time limit that
+stops the whole process tree (`taskkill /T`), and one more safety rule: after a restart of
+the machine only Windows Update is started again; an interrupted script or install is
+reported as interrupted and not run twice. A target with an older helper fails the job's
+preflight with the version it needs, and the owner's preflight says "Version 1.0.0
+installed, 1.1.0 expected". Dot-sourced, the runner only defines its functions, so the
+checksum, extraction and winget lookup can be tested on a workstation without installing
+anything. None of this has run on a real Windows machine; the UI, the job log and
+docs/verification-log.md say so.
+
+**D-148 Software installation is the second module; the module API grows by two
+permissions, both additive.** `server/src/modules/software` (manifest, `packages.ts`,
+`index.ts`) imports only the module API, is listed in `builtin.ts` and is off by default.
+It keeps packages and their versions in its own records (a version is stored under
+"<package>:<version>", the next number always new, so a saved version is never replaced)
+and hands them to the core as an *action source*: `api.actionSource({ name, title, list,
+get })`, permission `targets.act`. The host registers it as a kind of work and a job type
+`software.package` on the core's chain (`jobs/action.ts`), so the module never runs
+anything on a target: it says what (a distribution package, a library script with a
+detection rule, a stored zip with its commands and detection rule, a winget id), the core
+resolves library scripts and stored files, schedules it, shows the machines, runs the dry
+run first and the install inside the safety chain. The second permission, `files.store`,
+gives a module an upload route `POST /api/v1/modules/<id>/files` (registered by the host,
+only while the module is loaded) and `api.files.info(id)`: the core stores the file under
+the data folder with its SHA-256, its size and whether it starts like a zip, enforces the
+size limit before storing anything (Settings, General, "Largest uploaded file", default
+200 MB: a declared length over it is refused unread with 413, a body that grows past it
+is cut off and thrown away), and checks size and SHA-256 again every time it reads the
+file. The module sees names and checksums only, never the bytes. Both additions are new
+permissions and a new call; nothing existing changed, so `MODULE_API_VERSION` stays 1. A
+module without the permissions gets `ModulePermissionError` (tested). With the module off,
+schedules of its packages are not started and say why ("is its module switched off?").
+
+**D-149 Linux installs: the package manager by name, or a library script with a detection
+rule.** By name: `apt-get update` and `apt-get install` with the same keep-local-config
+options as patching, `apt-get remove` (not purge: configuration stays), or `dnf install` /
+`dnf remove`, detached as root like every long run. "Already installed" comes from the
+package database (`dpkg-query`, `rpm -q`), read only, so it also works in a dry run; with
+a pinned version, only that version counts. A package the lists do not know yet is a
+warning in the dry run (a real run refreshes the lists first) and an apt failure in the
+real run. After the install the database is read again; if it still says "not installed",
+the step fails. When the preflight finds nothing to do, the job takes no snapshot and
+says "Already installed: tree 2.2.1-1 is installed; nothing to do". By script: a shell
+script from the library at a pinned version, install only, with an optional detection rule
+(a file, or a command that runs only in a real run). A failure names the package
+manager's own reason: apt's "E:" or dnf's "Error:" lines, not its last lines (found in the
+real run: "Reading package lists..." pushed "E: Unable to locate package" out of the
+summary; the patch path had the same weakness and uses the same fix).
+
+**D-150 Windows installs: a zip with its checksum, or winget found for SYSTEM; both
+refused before they start when they cannot work.** A zip package is uploaded once
+(D-148) and each version names the stored file, an install command, an optional uninstall
+command, an optional detection rule (a file, a registry value under HKLM, or a PowerShell
+command), expected exit codes (default 0 and 3010, "installed, restart needed"; the job
+never restarts the machine for it) and a time limit. At run time the core reads the file
+(size and SHA-256 checked), copies it into the helper's inbox over SFTP (the "/C:/..."
+path form first, then "C:/..."), and the job file names its SHA-256; the runner checks
+the SHA-256 before anything is extracted, checks every entry stays inside the temporary
+folder before writing any ("zip slip"), runs the command with `cmd.exe /d /s /c` as
+SYSTEM in that folder, reads the detection rule before and after, and removes the folder
+and the zip in a `finally`, also when it failed. winget: a package id and an optional
+pinned version, installed `--scope machine` (a per-user install as SYSTEM would land in
+SYSTEM's own profile), `--exact --silent`, agreements accepted; winget.exe is taken from
+the newest installed App Installer folder under WindowsApps (SYSTEM can list it), else from
+`Get-AppxPackage`; "already installed" and "no newer version" exit codes count as nothing
+to do. The job's preflight refuses to start, with the fix, when winget is missing or the
+Windows build is older than 17763 (Windows 10 1809, Server 2019); the owner's preflight
+shows the same as a warning line "winget (software installs)", because patching does not
+need it. Detection that only reads (a file, a registry value) runs in the dry run over
+the SSH session; a command rule runs only in a real run, as SYSTEM, inside the helper. On
+this workstation, read only and without elevation (deploy/dev/helper-check.ps1), the
+runner's own functions were run in a temporary folder in Windows PowerShell 5.1 and
+PowerShell 7: the checksum accepted and refused, a nested zip extracted, a "../" entry
+refused with nothing written, a non-zip refused, and winget found (as a normal user, 5.1
+cannot list WindowsApps and finds it through Get-AppxPackage; PowerShell 7 lists the
+folder). Nothing ran as SYSTEM, nothing was installed. The refusal of a non-zip read like a
+.NET stack message ("Exception calling OpenRead ..."); it now says the file is not a
+readable zip. Because runner.ps1 changed again after 16.2, the helper is 1.1.1; script
+and install job types need 1.1.0 or later.
+
+**D-151 Schedules on the overview: one line per schedule that needs the owner, linked to
+where it is fixed.** `computeStatus` asks `scheduleAttention`: a schedule whose latest run
+has a failed, rolled-back or stopped job ("Schedule X: it failed in its last run", linked
+to that job, or to the schedule when several failed); jobs waiting for approval, with
+each machine's reason ("lab-unlinked: it has no snapshot path ..."), linked to the
+schedule; a latest run that was missed while the app was down; a schedule that cannot run
+at all (its module is off, its item or version is gone), critical. Jobs of a schedule are
+left out of the general "jobs failed or stopped" and "waiting for your approval" lines,
+so nothing is listed twice. The activity strip gains two marks, each with its own shape and
+word as well as its colour: ▶ "script ran" and ⇩ "installed or removed"; a script or
+install that failed or rolled back uses the existing ✕ and ↺ with its name in the
+sentence ("Rolled back: script bad-script v1 on docker01"); runs that had nothing to do and
+dry runs are not activity. The "Scheduled jobs: not in this version" line is replaced by a
+section "Built, not yet tried on a real machine" that says what ran for real (Linux scripts
+and package installs, against a test container) and what only against fakes (their snapshot
+and rollback, everything on Windows); the Jobs page and Settings say the same. Found in the
+browser check: the schedule form asked the server for the machines before any were chosen,
+which answered 400 and left a console error; it now asks only once the choice is complete
+and says itself what is missing. Seen while checking, by design and kept: two schedules
+saved one after the other for the same machine; the second's dry run finds the machine busy
+and says so in its history, and its first real run is a dry run instead.
+
+**D-152 The first real test gains scenarios D and E; the competition texts tell session 3.**
+docs/first-real-test.md: D, a script with a secret parameter scheduled "once" on the Linux
+VM from scenario A, then a failing version rolled back by a real Proxmox snapshot (a file
+written before the failure must be gone afterwards); E, a zip package the owner builds with
+three PowerShell commands and a winget package on the Windows VM from scenario C, each
+installed, run again (nothing to do), removed, with the helper updated to 1.1.1 and the
+module switched on first. Both say what to capture and what to do if it fails, and how to
+go back to main. docs/competition/process.md and verktyg.md (Swedish, no dashes as
+punctuation) add session 3: its commits, what went wrong (every point with its decision or
+log line), what is still verified only against fakes, and that no library was added.
+
+## The first real test on the lab host (items 24 to 28, brief continuation 4)
+
+**D-155 The lab: one lent hypervisor, built so that the app keeps only the guide's
+privileges.** The owner lent the Proxmox VE node `pve-p1` (`ssh liminal-lab`, root) for the
+first real test; CLAUDE.md records the exception and its limits, docs/lab.md what was found
+and what was made. Checked first, read only: not in a cluster, no guests, no backups on
+`local`; the Proxmox Backup Server on the same host and its USB datastore, and the bridge
+`vmbr1` (the owner's isolated restore-test network), are protected and unused. Guests are
+built from Debian cloud images with a NoCloud seed ISO made by `genisoimage` (already on
+the host), because Proxmox's own cloud-init drive would need "snippets" content on `local`,
+which would change a storage definition. They get addresses from the LAN's DHCP on
+`vmbr0`, read through the QEMU guest agent, so nothing is scanned. Host keys of the guests
+were pinned from inside (`qm guest exec ... cat ssh_host_ed25519_key.pub`) before the first
+SSH connection. `lab-linux` is the Debian 13.0 image of 2025-08-14 (126 upgrades pending,
+a kernel among them); its apt timers are disabled so nothing installs updates between the
+scenarios and the owner's demo, which the guide's scenario B would do by hand anyway.
+`lab-app` is a current Debian 13 at exactly the README's size (2 vCPU, 2 GB, 20 GB) and
+the app is installed with `deploy/install.sh` from a clone whose `origin` is a local bare
+repository fed by git bundles: no GitHub credentials in the lab. Mail goes to a lab catcher
+(the dev environment's pinned mailpit v1.33.0, on the app's compose network, its inbox on
+127.0.0.1 of lab-app only). For screenshots of the Proxmox UI a read-only `lab-viewer@pve`
+with the built-in PVEAuditor role was added; the app never uses it. Every owner action is a
+click in headless Edge (`scripts/lab.mjs` on `scripts/lib/cdp.mjs`, the app's certificate
+pinned by its public key, not by ignoring errors); the API only follows jobs; root only
+prepares and checks from outside.
+
+**D-153 A Proxmox node or Docker host is discovered right after its first good connection
+test.** Found on the lab host: the guide says the node's guests appear "within a minute",
+but discovery ran at start-up (when there were no targets) and then hourly, so a fresh
+install showed no guest, and linked no target to its VM, for up to an hour; the owner would
+have had to find "Discover now". The test route now discovers a node or Docker host once,
+when its test first passes and it has never been discovered, then links the targets; after
+that the hourly task and "Discover now" take over. A failed discovery is recorded on the
+target and does not fail the test. Main has the same defect.
+
+**D-154 A missing optional privilege is named with its own purpose.** With the guide's role
+on Proxmox VE 9 only VM.Migrate is missing, and the warning said "guest IP lookup or
+migration will be limited", which is wrong: IP lookup through the guest agent was fully
+allowed. The line now names each missing privilege with what it is for ("VM.Migrate (moving
+guests between the nodes of a cluster; not used on a single node)"). Main has the same
+wording.
+
+**D-156 Debian's idle unattended-upgrades helper is not a package operation.** Found at
+scenario A's preflight on the lab: "Package manager free: In use: 764 unattended-upgr", and a
+patch job would have stopped on the same check. Debian's `unattended-upgrades.service` keeps
+`unattended-upgrade-shutdown --wait-for-signal` running all the time; it holds no lock and acts
+only at shutdown, but `pgrep -x` matches the kernel's 15-character process name, which is
+"unattended-upgr" for it and for a real `unattended-upgrade` run alike. The dev container has
+no systemd, so this never showed. Both the owner's preflight and the patch job now use one
+snippet (`PACKAGE_PROCESSES` in `providers/linux-patch.ts`) that lists full command lines
+(`pgrep -a`) and leaves the shutdown helper out; a real run still counts, and the lock check
+with `fuser` stays the authority. Tested against the dev Debian container with processes named
+like both (`readiness.it.test.ts`, fails with the old command) and by a guard that keeps every
+script on the shared snippet. Main has the same defect: on a stock Debian VM every patch job
+would have stopped in preflight.
+
+**D-157 A generated SSH key is thrown away and made again when ssh2 writes it malformed.** A
+full test run during the lab session failed ten module tests in their setup with "Private key
+could not be read: Malformed OpenSSH private key". Measured: ssh2 1.17.0 writes an ed25519
+public key that starts with a zero byte (1 key in 256) without that byte (31 bytes instead of
+32, as if it were an integer), so 22 of 5000 and 74 of 20 000 generated keys did not parse,
+and the owner's "New key for this target" would have failed about once in 230. Every key that
+parsed was whole (in 19 926 of 19 926 its public half matched the seed), so `generateKeyPair`
+generates again when its own parse check rejects the key, up to eight times; a malformed key
+never leaves it. Considered: writing the OpenSSH format ourselves from `crypto` (more code to
+get right for the same result), a newer ssh2 (a dependency change, not allowed in this brief).
+Test: 3000 keys in a row, each with a 32-byte public key (fails without the fix). Main has the
+same defect.
+
+**D-158 A patch job collects the target's pending updates before it plans.** Found at scenario
+A's dry run on the lab: "Dry run: preflight passed; the plan is ready" with an empty update
+list, while 125 updates were pending. The preflight read the pending updates from the
+database, which only the hourly state collection fills; lab-linux had been added minutes
+earlier and never collected, so a real job would have ended "Nothing to install" without
+touching the VM. Item 19 never saw it, because its script collected state by hand before each
+job. Every patch job's preflight now collects the state first and logs how old the last list
+was ("Collecting the pending updates now (never collected before)", "... (last collected 3
+min ago)"); a failed collection is a warning and the plan uses the last list known. A first
+version trusted a collection younger than 10 minutes; that was dropped before scenario B,
+because a VM rolled back by hand right after a job has its updates pending again while the
+last list says "up to date", and a job would again have done nothing. Collecting refreshes
+the package lists (`apt-get update` at most every 6 hours, the setting the hourly collection
+uses), as before; installed software is not changed, so a dry run still changes nothing that
+matters. On Windows it is a Windows Update search, which the job needs anyway. Tests: a
+target whose state was never collected gets a plan with its update and a real job "Installed
+1 update; healthy"; a minute after that job, with the update back, the next dry run plans it
+again (both fail without the fix). Main has the same defect.
+
+**D-159 "Collect now" is always one click away on the overview.** Scenario B starts by rolling
+the VM back to `before-test` and, as the guide says, "Collect now" from the target's update
+count. After scenario A the count read "up to date", which was plain text, and before the
+first collection "state not collected yet" was plain text too: the dialog with "Collect now"
+opened only from "N updates". "up to date" now opens the same dialog, and "state not
+collected yet" has its own "Collect now". There is no unit test runner for the web app; the
+check is the browser: `node scripts/lab.mjs collect <target>` clicks exactly the guide's path
+and fails on the old page. Main has the same gap.
+
+**D-160 "Schedule…" in the script library opens the schedule form.** Found at scenario D step 2
+on the lab: the button changed the address to `/schedules?new=1&kind=script&...`, but the
+Schedules page was already mounted (the library is its second tab), and it read the preset
+only on its first render, so nothing opened. The 16.5 browser check went from the Software page,
+a different page, where the form did open. The page now opens the form whenever a preset
+arrives. Checks in the browser: `node scripts/lab.mjs d-schedule` (the lab) and a new step in
+`scripts/check-software-ui.mjs` (dev), both failing on the old page. Item 16 only; main does not
+have scripts.
+
+**D-161 The Windows guides fix the existing sshd firewall rule instead of trying to create
+one.** Found at scenario C steps 1 and 2 on the lab: Windows Server 2025 has OpenSSH Server and
+the rule `OpenSSH-Server-In-TCP` out of the box, open to any address but only on the *Private*
+profile, while a fresh server's network is *Public*. The guide's `New-NetFirewallRule ...
+-RemoteAddress <app VM> -ErrorAction SilentlyContinue` failed silently, so SSH was unreachable
+(the connection test timed out), and on a Private network it would have stayed open to the
+whole LAN. docs/first-real-test.md and docs/setup-windows.md now create the rule only when it is
+missing, then `Set-NetFirewallRule -Profile Any -RemoteAddress <app VM>`, and show the address.
+Not changing the network category to Private is deliberate: that would loosen every other
+Private rule. A guide defect, nothing in the app to test; checked on lab-win: port 22 reachable
+from lab-app, still closed from the workstation. Main has the same guide text.
+
+**D-162 A guest target that cannot be linked makes the app look for new VMs.** Found at scenario
+C step 2: lab-win was created after the node's discovery, so its target passed the connection
+test but stayed "Not linked yet" until the next hourly discovery, and the Edit form could not
+offer its VM either. When a Linux or Windows target passes its test, is not linked and has no
+link set by hand, the Proxmox nodes are discovered again (each at most every 2 minutes) and the
+targets matched. Test: a VM added to the fake node after its discovery is in the inventory and
+linked right after its target's test (fails without the fix). Main has the same gap; with
+D-153 this completes "the target sits under its VM" right after the test.
+
+**D-163 A detached run's output goes to the job folder under systemd too, never to the
+journal.** Found at scenario D step 3: the guide's script prints its secret on purpose (to show
+that the app's logs replace it), and on the VM `journalctl` held "token: scenario-d-secret-4711".
+Under systemd the run was a transient unit whose output went to journald, which is persistent
+on Debian 13 and which the app does not clean; the dev container has no systemd, so this never
+showed. The unit now runs `/bin/sh -c 'exec /bin/sh <job>/run.sh > <job>/output.log 2>&1'`, so
+the output lands in the root-only job folder (removed after a script or install, D-146), as on
+the setsid path. Runs started by an older version still read the unit's journal. The patch path
+loses only systemd's own start and stop lines from its log. Test: the start script sends the
+output to output.log in both branches (fails without the fix); on the lab, rerun from a clean
+snapshot. A script that writes a secret to its own files or to syslog is beyond the app's reach;
+the library form already says so for transformed values. Main has the same routing, but only
+package-manager output goes through it there (no scripts on main), so no secret.
+
+**D-164 A failure's own text ends its sentence in the rollback mail.** Found in scenario D's
+rollback mail: "Last lines: ... 18G 5% / The guest was rolled back to ...": the script's last
+output line ran into the next sentence. The `sentence()` helper of D-126 moved to
+`lib/sentence.ts` and now ends the cause in the script and install mail, and the failure texts
+in the patch and container rollback mails, which had the same shape. Test: the wrong-exit-code
+script test asserts "expected 0. The guest was rolled back" (fails without the fix). The patch
+and container mails on main have the same shape.
+
+**D-165 The Linux health check holds a machine to its enabled services, not to everything that
+happened to run.** Found when scenario D step 4 was run again from a clean snapshot: the
+rollback ended "still unhealthy after rollback" and mailed "STILL NOT HEALTHY", because the
+baseline taken at the preflight held `user@1000.service` (the lab admin had just logged in to
+check the VM) and `systemd-hostnamed.service` (started on demand, stops when idle), and neither
+ran after the rollback. The same baseline in a patch job would have rolled back a good update
+whenever someone logged out of the VM, or an on-demand service went idle, during the job; the
+earlier runs only passed because nothing transient was running at their preflights. The
+baseline is now the running services whose unit is enabled, enabled at runtime, generated or an
+alias: the services the machine starts by itself (nginx, docker, ssh, a database). Static units
+(per-login managers, D-Bus services that exit when idle, timer runs such as apt-daily, and core
+units like dbus and journald) are left out of the comparison; a crash of any unit still shows
+under "Failed units". It matches Windows, which compares automatic services. Tests: the shell
+logic against the dev Debian container with a stand-in systemctl answering like lab-linux
+(`readiness.it.test.ts`), and a guard that the preflight uses the shared snippet. Main has the
+same defect.
+
+**D-166 The helper installs over SSH, and PowerShell's errors read as text.** Found at scenario
+C step 3, the first time the app ran PowerShell on a real Windows machine: the helper install
+job failed with "Split-Path : Cannot bind argument to parameter 'Path' because it is null". The
+app sets `$RunnerContent` and `$HelperVersion` at the top of the script it sends, but its
+bootstrap runs the script as `& ([scriptblock]::Create(...))`, a child scope, and install.ps1
+looked for them with `Get-Variable -Scope Script`, found nothing, and fell back to reading
+runner.ps1 next to its own (non-existent) file. Fakes never run PowerShell, and the workstation
+check only dot-sourced runner.ps1. install.ps1 now looks without `-Scope`. The same error
+reached the job log as PowerShell's CLIXML ("#< CLIXML <Objs ...><S S="Error">...
+_x000D__x000A_"), which PowerShell writes when no console is attached; `PowerShellError` now
+decodes it into the lines a console would show (errors, warnings and information; progress
+records dropped). Tests: the head of install.ps1 run through the app's own bootstrap in this
+workstation's powershell.exe, nothing installed (fails without the fix), and the decoder on the
+CLIXML the lab produced. install.ps1 parses in Windows PowerShell 5.1 and PowerShell 7.
+runner.ps1 is unchanged, so the helper stays 1.1.1. Main has both defects: there, installing the
+helper from the app never worked.
+
+**D-167 A deleted target takes the key made for it alone; a kept key never blocks a new one.**
+Found when lab-win's target was deleted and added again to rerun scenario C from a clean
+snapshot: *Add target* failed with a raw "Database error: duplicate key value violates unique
+constraint credentials_name_uq", because the per-target key "lab-win key" had stayed behind.
+Deleting a target now also deletes an SSH key that was generated for it ("<name> key", made by
+the app) when no other target uses it: a private key to a machine the app no longer manages is
+safer gone, and its public half on the machine is harmless (the delete question says to remove
+it). Shared and pasted keys are never deleted with a target. A new per-target key whose name is
+taken anyway (a key kept on purpose) is called "<name> key 2", and so on. Test: add, delete, add
+again (500 before the fix), a shared key kept, a numbered name. Main has the same defect.
+
+**D-168 On Windows, `before-test` is taken after OpenSSH and the key, like scenario A's.** The
+guide listed the snapshot among scenario C's prerequisites, before step 1. On Windows Server
+2025, sshd makes its host keys when it first starts, which is step 1; rolling back to a
+snapshot from before that gives the VM new host keys at the next start, and the app rightly
+stops on "Host key changed" (seen on the lab: it showed expected and new key side by side, and
+the identity was replaced only after comparing the new one on the VM). Every rerun from such a
+snapshot would also lose the key and the firewall rule. The guide now takes it after step 2
+(OpenSSH limited to the app's VM, the key in place, the updates still pending, no helper), as
+scenario A takes it after the user and the key. lab-win's `before-test` was moved there.
+
+**D-169 Lines read with Get-Content are made plain text before they become JSON (helper
+1.1.2).** Found at scenario C step 5, the first real Windows Update through the helper: the
+helper ran and logged its six selected updates, but the job page showed only "Poll failed (will
+retry): Command timed out after 60s", and on the VM each poll's powershell.exe went on burning
+CPU (130 s for one) after its SSH session had closed. In Windows PowerShell 5.1 every line from
+`Get-Content` carries PSPath, PSParentPath, PSDrive and PSProvider, and `ConvertTo-Json -Depth 8`
+walks those provider objects for every line, so a log of eight lines took minutes; an empty log
+(the helper install) was fast, which is why nothing showed before. The app would never have seen
+the helper's progress or its result, and the job would have ended at its time limit. The poll
+now turns each line into a plain string (`$_.ToString()`). The runner had the same trap in
+`$Version` (from `Get-Content | Select-Object -First 1`), which goes into every status and result
+file; it is read as plain text now, and because runner.ps1 changed the helper is 1.1.2 (a target
+with 1.1.1 is told to update it; job types need no newer version than before). Tests, in this
+workstation's Windows PowerShell 5.1, read only: the app's real poll script against a temporary
+helper folder with an eight-line log (without the fix it ran into the 90 s limit, as on the lab;
+with it, 1.6 s and plain lines), and the runner's `$Version` serialized as `"9.9.9"`. runner.ps1
+parses in 5.1 and 7; deploy/dev/helper-check.ps1 passes. Main has both: there, every Windows
+patch job would have run until its time limit without a word from the helper. When the lab's
+job ended, the 1.1.1 runner's result file was 100 MB (its `helperVersion` carried the whole
+provider object graph), and the poll's answer was cut off as "not valid JSON": a result from
+any helper before 1.1.2 (main's 1.0.0 included) could never be read. The poll now turns an
+object `helperVersion` back into its `value` before it answers. Test: a result written exactly
+as the old runner did, read back with the version "1.1.1" (fails without the fix).
+
+**D-170 "Offer all N again" in a target's pending updates.** After scenario B's rollback, 126
+versions were held (a rollback holds every version the job tried, D-087), and trying them
+again, as the guide's "Afterwards" says, meant 126 clicks on *Offer again*, each with a
+question. The dialog now has *Offer all N again* when more than one version is held: one
+question, then the same audited release call for each, so the audit log still names every
+version. No server change. Checked in the browser on the lab (`node scripts/lab.mjs release-all
+lab-linux`, which fails on the old page). Main has the same gap.
+
+**D-171 `update.sh` removes old build layers after a good update.** On lab-app, the README's
+2 vCPU, 2 GB, 20 GB VM, ten updates during this session left 3.9 GB of Docker build cache
+(3.3 GB reclaimable) beside 1.1 GB of images: an owner who updates now and then would fill the
+disk within a few dozen updates. After the app answers again, `update.sh` now prunes dangling
+images and build cache older than a day (never before the new version is up, never an image a
+container uses). Verified on lab-app at the next deploy; shellcheck clean. Main has the same
+script.
+
+**D-172 On the lab, Windows' own Malicious Software Removal Tool hung, and it was ended by
+hand.** During scenario C's first install, KB890830 ran `MRT.exe /Q /W`, finished its scan in
+under a minute ("No infection found", 23:38 on the VM), and then waited, idle, for an hour
+(in an LPC reply, probably a report to Microsoft's service), while Windows Update's install
+call waited for it; the other five updates, the cumulative one among them, had finished. The
+app would have waited until its five-hour limit. This is Windows, not the app, so the
+behaviour of the app was left as it is: it waits as long as Windows Update does, and a failed
+update fails the apply and rolls the machine back, as on Linux. To finish the test the process
+was stopped as root through the guest agent (the brief allows breaking things on purpose on
+the lab), which made KB890830 fail; what the app did then is the real Windows rollback in the
+verification log, and C was run again with that KB held. Noted for later, not built: while one
+update hangs, the job page shows only "Installing 6 update(s)"; the helper could log which
+update is being installed.
+
+**D-173 The Windows health check leaves out delayed and trigger-started services.** Found in
+that rollback: the job rolled lab-win back for real (Proxmox tasks by `liminal@pve`, build
+26100.32230 and the older Defender platform back), but the check after it ran 45 s after the
+restart and reported "Not running any more: DPS, InventorySvc, MSDTC, StorSvc, UALSVC", so the
+job ended "still unhealthy after rollback". All five are "Automatic (Delayed Start)" and ran
+three minutes later. After a successful patch's reboot the same would have rolled back a good
+update. The baseline (`WINDOWS_BASELINE_SERVICES`) is now the automatic services that run and
+start with the machine: not delayed (`DelayedAutoStart`) and without trigger information in
+the registry; the existing list of services known to come and go stays. As D-165 on Linux.
+Test: the query on this workstation, read only, keeps none of its running delayed or
+trigger-started services (fails with the old query). Main has the same defect.
+
+**D-174 Jobs that finish in the same instant are ordered by when they were created.** While
+D-173 was being committed, the status test "a rollback needs attention until a later job of the
+same kind succeeds" started failing every time, with only a plan text changed: on the test's
+fake clock the rolled-back and the later successful job finish at the same instant, the
+overview's "last job" was sorted by finish time alone, and Postgres returned the tie in physical
+row order, which the longer plan text happened to change. The recent jobs are now sorted by
+finish time, then creation time. In real use two jobs on one machine rarely finish in the same
+millisecond, but the overview must not depend on row layout. The existing test covers it (it
+failed before the fix, passes after).
+
+**D-175 winget runs as SYSTEM with its framework packages on PATH (helper 1.1.3).** Found in
+scenario E's winget install, the first time: the job ended "Rolled back after 7zip.7zip: winget
+install 7zip.7zip exited -1073741515", which is 0xC0000135, a DLL not found. Started directly
+from its package folder (not through package activation, which is the only way SYSTEM can
+start it), winget.exe cannot load the DLLs of the framework packages its manifest depends on:
+on lab-win, App Installer 1.29.380 (the Store had updated it in the background since the
+preflight saw 1.26.510) needs WindowsAppRuntime 1.8, VCLibs 140.00 and VCLibs 140.00
+UWPDesktop. Reproduced as SYSTEM through the guest agent (`winget --version` exits
+0xC0000135), and with the newest installed folder of each dependency first on PATH it answered
+"v1.29.380". The runner's shared `Resolve-Winget` block gains `Add-WingetDependencies` (reads
+the App Installer's AppxManifest.xml, picks the newest folder of each dependency for the
+machine's architecture, prepends them and the package folder to PATH); the winget job calls it
+before `winget list` and the install, and logs which packages it added; the app's read-only
+winget preflight calls it before `--version` and says plainly when winget cannot start. The
+safety chain did its job meanwhile: the failed install was rolled back by a real snapshot and
+the machine was healthy again. runner.ps1 changed, so the helper is 1.1.3, and winget jobs
+need 1.1.3 (an older helper is named in the job's preflight). Test: a WindowsApps layout in a
+temporary folder with two versions of one dependency and another architecture, the real runner
+dot-sourced on this workstation (the newest x64 folders, in manifest order, first on PATH);
+runner.ps1 parses in 5.1 and 7, helper-check.ps1 passes; the real check is the rerun on
+lab-win. Main has no winget installs.
+
+**D-176 The helper can be updated: its files keep their permissions when install.ps1 runs
+again.** Found when lab-win's helper was to go from 1.1.2 to 1.1.3: "Set-Content : Access to
+the path 'C:\ProgramData\LiminalHelper\bin\runner.ps1' is denied" (readable thanks to D-166),
+and on the VM that file had no access entries at all. install.ps1 ran `icacls $Root
+/inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' /T`: on a first install the
+folders are empty, but on an update `/T` reaches the existing files, strips what they
+inherited and cannot apply the folder-only `(OI)(CI)` grants to a file, which leaves an empty
+access list; nobody, SYSTEM included, could write the runner again (the Administrators group,
+as owner, can still change the list). The grants now go on the folder alone and everything
+below it is reset to inherit them (`icacls "$Root\*" /reset /T`), which also repairs a helper
+folder an earlier version broke. Test: the script's own ACL lines run twice on a temporary
+folder, with this unelevated user's SID in place of SYSTEM and Administrators, and the runner
+written after each (fails with the old line). install.ps1 parses in 5.1 and 7. Main has the
+same defect: updating the helper from the app, as scenario E's prerequisites ask, fails
+there. Two more things seen while repairing the lab: the first install with the fix timed
+out after 120 s for a reason not found (its powershell.exe was still waiting when stopped;
+the same broken state installed and repaired in seconds afterwards, twice); and `runner.lock`
+kept an empty access list, so every runner the app started exited at once, silently, as if
+another runner held the lock, and a winget job waited in the inbox. install.ps1 now removes a
+leftover `runner.lock` before resetting the permissions (the next runner recreates it with
+them). Not changed, noted: a runner that cannot open its lock for any reason exits without a
+word, and when an SSH-run PowerShell call times out on Windows, its powershell.exe keeps
+running after the session closes.
+
+**D-177 Item 28: a fakes label goes only where the lab reached, and the lab is left ready to
+run again.** The "verified only against fakes" warnings were one blanket line for every
+Windows script and install. They are now decided per action (`windowsFakesOnly` in
+`providers/windows-action.ts`, used by the real and the fake provider alike): a zip with a file
+rule, and winget, ran for real on lab-win (item 27) and carry no warning, and so does a zip
+with no rule, which runs the same install with the detection step left out; a
+PowerShell script, and a zip whose detection is a registry value or a command, keep it,
+because those paths never ran on a real Windows machine. The Software page lost its "fakes
+only" badge for Windows packages, the Scripts page keeps it for PowerShell, and the overview's
+"Built, not yet tried on a real machine" names what is still untried instead of everything on
+Windows. The full list of real and fake is in docs/verification-log.md.
+
+The brief asks for each lab guest to be left running "with a fresh before-test snapshot". Read
+as: a snapshot at the guide's starting point that is proven to work with the final code, and
+the guest left at that point. lab-linux's and lab-win's `before-test` (taken at the guide's
+points, D-168) were not retaken, since a new one would hold the same disk; instead each guest
+was rolled back to it at the end, tested and collected through the app with the final code
+(the host keys and the app's keys in the snapshots still match), and left running there.
+lab-linux's holds from scenario B were released in the browser (*Offer all 126 again*), so a
+new run starts as the guide expects; lab-win keeps KB890830 held, the update whose hang
+caused the first rollback (D-172). lab-app had no snapshot; it got `before-test` last, after
+the final deploy, so the owner can also reset the app itself. Rolling lab-app back is safe for
+the cleanup: deleting a snapshot that is already gone is a no-op (`deleteSnapshot`).
+
+Scenario A ran once more from `before-test` with the final code (D-165 had changed the Linux
+health baseline after A first ran): "Installed 126 updates, rebooted; healthy". For that run
+only, `patch.snapshotRetentionHours` was set to 1 (the lowest the setting allows) through the
+settings API and put back to 24 afterwards, so that the app's own deletion of a safety-net
+snapshot after its retention, never run for real before, would run on the lab before the
+session ended. It did: the snapshot expired at 02:31:21 UTC and the cleanup deleted it at
+02:32:55 through the token (Proxmox task `qmdelsnapshot` by `liminal@pve!patch`, OK), while
+lab-linux had already been rolled back to `before-test`, so the deleted snapshot was off the
+VM's current branch. The run's log said "kept for 1 hours"; it now says "1 hour". Noted, not
+changed: a deletion that fails is stored in `safety_nets.delete_error` and logged by the app,
+but nothing on the overview or in mail says so; snapshots would pile up unseen.
+

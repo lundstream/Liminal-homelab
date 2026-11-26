@@ -1,0 +1,129 @@
+Liminal Homelab: job log
+Job:      26490cdf-0e5e-4148-9ae8-b04c0b4aa84a
+Type:     Script (script)
+Target:   lab-linux (linux, 192.168.1.219)
+Zone:     00000000-0000-4000-8000-000000000001, executor core
+Trigger:  schedule
+Status:   succeeded
+Created:  2026-11-25T21:54:16.133Z
+Started:  2026-11-25T21:54:16.141Z
+Finished: 2026-11-25T21:54:20.312Z
+Summary:  scenario-d v1 exited 0 after 0 s; healthy
+
+Plan:
+{
+  "apply": "Shell script scenario-d, version 1",
+  "state": null,
+  "action": {
+    "what": "Shell script scenario-d, version 1",
+    "runsAs": "root (sudo), detached so it survives the connection",
+    "script": "#!/bin/sh\nset -eu\necho \"hello $WHO\"\necho \"token: $API_TOKEN\"\necho \"token length ${#API_TOKEN}\"\ndf -h /\ntouch /var/tmp/scenario-d-ran\n",
+    "command": "timeout -k 30 120 script (its own first line names the interpreter), as root, in a private folder; parameters as environment variables: WHO, API_TOKEN",
+    "timeout": "120 s, then the script is stopped",
+    "detection": null,
+    "parameters": [
+      "WHO = \"scenario D\"",
+      "API_TOKEN = (secret, hidden)"
+    ],
+    "expectedExitCodes": [
+      0
+    ]
+  },
+  "checks": [
+    {
+      "ok": true,
+      "name": "Reachable",
+      "detail": "SSH works"
+    },
+    {
+      "ok": true,
+      "name": "Free space on /",
+      "detail": "18208 MB free, 1024 MB needed"
+    },
+    {
+      "ok": true,
+      "name": "Package manager",
+      "detail": "apt"
+    },
+    {
+      "ok": true,
+      "name": "Root access",
+      "detail": "root or passwordless sudo"
+    },
+    {
+      "ok": true,
+      "name": "No package operation running",
+      "detail": "idle"
+    },
+    {
+      "ok": true,
+      "name": "Safety net",
+      "detail": "Snapshot of qemu 9002 on pve-p1 is possible"
+    },
+    {
+      "ok": true,
+      "name": "Time limit",
+      "detail": "The script is stopped after 120 s",
+      "warning": false
+    },
+    {
+      "ok": true,
+      "name": "Interpreter",
+      "detail": "/bin/sh is there"
+    }
+  ],
+  "health": [
+    "reachable",
+    "services that ran before still run"
+  ],
+  "target": "lab-linux",
+  "onFailure": "Roll back to the safety net, start the guest, check again, notify the owner",
+  "safetyNet": "Proxmox snapshot of qemu 9002 on pve-p1 without RAM state; if the storage cannot snapshot, a verified backup instead; kept 24 h after success",
+  "nothingToDo": null
+}
+
+Steps:
+  1. Preflight: succeeded, 2026-11-25T21:54:16.150Z to 2026-11-25T21:54:16.830Z
+  2. Safety net: succeeded, 2026-11-25T21:54:16.832Z to 2026-11-25T21:54:18.915Z
+  3. Run scenario-d v1: succeeded, 2026-11-25T21:54:18.918Z to 2026-11-25T21:54:20.026Z
+  4. Health check: succeeded, 2026-11-25T21:54:20.029Z to 2026-11-25T21:54:20.296Z
+  5. Roll back: skipped
+  6. Health check after rollback: skipped
+  7. Clean up: succeeded, 2026-11-25T21:54:20.303Z to 2026-11-25T21:54:20.310Z
+
+Log:
+2026-11-25T21:54:16.158Z INFO  [step 1 Preflight] Preflight (zone Default, executor core)
+2026-11-25T21:54:16.554Z INFO  [step 1 Preflight] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9002/feature feature=snapshot
+2026-11-25T21:54:16.570Z INFO  [step 1 Preflight] Proxmox API: HTTP 200
+2026-11-25T21:54:16.811Z INFO  [step 1 Preflight] ok: Reachable: SSH works
+2026-11-25T21:54:16.821Z INFO  [step 1 Preflight] ok: Free space on /: 18208 MB free, 1024 MB needed
+2026-11-25T21:54:16.822Z INFO  [step 1 Preflight] ok: Package manager: apt
+2026-11-25T21:54:16.823Z INFO  [step 1 Preflight] ok: Root access: root or passwordless sudo
+2026-11-25T21:54:16.824Z INFO  [step 1 Preflight] ok: No package operation running: idle
+2026-11-25T21:54:16.825Z INFO  [step 1 Preflight] ok: Safety net: Snapshot of qemu 9002 on pve-p1 is possible
+2026-11-25T21:54:16.826Z INFO  [step 1 Preflight] ok: Time limit: The script is stopped after 120 s
+2026-11-25T21:54:16.827Z INFO  [step 1 Preflight] ok: Interpreter: /bin/sh is there
+2026-11-25T21:54:16.836Z INFO  [step 2 Safety net] Safety net (zone Default, executor core)
+2026-11-25T21:54:16.839Z INFO  [step 2 Safety net] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9002/feature feature=snapshot
+2026-11-25T21:54:16.851Z INFO  [step 2 Safety net] Proxmox API: HTTP 200
+2026-11-25T21:54:16.852Z INFO  [step 2 Safety net] Creating snapshot liminal_26490cdf0e5e of qemu 9002 on pve-p1 (without RAM state)
+2026-11-25T21:54:16.853Z INFO  [step 2 Safety net] Proxmox API: POST /api2/json/nodes/pve-p1/qemu/9002/snapshot snapname=liminal_26490cdf0e5e description=Safety net for job 26490cdf-0e5e-4148-9ae8-b04c0b4aa84a. Deleted automatically after its retention period. vmstate=0
+2026-11-25T21:54:16.867Z INFO  [step 2 Safety net] Proxmox API: HTTP 200
+2026-11-25T21:54:18.885Z INFO  [step 2 Safety net] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9002/snapshot
+2026-11-25T21:54:18.908Z INFO  [step 2 Safety net] Proxmox API: HTTP 200
+2026-11-25T21:54:18.909Z INFO  [step 2 Safety net] Snapshot liminal_26490cdf0e5e verified
+2026-11-25T21:54:18.923Z INFO  [step 3 Run scenario-d v1] Run scenario-d v1 (zone Default, executor core)
+2026-11-25T21:54:18.928Z INFO  [step 3 Run scenario-d v1] Running scenario-d v1: timeout -k 30 120 script (its own first line names the interpreter), as root, in a private folder; parameters as environment variables: WHO, API_TOKEN
+2026-11-25T21:54:19.510Z INFO  [step 3 Run scenario-d v1] Started on the target (key 26490cdf0e5e4148-action)
+2026-11-25T21:54:19.769Z INFO  [step 3 Run scenario-d v1] hello scenario D
+    token: [secret]
+    token length 22
+    Filesystem      Size  Used Avail Use% Mounted on
+    /dev/sda1        20G  886M   18G   5% /
+2026-11-25T21:54:20.033Z INFO  [step 4 Health check] Health check (zone Default, executor core)
+2026-11-25T21:54:20.283Z INFO  [step 4 Health check] ok: Reachable: SSH works
+2026-11-25T21:54:20.293Z INFO  [step 4 Health check] ok: Services: 14 services that ran before still run
+2026-11-25T21:54:20.294Z INFO  [step 4 Health check] ok: Failed units: no new failed units
+2026-11-25T21:54:20.307Z INFO  [step 7 Clean up] Clean up (zone Default, executor core)
+2026-11-25T21:54:20.308Z INFO  [step 7 Clean up] The safety net is kept for 24 hours, then deleted
+2026-11-25T21:54:20.313Z INFO  [job] Job succeeded: scenario-d v1 exited 0 after 0 s; healthy

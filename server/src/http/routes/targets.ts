@@ -11,7 +11,7 @@ import {
 import { trustIdentity } from '../../services/trust';
 import { createZone, deleteZone, listZones, moveTarget, updateZone, type ZoneInput } from '../../services/zones';
 import { badRequest } from '../errors';
-import { matchTargets } from '../../services/inventory';
+import { discoverForUnlinked, discoverIfNew, matchTargets } from '../../services/inventory';
 import { preflightTarget } from '../../services/preflight';
 
 const uuidOrNull = { anyOf: [{ type: 'string', format: 'uuid' }, { type: 'null' }] } as const;
@@ -28,6 +28,8 @@ const targetSettingsSchema = {
     snapshotHostBeforeBatch: { type: 'boolean' },
     newContainerRingId: { anyOf: [{ type: 'string', format: 'uuid' }, { type: 'null' }] },
     roles: { type: 'array', items: { type: 'string', maxLength: 40 }, maxItems: 10 },
+    // Item 16.1: the owner's tags, for schedules ("web", "lab-2").
+    tags: { type: 'array', items: { type: 'string', minLength: 1, maxLength: 40, pattern: '^[A-Za-z0-9._-]+$' }, maxItems: 20 },
   },
 } as const;
 
@@ -177,8 +179,14 @@ export async function targetRoutes(app: FastifyInstance, ctx: AppContext) {
 
   app.post<{ Params: { id: string } }>('/api/v1/targets/:id/test', { schema: { params: idParam } }, async (req) => {
     const result = await testTarget(ctx, req.user!.id, req.params.id);
-    // A successful test may report a host name that links the target to its guest.
-    if (result.ok) await matchTargets(ctx);
+    // A node or Docker host is discovered right after its first good test (D-153); a
+    // successful test may also report a host name that links the target to its guest.
+    if (result.ok) {
+      await discoverIfNew(ctx, req.params.id);
+      await matchTargets(ctx);
+      // A guest made after the last discovery is found now, not at the next hourly run (D-162).
+      await discoverForUnlinked(ctx, req.params.id);
+    }
     return { result, target: await getTargetRow(ctx, req.params.id) };
   });
 

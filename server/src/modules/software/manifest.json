@@ -1,0 +1,10 @@
+{
+  "id": "software",
+  "name": "Software installation",
+  "version": "1.0.0",
+  "type": "automation",
+  "description": "Install and remove software on your Linux and Windows machines: packages of the distribution's package manager, scripts from the library, zip packages and winget. You add a package in one short form, then pick the machines and a schedule; the core runs it with its safety net, health check and rollback, and every new version starts with a dry run.",
+  "apiVersion": 1,
+  "permissions": ["targets.act", "files.store"],
+  "license": ""
+}

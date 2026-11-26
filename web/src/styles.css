@@ -301,6 +301,8 @@ dl.kv dd { margin: 0; }
 .mark-findings.sev-critical, .mark-findings.sev-high { background: var(--bad-soft); color: var(--bad); }
 .mark-findings.sev-medium { background: var(--warn-soft); color: var(--warn); }
 .mark-approval { background: var(--info-soft); color: var(--info); }
+.mark-ran { background: var(--ok-soft); color: var(--ok); }
+.mark-installed { background: var(--ok-soft); color: var(--ok); }
 .activity-more { font-size: 11px; color: var(--muted); }
 .activity-legend { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .activity-legend li { display: inline-flex; align-items: center; gap: 5px; }

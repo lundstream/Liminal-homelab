@@ -12,6 +12,7 @@ import { registerJobType, type StepDef } from './engine';
 import { healthChecksFor, unhealthyText } from './patch';
 import { getSetting } from '../services/settings';
 import { collectTargetState } from '../services/state';
+import { sentence } from '../lib/sentence';
 
 export const CONTAINER_UPDATE = 'container_update';
 
@@ -147,7 +148,7 @@ const cleanup: StepDef = {
       const ok = (m.recheck as HealthResult | undefined)?.ok;
       await s.emit({
         type: 'rollback_performed', severity: 'critical', title: `${name} on ${s.target.name}: update rolled back`,
-        body: `${m.applyError ? `Updating failed: ${m.applyError}` : 'The new image failed its health check.'} The previous image was restored and the container ${ok ? 'is healthy again' : 'is STILL NOT HEALTHY: look at it now'}. Data changes inside volumes are not undone. This exact image digest is held back; a newer digest is offered normally.`,
+        body: `${m.applyError ? sentence(`Updating failed: ${m.applyError}`) : 'The new image failed its health check.'} The previous image was restored and the container ${ok ? 'is healthy again' : 'is STILL NOT HEALTHY: look at it now'}. Data changes inside volumes are not undone. This exact image digest is held back; a newer digest is offered normally.`,
       });
     } else if (!m.nothingToDo && !m.unchanged && !m.applyError) {
       await s.executor.maintenance(s.ref, 'finish-container', { container: name }).catch((e) => s.io.log(`Could not remove the kept old container: ${(e as Error).message}`));

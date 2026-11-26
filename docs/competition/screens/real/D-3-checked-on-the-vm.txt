@@ -1,0 +1,11 @@
+$ ls -l /var/tmp/scenario-d*
+-rw------- 1 root root 0 Nov 25 22:54 /var/tmp/scenario-d-ran
+
+$ (as root) the secret in the journal, the job folders, /tmp, /var/tmp, /var/log, /root, /home, /etc
+journal lines: 0
+files: 0
+job folders left: 0
+
+$ journalctl: what the unit wrote
+Nov 25 21:39:45 localhost kernel: MPTCP token hash table entries: 2048 (order: 3, 49152 bytes, linear)
+Nov 25 22:50:00 lab-linux kernel: MPTCP token hash table entries: 2048 (order: 3, 49152 bytes, linear)

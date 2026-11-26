@@ -40,7 +40,7 @@ export function JobStatus({ status }: { status: string }) {
   return <Badge kind={s.kind}>{s.label}</Badge>;
 }
 
-export const TYPE_LABEL: Record<string, string> = { patch: 'Patch', container_update: 'Container update', windows_helper: 'Windows helper install', host_patch: 'Host patch', script: 'Script', install: 'Install' };
+export const TYPE_LABEL: Record<string, string> = { patch: 'Patch', container_update: 'Container update', windows_helper: 'Windows helper install', host_patch: 'Host patch', script: 'Script', 'software.package': 'Software' };
 
 export function JobsPage(_props: PageProps) {
   const [filter, setFilter] = useState<'all' | 'active' | 'finished'>('all');
@@ -77,8 +77,8 @@ export function JobsPage(_props: PageProps) {
         </table>
       </div>
       <p className="small faint" style={{ marginTop: 10 }}>
-        Patch jobs, container updates and Windows helper installs. Scheduled jobs (scripts and software installation on a schedule) and
-        Proxmox host patching are not in this version.
+        Patch jobs, container updates, Windows helper installs, and the scripts and software installs of schedules (see Schedules). Proxmox host
+        patching is not in this version.
       </p>
     </>
   );

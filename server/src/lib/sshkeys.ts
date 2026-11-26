@@ -24,8 +24,22 @@ export function parsePrivateKey(privateKey: string, passphrase?: string) {
   };
 }
 
+/**
+ * A new ed25519 key pair in OpenSSH format. ssh2 1.17.0 writes an ed25519 public key that
+ * starts with a zero byte (1 key in 256) without that byte, so the key is malformed and its
+ * own parser rejects it; every key that parses was checked to be whole (its public half
+ * matches the seed). A rejected key is thrown away and another one generated, so a
+ * malformed key never leaves here (D-157: the owner's "New key for this target" failed about
+ * once in 230; seen as a flaky test during the lab session).
+ */
 export function generateKeyPair(comment: string) {
-  const pair = utils.generateKeyPairSync('ed25519', { comment });
-  const info = parsePrivateKey(pair.private);
-  return { privateKey: pair.private, publicKey: `${info.publicKey} ${comment}`, fingerprint: info.fingerprint };
+  for (let attempt = 1; ; attempt++) {
+    const pair = utils.generateKeyPairSync('ed25519', { comment });
+    try {
+      const info = parsePrivateKey(pair.private);
+      return { privateKey: pair.private, publicKey: `${info.publicKey} ${comment}`, fingerprint: info.fingerprint };
+    } catch (err) {
+      if (attempt >= 8) throw err;
+    }
+  }
 }

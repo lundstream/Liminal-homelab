@@ -1,0 +1,6 @@
+Checked as the lab admin on lab-linux, 2026-11-26T01:33Z, after the job e587948e:
+kernel running: 6.12.118+deb13-cloud-amd64
+Debian: 13.8
+upgradable packages: 0
+failed units: 0
+up since: 2026-11-26 02:32:53 (the VM's local time, Europe/Stockholm): the reboot of the job

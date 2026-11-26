@@ -4,14 +4,15 @@
 import type { AppContext } from '../context';
 import type { ProviderRegistry } from '../providers/registry';
 import type {
-  Access, CollectLogsOptions, HealthCheckDef, HypervisorOps, JobIO, Provider, ReadinessOptions, SafetyNet, StateOptions,
+  Access, CollectLogsOptions, HealthCheckDef, HypervisorOps, JobIO, Provider, ReadinessOptions, SafetyNet, StateOptions, TargetAction,
 } from '../providers/types';
 import { credentialForUse } from '../services/credentials';
 import { loadKnown } from '../services/trust';
 import { generateKeyPair } from '../lib/sshkeys';
+import { readStoredFile } from '../lib/filestore';
 import type { Executor, GeneratedKey, TargetRef } from './types';
 
-type CoreDeps = Pick<AppContext, 'db' | 'box' | 'clock' | 'log'>;
+type CoreDeps = Pick<AppContext, 'db' | 'box' | 'clock' | 'log' | 'cfg'>;
 
 export const CORE_EXECUTOR_ID = 'core';
 
@@ -113,6 +114,19 @@ export class CoreExecutor implements Executor {
   async probe(ref: TargetRef) {
     const { provider, access } = await this.open(ref);
     return provider.probe(access);
+  }
+
+  async inspectAction(ref: TargetRef, action: TargetAction, io: JobIO) {
+    const { provider, access } = await this.open(ref);
+    if (!provider.inspectAction) throw new Error(`${ref.target.kind} targets do not run scripts or installs`);
+    return provider.inspectAction(access, action, io);
+  }
+
+  async runAction(ref: TargetRef, action: TargetAction, io: JobIO) {
+    const { provider, access } = await this.open(ref);
+    if (!provider.runAction) throw new Error(`${ref.target.kind} targets do not run scripts or installs`);
+    // Uploaded files stay where this executor keeps them, checked against their checksum when read.
+    return provider.runAction(access, action, io, { read: (f) => readStoredFile(this.deps.cfg.dataDir, f) });
   }
 
   async maintenance(ref: TargetRef, action: string, args: Record<string, unknown>, io?: JobIO) {

@@ -28,14 +28,37 @@ export interface PowerShellOptions {
 
 const bounded = (s: string, n = 6000) => (s.length > n ? `${s.slice(0, n)}\n... (${s.length - n} more characters)` : s);
 
+const XML_ENTITIES: Record<string, string> = { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" };
+
+/**
+ * PowerShell writes its error stream as CLIXML ("#< CLIXML <Objs ...>") when it is not attached
+ * to a console, which is how the app runs it over SSH. This turns that back into the lines the
+ * owner would see in a console: the error, warning and information strings, with XML entities
+ * and PowerShell's _xHHHH_ escapes decoded; progress records are dropped. Other text is
+ * returned unchanged (D-166: on the lab, a failed helper install showed only the CLIXML).
+ */
+export function readablePowerShellText(text: string): string {
+  const at = text.indexOf('#< CLIXML');
+  if (at < 0) return text;
+  const before = text.slice(0, at);
+  const strings = [...text.slice(at).matchAll(/<S S="(Error|Warning|Information|Verbose|Debug)">([\s\S]*?)<\/S>/g)].map(([, kind, body]) => {
+    const decoded = body
+      .replace(/_x([0-9A-Fa-f]{4})_/g, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)))
+      .replace(/&(lt|gt|amp|quot|apos);/g, (_, e: string) => XML_ENTITIES[e])
+      .replace(/&#(\d+);/g, (_, d: string) => String.fromCharCode(Number(d)));
+    return kind === 'Error' ? decoded : `${kind}: ${decoded}`;
+  });
+  return `${before}${strings.join('')}`.replace(/\r\n/g, '\n').trim();
+}
+
 /** A failure with everything needed to diagnose it: what ran, exit code, full output. */
 export class PowerShellError extends Error {
   constructor(label: string, public readonly result: ExecResult, extra = '') {
     super(
       `PowerShell "${label}" failed with exit code ${result.code ?? 'none'}${result.signal ? ` (signal ${result.signal})` : ''}${extra ? `: ${extra}` : ''}.\n` +
       `Command: ${POWERSHELL_FORM}\n` +
-      `stderr:\n${bounded(result.stderr.trim()) || '(empty)'}\n` +
-      `stdout:\n${bounded(result.stdout.trim()) || '(empty)'}`,
+      `stderr:\n${bounded(readablePowerShellText(result.stderr).trim()) || '(empty)'}\n` +
+      `stdout:\n${bounded(readablePowerShellText(result.stdout).trim()) || '(empty)'}`,
     );
   }
 }

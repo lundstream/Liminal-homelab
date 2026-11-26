@@ -24,7 +24,10 @@ interface SafetyNetInfo {
 }
 interface Outcome { kind: string; cause: 'health' | 'apply' | 'reboot' | null; failedChecks: string[] }
 interface JobDetail {
-  job: JobListRow & { plan: Record<string, unknown> | null; error: string | null; approvedAt: string | null; targetKind: string | null; notAfter: string | null };
+  job: JobListRow & {
+    plan: Record<string, unknown> | null; error: string | null; approvedAt: string | null; targetKind: string | null; notAfter: string | null;
+    params: Record<string, unknown>; scheduleId: string | null;
+  };
   steps: StepRow[];
   logs: LogRow[];
   safetyNet: SafetyNetInfo | null;
@@ -33,6 +36,11 @@ interface JobDetail {
 }
 
 const LIVE = ['queued', 'running', 'waiting', 'awaiting_approval'];
+
+/** Scripts (core) and the software module's install jobs run the action chain (item 16). */
+export function isActionJob(type: string): boolean {
+  return type === 'script' || type.startsWith('software.');
+}
 
 /** Loads the job, then follows it while it is active: new log lines only, steps and status each time. */
 function useJobLive(id: string) {
@@ -105,6 +113,8 @@ function Headline({ d, now }: { d: JobDetail; now: number }) {
   const { job, outcome, steps, safetyNet } = d;
   const target = job.subject ? `${job.subject} on ${job.targetName}` : String(job.targetName);
   const container = job.type === 'container_update';
+  // Scripts and software installs (item 16) tell the same story with their own words.
+  const action = isActionJob(job.type);
   const active = steps.find((s) => s.status === 'running');
   const net = safetyNet ? `${safetyNet.kind === 'image' ? 'its recorded image and configuration' : `${safetyNet.kind} ${safetyNet.name}`}${safetyNet.takenAt ? `, taken at ${clock(safetyNet.takenAt)}` : ''}` : 'the safety net';
   const waitLine = active ? [...d.logs].reverse().find((l) => l.seq === active.seq && l.message.startsWith('Waiting: '))?.message.slice(9) : null;
@@ -128,7 +138,9 @@ function Headline({ d, now }: { d: JobDetail; now: number }) {
     case 'approval':
       cls = 'attention';
       title = 'Waiting for your approval';
-      text = 'Nothing runs until you approve it, for the next maintenance window or now.';
+      text = job.params?.approvalReason
+        ? `It waits because ${String(job.params.approvalReason)}. Nothing runs until you approve it; approving runs it${action && !job.dryRun ? ' without a snapshot if it has no snapshot path' : ''}.`
+        : 'Nothing runs until you approve it, for the next maintenance window or now.';
       break;
     case 'dry_run':
       cls = '';
@@ -141,15 +153,15 @@ function Headline({ d, now }: { d: JobDetail; now: number }) {
       title = job.summary ?? 'Succeeded';
       text = outcome.kind === 'nothing'
         ? /held back/.test(job.summary ?? '') ? 'A version that was rolled back is never tried again on its own. To try it again: the target\'s pending updates (its update count on the Overview), Offer again.' : 'Nothing needed to change.'
-        : `${target} is healthy after the update.${safetyNet?.kind === 'snapshot' && !safetyNet.deletedAt && safetyNet.keptUntil ? ` The safety net is kept until ${formatDate(safetyNet.keptUntil)}, then deleted.` : ''}`;
+        : `${target} is healthy after ${action ? 'it ran' : 'the update'}.${safetyNet?.kind === 'snapshot' && !safetyNet.deletedAt && safetyNet.keptUntil ? ` The safety net is kept until ${formatDate(safetyNet.keptUntil)}, then deleted.` : ''}`;
       break;
     case 'rolled_back':
       // Handled: amber, not the red of a machine that still needs the owner.
       cls = 'attention';
       title = `Rolled back: ${target} is back in its earlier state and healthy`;
-      text = `${outcome.cause === 'apply' ? 'Installing the updates failed' : outcome.cause === 'reboot' ? 'The machine did not come back from its reboot' : 'After the update the health check failed'}${outcome.failedChecks.length ? ` (${outcome.failedChecks.join('; ')})` : ''}. ` +
+      text = `${outcome.cause === 'apply' ? (action ? 'It did not finish as expected' : 'Installing the updates failed') : outcome.cause === 'reboot' ? 'The machine did not come back from its reboot' : `After ${action ? 'it ran' : 'the update'} the health check failed`}${outcome.failedChecks.length ? ` (${outcome.failedChecks.join('; ')})` : ''}. ` +
         `The app ${container ? `restored ${net}` : `rolled ${job.targetName} back to ${net}, started it`} and checked it again: it is healthy. ` +
-        `${container ? 'The image it tried is held back and not tried again on its own; a newer image is offered as usual. Data inside volumes is not undone.' : 'The versions it tried are held back and not tried again on their own; newer ones are offered as usual.'}`;
+        `${container ? 'The image it tried is held back and not tried again on its own; a newer image is offered as usual. Data inside volumes is not undone.' : action ? 'The schedule runs it again at its next run; fix the cause first, or pause the schedule.' : 'The versions it tried are held back and not tried again on their own; newer ones are offered as usual.'}`;
       break;
     case 'rolled_back_unhealthy':
       cls = 'critical';
@@ -184,10 +196,13 @@ function Headline({ d, now }: { d: JobDetail; now: number }) {
 
 function SafetyNetLine({ d }: { d: JobDetail }) {
   const { safetyNet: n, job, steps } = d;
-  if (job.dryRun || !['patch', 'container_update'].includes(job.type)) return null;
+  if (job.dryRun || !(['patch', 'container_update'].includes(job.type) || isActionJob(job.type))) return null;
   const step = steps.find((s) => s.key === 'safety_net');
   if (!n) {
-    const why = step?.status === 'skipped' ? 'not needed (nothing to install)' : step?.status === 'failed' ? 'could not be taken, so nothing was changed' : 'not taken yet: it is taken before anything changes';
+    const off = isActionJob(job.type) && job.params?.safetyNet === false;
+    const why = off ? 'switched off for this schedule: no snapshot, nothing is rolled back'
+      : step?.status === 'skipped' ? (isActionJob(job.type) ? 'none: nothing to do, or no snapshot path (see the plan)' : 'not needed (nothing to install)')
+      : step?.status === 'failed' ? 'could not be taken, so nothing was changed' : 'not taken yet: it is taken before anything changes';
     return <div className="safety-line"><span className="safety-label">Safety net</span><span className="muted">{why}</span></div>;
   }
   const what = n.kind === 'snapshot' ? `Proxmox snapshot ${n.name} of ${n.where}` : n.kind === 'backup' ? `Backup ${n.name} of ${n.where}` : `Recorded configuration and image ${n.name} of ${n.where}`;
@@ -307,12 +322,31 @@ function CopyLogButton({ jobId }: { jobId: string }) {
   );
 }
 
+interface ActionPlan {
+  what?: string; runsAs?: string; parameters?: string[]; expectedExitCodes?: number[]; timeout?: string;
+  detection?: string | null; script?: string; command?: string | null;
+}
+
 function Plan({ plan, open }: { plan: Record<string, unknown>; open: boolean }) {
-  if (!['volumes', 'safetyNet', 'apply', 'reboot', 'health', 'onFailure', 'updates'].some((k) => plan[k])) return null;
+  if (!['volumes', 'safetyNet', 'apply', 'reboot', 'health', 'onFailure', 'updates', 'action'].some((k) => plan[k])) return null;
+  const a = plan.action as ActionPlan | undefined;
   return (
     <details className="card pad section job-plan" open={open}>
-      <summary><strong>Plan</strong>{Array.isArray(plan.updates) ? <span className="muted small"> · {(plan.updates as unknown[]).length} update(s)</span> : null}</summary>
+      <summary><strong>Plan</strong>{Array.isArray(plan.updates) ? <span className="muted small"> · {(plan.updates as unknown[]).length} update(s)</span> : null}{a?.what ? <span className="muted small"> · {a.what}</span> : null}</summary>
       {plan.volumes ? <div className="alert warn" style={{ marginTop: 10 }}>{String(plan.volumes)}.</div> : null}
+      {plan.nothingToDo ? <div className="alert info small" style={{ marginTop: 10 }}>{String(plan.nothingToDo)}.</div> : null}
+      {a && (
+        <dl className="kv" style={{ marginTop: 10 }}>
+          {a.runsAs ? (<><dt>Runs as</dt><dd>{a.runsAs}</dd></>) : null}
+          {a.command ? (<><dt>Command</dt><dd className="mono small">{a.command}</dd></>) : null}
+          {a.parameters?.length ? (<><dt>Parameters</dt><dd className="mono small">{a.parameters.join(' · ')}</dd></>) : null}
+          {a.expectedExitCodes ? (<><dt>Expected exit</dt><dd>{a.expectedExitCodes.join(' or ')}</dd></>) : null}
+          {a.timeout ? (<><dt>Time limit</dt><dd>{a.timeout}</dd></>) : null}
+          {a.detection ? (<><dt>Detection</dt><dd>{a.detection}</dd></>) : null}
+          {plan.state ? (<><dt>Now</dt><dd>{String(plan.state)}</dd></>) : null}
+        </dl>
+      )}
+      {a?.script ? <pre className="log mono small" style={{ maxHeight: 280 }}>{a.script}</pre> : null}
       <dl className="kv" style={{ marginTop: 10 }}>
         {plan.safetyNet ? (<><dt>Safety net</dt><dd>{String(plan.safetyNet)}</dd></>) : null}
         {plan.apply ? (<><dt>Apply</dt><dd>{String(plan.apply)}</dd></>) : null}
@@ -360,6 +394,7 @@ export function JobDetailPage({ params }: PageProps) {
             <button className="danger" disabled={act.busy} onClick={() => act.run(() => api.post(`/api/v1/jobs/${j.id}/cancel`)).then(after)}>Cancel</button>
           )}
           <CopyLogButton jobId={j.id} />
+          {j.scheduleId && <Link to={`/schedules/${j.scheduleId}`} className="small">Its schedule</Link>}
           <Link to="/jobs" className="small">All jobs</Link>
         </div>
       </div>

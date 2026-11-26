@@ -1,0 +1,60 @@
+Preflight: lab-linux
+✕
+
+Reads only: nothing is installed, started, snapshotted or changed on lab-linux or its hypervisor. It checks what the first real patch job will need, and says what to change where it is not there yet.
+
+Ready
+Ready for a patch job. Nothing was changed on the target.
+CONNECTION
+✓
+passed
+	SSH	Signed in as liminal; host key SHA256:XBLWgfsZPEcqhekQqWb+yHmf3HB7yrTlFWmm9dmnAMM
+✓
+passed
+	Operating system	Debian GNU/Linux 13 (trixie), kernel 6.12.41+deb13-cloud-amd64
+✓
+passed
+	Package manager	apt
+✓
+passed
+	Root access	Passwordless sudo works
+✓
+passed
+	systemd	Running
+READY TO PATCH
+✓
+passed
+	sudo for the patch commands	Allowed without a password: sh, apt-get, systemctl, systemd-run, journalctl
+✓
+passed
+	Package manager free	No package operation running, no lock held
+✓
+passed
+	Free space on /	18231 MB free, 1024 MB needed
+✓
+passed
+	Reboot possible	systemctl reboot (kvm)
+✓
+passed
+	Token privileges for the guest	VM.Audit, VM.Snapshot, VM.Snapshot.Rollback, VM.Backup, VM.PowerMgmt on /vms/9002
+✓
+passed
+	Token privileges on the node	Sys.Audit on /nodes/pve-p1
+✓
+passed
+	Snapshot possible	Every disk of VM 9002 on pve-p1 is on storage that can snapshot
+✓
+passed
+	Free space on local-lvm	389 GiB free of 395 GiB (lvmthin); the guest's disks there: 20 GiB
+✓
+passed
+	Backup storage	local (dir): 29 GiB free; the guest's disks are 20 GiB before compression; only a fallback, the snapshot comes first
+✓
+passed
+	QEMU guest agent	Answers: snapshots and backups freeze the file systems first, and the guest IP can be read
+
+Checked Nov 25, 2026, 10:10 PM.
+
+Next: dry run
+Run again
+Close

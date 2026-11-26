@@ -4,6 +4,7 @@
 // The connection test runs first and is not repeated here (SSH, API, TLS pin, OS,
 // package manager, sudo -n, the Windows service start type, the Docker socket).
 import type { Access, CheckLine, HypervisorOps, ReadinessOptions } from './types';
+import { PACKAGE_PROCESSES } from './linux-patch';
 
 const GiB = 1024 ** 3;
 const gib = (bytes: number) => `${(bytes / GiB).toFixed(bytes < 10 * GiB ? 1 : 0)} GiB`;
@@ -192,7 +193,7 @@ for f in /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock /var/lib/apt/lists/lock 
   [ -e "$f" ] || continue
   if command -v fuser >/dev/null 2>&1 && $SUDO fuser "$f" >/dev/null 2>&1; then echo "held $f"; fi
 done
-pgrep -x -l 'apt-get|apt|dpkg|unattended-upgr|dnf|yum' 2>/dev/null | head -n 5 | sed 's/^/proc /'
+${PACKAGE_PROCESSES} | head -n 5 | sed 's/^/proc /'
 echo "##audit"; if command -v dpkg >/dev/null 2>&1; then $SUDO dpkg --audit 2>/dev/null | head -n 5; fi
 echo "##df"; df -Pk / /var /boot 2>/dev/null | awk 'NR>1 {print $6"="$4}'
 echo "##pending"; if [ -f /var/run/reboot-required ]; then echo yes; else echo no; fi

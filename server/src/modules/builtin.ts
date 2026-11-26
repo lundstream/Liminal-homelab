@@ -3,5 +3,6 @@
 // includes it. Listing a module does not enable it: the owner does, in Settings.
 import type { ModuleDefinition } from './api';
 import { logAnalysis } from './log-analysis';
+import { software } from './software';
 
-export const BUILTIN_MODULES: ModuleDefinition[] = [logAnalysis];
+export const BUILTIN_MODULES: ModuleDefinition[] = [logAnalysis, software];

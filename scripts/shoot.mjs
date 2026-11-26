@@ -5,7 +5,8 @@
 //   node scripts/shoot.mjs <out dir> <shot>[ <shot>...] [--theme light|dark|both] [--width 1360]
 //
 // Shots: overview, jobs, job:<job id>[:<name>], findings, rings, targets, logs,
-// preflight:<target name>, settings. With LIMINAL_UI (default http://localhost:5400),
+// preflight:<target name>, settings, schedules, schedule:<id>, scripts, software,
+// path:<url-encoded path>:<landmark text>. With LIMINAL_UI (default http://localhost:5400),
 // LIMINAL_USER and LIMINAL_PASSWORD. Errors in the page's console fail the run.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -38,13 +39,23 @@ function plan(shot) {
   switch (kind) {
     case 'overview': return { url: '/', wait: 'Activity', name: 'overview' };
     case 'jobs': return { url: '/jobs', wait: 'Jobs', name: 'jobs' };
-    case 'job': return { url: `/jobs/${a}`, wait: 'Log', name: b ?? `job-${a.slice(0, 8)}` };
+    case 'job': return { url: `/jobs/${a}`, wait: 'Copy log', name: b ?? `job-${a.slice(0, 8)}` };
     case 'findings': return { url: '/findings', wait: 'Findings', name: 'findings' };
     case 'rings': return { url: '/rings', wait: 'Rings', name: 'rings' };
     case 'targets': return { url: '/targets', wait: 'Add target', name: 'targets' };
     case 'settings': return { url: '/settings', wait: 'Settings', name: 'settings' };
     case 'logs': return { url: '/m/log-analysis', wait: 'Machines', name: 'log-analysis' };
     case 'preflight': return { url: '/targets', wait: 'Add target', name: `preflight-${a}`, preflight: a };
+    // Item 16: schedules, one schedule, the script library, the software page, and any path.
+    case 'schedules': return { url: '/schedules', wait: 'New schedule', name: 'schedules' };
+    case 'schedule': return { url: `/schedules/${a}`, wait: 'History', name: b ?? `schedule-${a.slice(0, 8)}` };
+    case 'scripts': return { url: '/schedules?tab=scripts', wait: 'New script', name: 'scripts' };
+    case 'software': return { url: '/m/software', wait: 'Add a package', name: 'software' };
+    case 'path': return { url: decodeURIComponent(a), wait: decodeURIComponent(b ?? 'Overview'), name: `path-${a.replace(/[^a-z0-9]+/gi, '-').slice(0, 40)}` };
+    // Dialogs (item 16.5): the schedule form, the script editor and the package form.
+    case 'schedule-new': return { url: '/schedules', wait: 'New schedule', name: 'schedule-new', click: 'New schedule', after: 'Version (pinned)' };
+    case 'script-new': return { url: '/schedules?tab=scripts', wait: 'New script', name: 'script-new', click: 'New script', after: 'Expected exit codes' };
+    case 'package-new': return { url: '/m/software', wait: 'Add a package', name: 'package-new', click: 'Add a package', after: 'Where it comes from' };
     default: throw new Error(`unknown shot ${shot}`);
   }
 }
@@ -85,6 +96,10 @@ async function run(scheme) {
         })()`);
         if (!clicked) throw new Error(`no Preflight button for ${p.preflight}`);
         await page.waitFor('document.body.innerText.includes("Checked ")', 60_000);
+      }
+      if (p.click) {
+        await page.click(p.click);
+        await page.waitText(p.after, 20_000);
       }
       await sleep(600);
       await fullHeight(page);

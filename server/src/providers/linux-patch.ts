@@ -1,7 +1,9 @@
 // Patching Linux over SSH. Long work runs detached on the target so it survives
-// the SSH session and a restart of the app: as a transient systemd unit (output
-// in the journal) where systemd runs, otherwise under setsid with a log file.
-// The exit code always lands in /var/lib/liminal-jobs/<key>/rc; the app polls it.
+// the SSH session and a restart of the app: as a transient systemd unit where systemd
+// runs, otherwise under setsid. Either way its output goes to output.log in the job's
+// root-only folder, never to the journal (D-163: a script's output, secrets it printed
+// included, stayed in the target's persistent journal). The exit code always lands in
+// /var/lib/liminal-jobs/<key>/rc; the app polls it.
 import type { SshSession } from '../transport/ssh';
 import { shq } from '../transport/ssh';
 import type { ApplyResult, CheckLine, HealthCheckDef, HealthResult, JobIO, ProbeResult } from './types';
@@ -9,8 +11,8 @@ import { parseKv } from './common';
 import { runRemoteChecks } from './health';
 import { BRAND } from '../brand';
 
-const JOB_ROOT = '/var/lib/liminal-jobs';
-const SUDO = 'SUDO=""; [ "$(id -u)" != 0 ] && SUDO="sudo -n"';
+export const JOB_ROOT = '/var/lib/liminal-jobs';
+export const SUDO = 'SUDO=""; [ "$(id -u)" != 0 ] && SUDO="sudo -n"';
 
 export const jobKey = (jobId: string, step: string) => `${jobId.replace(/-/g, '').slice(0, 16)}-${step}`;
 
@@ -78,9 +80,36 @@ export function consumeChunk(chunk: Buffer, final: boolean): { lines: string[]; 
   return { lines, bytes };
 }
 
-/** Starts `command` detached unless this key already started (idempotent on resume). */
-export async function startDetached(ssh: SshSession, key: string, command: string): Promise<void> {
+/**
+ * The lines that say why a package manager failed: apt's "E:" and dnf's "Error:" lines
+ * when there are any (item 16.3: "Reading package lists..." pushed the reason out of
+ * the summary), otherwise the last five lines.
+ */
+export function failureLines(tail: string): string {
+  const lines = tail.split('\n').map(cleanProgress).filter((l) => l.trim());
+  const errors = lines.filter((l) => /^(E|Error|Err):?\s/.test(l.trim()) || /^No match for argument/.test(l.trim()));
+  return (errors.length ? errors.slice(-3) : lines.slice(-5)).join(' | ');
+}
+
+/** A file written into the job's folder before the command starts (only root can read it). */
+export interface DetachedFile {
+  name: string;
+  content: string;
+}
+
+/**
+ * Starts `command` detached unless this key already started (idempotent on resume).
+ * `files` are written first, each through stdin into the job folder (mode 700), so their
+ * content never appears on a command line (item 16.2: secret parameters).
+ */
+export async function startDetached(ssh: SshSession, key: string, command: string, files: DetachedFile[] = []): Promise<void> {
   const dir = `${JOB_ROOT}/${key}`;
+  for (const f of files) {
+    if (!/^[a-z][a-z0-9._-]*$/.test(f.name)) throw new Error(`Bad job file name ${f.name}`);
+    const write = `${SUDO}\n$SUDO mkdir -p ${dir}\n$SUDO chmod 700 ${dir}\nif [ -f ${dir}/started ]; then exit 0; fi\n$SUDO sh -c ${shq(`umask 077; cat > ${dir}/${f.name}`)}`;
+    const r = await ssh.exec(`sh -c ${shq(write)}`, { stdin: f.content, timeoutMs: 60_000 });
+    if (r.code !== 0) throw new Error(`Could not write the job's files on the target: ${(r.stderr || r.stdout).trim().slice(0, 400)}`);
+  }
   const runScript = [
     '#!/bin/sh',
     `cd /`,
@@ -93,12 +122,13 @@ export async function startDetached(ssh: SshSession, key: string, command: strin
 set -e
 ${SUDO}
 $SUDO mkdir -p ${dir}
+$SUDO chmod 700 ${dir}
 if [ -f ${dir}/started ]; then echo already=1; exit 0; fi
 $SUDO tee ${dir}/run.sh >/dev/null
 $SUDO chmod 700 ${dir}/run.sh
 $SUDO touch ${dir}/started
 if [ -d /run/systemd/system ] && command -v systemd-run >/dev/null 2>&1; then
-  $SUDO systemd-run --unit=liminal-${key} --description=${shq(`${BRAND.shortName} job ${key}`)} --collect --quiet /bin/sh ${dir}/run.sh
+  $SUDO systemd-run --unit=liminal-${key} --description=${shq(`${BRAND.shortName} job ${key}`)} --collect --quiet /bin/sh -c ${shq(`exec /bin/sh ${dir}/run.sh > ${dir}/output.log 2>&1 < /dev/null`)}
   echo mode=systemd
 else
   $SUDO sh -c ${shq(`setsid nohup /bin/sh ${dir}/run.sh > ${dir}/output.log 2>&1 < /dev/null &`)}
@@ -111,12 +141,14 @@ fi
 }
 
 /**
- * Reads the run's state and its output from a byte offset. Output is the log file
- * (setsid) or the unit's journal copied to a file (systemd), so offsets are stable.
+ * Reads the run's state and its output from a byte offset. Output is the log file in the
+ * job folder; for a run started by a version before D-163 under systemd, the unit's journal
+ * copied to a file, so offsets are stable.
  */
 export async function pollDetached(ssh: SshSession, key: string, offset = 0): Promise<DetachedStatus> {
   const dir = `${JOB_ROOT}/${key}`;
-  const res = await ssh.exec(`sh -c ${shq(`
+  // The job folder is root's alone (mode 700, item 16.2: it may hold a script's output), so it is read as root.
+  const res = await ssh.exec(`sh -c ${shq(`${SUDO}\n$SUDO sh -c ${shq(`
 ${SUDO}
 if [ ! -f ${dir}/started ]; then echo "##state"; echo not_started; exit 0; fi
 echo "##state"; if [ -f ${dir}/rc ]; then echo done; else echo running; fi
@@ -127,7 +159,7 @@ echo "##size"; wc -c < "$out" 2>/dev/null || echo 0
 echo "##summary"; grep -E '${SUMMARY_RE}' "$out" 2>/dev/null | tail -n 5
 echo "##tail64"; tail -c 3000 "$out" 2>/dev/null | base64 | tr -d '\\n'; echo
 echo "##chunk64"; tail -c +${Math.max(0, Math.floor(offset)) + 1} "$out" 2>/dev/null | head -c ${MAX_CHUNK} | base64 | tr -d '\\n'; echo
-`)}`, { timeoutMs: 60_000, maxBytes: 256 * 1024 });
+`)}`)}`, { timeoutMs: 60_000, maxBytes: 256 * 1024 });
   return parseDetachedPoll(res.stdout);
 }
 
@@ -152,13 +184,13 @@ async function logLines(io: JobIO, lines: string[]) {
  * Every line of output reaches the job log once, in order, while it runs (item 19:
  * a tail-based poll stopped logging once the output passed 30 KB).
  */
-export async function runDetached(ssh: () => Promise<SshSession>, io: JobIO, key: string, command: string, opts: { timeoutMs: number; pollMs?: number }): Promise<{ rc: number; tail: string; summary: string[] }> {
+export async function runDetached(ssh: () => Promise<SshSession>, io: JobIO, key: string, command: string, opts: { timeoutMs: number; pollMs?: number; files?: DetachedFile[] }): Promise<{ rc: number; tail: string; summary: string[] }> {
   const memoKey = `detached:${key}`;
   const offsetKey = `detachedOffset:${key}`;
   if (!io.memo[memoKey]) {
     const s = await ssh();
     try {
-      await startDetached(s, key, command);
+      await startDetached(s, key, command, opts.files ?? []);
     } finally {
       s.close();
     }
@@ -257,7 +289,7 @@ export async function linuxApply(ssh: () => Promise<SshSession>, io: JobIO, pack
   const cmd = packageManager === 'apt' ? `${h.before} && ${APT_UPGRADE}` : `${DNF_UPGRADE}${h.dnfArgs}`;
   await io.log(`Running: ${cmd}`);
   const { rc, tail, summary } = await runDetached(ssh, io, key, cmd, { timeoutMs: 3 * 3600_000 });
-  if (rc !== 0) throw new Error(`The package manager exited with ${rc}: ${tail.split('\n').map(cleanProgress).filter((l) => l.trim()).slice(-5).join(' | ')}`);
+  if (rc !== 0) throw new Error(`The package manager exited with ${rc}: ${failureLines(tail)}`);
   const s = await ssh();
   try {
     const r = await s.exec(`sh -c ${shq(REBOOT_CHECK)}`, { timeoutMs: 120_000 });
@@ -270,14 +302,36 @@ export async function linuxApply(ssh: () => Promise<SshSession>, io: JobIO, pack
   }
 }
 
+/**
+ * Lists running package-manager processes, one per line as "<pid> <command line>". pgrep -x
+ * matches the 15-character process name, and on Debian the unattended-upgrades service keeps
+ * `unattended-upgrade-shutdown --wait-for-signal` running all the time under the same name
+ * as a real run ("unattended-upgr"). That helper holds no lock and only acts at shutdown, so
+ * it is left out; a real `unattended-upgrade` run still counts (D-156: found on the lab host,
+ * where every preflight and patch job on a stock Debian VM stopped on it).
+ */
+export const PACKAGE_PROCESSES = `pgrep -x -a 'apt-get|apt|dpkg|unattended-upgr|dnf|yum' 2>/dev/null | grep -v 'unattended-upgrade-shutdown' | cut -c1-120`;
+
+/**
+ * The services the health check holds a machine to: running services whose unit is enabled
+ * (started by the machine itself: nginx, docker, ssh, a database). Per-login managers
+ * (user@1000.service), services that start on demand and stop when idle
+ * (systemd-hostnamed.service) and timer runs (apt-daily.service) are static and left out; a
+ * crash of any unit still shows under "Failed units". D-165: on the lab, a rollback was
+ * reported "still not healthy" because the lab admin's login session and hostnamed had been
+ * running at the preflight; in a patch job the same would roll back a good update whenever
+ * someone logged out during it. The same idea as Windows, which compares automatic services.
+ */
+export const ENABLED_RUNNING_SERVICES = `systemctl list-units --type=service --state=running --no-legend --plain 2>/dev/null | awk '{print $1}' | while read -r u; do case "$(systemctl is-enabled "$u" 2>/dev/null)" in enabled|enabled-runtime|generated|alias) echo "$u" ;; esac; done`;
+
 export async function linuxPreflight(ssh: SshSession, io: JobIO): Promise<CheckLine[]> {
   const res = await ssh.exec(`sh -c ${shq(`
 ${SUDO}
 echo "##df"; df -Pk / /var /boot 2>/dev/null | awk 'NR>1 {print $6"="$4}'
 echo "##pm"; if command -v apt-get >/dev/null 2>&1; then echo apt; elif command -v dnf >/dev/null 2>&1; then echo dnf; else echo none; fi
-echo "##busy"; pgrep -x -l 'apt-get|apt|dpkg|unattended-upgr|dnf|yum' 2>/dev/null | head -n 3
+echo "##busy"; ${PACKAGE_PROCESSES} | head -n 3
 echo "##sudo"; if [ "$(id -u)" = 0 ] || sudo -n true 2>/dev/null; then echo ok; else echo no; fi
-echo "##services"; systemctl list-units --type=service --state=running --no-legend --plain 2>/dev/null | awk '{print $1}'
+echo "##services"; ${ENABLED_RUNNING_SERVICES}
 echo "##failed"; systemctl list-units --state=failed --no-legend --plain 2>/dev/null | awk '{print $1}'
 `)}`, { timeoutMs: 60_000 });
   const sec: Record<string, string[]> = {};
@@ -340,7 +394,7 @@ echo "##failed"; systemctl list-units --state=failed --no-legend --plain 2>/dev/
   const running = new Set(sec.services ?? []);
   if (before.length) {
     const missing = before.filter((s) => !running.has(s));
-    lines.push({ name: 'Services', ok: missing.length === 0, detail: missing.length ? `Not running any more: ${missing.join(', ')}` : `${before.length} services that ran before still run` });
+    lines.push({ name: 'Services', ok: missing.length === 0, detail: missing.length ? `Not running any more: ${missing.join(', ')}` : `${before.length} enabled services that ran before still run` });
   }
   const newFailed = (sec.failed ?? []).filter((u) => !failedBefore.has(u));
   lines.push({ name: 'Failed units', ok: newFailed.length === 0, detail: newFailed.length ? `Newly failed: ${newFailed.join(', ')}` : 'no new failed units' });

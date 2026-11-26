@@ -1,6 +1,6 @@
 // Linux guests (VMs and LXC) over SSH with a key.
 import type {
-  Access, ApplyResult, CheckLine, CollectedLogs, CollectLogsOptions, ConnectionTest, DiscoveryResult,
+  Access, ActionInspection, ActionResult, ApplyResult, CheckLine, CollectedLogs, CollectLogsOptions, ConnectionTest, DiscoveryResult, TargetAction,
   HealthCheckDef, HealthResult, JobIO, ProbeResult, Provider, ReadinessOptions, SafetyNet, StateOptions, TargetState,
 } from './types';
 import { guestNetPreflight, guestRollback, guestSafetyNet } from './guest-safety';
@@ -8,6 +8,7 @@ import { LINUX_READINESS_SCRIPT, linuxReadinessLines, safetyNetReadiness } from 
 import { shq } from '../transport/ssh';
 import { linuxApply, linuxHealth, linuxPreflight, linuxProbe, linuxReboot } from './linux-patch';
 import { collectLinuxLogs } from './logs';
+import { linuxInspectAction, linuxRunAction } from './linux-action';
 import { failedTest, finishTest, openSsh, parseKv, defaultSshTarget, withSsh } from './common';
 import { buildLinuxState, linuxStateScript } from './linux-state';
 
@@ -137,5 +138,13 @@ export class LinuxProvider implements Provider {
 
   async rollback(a: Access, net: SafetyNet, io: JobIO): Promise<void> {
     await guestRollback(a, net, io);
+  }
+
+  async inspectAction(a: Access, action: TargetAction, io: JobIO): Promise<ActionInspection> {
+    return withSsh(a, (ssh) => linuxInspectAction(ssh, action, io));
+  }
+
+  async runAction(a: Access, action: TargetAction, io: JobIO): Promise<ActionResult> {
+    return linuxRunAction(() => openSsh(a), io, action);
   }
 }

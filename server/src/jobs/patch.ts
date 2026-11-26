@@ -2,13 +2,14 @@
 // net, apply, reboot, health check, rollback on failure, re-check, cleanup.
 // Nothing changes on a target until a safety net exists (the product's one rule).
 import { and, eq, isNull } from 'drizzle-orm';
-import { healthChecks, jobs, pendingUpdates, safetyNets, targets } from '../db/schema';
+import { healthChecks, jobs, pendingUpdates, safetyNets, targetStates, targets } from '../db/schema';
 import type { HealthCheckDef, HealthResult, SafetyNet } from '../providers/types';
 import { StopJob } from '../providers/guest-safety';
 import { registerJobType, type StepContext, type StepDef } from './engine';
 import { getSetting } from '../services/settings';
 import { collectTargetState } from '../services/state';
 import { holdUpdates } from '../services/rings';
+import { sentence } from '../lib/sentence';
 
 export const PATCH = 'patch';
 
@@ -20,7 +21,7 @@ export async function healthChecksFor(s: StepContext): Promise<HealthCheckDef[]>
 }
 
 /** True when this target is the backup server: PBS is never its own safety net. */
-async function isBackupServer(s: StepContext): Promise<boolean> {
+export async function isBackupServer(s: StepContext): Promise<boolean> {
   if ((s.target.settings.roles ?? []).includes('pbs')) return true;
   const pkgs = await s.ctx.db.select({ name: pendingUpdates.name }).from(pendingUpdates).where(eq(pendingUpdates.targetId, s.target.id));
   if (pkgs.some((p) => p.name.startsWith('proxmox-backup-server'))) return true;
@@ -28,11 +29,26 @@ async function isBackupServer(s: StepContext): Promise<boolean> {
 }
 
 /** Domain controllers: count DCs of the same domain among the targets. */
-async function otherDomainControllers(s: StepContext): Promise<string[]> {
+export async function otherDomainControllers(s: StepContext): Promise<string[]> {
   const facts = s.target.facts ?? {};
   if (!facts.domainController || !facts.domain) return [];
   const all = await s.ctx.db.select({ id: targets.id, name: targets.name, facts: targets.facts }).from(targets);
   return all.filter((t) => t.id !== s.target.id && t.facts?.domainController && String(t.facts?.domain).toLowerCase() === String(facts.domain).toLowerCase()).map((t) => t.name);
+}
+
+/**
+ * The plan lists what is pending now: every patch job collects the target's state first
+ * (D-158: on the lab, a target added a minute earlier had never been collected, so its dry
+ * run planned nothing and a real job would have ended "Nothing to install" with 125 updates
+ * pending; and a VM rolled back by hand minutes after a collection has its updates pending
+ * again although the last list says "up to date", so no freshness window is trusted).
+ */
+async function freshState(s: StepContext): Promise<void> {
+  const [st] = await s.ctx.db.select().from(targetStates).where(eq(targetStates.targetId, s.target.id));
+  const age = st?.collectedAt ? s.io.now().getTime() - st.collectedAt.getTime() : null;
+  await s.io.log(age === null ? 'Collecting the pending updates now (never collected before)' : `Collecting the pending updates now (last collected ${Math.round(age / 60_000)} min ago)`);
+  const r = await collectTargetState(s.ctx, s.target);
+  if (!r.ok) await s.io.log(`warning: collecting the pending updates failed (${r.error}); the plan uses the last list known`);
 }
 
 const preflight: StepDef = {
@@ -73,6 +89,7 @@ const preflight: StepDef = {
       lines.push({ name: 'Domain controller', ok: true, detail: 'Single DC: snapshot rollback is safe on Proxmox (VM-GenerationID)' });
     }
 
+    await freshState(s);
     const open = await s.ctx.db.select().from(pendingUpdates)
       .where(and(eq(pendingUpdates.targetId, s.target.id), eq(pendingUpdates.subject, ''), isNull(pendingUpdates.resolvedAt)));
     // Exact versions held back after an earlier rollback are excluded from this run (item 18b).
@@ -95,7 +112,7 @@ const preflight: StepDef = {
       safetyNet: `Proxmox snapshot of ${s.ref.guest!.type} ${s.ref.guest!.vmid} on ${s.ref.guest!.node} without RAM state${pbs ? '' : '; if the storage cannot snapshot, a verified backup instead'}; kept ${retention} h after success`,
       apply: s.target.kind === 'linux' ? 'Non-interactive full upgrade (apt-get dist-upgrade or dnf upgrade) as a transient unit' : 'Windows Update through the SYSTEM helper',
       reboot: 'Only if the updates require it; then wait for the target to come back',
-      health: ['reachable', 'services that ran before still run', ...checks.map((c) => `${c.kind} check`)],
+      health: ['reachable', 'services that ran before still run (enabled ones on Linux; on Windows automatic ones that start with the machine)', ...checks.map((c) => `${c.kind} check`)],
       onFailure: io.memo.noAutoRollback ? 'Stop and ask the owner (more than one domain controller)' : 'Roll back to the safety net, start the guest, check again, notify the owner',
     });
     if (failed.length) throw new StopJob(`Preflight failed: ${failed.map((f) => `${f.name}: ${f.detail}`).join('; ')}`, 'preflight_failed');
@@ -171,7 +188,7 @@ export function unhealthyText(res: HealthResult): string {
   return `Unhealthy: ${bad.length ? bad.map((c) => `${c.name}: ${c.detail}`).join('; ') : 'a check failed'}`;
 }
 
-async function runHealth(s: StepContext, memoKey: string): Promise<HealthResult | 'wait'> {
+export async function runHealth(s: StepContext, memoKey: string): Promise<HealthResult | 'wait'> {
   const res = await s.executor.healthCheck(s.ref, await healthChecksFor(s), s.io);
   for (const c of res.checks) await s.io.log(`${c.ok ? 'ok' : 'FAILED'}: ${c.name}: ${c.detail}`);
   // Services can take a few minutes to settle after a reboot: retry before judging.
@@ -243,12 +260,13 @@ const cleanup: StepDef = {
         type: 'rollback_performed',
         severity: 'critical',
         title: `${s.target.name}: update rolled back`,
-        body: `${m.applyError ? `Applying updates failed: ${m.applyError}` : m.rebootError ? `The reboot failed: ${m.rebootError}` : 'The health check failed after updating.'} ` +
+        body: `${m.applyError ? sentence(`Applying updates failed: ${m.applyError}`) : m.rebootError ? sentence(`The reboot failed: ${m.rebootError}`) : 'The health check failed after updating.'} ` +
           `The guest was rolled back to ${(m.safetyNet as SafetyNet).description} and ${recheck?.ok ? 'is healthy again' : 'is STILL NOT HEALTHY: look at it now'}. ` +
           'These exact versions are held back and not tried again automatically; newer versions are offered normally. Release a hold in the target\'s pending updates.',
       });
     } else if (m.safetyNet) {
-      await s.io.log(`The safety net is kept for ${await getSetting(s.ctx, 'patch.snapshotRetentionHours')} hours, then deleted`);
+      const hours = await getSetting(s.ctx, 'patch.snapshotRetentionHours');
+      await s.io.log(`The safety net is kept for ${hours} hour${hours === 1 ? '' : 's'}, then deleted`);
     }
     // Refresh the state so installed updates resolve.
     const [target] = await s.ctx.db.select().from(targets).where(eq(targets.id, s.target.id));

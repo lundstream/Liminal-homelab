@@ -11,6 +11,8 @@ export interface TargetSettings {
   /** Docker: new containers found on this host join this ring (item 18a). */
   newContainerRingId?: string | null;
   roles?: string[];
+  /** The owner's tags, for schedules (item 16.1). */
+  tags?: string[];
 }
 
 export interface Target {

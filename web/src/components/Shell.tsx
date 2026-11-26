@@ -12,6 +12,7 @@ import { FindingsPage } from '../pages/Findings';
 import { RingsPage } from '../pages/Rings';
 import { JobsPage } from '../pages/Jobs';
 import { JobDetailPage } from '../pages/JobDetail';
+import { ScheduleDetailPage, SchedulesPage } from '../pages/Schedules';
 import { ZonesProvider } from '../zones';
 import { ModulePage } from '../pages/ModulePage';
 import { useModules } from '../modules/useModules';
@@ -29,6 +30,7 @@ interface RouteDef {
 const NAV: Array<{ to: string; label: string; match: string[] }> = [
   { to: '/', label: 'Overview', match: ['/'] },
   { to: '/jobs', label: 'Jobs', match: ['/jobs', '/jobs/:id'] },
+  { to: '/schedules', label: 'Schedules', match: ['/schedules', '/schedules/:id'] },
   { to: '/findings', label: 'Findings', match: ['/findings'] },
   { to: '/rings', label: 'Rings', match: ['/rings'] },
   { to: '/targets', label: 'Targets', match: ['/targets', '/targets/:id', '/credentials'] },
@@ -39,6 +41,8 @@ const ROUTES: RouteDef[] = [
   { path: '/', component: OverviewPage },
   { path: '/jobs', component: JobsPage },
   { path: '/jobs/:id', component: JobDetailPage },
+  { path: '/schedules', component: SchedulesPage },
+  { path: '/schedules/:id', component: ScheduleDetailPage },
   { path: '/findings', component: FindingsPage },
   { path: '/rings', component: RingsPage },
   { path: '/targets', component: TargetsPage },

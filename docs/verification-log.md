@@ -6,16 +6,210 @@ program over the network (sshd, the Docker daemon, apt, an SMTP server, Trivy, a
 Ollama server). "Fake" means the in-memory fake providers (`LIMINAL_DEV_FAKES=1`,
 `server/src/providers/fake/`) or a stub of an API in a test.
 
-Nothing in this log touched the owner's real Proxmox node, VMs or Windows
-machines. The only real targets are the dev containers from
-`docker-compose.dev.yml`: `linux-target` (Debian 13 with sshd, no systemd) and
-`docker-target` (Docker-in-Docker with sshd), plus `mailpit` for mail. The one
-exception is read-only inference on the owner's LAN Ollama (192.168.1.100) with a
-model that was already there (`qwen2.5:14b`); nothing was pulled or changed.
+The first section (the lab, items 24 to 28) ran on a Proxmox VE node the owner lent for
+the first real test, with VMs built for it: real Proxmox snapshots and rollbacks, a real
+Debian 13 VM with systemd, a real Windows Server 2025 (docs/lab.md). Nothing in this log
+touched the owner's own Proxmox node, its VMs or his Windows machines. Before the lab, the
+only real targets were the dev containers from `docker-compose.dev.yml`: `linux-target`
+(Debian 13 with sshd, no systemd) and `docker-target` (Docker-in-Docker with sshd), plus
+`mailpit` for mail; and read-only inference on the owner's LAN Ollama (192.168.1.100)
+with a model that was already there (`qwen2.5:14b`); nothing was pulled or changed.
 
 How to repeat it: `scripts/verify-dev.mjs` drives the running dev API over HTTP
 (`linux`, `docker`, `compose`, `stop`, `mail`, `logs-on`, `logs`, `log <job id>`),
 and `scripts/read-mailpit.mjs <since>` prints the mails mailpit received.
+
+## 2026-11-25, the first real test on the lab host (brief continuation 4, items 24 to 28)
+
+The owner lent one Proxmox VE node for the first real test (docs/lab.md): `pve-p1`,
+Proxmox VE 9.2.26, a single node, reached as root only to build the lab and to check results
+from outside. "Real" in this section means the real node, real VMs on it, real snapshots
+and rollbacks. The app ran on its own VM on that node (`lab-app`), installed with
+`deploy/install.sh` from the branch `item-16`, and used only what docs/first-real-test.md
+gives it: the `liminal@pve` token with the LiminalPatch role, the `liminal` user with its
+own key on Linux. Every owner action was a click in headless Edge (`scripts/lab.mjs`); the
+API was used to follow jobs. Mail went to a mail catcher inside the lab, not to a real
+mailbox.
+
+### Item 24: the host and the lab
+
+| Check | Against | Result | Real or fake |
+| --- | --- | --- | --- |
+| The host before anything was made: not in a cluster, storages, guests, backups (docs/lab.md section 1) | `pve-p1`, read only | single node, no guests, no backups on `local`; a Proxmox Backup Server with a USB datastore on the host (protected, untouched) | real |
+| `deploy/install.sh` on a fresh Debian 13 VM at the README's size (2 vCPU, 2 GB, 20 GB), from a clone whose origin is a local bare repository | `lab-app` (VMID 9001) | passed in about 4 minutes: Docker from Docker's repository, key, certificate, `.env`, build, both containers healthy, **the systemd backup timer installed and active** (never run on a real systemd VM before), the printed TLS fingerprint the same as the one the browser pinned | real |
+| `git pull` and `deploy/update.sh` with a new commit | `lab-app` | passed: the new code in the running container, `0.1.0 -> 0.1.0` | real |
+| First sign-in: the setup token from the admin CLI, the setup page, the admin created | `lab-app`, headless Edge | passed | real |
+| Settings, Mail and notifications: the lab catcher without TLS, *Send a test mail* | `lab-app`, mailpit on lab-app | "Sent. The server answered: 250 2.0.0 Ok: queued"; the mail in the catcher | real (lab catcher, not a public provider) |
+| "The Proxmox token": `pveum` lines of the guide for Proxmox VE 9, the credential form, the Proxmox node form, the connection test, the TLS fingerprint compared with the node's `pve-ssl.pem` before *Trust and continue* | `pve-p1` | *Connected*: API "Proxmox VE 9.2.26, token accepted", *Token privileges* "All required privileges present", *Nodes* "pve-p1 (online)"; warnings *Optional privileges* (VM.Migrate) and *SSH* (no key: inventory only), as the guide says | **real (first real Proxmox API call)** |
+| The node's guests after its test | `pve-p1` | **failed**: nothing discovered; discovery ran only hourly. Fixed (D-153); after `update.sh`, the node's *Test* discovered `lab-app` and `lab-linux` with their addresses from the QEMU guest agent at once, and `lab-linux` linked to VM 9002 by its address | real |
+| The *Optional privileges* warning | `pve-p1` | said "guest IP lookup or migration will be limited" although IP lookup worked; now "Missing VM.Migrate (moving guests between the nodes of a cluster; not used on a single node)" (D-154) | real |
+| Scenario A steps 1 and 2: the `liminal` user and sudo rule (the guide's commands), *Add target* with a new key, the key installed with the guide's three commands, the host key compared with `ssh-keygen -lf` on the VM before trusting | `lab-linux` (VMID 9002, Debian 13.0) | *Connected* with SSH, Operating system (Debian 13, kernel 6.12.41), Package manager (apt), Root access (passwordless sudo), systemd (running) | real |
+| `qm snapshot 9002 before-test` at scenario A step 3 | `pve-p1` | taken with a guest file-system freeze through the agent | real (by root, as the owner would by hand) |
+
+### Item 25: scenarios A and B
+
+| Check | Against | Result | Real or fake |
+| --- | --- | --- | --- |
+| A step 4, *Preflight* | `lab-linux`, `pve-p1` | **failed**: "Package manager free: In use: 764 unattended-upgr", Debian's idle `unattended-upgrade-shutdown --wait-for-signal`, which holds no lock; a patch job would have stopped on it too. Fixed (D-156); again: *Ready for a patch job*, every line of the guide's table ticked (sudo for sh, apt-get, systemctl, systemd-run, journalctl; token privileges on `/vms/9002` and `/nodes/pve-p1`; snapshot possible; 389 GiB free on local-lvm; the guest agent answers) | real |
+| A step 5, *Next: dry run* | `lab-linux` | **failed**: "the plan is ready" with no update in it, while 125 were pending: the state had never been collected (D-158). Fixed; again: "Collecting the pending updates now (never collected before)", the plan with 126 updates (47 security), the snapshot, the reboot rule, health checks and what happens on failure | real |
+| A step 6, *Patch now* | `lab-linux`, `pve-p1` | **passed**: "Installed 126 updates, rebooted; healthy" in 1 min 22 s. The snapshot `liminal_2bc2ae8b2f51` made through the app's token (task by `liminal@pve`, shown in the Proxmox UI next to `before-test`); apt through a transient systemd unit with its output line by line ("125 upgraded, 1 newly installed"); a real reboot ("Back after 30 s", uptime checked); health: SSH, "14 services that ran before still run", no new failed units; the snapshot kept 24 h. From outside: `apt list --upgradable` empty, kernel 6.12.118 running, Debian 13.8 | **real: the first real Proxmox snapshot, systemd-run apply, reboot and service health check** |
+| B prerequisite: `qm rollback 9002 before-test`, start, then the Overview's update count and *Collect now* | `pve-p1`, `lab-linux`, headless Edge | **failed** at first: the count read "up to date" as plain text, so there was no way to *Collect now* (D-159). Fixed; again: "up to date" opens the dialog, *Collect now* finds 126 pending | real |
+| D-158 again before B | fake homelab test | the first fix trusted a collection younger than 10 minutes; a VM rolled back by hand right after a job would have planned nothing. Every patch job now collects first | fake (test), reasoning from the real flow |
+| B step 1 and 2: marker, *Checks* (Command exit code), *Preflight*, dry run | `lab-linux` | the check exits 0 before; the plan's health line lists "command check" | real |
+| B step 3, *Patch now*, the live page captured every 2 s (119 frames) | `lab-linux`, `pve-p1` | **passed**: 126 updates installed, rebooted, the health check "FAILED: Command test ...: exit 1, expected 0" three times a minute apart, then *Roll back* to `liminal_2c3507828345` through the app's token, the guest started, *Health check after rollback* "ok: Command ...: exit 0"; "Rolled back after a failed health check; healthy again" in 3 min 50 s. The page: "Rolled back: lab-linux is back in its earlier state and healthy", *What went wrong*, *What the app did*, *Checked again* | **real: the first real rollback** |
+| B, from outside | `pve-p1` task list, `lab-linux` | tasks `qmsnapshot`, `qmrollback`, `qmstart` by `liminal@pve`, all OK; the VM back on kernel 6.12.41, libc6 2.41-12, openssh-server 1:10.0p1-7, 125 upgradable, the marker check passing | real |
+| B, the held versions | the app, `lab-linux` | 126 pending, 126 held; the Overview's dialog marks each "held back" with *Offer again*; a dry run afterwards lists them under "Held back: Not installed because an earlier job rolled them back" | real |
+| B, the mail | lab mail catcher | "[Liminal] lab-linux: update rolled back" within seconds, naming the snapshot, the hold and the job link `https://192.168.1.220/jobs/...` | real (lab catcher) |
+| B, afterwards (the guide): *Checks*, *Remove*; the marker removed; timers started | `lab-linux` | as written | real |
+
+### Item 26: scenario D
+
+| Check | Against | Result | Real or fake |
+| --- | --- | --- | --- |
+| D step 1: *Schedules*, *Script library*, *New script* `scenario-d` with `WHO` and the secret, required `API_TOKEN`, exit 0, 120 s | `lab-app`, headless Edge | saved as v1 | real |
+| D step 2: *Schedule…* on the script's row | headless Edge | **failed**: the address changed, no form opened (D-160). Fixed; the form opens with the script and v1 chosen. The parameters appear once a machine is ticked (the guide listed them first; corrected in the guide) | real |
+| D step 2: name, the secret, the machine, *Once* in 8 minutes, *Save and dry run* | `lab-linux` | "This machine, right now: lab-linux"; the dry run's plan: the script, `WHO = "scenario D"`, `API_TOKEN = (secret, hidden)`, the command, the snapshot, the health checks; nothing ran | real |
+| D step 3: the scheduled run at 22:44 | `lab-linux`, `pve-p1` | **ran on time**: snapshot through the token, "hello scenario D", "token: [secret]", "token length 22", the `df` lines; "scenario-d v1 exited 0 after 0 s; healthy"; `/var/tmp/scenario-d-ran` written; `4711` not in the text export | **real: the first real scheduled run** |
+| D step 3, the secret on the VM (beyond the guide's two folders) | `lab-linux` | **failed**: the guide's `grep` found nothing, but the persistent journal held "token: scenario-d-secret-4711": under systemd the run's output went to journald (D-163). Fixed; rescheduled from a clean snapshot (22:54): ran on time, and as root no journal line, no file under /var/lib/liminal-jobs, /tmp, /var/tmp, /var/log, /root, /home, /etc, no job folder left. (The guide's own `sudo grep -r 4711` puts the pattern into the journal through sudo's log; the check builds it at run time) | real |
+| D step 4: *New version…* v2 (`touch /var/tmp/scenario-d-v2`, `exit 3`), the schedule's *Edit*: v2, *Run now only*, *Save*: a dry run first, then *Run now* | `lab-linux`, `pve-p1` | "Rolled back after scenario-d exited with 3, expected 0. Last lines: hello scenario D \| token: [secret] \| ...; healthy again"; Proxmox tasks `qmsnapshot`, `qmrollback`, `qmstart` by `liminal@pve`; on the VM `/var/tmp/scenario-d-v2` does not exist, `/var/tmp/scenario-d-ran` does; the mail "lab-linux: script scenario-d v2 rolled back" with `[secret]` | **real** |
+| The rollback mail's wording | lab catcher | "... 5% / The guest was rolled back": the script's last line ran into the next sentence (D-164). Fixed; rerun: "... 5% /. The guest was rolled back ... and is healthy again." | real |
+| D step 4 again from a clean snapshot (after D-163 and D-164) | `lab-linux` | **failed**: "still unhealthy after rollback" and a "STILL NOT HEALTHY" mail: the services baseline held `user@1000.service` (my login to check the VM) and `systemd-hostnamed.service` (on demand); neither ran after the rollback (D-165; a patch job would have rolled back a good update the same way). Fixed; again from a clean snapshot, with a login session open at the preflight: "healthy again", "7 enabled services that ran before still run", `scenario-d-v2` absent, the secret nowhere | real |
+
+### Item 27: lab-win, scenarios C and E
+
+| Check | Against | Result | Real or fake |
+| --- | --- | --- | --- |
+| The evaluation ISO: Microsoft's Evaluation Center page in headless Edge | microsoft.com | the ISO links are on the page itself, no form, no sign-in (2026-11-25); downloaded over HTTPS (8.2 GB, build 26100.32230), the VirtIO ISO 0.1.302 from fedorapeople.org | real |
+| lab-win: unattended install from the answer ISO, VirtIO SCSI and network drivers during setup, guest tools at the first logon | `pve-p1`, VMID 9003 | Windows Server 2025 Standard Evaluation (Desktop Experience) signed in about 8 minutes after creation; guest agent answers; `NoAutoUpdate` set; a read-only Windows Update API search lists 5 updates (the 2026-11 cumulative KB5131080, a .NET security update, Defender and the removal tool) | real |
+| The answer file's password | lab-win | Windows blanked it in `Panther\unattend.xml` but kept it in `Panther\unattend-original.xml`; that file was deleted before any snapshot | real |
+| C step 1, the guide's OpenSSH lines | lab-win | sshd running, but **the firewall line did nothing**: the rule already existed, for the Private profile only, open to any address, and the network is Public; the connection test then timed out (D-161). Fixed in both Windows guides; with the new lines port 22 answers from lab-app only (closed from the workstation) | real |
+| C step 2, *Add target* (Windows, new key, Administrator), the guide's key lines, *Test*, the host key compared with `ssh-keygen -lf` on the VM | lab-win | *Connected*: SSH, PowerShell 5.1.26100.7462 on Windows Server 2025 Standard Evaluation (build 26100.32230), Administrator, Windows Update service, Scheduled tasks; helper "not installed yet". **First real Windows connection.** Not linked to its VM until the next hourly discovery (D-162); fixed, then linked by its test | real |
+| C step 3, *Helper*, *Install* | lab-win | **failed**: "Split-Path : Cannot bind argument to parameter 'Path' because it is null", shown as CLIXML (D-166). Fixed; rolled back to the snapshot, target deleted and added again (which failed with a raw database error until D-167), the new host key after the rollback shown as changed and replaced after comparing it (D-168 moves the snapshot after step 2); then "Helper 1.1.1 installed and verified": on the VM the task `\Liminal\LiminalHelper` (Ready, SYSTEM), its folders, VERSION | **real: first real helper install** |
+| C step 4, *Preflight* and dry run | lab-win, `pve-p1` | *Ready*: helper 1.1.1, its task, the Windows Update API answers, 46.9 GB free on C:, winget v1.11.510 found in the App Installer folder, the Proxmox lines; the dry run's plan: 6 KBs (KB4052623, KB5007651, KB890830, KB2267602, KB5127690, KB5131080), "Windows Update through the SYSTEM helper" | real |
+| C step 5, *Patch now*: snapshot, handed to the helper | lab-win, `pve-p1` | snapshot `liminal_bbf2da855220` through the token; the helper searched, selected the 6 updates, downloaded and started installing; **the app's poll timed out every time** and its powershell.exe ran on (one died with OutOfMemoryException) (D-169). Fixed (helper 1.1.2 for new installs); after `update.sh` the job resumed when its lease ran out and showed the helper's lines | real |
+| C step 5, the install | lab-win | the servicing finished, but Windows' own Malicious Software Removal Tool (KB890830, `MRT.exe /Q /W`) sat idle for an hour after its one-minute scan; stopped by hand as root (D-172). The helper then reported "3 installed, 3 failed" (KB890830 HRESULT 0x80070643; the cumulative and .NET updates not processed), but the 1.1.1 runner's result file was 100 MB and the poll's answer was cut off as "not valid JSON" (D-169, the result side). Fixed | real |
+| C step 5, first run, the end: **the first real Windows rollback** | lab-win, `pve-p1` | "Rolled back after a failed install": rollback to `liminal_bbf2da855220` through the token, the VM started; from outside the Proxmox tasks `qmrollback` and `qmstart` by `liminal@pve`, build 26100.32230 and the Defender platform 4.18.25080.5 back (the job had installed 4.18.26100.4). **But** "still unhealthy after rollback": "Not running any more: DPS, InventorySvc, MSDTC, StorSvc, UALSVC", checked 45 s after the restart; all five are Automatic (Delayed Start) and ran three minutes later (D-173: after a good patch's reboot the same would have rolled back a good update). Fixed | real |
+| A status test failed every time after D-173's plan text | test database | the overview's "last job" was sorted by finish time alone, and two jobs of the test finish in the same instant (D-174). Fixed | fake (test) |
+| C again from the clean `before-test`: KB890830 left held, the other five *Offer again*; *Helper*, *Install* (1.1.2), *Preflight* (ready), dry run (5 KBs, KB890830 "held back"), *Patch now* | lab-win, `pve-p1` | **passed**: "Installed 5 updates, rebooted; healthy" in 33 min 53 s (download about 9 min, install 27 min); the helper's lines live on the page; "The updates require a reboot", "Back after 212 s", "38 automatic services that ran before still run". From outside: build 26100.33822, the five updates in Windows Update's history with result 2 (succeeded), only KB890830 still pending | **real: the first real Windows patch with reboot** |
+| The console during the reboot (`qm monitor` screendump every 6 s) | lab-win | the 12 captures in the first 72 s were all black (the display was off); deleted. The reboot itself is in the job log | real |
+| E: *Settings*, *Modules*, *Software installation*, *Switch on*, *Restart now* | lab-app | the app was back within seconds; the menu has *Software* | real |
+| E steps 1 and 2: the zip built with the guide's PowerShell on the workstation (SHA-256 D7EBF878...7901), *Add a package* with the upload, *Pick machines and a schedule*, *Save and dry run* | lab-app, lab-win | the form showed the same SHA-256; the plan: "Install from scenario-e.zip (361 bytes, SHA-256 d7ebf878...)", "C:\Program Files\ScenarioE\hello.txt does not exist", the warning *Verified only against fakes*, *Windows helper for this job* 1.1.2 | real |
+| E step 3: *Run now* | lab-win | **passed**: snapshot, "Copying ... to the helper's inbox over SFTP", "Attachment ... verified (SHA-256 d7ebf878...)", "Extracted 2 file(s)", "Running as SYSTEM ...: install.cmd", "After: ... exists"; "Installed scenario-e.zip (C:\Program Files\ScenarioE\hello.txt exists); healthy". On the VM `hello.txt` says "installed by scenario E", the helper's `running` and `inbox` are empty | **real: first real zip install** |
+| E step 3: *Run now* again; *Remove from…*, dry run, *Run now* | lab-win | "Already installed: ...hello.txt exists; nothing to do" (no snapshot taken); "Removed scenario-e.zip (... does not exist); healthy", the folder gone on the VM | real |
+| E step 4: winget `7zip.7zip`, dry run, *Run now* | lab-win | **failed**: "Rolled back after 7zip.7zip: winget install 7zip.7zip exited -1073741515" (0xC0000135, a DLL not found): as SYSTEM, winget.exe could not load its framework packages (D-175); the install was rolled back by a real snapshot and the machine was healthy again. Fixed (helper 1.1.3) | real |
+| Updating the helper to 1.1.3 (*Helper*, *Install*) | lab-win | **failed**: "Access to the path ... runner.ps1 is denied": the earlier reinstall had left the helper's files with empty access lists (D-176). Fixed; the first attempt with the fix timed out (cause not found), the next ones repaired the folder and installed 1.1.3; a `runner.lock` with an empty access list then made the runner exit at once; repaired, and install.ps1 now removes a leftover lock | real |
+| E step 4 again with helper 1.1.3 | lab-win | **passed**: "Its framework packages on PATH: Microsoft.WindowsAppRuntime.1.8_..., Microsoft.VCLibs.140.00_..., Microsoft.VCLibs.140.00.UWPDesktop_...", winget "Found 7-Zip [7zip.7zip] Version 26.06", "Successfully verified installer hash", "Successfully installed"; "Installed 7zip.7zip (7zip.7zip is installed); healthy"; `C:\Program Files\7-Zip\7z.exe` exists, "7-Zip 26.06 (x64 edition)" in the installed programs. Again: "Nothing to do: 7zip.7zip is installed; healthy". *Remove from…*: "Removed 7zip.7zip (7zip.7zip is not installed); healthy", `7z.exe` gone, the helper's folders empty | **real: first real winget install as SYSTEM** |
+
+### Item 28: the final code, and the lab left for the owner
+
+| Check | Against | Result | Real or fake |
+| --- | --- | --- | --- |
+| `deploy` of the final commits (`git bundle`, `git pull`, `update.sh`) | lab-app | "update.sh exit 0", old build layers removed (D-171) | real |
+| lab-linux rolled back to `before-test` as root, *Test*, the Overview's update count, *Collect now* | lab-linux, lab-app | *Connected* with the snapshot's host key and the app's key; 126 updates (47 security), all 126 still held from B | real |
+| *Offer all 126 again* in the browser (D-170) | lab-app | "nothing is held back any more": 126 pending, 0 held | real |
+| Settings API: `patch.snapshotRetentionHours` 24 to 1 (the lowest allowed), for this run only | lab-app | read back as 1; after the run set to 24 and read back as 24 | real |
+| Scenario A again from `before-test` with the final code: *Preflight*, *Next: dry run*, *Patch now* | lab-linux, `pve-p1` | **passed**: preflight all green; dry run "the plan is ready" (126 updates); "Installed 126 updates, rebooted; healthy" in 2 min 02 s, "Back after 33 s", "7 enabled services that ran before still run" (the D-165 baseline), no new failed units, snapshot `liminal_e587948e0b64` "kept until 03:31". The log said "kept for 1 hours" (now "1 hour"). From outside: kernel 6.12.118, Debian 13.8, nothing upgradable, no failed units | real |
+| lab-linux rolled back to `before-test` again, *Test*, *Collect now* | lab-linux, lab-app | *Connected*; 126 pending, 0 held: ready for A or B | real |
+| lab-win rolled back to `before-test` as root, *Test*, *Collect now* | lab-win, lab-app | guest agent after 10 s, sshd running; *Connected* with the same host key, "Windows helper: Not installed yet" (as the guide expects before step 3); 6 updates, KB890830 held | real |
+| lab-app's `before-test` (`qm snapshot 9001 before-test --vmstate 0` as root) | `pve-p1`, lab-app | "freeze guest filesystem", "thaw guest filesystem"; the app answered right after | real |
+| The app deletes its safety net after the retention (the background cleanup, every 15 min), with lab-linux meanwhile rolled back to `before-test`, so the snapshot was off the VM's current branch | lab-app, `pve-p1` | **passed**: `liminal_e587948e0b64` expired 02:31:21 UTC and was deleted at 02:32:55 (`safety_nets.deleted_at`, no `delete_error`; audit `safety_net.delete` by the system); on the host the task `qmdelsnapshot:9002:liminal@pve!patch` ended OK and `qm listsnapshot 9002` no longer lists it (checked every minute from outside: gone at 02:33:52) | **real: the first real deletion of a safety net after its retention** |
+
+### Now verified for real, and still only against fakes (after the lab, 2026-11-26)
+
+**Ran for real** on the lab (Proxmox VE 9.2.26, Debian 13 VM with systemd, Windows Server 2025),
+with only the guide's privileges: the Proxmox connection test and its privilege check;
+discovery of a node and its VMs with addresses from the guest agent; every Proxmox line of the
+preflight (privileges per path, snapshot capability, storage, guest agent); snapshot create
+and verify, snapshot rollback and starting the guest, through the token, with the task waits;
+the app deleting its own snapshot after the retention (item 28, a 1-hour retention);
+`deploy/install.sh` and `deploy/update.sh` on a VM with systemd, the backup timer installed;
+Linux: apt through `systemd-run`, a real reboot and the wait for it, the enabled-services and
+failed-units checks, a real rollback (B), holds of 126 versions honoured by a later plan; a
+script on a schedule, on time, with a secret that is found nowhere on the VM, and a failing
+version rolled back by a real snapshot (D); Windows: OpenSSH by the guide, the connection test,
+the helper install and update (1.1.1 to 1.1.3), its preflight, Windows Update through the helper
+with a reboot and the wait, the services check, a real rollback after a failed install, the KB
+allow-list (KB890830 held while the others installed), PowerShell's error text; zip installs
+with a file rule (SFTP, the runner's SHA-256 check, extraction, SYSTEM, cleanup, nothing to do,
+removal) and winget installs as SYSTEM (install, nothing to do, removal); the job page live,
+mails into a lab catcher; resuming a job after an app restart (`update.sh` during C's install).
+
+**Still only against fakes or stubs**, honestly:
+- **Proxmox**: a verified backup as the safety net (vzdump) and its restore (the lab's
+  storage could snapshot, so it was never needed); a deletion that fails (it is stored and
+  logged, not shown on the overview: D-177); LXC containers; clusters and migration; the
+  backup-server rule; the domain-controller rule.
+- **Windows**: PowerShell scripts through the helper; zip detection by a registry value or a
+  command; Windows event log collection for the log module; Windows Server 2019 and 2022.
+- **Linux**: dnf (Fedora, RHEL family); Linux package installs and library-script installs
+  through the Software module with a real snapshot (only the dev container and a fake snapshot);
+  Ubuntu.
+- **Planner jobs** (rings, maintenance windows, approval) on real targets: the lab's jobs were
+  started by hand or by a schedule.
+- **Docker**: only the dev Docker-in-Docker host (item 19), not on the lab.
+- **Mail through a public provider**: only mail catchers.
+- **Log analysis**: as in item 19.
+- **main itself**: the scenarios ran on `item-16`; main shares A, B and C's code and has most
+  of the defects found (decisions D-153 to D-176 say which), but main was not run on the lab.
+
+## 2026-11-25, item 16 (scheduled jobs, brief continuation 3, branch item-16)
+
+### 16.1 Scheduler
+
+| Check | Against | Result | Real or fake |
+| --- | --- | --- | --- |
+| Timing in the installation's time zone: every kind, both daylight saving transitions in Stockholm and New York, cron syntax and refusals (`policy/timing.test.ts`, 10 tests) | pure functions, the Node `Intl` time zone data | passed | not a target (pure code) |
+| The scheduler on the fake clock (`services/schedules.test.ts`, 22 tests): dry run first, real run after it, a moved version, changed parameters, spring forward and fall back with a daily 02:30, weekly, monthly, cron, once, run now only, missed runs skipped and reported, run once when back, a late tick, no overlap, a busy machine, the runner guard, resolution by machine, ring, tag (own and Proxmox), zone and OS type, the confirmed list, a later machine waiting for approval, no snapshot path, window schedules, sealed secrets, pause and resume, history, an item that vanished | test database, fake homelab, a test kind of work | passed | fake |
+
+### 16.2 Script library and script jobs
+
+| Check | Against | Result | Real or fake |
+| --- | --- | --- | --- |
+| `LIMINAL_IT_SSH=1` `linux-action.it`: a shell script as root with two parameters as environment variables (one secret), in a private folder; the secret not on any command line while it ran (`ps`), and no file on the target holding it afterwards; exit 3 named with its last line; `sleep 300` with a 10 s limit stopped by `timeout` (exit 124) within the minute; the interpreter on the first line checked read only (`python9` missing, `/bin/bash` there) and a bash script run | dev Debian container | passed | real |
+| First run of that test | dev Debian container | failed: "the job is not on the target any more". The new root-only job folder (mode 700) could not be read by the poll, which ran as the login user. Fixed: the poll runs as root too (D-146); the Linux patch, holds, readiness and probe integration tests run again afterwards: all passed (one real package upgraded on the container) | real |
+| `node scripts/verify-dev.mjs scripts`: three scripts and three "run now" schedules on `it19-debian`, saved with the machine list from the preview, each with its dry run first, then run now | dev Debian container through the API, fake Proxmox snapshot of guest 104 | success with a secret parameter: "exited 0 after 0 s; healthy"; the script printed the token and the log shows `token in the output: [secret]` and `token length 20`; the secret found in none of the job API, the text export, the schedules API, the events API, the audit log, mailpit. Exit 3: "Rolled back after ... exited with 3, expected 0. Last lines: about to exit 3; healthy again". Timeout 15 s: stopped after 15 s (exit 124), rolled back, healthy | real script runs, fake snapshot and rollback |
+| Script jobs on the fake homelab (`jobs/scripts.test.ts`, 11 tests): the plan of a dry run, a real run, a wrong exit code with rollback and the mail, a timeout, a script that breaks the machine, the safety net switched off, Windows through the helper interface, an older helper, immutable versions, sealed secret defaults and validation, a required secret | test database, fake homelab, recording mailer | passed | fake |
+| Windows PowerShell scripts through the helper (helper 1.1.0) | fake Windows hosts only | passed in the fake tests; labelled "Verified only against fakes" in the preflight, the job log, the library and the schedule page | fake |
+| runner.ps1, install.ps1, uninstall.ps1 with the PowerShell parser (Windows PowerShell 5.1 and PowerShell 7) | this workstation, read only | parsed, no errors | not a target (parser only) |
+| The script library page and a rolled-back script job in headless Edge | dev UI | the library lists the scripts with "Schedule…"; the job page reads "Rolled back: it19-debian is back in its earlier state and healthy", the run step captioned "What went wrong", the plan "Shell script ..., version 1" | real browser |
+| A full `npm test` run once failed 6 inventory tests (discovery) | test database | not reproduced: the file alone and the next full run passed (258 tests, 0 failed). Watched for in later runs | fake |
+
+### 16.3 Software installation (module), Linux
+
+| Check | Against | Result | Real or fake |
+| --- | --- | --- | --- |
+| `node scripts/verify-dev.mjs software-on`, restart, `software`: packages added through the module's route, schedules saved with the preview's machine list, each with its dry run first | dev Debian container through the API, fake Proxmox snapshot of guest 104 | `tree` (absent before): "Installed tree in 3 s; healthy" (real `apt-get update` and `apt-get install`); run again: "Already installed: tree 2.2.1-1 is installed; nothing to do" (no snapshot taken); removal: "Removed tree in 3 s; healthy"; again: "Not installed: tree is not installed; nothing to remove"; a package that does not exist: apt-get exited 100, rolled back to the fake snapshot, "healthy again" | real apt, fake snapshot and rollback |
+| First run of that check | as above | every result as expected, but the failure read "apt-get exited with 100 ...: Reading package lists... \| Reading package lists... \| Building dependency tree... \| …": apt's reason was cut off. Fixed: the summary takes apt's "E:" and dnf's "Error:" lines (D-149), also for patching; run again: "... while installing liminal-no-such-package-mwvyh7h0: E: Unable to locate package liminal-no-such-package-mwvyh7h0; healthy again" | real |
+| The module on the fake homelab (`modules/software/module.test.ts`, 7 tests): off adds no routes and no kind of work; install, nothing to do, removal, nothing to remove; a failing install rolled back; an install that breaks the machine rolled back with the package gone again; a library-script install with a file rule; versions beside each other; validation | test database, fake homelab | passed | fake |
+| The Linux pieces (`providers/linux-action.test.ts`, 4 tests): the real apt failure text, package commands, the package database answer, where parameters go | pure functions | passed | not a target |
+| Module permissions `targets.act` and `files.store` refused to a module that did not ask for them; the boundary test with the new module folder | test database, source files | passed | fake |
+| The Software page in headless Edge | dev UI with the module on | the menu shows "Software"; the page lists the packages with "Install on…", "Remove from…", "New version…" | real browser |
+
+### 16.4 Windows installation: zip and winget
+
+Nothing here touched a Windows machine of the owner's, and nothing ran as SYSTEM.
+
+| Check | Against | Result | Real or fake |
+| --- | --- | --- | --- |
+| `deploy/dev/helper-check.ps1` in Windows PowerShell 5.1 and PowerShell 7, as a normal user: dot-sources runner.ps1 (only its functions; no helper folder created), builds zips in a new temp folder, removes it afterwards | this workstation, read only | checksum that matches: accepted; one that does not: "Attachment checksum mismatch ... Nothing was extracted or run"; a zip with a folder: 2 files extracted; a "../escaped.txt" entry: refused, no file written inside or outside; a text file named .zip: refused; winget found in both, `v1.29.380` | real (the runner's own code, not as SYSTEM, no install) |
+| winget lookup as a normal user | this workstation | Windows PowerShell 5.1 cannot list `C:\Program Files\WindowsApps` (access denied) nor `Get-AppxPackage -AllUsers`, and found winget through the current user's App Installer package; PowerShell 7 listed the folder. Same path both times. SYSTEM, which the helper runs as, can list the folder; that was not tried (not allowed here) | real, read only |
+| First run of the not-a-zip check | this workstation | refused, but the message was .NET's ("Exception calling OpenRead ... Central Directory corrupt"); now "notes.zip is not a readable zip archive (...); nothing was extracted or run" (D-150) | real |
+| runner.ps1, install.ps1, uninstall.ps1, helper-check.ps1 with the PowerShell parser (5.1 and 7) | this workstation | parsed, no errors | not a target |
+| Windows installs on the fake homelab (`modules/software/windows.test.ts`, 8 tests): upload with SHA-256 and size, a file over the limit refused with nothing written or recorded, wrong content type, a non-zip refused; a zip install with the exact plan (file, size, SHA-256, command), nothing to do the second time (no snapshot), removal; an installer exiting 1603 rolled back; a stored zip changed on disk never sent (SHA-256 mismatch, rolled back); winget found for SYSTEM, installed, nothing to do; winget missing and Windows build 14393 refused before anything ran, and the owner's preflight warning; an older helper named with the version needed; the helper's job files | test database, fake Windows hosts, the real file store | passed | fake (the file store is real) |
+| SFTP into the helper's inbox, the runner as SYSTEM, `cmd /d /s /c`, winget as SYSTEM, a registry or command detection rule on Windows | none | not run anywhere real | **not verified: fakes only** |
+| First run of the test "a stored zip that changed on disk is never sent" | test database, real file store | failed: the job succeeded. My test was wrong, not the code: it wrote a zero into the zip's last byte, which is already zero in a zip, so the file did not change. The test now flips a byte in the middle; the SHA-256 check stops the run and the job rolls back | fake |
+
+### 16.5 Fit and finish
+
+| Check | Against | Result | Real or fake |
+| --- | --- | --- | --- |
+| The verdict and the activity strip for schedules (`services/schedule-overview.test.ts`, 3 tests): a failed scheduled job once, linked to the job; waiting for approval with the reason; a missed run; a schedule whose version is gone; ▶ and ↺ marks with names | test database, fake homelab | passed | fake |
+| `node scripts/shoot.mjs` with the overview, schedules, a schedule, the script library, the Software page, the new-schedule, new-script and add-a-package dialogs, and two install jobs, light and dark at 1360 px (20 shots) and at 390 px (18 shots) | headless Edge, the dev UI with the module on, the dev database (real runs on the dev containers, four demo schedules on the fake homelab) | no console errors, no horizontal page scroll; the verdict lists each failing schedule with its own link; the strip's legend has ▶ "script ran" and ⇩ "installed or removed"; the overview's last card reads "Built, not yet tried on a real machine" | real browser, mixed data |
+| `node scripts/check-software-ui.mjs`: add a winget package and a zip package through the Software page's form (a real upload of a small zip through the browser), then "Pick machines and a schedule" | headless Edge, dev UI | winget: form filled and saved in 1.3 s; the schedule form opened with the package chosen and its machine listed in 0.6 s; zip: upload, command, detection rule and save in 1.5 s; the form showed the file's SHA-256 | real browser and upload |
+| First run of that check | headless Edge | failed on a console error: the schedule form asked for the machines (`POST /api/v1/schedules/preview`) before any were chosen, and the server answered 400. Fixed: the form asks once the choice is complete and says itself what is missing (D-151) | real browser |
+| At 390 px the Software table's buttons wrapped into a tall column | headless Edge | they stay on one line now; the table scrolls inside its card like the other tables | real browser |
+| `node scripts/verify-dev.mjs scripts` and `software` again with the final code | dev Debian container through the API, fake snapshot | the same results as in 16.2 and 16.3: success with a secret (found nowhere: job API, text export, schedules API, events API, audit log, mailpit), wrong exit code and timeout rolled back; tree installed, nothing to do, removed, nothing to remove, the failing install rolled back with apt's "E:" line | real runs, fake snapshot |
+| Left in the dev database afterwards | dev database | the verification schedules (run now only, so they never run on their own), four demo schedules on the fake homelab, paused; the software module switched off again | not a check |
 
 ## 2026-11-24, item 22 (history and the log analysis on the overview)
 
@@ -183,4 +377,9 @@ Honestly, after this session:
 - **Mail through a public provider**: only mailpit.
 - **The domain-controller rule and the module's high-finding mail**: their mails went
   through the real SMTP path, but their triggers ran only in fake tests.
-- **Items 16 and 10** (scheduled jobs, Proxmox host patching) are on hold and not built.
+- **Item 10** (Proxmox host patching) is on hold and not built. **Item 16** (scheduled
+  jobs) was built in session 3 on the branch `item-16`: see its sections at the top. Its
+  Linux scripts and package installs ran for real against the dev Debian container (with
+  a fake snapshot); its snapshots and rollbacks, Windows scripts, zip and winget installs
+  have run only against fakes; the helper's own checksum, extraction and winget lookup
+  ran on the workstation without elevation.

@@ -18,14 +18,16 @@ const CANDIDATES = [
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export async function launch({ width = 1280, height = 900, colorScheme = 'light' } = {}) {
+// `args`: extra browser flags, for example the lab's pinned self-signed certificate
+// (`--ignore-certificate-errors-spki-list=<base64 SHA-256 of the public key>`, scripts/lab.mjs).
+export async function launch({ width = 1280, height = 900, colorScheme = 'light', args = [] } = {}) {
   const exe = CANDIDATES.find((p) => fs.existsSync(p));
   if (!exe) throw new Error('No Edge or Chrome found; set BROWSER');
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'liminal-cdp-'));
   const port = 9300 + Math.floor(Math.random() * 500);
   const proc = spawn(exe, [
     '--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`,
-    '--no-first-run', '--no-default-browser-check', '--disable-gpu', `--window-size=${width},${height}`, 'about:blank',
+    '--no-first-run', '--no-default-browser-check', '--disable-gpu', `--window-size=${width},${height}`, ...args, 'about:blank',
   ], { stdio: 'ignore' });
 
   let wsUrl;

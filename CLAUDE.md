@@ -9,7 +9,14 @@ the Windows helper and the Proxmox safety-net calls on real machines; do not bui
 those two until then) and **docs/brief-continuation-2.md** (items 19 to 23: real
 verification, preflight and the first real test, the live job view, history on the
 overview, competition material in Swedish under docs/competition; the owner is away,
-so unclear points take the safer reading and a decision). What has been verified for
+so unclear points take the safer reading and a decision) and
+**docs/brief-continuation-3.md** (item 16 built as 16.1 to 16.5 on the branch
+`item-16`, all done; never merge it into main yourself, never force-push; main is the demo
+candidate; the owner merges after the first real test; item 10 stays on hold; everything
+verified only against fakes is labelled so) and **docs/brief-continuation-4.md** (items 24
+to 28: the first real test, scenarios A to E, run on a lab hypervisor the owner lent; the
+exception to "no real infrastructure" and its limits are below; what the lab is: docs/lab.md;
+still on the branch `item-16`, main unchanged). What has been verified for
 real and what only against fakes is in **docs/verification-log.md**; add to it
 whenever something is checked against a real service. **docs/competition/** is the
 owner's SweClockers entry material, in Swedish (no dashes as punctuation): keep it
@@ -63,7 +70,7 @@ docker-compose.dev.yml  dev Postgres only (port 5435)
 | New migration | edit `server/src/db/schema.ts`, then `npm run db:generate` |
 | Production image | `docker build -t liminal-homelab:local .` |
 | Real Linux test target | `docker build -t liminal-dev-linux-target deploy/dev/test-target` then `docker compose -f docker-compose.dev.yml --profile targets up -d` (sshd on 127.0.0.1:2222, user `liminal`). For real packages to upgrade, build with `--build-arg BASE=debian:trixie-20261005-slim` (an older dated Debian 13); `up -d --force-recreate linux-target` resets it (new host key: confirm it again) |
-| Real paths through the API | with `npm run dev` running: `node scripts/verify-dev.mjs linux` (dev Debian: dry run, real patch job), `docker` and `compose` (a good and a broken container update), `stop` (no safety net), `mail` (every mail type), `logs-on` then restart, `logs <machine>` (log analysis with the LAN Ollama), `log <job id>` (a job as text). `node scripts/read-mailpit.mjs <ISO time>` prints the mails since then |
+| Real paths through the API | with `npm run dev` running: `node scripts/verify-dev.mjs linux` (dev Debian: dry run, real patch job), `docker` and `compose` (a good and a broken container update), `stop` (no safety net), `mail` (every mail type), `scripts` (item 16.2: script schedules on the dev Debian: success with a secret, wrong exit code, timeout), `software-on` then restart, `software` (item 16.3: install tree, again, uninstall, a failing install), `software-off`, `logs-on` then restart, `logs <machine>` (log analysis with the LAN Ollama), `log <job id>` (a job as text). `node scripts/read-mailpit.mjs <ISO time>` prints the mails since then |
 | Real Docker test host | `docker build -t liminal-dev-docker-target deploy/dev/docker-target`, same compose profile (Docker-in-Docker + sshd on 127.0.0.1:2223). Demo containers: `docker exec liminal-homelab-dev-docker-target-1 docker run -d --name web nginx:1.27-alpine`, and `deploy/dev/docker-target/demo-compose.yaml` copied to `/opt/demo/compose.yaml`, then `docker compose up -d` there (use `MSYS_NO_PATHCONV=1` in Git Bash) |
 | Demo homelab in the UI | put `LIMINAL_DEV_FAKES=1` in a repo-root `.env`, restart `npm run dev`, add targets with addresses `fake:pve` (Proxmox), `fake:docker01`, `fake:dc01`, `fake:pbs`, `fake:web-lab` (its update breaks nginx: a patch job shows a whole rollback; D-133). After a restart, run discovery on `pve` (`node scripts/verify-dev.mjs discover pve`) so new fake guests link |
 | SSH integration test | `LIMINAL_IT_SSH=1 npm test` (needs the test target) |
@@ -74,9 +81,12 @@ docker-compose.dev.yml  dev Postgres only (port 5435)
 | Real model test (log analysis) | `LIMINAL_IT_OLLAMA=http://<server>:11434 LIMINAL_IT_OLLAMA_MODEL=<a model already on it> npm test` (one analysis of a synthetic digest; never pulls a model). The owner's LAN Ollama is at 192.168.1.100 |
 | Log analysis in the dev UI | Settings, Modules, switch on, restart `npm run dev`; Logs, set the backend, switch a demo machine on, *Collect now*. Switch the module off again afterwards so a dev run does not call the backend on its own |
 | Install test (fresh Debian 13) | `docker volume create liminal-install-test-docker` then `docker run --rm --privileged -v liminal-install-test-docker:/var/lib/docker -v <repo>:/src:ro debian:trixie bash /src/deploy/dev/install-test/run.sh` (installs Docker, the app, re-runs, backup, restore, update; ends with `ALL INSTALL CHECKS PASSED`; remove the volume afterwards) |
+| Windows helper functions on this workstation (read only, no elevation) | `powershell -NoProfile -ExecutionPolicy Bypass -File deploy\dev\helper-check.ps1` (and with `pwsh`): dot-sources runner.ps1 and runs its checksum, safe extraction and winget lookup in a temp folder; installs nothing, creates no task, runs nothing as SYSTEM |
 | Shell lint | `docker run --rm -v <repo>:/mnt -w /mnt koalaman/shellcheck:v0.10.0 -x deploy/*.sh` |
 | UI check in a real browser | `scripts/lib/cdp.mjs` (headless Edge driver: `launch()`, `goto`, `fill(label, value)`, `click(text)`, `screenshot`) |
-| Screenshots of the dev UI | `node scripts/shoot.mjs <out dir> overview job:<id>[:<name>] findings rings targets logs preflight:<target name> --theme both` (signs in, waits for a landmark, captures the whole page, fails on console errors) |
+| Screenshots of the dev UI | `node scripts/shoot.mjs <out dir> overview job:<id>[:<name>] findings rings targets logs preflight:<target name> schedules schedule:<id> scripts software schedule-new script-new package-new --theme both [--width 390]` (signs in, waits for a landmark, captures the whole page, flags horizontal scroll, fails on console errors) |
+| The lab (items 24 to 28) | `node scripts/lab.mjs <command>` drives the app on `lab-app` (https://192.168.1.220) in headless Edge: `deploy` (bundle, `git pull`, `update.sh`), `test`, `preflight`, `dry`, `patch [--frames dir]`, `check-add`, `check-remove`, `collect` (the Overview's *Collect now*), `updates-shot`, `job`, `mails`, `mailshot`, `pve` (Proxmox UI, read only), `console` (a VM's screen), `d-script`, `d-schedule`, `d-wait`, `d-v2` (scenario D), `windows`, `win-trust`, `helper`, `c-watch`, `win-ps` (scenario C; `win-ps` runs PowerShell in lab-win through the guest agent, as root on the host), `software-on`, `e-zip`, `e-winget`, `e-run`, `e-remove` (scenario E), `updates`, `release-all` (the dialog's *Offer all N again*), `delete-target`, `log <job id>`; secrets in `.dev/lab/`; screenshots to docs/competition/screens/real/ (the second argument names them: never reuse a name already there). SSH to the guests: `ssh -F .dev/lab/ssh_config lab-app` (or `lab-linux`); lab-win has no SSH for the lab admin |
+| Adding a package in the browser (item 16) | `node scripts/check-software-ui.mjs <out dir>` (software module on): a winget and a zip package (real upload) through the form, then the schedule form; prints how long each took |
 
 First run in dev: the API prints a setup token (also in `.dev/data/setup-token`);
 the UI asks for it to create the admin. Dev secrets live in `.dev/` (git-ignored):
@@ -120,6 +130,14 @@ machines. Put it in a repo-root `.env` file or the environment.
   jobs, so their errors land in a job log (D-089).
 - A rolled-back version is held (`pending_updates.held_at`); never reintroduce a
   "do not retry after rollback" check on the whole package (D-087).
+- Found on the real lab (items 24 to 28): "is a package operation running" goes through
+  `PACKAGE_PROCESSES` (`providers/linux-patch.ts`), which leaves out Debian's idle
+  unattended-upgrades shutdown helper (D-156); every patch job collects the target's state
+  before it plans (D-158); a Proxmox node or Docker host is discovered right after its first
+  good test (D-153). The dev container has no systemd: check systemd behaviour on a VM.
+  A detached run's output goes to the job folder, never to the journal (D-163). The Linux
+  health baseline is the running *enabled* services (`ENABLED_RUNNING_SERVICES`, D-165); never
+  compare against everything that happened to run.
 - The owner's preflight (`POST /api/v1/targets/:id/preflight`, provider `readiness`)
   only reads: GET calls to Proxmox, scripts that list, test or print. Anything that
   would change a target belongs in a job instead (D-127, D-128). A check line that
@@ -146,7 +164,42 @@ machines. Put it in a repo-root `.env` file or the environment.
   earlier (D-093).
 - Anything the owner must act on belongs in the overview's verdict: add it to
   `computeStatus` (`services/status.ts`), with a link to where it is fixed (D-100).
-  Features on hold are labelled "not in this version", never stubbed (D-101).
+  Features on hold are labelled "not in this version", never stubbed (D-101); what is
+  built but has run only against fakes is labelled "Built, not yet tried on a real
+  machine" (the overview, D-151). Schedules that need the owner come from
+  `scheduleAttention`; their jobs are not repeated in the general lines.
+- Schedules (item 16, `services/schedules.ts`): what a schedule runs is a registered kind
+  of work (`jobs/work.ts`); add a kind there rather than teaching the scheduler about it.
+  Times are wall-clock times in `cfg.timeZone` (`policy/timing.ts`, D-140); never compute
+  a run time with `Date` local getters. Saving needs the exact machine list the preview
+  showed (`confirmedTargetIds`, D-141). A run creates jobs with `trigger: 'schedule'`,
+  `scheduleId` and `scheduleRunId`, a `pin`, and secrets resealed to the job
+  (`job:<id>:secret:<name>`); the job API shows only their names (`publicParams`).
+- Scripts and installs run one chain (`jobs/action.ts`, `registerActionJobType`): give it a
+  `resolve` that returns a `TargetAction`; providers implement `inspectAction` (read
+  only; a detection command never runs in a dry run) and `runAction`. Script versions are
+  never edited: add a version (D-145). A step that opens secret values calls
+  `useJobSecrets` (`jobs/secrets.ts`) so the job's text has them replaced; never put a
+  secret on a command line (Linux: a root-only file through stdin; Windows: inside the job
+  file) (D-146).
+- Everything that talks to the Windows helper is in `providers/windows-helper.ts` and
+  `deploy/windows/helper/runner.ps1` (D-147). If runner.ps1 changes, raise
+  `deploy/windows/helper/VERSION` and `HELPER_SINCE` for new job types; check it with the
+  PowerShell parser (5.1 and 7). On the lab (items 25 to 27) Windows Update through the helper,
+  zip and winget installs ran for real; Windows PowerShell *scripts* have still only run against
+  fakes, so their "Verified only against fakes" line stays. Windows PowerShell 5.1 traps found
+  there: lines from `Get-Content` carry provider objects into `ConvertTo-Json` (make them plain
+  strings, D-169); the app's bootstrap runs scripts in a child scope (no `-Scope Script`, D-166);
+  winget as SYSTEM needs its framework packages on PATH (`Add-WingetDependencies`, D-175); the
+  health baseline leaves out delayed and trigger-started services (D-173). Tests that run the
+  real PowerShell on this workstation, read only, live in `windows-poll.test.ts` and
+  `transport/powershell.test.ts`.
+- Software installation is the module `software` (D-148): it describes packages through
+  `api.actionSource`; the host turns that into the kind of work and job type
+  `software.package` on the core's chain, and resolves library scripts and stored files
+  (`moduleActionToTarget` in `modules/host.ts`). Uploaded files go through the host's
+  upload route and `services/files.ts` (size limit before storing, SHA-256 checked on
+  every read). Never let module code touch a target, a file or the network.
 - Tests use `node:test` + `tsx`; DB tests call `createTestContext()`.
 
 ## Rules from the brief
@@ -154,7 +207,42 @@ machines. Put it in a repo-root `.env` file or the environment.
 - Commit after each completed numbered item with a clear message, push to origin.
 - Ask before adding a dependency that is not obviously needed; record it in decisions.md.
 - Never run destructive commands against real infrastructure from the dev environment.
+  The one exception is the lab host below.
 - Stop only between numbered items, never inside one.
+
+## The lab host exception (docs/brief-continuation-4.md)
+
+The owner lent one dedicated lab hypervisor for the first real test. It is reached from the
+workstation as root with `ssh liminal-lab` (Proxmox VE node `pve-p1`); that alias is the
+only access allowed. What is on it and how to reset or remove the lab: **docs/lab.md**.
+Everything else on the owner's network stays forbidden: his main Proxmox node `pve`, its
+guests, his NAS, his router and anything found by scanning. Never scan the network.
+
+On the lab host, and only there:
+- Guests the lab creates get VMIDs 9000 to 9099, names starting with `lab-` and the tag
+  `liminal-lab`. Never start, stop, change, snapshot, roll back or delete a guest outside
+  that range, or one not created by a session of this kind.
+- Never touch storage the lab did not create content on: no deleting, pruning or reading of
+  existing backups, no changes to storage definitions, no formatting or wiping, no changes
+  to USB disks. The Proxmox Backup Server on the host and its USB datastore are protected.
+- Never change the host's network configuration, root password, SSH configuration,
+  repositories or subscription settings; never reboot or shut down the host; never upgrade
+  its packages. Small tools the lab needs may be installed with apt and are listed in
+  docs/lab.md. Never join or create a cluster.
+- The lab stays within 20 GB of RAM and 150 GB of disk in total; check free memory and
+  space before creating anything.
+- No credentials for anything outside the lab on a lab machine. No GitHub credentials on
+  lab machines: code moves as a git bundle over SSH, and the app VM's `origin` is a local
+  bare repository so `deploy/update.sh` keeps working.
+- Secrets the lab generates (token secret, passwords, private keys) live only under
+  `.dev/lab/` on the workstation (git-ignored): never in the repository, docs, commit
+  messages, screenshots or reports.
+- Root builds the lab, breaks things on purpose and verifies from outside. The app itself
+  uses exactly what docs/first-real-test.md prescribes (the `liminal@pve` token with the
+  LiminalPatch role, a `liminal` user with a key on Linux, a local administrator with a key
+  on Windows). A scenario that passes only with more privileges is a defect: fix it.
+- Scenarios are driven through the app's HTTP API and its UI in a real browser
+  (`scripts/lib/cdp.mjs`), never through service calls.
 
 ## Windows workstation gotchas
 

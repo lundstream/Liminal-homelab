@@ -1,0 +1,25 @@
+The guide's step 1 in an administrator PowerShell on lab-win (run through the guest agent):
+
+Path          : 
+Online        : True
+RestartNeeded : False
+
+
+
+
+
+RemoteAddress
+-------------
+192.168.1.220
+
+
+
+
+Status  Name DisplayName       
+------  ---- -----------       
+Running sshd OpenSSH SSH Server
+
+
+
+firewall rules for port 22:
+OpenSSH-Server-In-TCP enabled=True remote=192.168.1.220

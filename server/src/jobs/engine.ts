@@ -13,6 +13,7 @@ import { StopJob } from '../providers/guest-safety';
 import { refWithGuest, type TargetRow } from '../services/targets';
 import { errorMessage } from '../lib/log';
 import { redactSecrets } from '../lib/redact';
+import { forgetJobSecrets, redactJob } from './secrets';
 
 export type JobRow = typeof jobs.$inferSelect;
 export type StepRow = typeof jobSteps.$inferSelect;
@@ -98,6 +99,13 @@ export interface CreateJobInput {
   notAfter?: Date | null;
   nodeKey?: string | null;
   groupId?: string | null;
+  /** Set when the id must be known before the row exists (to seal secrets to it). */
+  id?: string;
+  /** The schedule and run that created the job (item 16.1). */
+  scheduleId?: string | null;
+  scheduleRunId?: string | null;
+  /** Titles that say what this job's steps do ("Install tree" instead of "Run"). */
+  stepTitles?: Record<string, string>;
 }
 
 export async function createJob(ctx: AppContext, input: CreateJobInput): Promise<JobRow> {
@@ -105,6 +113,7 @@ export async function createJob(ctx: AppContext, input: CreateJobInput): Promise
   const { executor } = await ctx.executors.forZone(input.target.zoneId);
   return ctx.db.transaction(async (tx) => {
     const [job] = await tx.insert(jobs).values({
+      ...(input.id ? { id: input.id } : {}),
       type: input.type,
       status: input.awaitingApproval ? 'awaiting_approval' : 'queued',
       dryRun: input.dryRun,
@@ -120,9 +129,11 @@ export async function createJob(ctx: AppContext, input: CreateJobInput): Promise
       createdAt: ctx.clock.now(),
       runAfter: input.runAfter ?? null,
       notAfter: input.notAfter ?? null,
+      scheduleId: input.scheduleId ?? null,
+      scheduleRunId: input.scheduleRunId ?? null,
     }).returning();
     await tx.insert(jobSteps).values(def.steps.map((s, i) => ({
-      jobId: job.id, seq: i, key: s.key, title: s.title, status: 'pending' as const,
+      jobId: job.id, seq: i, key: s.key, title: input.stepTitles?.[s.key] ?? s.title, status: 'pending' as const,
     })));
     return job;
   });
@@ -134,7 +145,8 @@ export async function emitEvent(ctx: AppContext, e: EventInput & { jobId?: strin
     if (dup) return;
   }
   await ctx.db.insert(events).values({
-    type: e.type, severity: e.severity, title: e.title, body: e.body, jobId: e.jobId ?? null, targetId: e.targetId ?? null,
+    // A job's open secret values never reach an event (and so never a mail) (item 16.2).
+    type: e.type, severity: e.severity, title: redactJob(e.jobId, e.title), body: redactJob(e.jobId, e.body), jobId: e.jobId ?? null, targetId: e.targetId ?? null,
     dedupeKey: e.dedupeKey ?? null, createdAt: ctx.clock.now(), mailNow: !!e.mailNow,
   });
 }
@@ -147,7 +159,7 @@ export function firstLine(message: string, max = 300): string {
 
 export async function jobLog(ctx: AppContext, jobId: string, seq: number | null, message: string, level = 'info') {
   // Secrets never reach the job log, whatever a target or a tool printed (item 18d).
-  await ctx.db.insert(jobLogs).values({ jobId, seq, message: redactSecrets(message).slice(0, 20_000), level, ts: ctx.clock.now() });
+  await ctx.db.insert(jobLogs).values({ jobId, seq, message: redactSecrets(redactJob(jobId, message)).slice(0, 20_000), level, ts: ctx.clock.now() });
 }
 
 // ---------------------------------------------------------------------------
@@ -229,6 +241,10 @@ export class JobRunner {
           AND (j.node_key IS NULL OR NOT EXISTS (
             SELECT 1 FROM jobs o WHERE o.node_key = j.node_key AND o.id <> j.id
               AND o.started_at IS NOT NULL AND o.status IN ('running', 'waiting')))
+          -- One job at a time per machine (item 16): never two started jobs on one target and subject.
+          AND NOT EXISTS (
+            SELECT 1 FROM jobs m WHERE m.target_id = j.target_id AND m.subject = j.subject AND m.id <> j.id
+              AND m.started_at IS NOT NULL AND m.status IN ('running', 'waiting'))
         ORDER BY j.created_at
         LIMIT 1
         FOR UPDATE SKIP LOCKED
@@ -267,8 +283,11 @@ export class JobRunner {
     const now = this.ctx.clock.now();
     await this.ctx.db.update(jobSteps).set({ status: 'skipped', finishedAt: now })
       .where(and(eq(jobSteps.jobId, jobId), eq(jobSteps.status, 'pending')));
+    summary = redactSecrets(redactJob(jobId, summary));
+    error = error === null ? null : redactSecrets(redactJob(jobId, error));
     await this.ctx.db.update(jobs).set({ status, summary, error, finishedAt: now, leaseOwner: null, leaseUntil: null }).where(eq(jobs.id, jobId));
     await jobLog(this.ctx, jobId, null, `Job ${status}: ${summary}`, status === 'succeeded' ? 'info' : 'warn');
+    forgetJobSecrets(jobId);
   }
 
   /** Returns false when the job should stop being driven for now. */
@@ -305,8 +324,8 @@ export class JobRunner {
     await this.ctx.db.update(jobSteps).set({
       status: 'running', attempt, startedAt: row.startedAt ?? now, zoneId: zone.id, executor: executor.id,
     }).where(eq(jobSteps.id, row.id));
-    if (attempt === 1) await jobLog(this.ctx, job.id, row.seq, `${step.title} (zone ${zone.name}, executor ${executor.id})`);
-    else await jobLog(this.ctx, job.id, row.seq, `${step.title}: continuing (attempt ${attempt})`);
+    if (attempt === 1) await jobLog(this.ctx, job.id, row.seq, `${row.title} (zone ${zone.name}, executor ${executor.id})`);
+    else await jobLog(this.ctx, job.id, row.seq, `${row.title}: continuing (attempt ${attempt})`);
 
     const ctx = this.ctx;
     const io: JobIO = {
@@ -334,11 +353,11 @@ export class JobRunner {
     try {
       outcome = await step.run(sctx);
     } catch (err) {
-      const message = redactSecrets(errorMessage(err));
+      const message = redactSecrets(redactJob(job.id, errorMessage(err)));
       await io.saveMemo();
       await this.ctx.db.update(jobSteps).set({ status: 'failed', finishedAt: this.ctx.clock.now(), error: message }).where(eq(jobSteps.id, row.id));
       // "Preflight failed: Preflight failed: ..." reads badly; name the step only once.
-      const named = message.startsWith(`${step.title} failed`) ? message : `${step.title} failed: ${message}`;
+      const named = message.startsWith(`${row.title} failed`) ? message : `${row.title} failed: ${message}`;
       await jobLog(this.ctx, job.id, row.seq, named, 'error');
       if (err instanceof StopJob) {
         await sctx.emit({ type: err.eventType, severity: 'critical', title: `${target.name}: job stopped`, body: message });
@@ -363,14 +382,14 @@ export class JobRunner {
       if (attempt === 1 || attempt % 10 === 0) await jobLog(this.ctx, job.id, row.seq, `Waiting: ${out.reason}`);
       return false;
     }
-    const failed = out.kind === 'done' && out.failed ? redactSecrets(out.failed) : null;
+    const failed = out.kind === 'done' && out.failed ? redactSecrets(redactJob(job.id, out.failed)) : null;
     await this.ctx.db.update(jobSteps).set({
       status: out.kind === 'skip' ? 'skipped' : failed ? 'failed' : 'succeeded',
       finishedAt: this.ctx.clock.now(),
       output: out.kind === 'skip' ? { reason: out.reason } : (out.output ?? null),
       ...(failed ? { error: failed } : {}),
     }).where(eq(jobSteps.id, row.id));
-    if (failed) await jobLog(this.ctx, job.id, row.seq, `${step.title} found a problem: ${failed}`, 'warn');
+    if (failed) await jobLog(this.ctx, job.id, row.seq, `${row.title} found a problem: ${failed}`, 'warn');
     return true;
   }
 }
