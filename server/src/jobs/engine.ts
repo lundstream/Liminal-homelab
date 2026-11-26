@@ -283,6 +283,16 @@ export class JobRunner {
     const now = this.ctx.clock.now();
     await this.ctx.db.update(jobSteps).set({ status: 'skipped', finishedAt: now })
       .where(and(eq(jobSteps.jobId, jobId), eq(jobSteps.status, 'pending')));
+    // A job started in its maintenance window runs to its end: stopping an install halfway, or
+    // skipping the health check and the rollback, would leave the machine worse off. The owner is
+    // told when it ran past the window (item 29: on the lab, a Windows patch in a 15-minute window
+    // finished 21 minutes after it closed, and nothing said so).
+    const [row] = await this.ctx.db.select({ notAfter: jobs.notAfter, startedAt: jobs.startedAt, dryRun: jobs.dryRun }).from(jobs).where(eq(jobs.id, jobId));
+    if (row?.notAfter && row.startedAt && !row.dryRun && now.getTime() - row.notAfter.getTime() >= 60_000) {
+      const late = Math.round((now.getTime() - row.notAfter.getTime()) / 60_000);
+      await jobLog(this.ctx, jobId, null, `The maintenance window closed at ${row.notAfter.toISOString().slice(11, 16)} UTC; the job had started in it and was finished, not stopped halfway (${late} min past the window)`, 'warn');
+      summary = `${summary}; finished ${late} min after its maintenance window closed`;
+    }
     summary = redactSecrets(redactJob(jobId, summary));
     error = error === null ? null : redactSecrets(redactJob(jobId, error));
     await this.ctx.db.update(jobs).set({ status, summary, error, finishedAt: now, leaseOwner: null, leaseUntil: null }).where(eq(jobs.id, jobId));

@@ -8,7 +8,7 @@ import { and, eq } from 'drizzle-orm';
 import { createTestContext, type TestContext } from '../test/helpers';
 import { addFakeTarget, seedUser } from '../test/fixtures';
 import { seedDemoWorld } from '../providers/fake/world';
-import { events, jobs, jobSteps, rings, safetyNets } from '../db/schema';
+import { events, jobLogs, jobs, jobSteps, rings, safetyNets } from '../db/schema';
 import { discoverAll } from '../services/inventory';
 import { collectAllStates, openUpdates } from '../services/state';
 import { createRing, setTargetRing } from '../services/rings';
@@ -353,6 +353,20 @@ test('one job per node at a time; a closed window cancels a job that never start
   const c = await createJob(ctx, { type: PATCH, target: docker01, dryRun: true, trigger: 'policy', createdBy: null, notAfter: new Date(ctx.clock.now().getTime() - 1000) });
   await runner.drain();
   assert.equal((await job(c.id)).status, 'cancelled');
+});
+
+test('a job that started in its window is finished, and says it ran past it (item 29)', async () => {
+  // On the lab a Windows patch in a 15-minute window ended 21 minutes after the window closed.
+  const host = ctx.world.host('docker01');
+  host.updates = [{ name: 'libslow', currentVersion: '1', newVersion: '2', security: false, severity: null }];
+  host.rebootAfterApply = true;
+  await collectAllStates(ctx);
+  const j = await createJob(ctx, { type: PATCH, target: docker01, dryRun: false, trigger: 'policy', createdBy: null, notAfter: new Date(ctx.clock.now().getTime() + 1_000) });
+  const done = await runToEnd(j.id);
+  assert.equal(done.status, 'succeeded', 'not stopped halfway');
+  assert.match(String(done.summary), /^Installed 1 update, rebooted; healthy; finished \d+ min after its maintenance window closed$/);
+  const lines = (await ctx.db.select().from(jobLogs).where(eq(jobLogs.jobId, j.id))).map((l) => l.message);
+  assert.ok(lines.some((m) => /The maintenance window closed at \d\d:\d\d UTC; the job had started in it and was finished, not stopped halfway/.test(m)));
 });
 
 test('snapshots are deleted after their retention, never left behind', async () => {

@@ -1,0 +1,160 @@
+Liminal Homelab: job log
+Job:      cae8326b-72bd-4838-8ae9-b3a653e92999
+Type:     Patch (patch)
+Target:   lab-win (windows, 192.168.1.189)
+Zone:     00000000-0000-4000-8000-000000000001, executor core
+Trigger:  policy
+Status:   succeeded
+Created:  2026-11-26T07:49:17.419Z
+Started:  2026-11-26T07:49:17.511Z
+Finished: 2026-11-26T08:22:21.394Z
+Summary:  Installed 4 updates, rebooted; healthy
+
+Plan:
+{
+  "apply": "Windows Update through the SYSTEM helper",
+  "checks": [
+    {
+      "ok": true,
+      "name": "Reachable",
+      "detail": "SSH and PowerShell work"
+    },
+    {
+      "ok": true,
+      "name": "Free space on C:",
+      "detail": "46.8 GB free, 5 GB needed"
+    },
+    {
+      "ok": true,
+      "name": "Windows helper",
+      "detail": "Version 1.1.3"
+    },
+    {
+      "ok": true,
+      "name": "No reboot pending",
+      "detail": "none",
+      "warning": false
+    },
+    {
+      "ok": true,
+      "name": "Safety net",
+      "detail": "Snapshot of qemu 9003 on pve-p1 is possible"
+    },
+    {
+      "ok": true,
+      "name": "Node free",
+      "detail": "No other job on pve-p1"
+    },
+    {
+      "ok": true,
+      "name": "Held back",
+      "detail": "Not installed because an earlier job rolled them back: KB890830 KB890830",
+      "warning": true
+    }
+  ],
+  "health": [
+    "reachable",
+    "services that ran before still run (enabled ones on Linux; on Windows automatic ones that start with the machine)"
+  ],
+  "reboot": "Only if the updates require it; then wait for the target to come back",
+  "target": "lab-win",
+  "updates": [
+    {
+      "to": "KB5127690",
+      "from": null,
+      "name": "KB5127690",
+      "security": true
+    },
+    {
+      "to": "KB5131080",
+      "from": null,
+      "name": "KB5131080",
+      "security": true
+    },
+    {
+      "to": "KB5007651",
+      "from": null,
+      "name": "KB5007651",
+      "security": false
+    },
+    {
+      "to": "KB2267602",
+      "from": null,
+      "name": "KB2267602",
+      "security": false
+    }
+  ],
+  "heldBack": [
+    {
+      "name": "KB890830",
+      "version": "KB890830"
+    }
+  ],
+  "onFailure": "Roll back to the safety net, start the guest, check again, notify the owner",
+  "safetyNet": "Proxmox snapshot of qemu 9003 on pve-p1 without RAM state; if the storage cannot snapshot, a verified backup instead; kept 24 h after success"
+}
+
+Steps:
+  1. Preflight: succeeded, 2026-11-26T07:49:17.515Z to 2026-11-26T07:49:31.143Z
+  2. Safety net: succeeded, 2026-11-26T07:49:31.144Z to 2026-11-26T07:49:41.245Z
+  3. Apply updates: succeeded, 2026-11-26T07:49:41.247Z to 2026-11-26T08:16:25.152Z
+  4. Reboot: succeeded (attempts: 9), 2026-11-26T08:16:25.154Z to 2026-11-26T08:20:02.248Z
+  5. Health check: succeeded, 2026-11-26T08:20:02.251Z to 2026-11-26T08:20:06.004Z
+  6. Roll back: skipped
+  7. Health check after rollback: skipped
+  8. Clean up: succeeded, 2026-11-26T08:20:06.014Z to 2026-11-26T08:22:21.392Z
+
+Log:
+2026-11-26T07:49:17.520Z INFO  [step 1 Preflight] Preflight (zone Default, executor core)
+2026-11-26T07:49:25.136Z INFO  [step 1 Preflight] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9003/feature feature=snapshot
+2026-11-26T07:49:25.147Z INFO  [step 1 Preflight] Proxmox API: HTTP 200
+2026-11-26T07:49:25.150Z INFO  [step 1 Preflight] Collecting the pending updates now (last collected 2 min ago)
+2026-11-26T07:49:31.135Z INFO  [step 1 Preflight] ok: Reachable: SSH and PowerShell work
+2026-11-26T07:49:31.135Z INFO  [step 1 Preflight] ok: Free space on C:: 46.8 GB free, 5 GB needed
+2026-11-26T07:49:31.136Z INFO  [step 1 Preflight] ok: Windows helper: Version 1.1.3
+2026-11-26T07:49:31.137Z INFO  [step 1 Preflight] ok: No reboot pending: none
+2026-11-26T07:49:31.138Z INFO  [step 1 Preflight] ok: Safety net: Snapshot of qemu 9003 on pve-p1 is possible
+2026-11-26T07:49:31.139Z INFO  [step 1 Preflight] ok: Node free: No other job on pve-p1
+2026-11-26T07:49:31.140Z INFO  [step 1 Preflight] ok: Held back: Not installed because an earlier job rolled them back: KB890830 KB890830
+2026-11-26T07:49:31.147Z INFO  [step 2 Safety net] Safety net (zone Default, executor core)
+2026-11-26T07:49:31.149Z INFO  [step 2 Safety net] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9003/feature feature=snapshot
+2026-11-26T07:49:31.158Z INFO  [step 2 Safety net] Proxmox API: HTTP 200
+2026-11-26T07:49:31.159Z INFO  [step 2 Safety net] Creating snapshot liminal_cae8326b72bd of qemu 9003 on pve-p1 (without RAM state)
+2026-11-26T07:49:31.160Z INFO  [step 2 Safety net] Proxmox API: POST /api2/json/nodes/pve-p1/qemu/9003/snapshot snapname=liminal_cae8326b72bd description=Safety net for job cae8326b-72bd-4838-8ae9-b3a653e92999. Deleted automatically after its retention period. vmstate=0
+2026-11-26T07:49:31.174Z INFO  [step 2 Safety net] Proxmox API: HTTP 200
+2026-11-26T07:49:41.222Z INFO  [step 2 Safety net] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9003/snapshot
+2026-11-26T07:49:41.239Z INFO  [step 2 Safety net] Proxmox API: HTTP 200
+2026-11-26T07:49:41.240Z INFO  [step 2 Safety net] Snapshot liminal_cae8326b72bd verified
+2026-11-26T07:49:41.252Z INFO  [step 3 Apply updates] Apply updates (zone Default, executor core)
+2026-11-26T07:49:41.255Z INFO  [step 3 Apply updates] Held back in this run: KB890830; installing only KB5127690, KB5131080, KB5007651, KB2267602
+2026-11-26T07:49:44.303Z INFO  [step 3 Apply updates] Handed to the Windows helper (job cae8326b-72bd-4838-8ae9-b3a653e92999-update, type windows-update)
+2026-11-26T07:49:47.866Z INFO  [step 3 Apply updates] 2026-11-26T07:49:45.7478196Z [info] Job windows-update started by helper 1.1.3
+    2026-11-26T07:49:45.9038556Z [info] Searching for updates
+2026-11-26T07:50:11.166Z INFO  [step 3 Apply updates] 2026-11-26T07:49:48.9399377Z [info] Selected: Update for Windows Security platform - KB5007651 (Version 10.0.29680.1000) - Current Channel (Broad)
+    2026-11-26T07:49:48.9590985Z [info] Selected: Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.475.0) - Current Channel (Broad)
+    2026-11-26T07:49:48.9909800Z [info] Selected: 2026-10 .NET Framework Security Update (KB5127690)
+    2026-11-26T07:49:48.9953724Z [info] Selected: 2026-11 Security Update (KB5131080) (26100.33822)
+2026-11-26T07:59:40.205Z INFO  [step 3 Apply updates] 2026-11-26T07:59:28.4612865Z [info] Installing 4 update(s)
+2026-11-26T08:16:25.137Z INFO  [step 3 Apply updates] 2026-11-26T08:15:55.9710067Z [info] Installed: Update for Windows Security platform - KB5007651 (Version 10.0.29680.1000) - Current Channel (Broad)
+    2026-11-26T08:15:56.0046447Z [info] Installed: Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.475.0) - Current Channel (Broad)
+    2026-11-26T08:15:56.0322710Z [info] Installed: 2026-10 .NET Framework Security Update (KB5127690)
+    2026-11-26T08:15:56.0578866Z [info] Installed: 2026-11 Security Update (KB5131080) (26100.33822)
+    2026-11-26T08:15:56.3883976Z [info] Job finished: succeeded (4 installed, 0 failed)
+2026-11-26T08:16:25.158Z INFO  [step 4 Reboot] Reboot (zone Default, executor core)
+2026-11-26T08:16:25.159Z INFO  [step 4 Reboot] The updates require a reboot
+2026-11-26T08:16:25.490Z INFO  [step 4 Reboot] Waiting: waiting for the target to restart
+2026-11-26T08:16:57.732Z INFO  [step 4 Reboot] Reboot: continuing (attempt 2)
+2026-11-26T08:17:22.731Z INFO  [step 4 Reboot] Reboot: continuing (attempt 3)
+2026-11-26T08:17:47.732Z INFO  [step 4 Reboot] Reboot: continuing (attempt 4)
+2026-11-26T08:18:12.734Z INFO  [step 4 Reboot] Reboot: continuing (attempt 5)
+2026-11-26T08:18:37.738Z INFO  [step 4 Reboot] Reboot: continuing (attempt 6)
+2026-11-26T08:19:02.754Z INFO  [step 4 Reboot] Reboot: continuing (attempt 7)
+2026-11-26T08:19:32.748Z INFO  [step 4 Reboot] Reboot: continuing (attempt 8)
+2026-11-26T08:19:57.759Z INFO  [step 4 Reboot] Reboot: continuing (attempt 9)
+2026-11-26T08:20:02.245Z INFO  [step 4 Reboot] Back after 212 s
+2026-11-26T08:20:02.256Z INFO  [step 5 Health check] Health check (zone Default, executor core)
+2026-11-26T08:20:05.999Z INFO  [step 5 Health check] ok: Reachable: SSH and PowerShell work
+2026-11-26T08:20:06.001Z INFO  [step 5 Health check] ok: Services: 39 automatic services that ran before still run
+2026-11-26T08:20:06.018Z INFO  [step 8 Clean up] Clean up (zone Default, executor core)
+2026-11-26T08:20:06.020Z INFO  [step 8 Clean up] The safety net is kept for 24 hours, then deleted
+2026-11-26T08:22:21.395Z INFO  [job] Job succeeded: Installed 4 updates, rebooted; healthy
