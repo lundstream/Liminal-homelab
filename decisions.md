@@ -1756,6 +1756,12 @@ failed for longer than the setting. A node with an SSH key is collected as befor
 inventory-only node through six hourly collections and a discovery has no state row and no event;
 with its discovery failing for five hours it is mailed as unreachable (fails without the fix).
 Main has the same defect.
+Later the same day the overview's inventory still showed "state failed" beside pve-p1: the failure
+stored before this fix stayed, since such a node is no longer collected. The hourly collection now
+removes any state row of an inventory-only node, *Collect now* on one answers 409 with why it has
+nothing to collect instead of recording a failure, and the inventory shows "inventory only" in
+place of state badges and a *Collect now* link. Test: a stored failure is gone after the next
+collection, and *Collect now* is refused without recording one.
 
 **D-180 A backup that cannot be restored is no safety net.** Found in item 29.2, the first real
 backup safety net: lab-nosnap's disk is raw on a directory storage, so the job took a backup to
@@ -2015,3 +2021,20 @@ are two or three pages of 2,000 and several megabytes each, twice a day for the 
 past what a homelab module should fetch), and leaving the chart's colours out (the rated part is
 still the part with a known severity, which is what the owner looks for). Test: the world view
 gives the rated share of the weeks it has.
+
+**D-193 The guests item 29 made are removed before its last test; the lab is quiet while the owner
+is away.** Item 29 added `lab-nosnap`, `lab-docker` and `lab-lxc`; the brief says to remove the
+guests the session created when the item is done, unless a later item needs them. Only the deadline
+test was left, and it runs on lab-linux; the screenshots that needed the extra guests (items 31 to 33)
+were taken. So they were removed at 10:44 on 26 November, before the deadline test rather than after:
+the same result, and the host's footprint smaller for the hours of waiting. Their targets were
+deleted in the app through the UI first, because a target that no longer answers would put a
+critical line in the verdict and send a mail; deleting a target deletes its jobs in the app, so
+those jobs' logs and pictures are kept in docs/competition/screens/real and the verification log,
+and links to them from older reports on the Reports page no longer open. Then as root: the guests,
+the two directory storages and the files made for them (docs/lab.md lists each). `SDN.Use` stays in
+the role, since the guide's role has it now. For the same reason of a quiet lab: lab-win was taken
+out of its ring (it would have been patched at 08:46 the next morning), the report schedule set to
+never and the path to the owner's model server closed (item 33), and the vulnerability watch
+switched off with both sources unconfirmed, so lab-app does not reach the internet while the owner
+is away (it keeps its cache; switching it on and confirming the two addresses brings it back).

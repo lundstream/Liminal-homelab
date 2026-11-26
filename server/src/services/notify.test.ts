@@ -250,6 +250,21 @@ test('a Proxmox node added for inventory only is never "unreachable" while its A
   assert.match(ev.title, /^pve-inv: unreachable for more than 4 hours/);
   ctx.world.host('pve-inv').reachable = true;
   await discoverAll(ctx);
+
+  // A failure stored before that fix stayed on the node for good: "state failed" in the
+  // inventory beside a node set up as the guide says (found on the lab). The hourly collection
+  // clears it, and "Collect now" says why there is nothing to collect instead of recording one.
+  const now = ctx.clock.now();
+  await ctx.db.insert(targetStates).values({ targetId: node.id, attemptedAt: now, ok: false, error: 'No SSH key set for this Proxmox node: package and kernel state need SSH', failingSince: now });
+  await collectAllStates(ctx);
+  assert.equal((await ctx.db.select().from(targetStates).where(eq(targetStates.targetId, node.id))).length, 0);
+  // The fake clock moved eleven hours: the session has expired, so sign in again.
+  const login = await app.inject({ method: 'POST', url: '/api/v1/auth/login', headers: { 'x-liminal': '1' }, payload: { username: 'owner', password: 'correct horse battery' } });
+  cookie = String(login.headers['set-cookie']).split(';')[0];
+  const res = await call('POST', `/api/v1/targets/${node.id}/collect`);
+  assert.equal(res.statusCode, 409);
+  assert.match(res.json().error, /^pve-inv is inventory only: without an SSH key/);
+  assert.equal((await ctx.db.select().from(targetStates).where(eq(targetStates.targetId, node.id))).length, 0, 'nothing recorded');
 });
 
 test('a held-back version reads as a package version or a short image digest', () => {

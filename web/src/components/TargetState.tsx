@@ -9,6 +9,11 @@ import { Link } from '../router';
 export function StateBadges({ target, summary, onChanged }: { target: Target; summary: StateSummary | undefined; onChanged?: () => void }) {
   const [open, setOpen] = useState(false);
   const first = useAction();
+  // A Proxmox node without an SSH key is inventory only (the guide's setup, D-179): it has no
+  // package or kernel state, so neither "state failed" nor "Collect now" belongs beside it.
+  if (target.kind === 'proxmox' && !target.sshCredentialId) {
+    return <span className="meta faint" title="The app reads this node's guests through its API; package and kernel state would need an SSH key.">inventory only</span>;
+  }
   // Collecting must always be one click away, also before the first collection and when the
   // last one said "up to date" (D-159: after rolling a VM back by hand there was no way to
   // reach "Collect now").

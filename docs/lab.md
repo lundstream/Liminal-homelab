@@ -129,7 +129,15 @@ The app's own `liminal_…` snapshots come and go with its jobs (kept 24 hours a
 ### Added in item 29 (brief continuation 5, 26 November)
 
 Item 29 ran the website's promises on real machines: the planner, a backup as the safety net,
-Docker, and an LXC container. It added the following; section 5 removes it with the rest.
+Docker, and an LXC container. It added the following. **All of it except the role's `SDN.Use` was
+removed again on 26 November at 10:44** (Swedish time), once no later item needed it (D-193): the
+three targets deleted in the app through its UI first (so nothing reported them unreachable; their
+jobs went with them, their logs and pictures are in docs/competition/screens/real), Settings,
+*Backup storage for guests that cannot snapshot* emptied, then as root: `qm destroy 9004` and `9005`
+and `pct destroy 9006` (`--purge`, with their snapshots and disks), the protected backup's marker,
+`pvesm remove lab-nosnap` and `lab-backup` and their folders, the LXC template, the two seed ISOs and
+the three script copies in `/root/liminal-lab/seed`. `SDN.Use` stays in the role: the guide's role
+has it now. The tables below say what was there.
 
 | What | How it was made | Why |
 | --- | --- | --- |
