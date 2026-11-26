@@ -65,3 +65,28 @@ The image is built to carry as little as it needs: Debian's security updates are
 built, and the npm, npx and corepack of the Node base image are left out (the app never runs them).
 The database container (`postgres:18-alpine`) is shown by its digest but not scanned: scanning it
 would mean fetching it from its registry.
+
+## Outside services (optional module)
+
+With the module **Outside services** on (Settings, Modules; off by default), the Status page and the
+wall view get a section saying whether services outside the home are up, from each service's own
+status page:
+
+| Service | Address | Why it is there, or not |
+| --- | --- | --- |
+| GitHub | `https://www.githubstatus.com` | Atlassian Statuspage; documented at githubstatus.com/api; public JSON, no account or key |
+| Cloudflare | `https://www.cloudflarestatus.com` | Atlassian Statuspage; documented at cloudflarestatus.com/api: "All endpoints are public and need no authentication" |
+| Microsoft 365 | not offered | Its service health is in the admin center and the Graph API, both behind a sign-in to a tenant; the public page status.cloud.microsoft documents no feed |
+| Steam | not offered | Valve documents no status endpoint; its Web API needs a key and has no status interface. Sites like steamstat.us are third parties, which the module does not use |
+| Battle.net | not offered | Blizzard documents no status feed; its API needs OAuth client credentials, and its support pages need a sign-in |
+
+Any other status page made with Atlassian Statuspage can be added on the module's page (Outside
+services, linked from the section): a name and its https address.
+
+**Nothing is fetched from an address until you confirm it** on that page (*Confirm this address*; for
+a service you add, *Confirm this address and add*). After that, every ten minutes and on *Check now*,
+two small files per service: `/api/v2/status.json`, and `/api/v2/incidents/unresolved.json` only when
+something is wrong. Each request goes only to the confirmed address, does not follow a redirect, and
+gives up after 15 seconds; the answer is read as plain data (the status, its description, at most five
+incident names), never as a page. *Stop checking* unconfirms an address. The requests name a plain
+client (`homelab-outside-status/1.0`), nothing about you or your installation.

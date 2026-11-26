@@ -2287,3 +2287,32 @@ created from current main" without a second branch name, a force-push or a histo
   storage definition `lab-pbs` on the host (nothing existing changed); lab-linux backed up once
   (`vzdump 9002 --storage lab-pbs`) and verified on the server (0 errors). About 15 minutes from
   creating the VM to the verified backup. Everything of it is removed in item 43.
+
+**D-201 Item 40: outside services, as a module that needs the internet and says so.**
+- *Which services.* Only official, documented status endpoints that need no account and no key, each
+  checked by its documentation and one real fetch from the workstation (27 November): GitHub
+  (githubstatus.com/api; `/api/v2/summary.json` 200, 4 KB, no redirect) and Cloudflare
+  (cloudflarestatus.com/api, "All endpoints are public and need no authentication"; 200, 224 KB, no
+  redirect). Microsoft 365 (admin center and Graph need a tenant sign-in; status.cloud.microsoft
+  documents no feed), Steam (the Web API needs a key and has no status interface; steamstat.us is a third
+  party) and Battle.net (OAuth; support pages behind a sign-in) have none and are left out, said in the
+  manifest, the module page and docs/status.md. The owner can add any Statuspage page by its address.
+- *Smaller than the documented summary.* Cloudflare's `summary.json` is 224 KB (every data centre);
+  the module asks `status.json` (the overall indicator) and, only when it is not "none",
+  `incidents/unresolved.json`, every ten minutes.
+- *The internet rule* (D-188's pattern): off by default; GitHub and Cloudflare are the manifest's
+  network list, shown in Settings, Modules before it is switched on; nothing is fetched until the owner
+  confirms each address (an added service's address is confirmed by adding it); requests go through
+  the core's endpoints (that origin only, `redirect: manual`: a 3xx is an error, never followed), with a
+  15-second timeout; answers are parsed for known fields only, control characters removed, cut short,
+  and shown as text. Cloudflare's page asks for an identifiable User-Agent with a contact; the module
+  sends a plain client name and no contact, so nothing about the owner leaves the home.
+- *On the Status page and the wall* through a new permission `ui.status` (`api.statusSection`), like the
+  overview cards (D-136): plain data, checked by the host (lengths, states, links only http or https
+  without credentials) and drawn by the core; links open in a new tab with noopener and noreferrer.
+  Module API version stays 1 (an addition).
+- *Real run* on lab-app (27 November, 00:53): the module switched on through Settings, Modules (with its
+  restart), both addresses confirmed on its page, *Check now*: GitHub "All Systems Operational",
+  Cloudflare "Partially Degraded Service" with its live incident about Workers events; the section on the
+  Status page and the wall. Then *Stop checking* on both and the module switched off again: no address
+  is confirmed and nothing is fetched.

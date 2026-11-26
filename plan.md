@@ -62,7 +62,7 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 36 | 37 | A status page that says why, and a wall view | done |
 | 37 | 38 | Liminal's own state, shown openly | done |
 | 38 | 39 | Backup status from Proxmox Backup Server, read only | done |
-| 39 | 40 | External service status (module) | not started |
+| 39 | 40 | External service status (module) | done |
 | 40 | 41 | A page of admin portals | not started |
 | 41 | 42 | Notifications beyond mail: ntfy and Discord | not started |
 | 42 | 43 | Close: review, gate, merge, docs, lab left ready | not started |
@@ -581,7 +581,11 @@ address by the owner (the vulnerability watch's pattern, D-188).
   guest's newest backup, age and verify state, hourly, on the inventory, as a verdict line and a Status
   reason; the client has only GET. Real against lab-pbs, a PBS built as a lab guest in 15 minutes: a real
   backup of lab-linux, verified; the rights check failing and passing for real (D-200).
-- **40. External service status (module): not started.**
+- **40. External service status (module): done.** Module `outside-status`, off by default: GitHub and
+  Cloudflare (documented, keyless Statuspage feeds; checked by docs and one real fetch), any Statuspage page
+  the owner adds; nothing fetched before confirmation; a section on the Status page and wall (`ui.status`).
+  Microsoft 365, Steam and Battle.net have no such feed: left out and said. Real on the lab, then off and
+  unconfirmed (D-201).
 - **41. Portals: not started.**
 - **42. ntfy and Discord: not started.**
 - **43. Close: not started.**

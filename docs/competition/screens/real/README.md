@@ -314,3 +314,11 @@ Mot `lab-pbs`, en liten Proxmox Backup Server som byggdes som labbgäst bara fö
 | `S39-6-what-it-holds-all.png`, `.txt` | Samma lista efter en ny inventering, med lab-pbs själv. |
 | `S39-7-overview-backups.png`, `.txt` | Översikten: raden om gäster utan säkerhetskopia nyare än 7 dagar, och varje gästs senaste kopia. |
 | `S39-8-backup-reasons-status.png`, `-wall.png` | Statussidan och väggvyn med säkerhetskopiorna som skäl. |
+
+### Punkt 40: tjänster utanför hemmet
+
+| Fil | Vad den visar |
+| --- | --- |
+| `S40-1-module-before-on.png` | Settings, Modules innan modulen slogs på: adresserna den behöver syns innan. |
+| `S40-2-outside-services.png`, `.txt` | Modulens sida efter att ägaren bekräftat GitHubs och Cloudflares adresser: GitHub uppe, Cloudflare med en pågående störning. |
+| `S40-3-outside-section-status.png`, `-wall.png` | Statussidan och väggvyn med avsnittet Outside services. |

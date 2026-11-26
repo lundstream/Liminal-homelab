@@ -95,6 +95,19 @@ The same lab host and guests (docs/lab.md). The app ran on lab-app from `next`, 
 - **Fake**: namespaces, a backup older than the limit, a failed verification, a server that cannot be
   read keeping the last list, a new address dropping the secret: `services/backups.test.ts`.
 
+### Item 40: outside services
+
+- **Real, from the workstation**: one fetch each of GitHub's and Cloudflare's documented Statuspage
+  summaries (200, no redirect) after reading their API pages; Microsoft 365, Steam and Battle.net checked
+  by their documentation: no keyless status feed (D-201).
+- **Real, on lab-app**: the module switched on (Settings, Modules, restart), both addresses confirmed on its
+  page, *Check now*: GitHub "All Systems Operational", Cloudflare "Partially Degraded Service" with a live
+  incident (`S40-2`); the section on the Status page and the wall view (`S40-3`); both themes at 1360 and
+  390 px. Then both addresses unconfirmed and the module off.
+- **Fake**: nothing fetched before confirmation, a redirect not followed, an answer that is not
+  Statuspage JSON, an added service (https only) waiting for its confirmation, and the host refusing a
+  `javascript:` link: `modules/outside-status/module.test.ts`.
+
 ## 2026-11-26, brief continuation 5: items 29 to 34 on the lab (branch next)
 
 The same lab host as items 24 to 28 (docs/lab.md), with three guests added for this item:

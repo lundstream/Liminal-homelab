@@ -186,6 +186,10 @@ machines. Put it in a repo-root `.env` file or the environment.
   client with only `get` (`transport/pbs-api.ts`, registered in `index.ts`: services never import
   transports). The token needs DatastoreAudit only, on its user too; the preflight fails anything more
   (D-200). Never point it at the backup server already on the lab host.
+- Item 40: the module `outside-status` (off by default) reads Statuspage feeds through the core's endpoints
+  only after the owner confirms each address; a module reaches the Status page and wall view through
+  `ui.status` / `api.statusSection`, checked by the host (`statusSections`). Leave it off with nothing
+  confirmed when the lab is left (D-201).
 - A job started in its window runs to its end and says when it ran past the window (D-190).
 - Item 31, the look (docs/design.md, D-187): colours only as tokens in `web/src/styles.css` (night
   under `:root[data-theme='dark']` and the `prefers-color-scheme` block, morning under `:root`);
