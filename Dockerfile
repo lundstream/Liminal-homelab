@@ -50,8 +50,15 @@ ENV NODE_ENV=production \
     LIMINAL_WEB_DIR=/app/web \
     LIMINAL_MIGRATIONS_DIR=/app/server/drizzle \
     LIMINAL_TRIVY_PATH=/usr/local/bin/trivy
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates tini \
+# Item 38 (D-199): the app's own scan found high CVEs with fixes in two places it can leave behind.
+# Debian's security updates newer than the base image are taken at build time (libzstd1 then), and
+# the npm, npx and corepack the Node image bundles are removed: the app never runs them, and their
+# own dependencies (pacote, sigstore, ip-address, picomatch, brace-expansion) carried the rest.
+RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+    && apt-get install -y --no-install-recommends ca-certificates tini \
     && rm -rf /var/lib/apt/lists/* \
+    && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+       /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
     && mkdir -p /data && chown node:node /data
 WORKDIR /app
 COPY --from=deps /app/node_modules node_modules

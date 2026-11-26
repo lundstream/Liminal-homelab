@@ -276,6 +276,24 @@ export async function pagesCheck(outDir, specs) {
   return problems;
 }
 
+/** Item 38: Settings, This app, Scan now; waits for the scan, then the page in the night theme. */
+export async function selfScan(shotName, note) {
+  const { shot } = await import('./lab.mjs');
+  const page = await browser({ width: 1360, height: 900, scheme: 'dark' });
+  try {
+    await signIn(page);
+    await open(page, '/settings#self', 'Scan now');
+    const t0 = Date.now();
+    await page.click('Scan now');
+    await page.waitFor('[...document.querySelectorAll("button")].some((b) => b.textContent.trim() === "Scanning…")', 20_000).catch(() => {});
+    await page.waitFor('[...document.querySelectorAll("button")].some((b) => b.textContent.trim() === "Scan now" && !b.disabled)', 25 * 60_000);
+    say(`scan finished in ${Math.round((Date.now() - t0) / 1000)} s`);
+    await sleep(1500);
+    await shot(page, shotName);
+    saveText(shotName, `${note}\n\nThe page's text:\n\n${await page.evaluate('document.querySelector("main")?.innerText ?? ""')}`);
+  } finally { await page.close(); }
+}
+
 const [cmd, ...rest] = process.argv.slice(2);
 const opt = (k, d) => { const i = rest.indexOf(`--${k}`); return i >= 0 ? rest[i + 1] : d; };
 const run = {
@@ -291,6 +309,7 @@ const run = {
   'discover-now': () => discoverNow(),
   'status-shots': () => statusShots(rest[0], opt('note', '')),
   'pages-check': () => pagesCheck(rest[0], rest.slice(1)),
+  'self-scan': () => selfScan(rest[0], opt('note', '')),
 }[cmd];
 if (import.meta.url === `file://${process.argv[1].replace(/\\/g, '/').replace(/^([A-Za-z]):/, '/$1:')}` || process.argv[1]?.endsWith('lab-c6.mjs')) {
   if (!run) { console.error('unknown command'); process.exit(2); }
