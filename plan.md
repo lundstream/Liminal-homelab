@@ -57,7 +57,7 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 31 | 32 | Module: vulnerability watch | done |
 | 32 | 33 | Module: reports written with a language model | done |
 | 33 | 34 | Close the session | done |
-| 34 | 35 | Token accounting made complete (brief continuation 6) | in progress |
+| 34 | 35 | Token accounting made complete (brief continuation 6) | done |
 | 35 | 36 | The screenshots the website and the entry still lack | not started |
 | 36 | 37 | A status page that says why, and a wall view | not started |
 | 37 | 38 | Liminal's own state, shown openly | not started |
@@ -554,11 +554,13 @@ no new work after the evening of 28 November), so finished and verified beats am
 page checked in both themes at 1360 and 390 px; every internet fetch off by default and confirmed per
 address by the owner (the vulnerability watch's pattern, D-188).
 
-- **35. Token accounting made complete: in progress.** The script names subagents in full, gives
+- **35. Token accounting made complete: done.** The script names subagents in full, gives
   their parent session and counts them through it; it agrees with ccusage to the token (D-196). The
   app records every language-model call with the provider's own counts (`llm_calls`, Settings,
   Language model, *Tokens used*). Earlier local calls recovered from Ollama's own server log, matched
-  one to one with the app's records (`docs/competition/lokala-token.csv`). tokens.md rewritten.
+  one to one with the app's records (`docs/competition/lokala-token.csv`). tokens.md rewritten. Real on the
+  lab: three calls recorded with the same counts as Ollama's log; found that `prompt_eval_count` is the
+  whole prompt (D-196).
 - **36. Screenshots for the website and the entry: not started.** Five shots (W-*) on the lab, then
   three images replaced on postliminalsystems.com, its Action, the Portainer redeploy, checked.
 - **37. Status page and wall view: not started.**

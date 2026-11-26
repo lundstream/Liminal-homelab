@@ -123,7 +123,7 @@ interface Usage {
 }
 const n = (v: number) => v.toLocaleString('en-US');
 const PURPOSE: Record<string, string> = {
-  'reports.report': 'a report', 'reports.report-retry': 'a report, corrected once', 'log-analysis.analysis': 'log analysis', 'settings.test': 'Test the model',
+  'reports.report': 'a report', 'reports.report-retry': 'a report, second attempt', 'log-analysis.analysis': 'log analysis', 'settings.test': 'Test the model',
 };
 
 /** Item 35b: every call's tokens as the provider reported them; no prompt or answer is kept. */

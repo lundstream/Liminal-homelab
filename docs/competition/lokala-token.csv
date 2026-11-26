@@ -1,4 +1,4 @@
-Datum,Tid,Var,Vad,Modell,Prompt (hela),Prompt utvärderad (prompt_eval_count),Svar (eval_count),Tog
+Datum,Tid,Var,Vad,Modell,Prompt hela (Ollamas prompt_eval_count),Prompt beräknad utanför cachen (serverloggen),Svar (eval_count),Tog
 2026-11-21,00:13:29,utveckling,"integrationstest av logganalysen (LIMINAL_IT_OLLAMA)",qwen2.5:14b,1048,1048,191,8.73s
 2026-11-21,00:14:04,utveckling,"integrationstest av logganalysen (LIMINAL_IT_OLLAMA)",qwen3-vl:8b,1048,1048,4251,26.51s
 2026-11-21,00:17:47,utveckling,"logganalysen: test av modellen",qwen2.5:14b,30,30,7,9.97s

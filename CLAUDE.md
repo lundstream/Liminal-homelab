@@ -21,7 +21,7 @@ to 34: the website's promises on real machines, the licence and going public, th
 identity, the modules vulnerability watch and language-model reports, closing; `item-16` was
 merged into main after the release gate; work is on the branch `next`, and reaches main only
 through the gate: `node scripts/lab.mjs gate <label>`, then a merge commit, D-178; items 29 to
-34 are done, and `next` was merged into main after the gate passed on it on 26 November, D-195). What has been verified for
+34 are done, and `next` was merged into main after the gate passed on it on 26 November, D-195) and **docs/brief-continuation-6.md** (items 35 to 43: tokens counted completely, screenshots for the website, a status page and a wall view, the app's own patch state, backup status from Proxmox Backup Server, outside services, portals, ntfy and Discord, close; again on `next`, fast-forwarded to main, reaching main only through the gate; the owner is away, so decide, record, carry on). What has been verified for
 real and what only against fakes is in **docs/verification-log.md**; add to it
 whenever something is checked against a real service. **docs/competition/** is the
 owner's SweClockers entry material, in Swedish (no dashes as punctuation): keep it
@@ -168,6 +168,10 @@ machines. Put it in a repo-root `.env` file or the environment.
   `severity` is the scanner's; the NVD's rating reaches other modules only through `findings.rate`
   (table `vuln_ratings`, `KnownFinding.rating`), and anything that states a CVE's severity says whose
   it is (D-191).
+- Item 35: every language-model call goes through `llmChat` (`services/llm.ts`), which records it in
+  `llm_calls` with the provider's own token counts and never the text; give it a `purpose` (modules
+  get theirs prefixed with the module id by the host). Ollama's `prompt_eval_count` is the whole
+  prompt (D-196). `scripts/token-usage.ps1` counts the cloud tokens; it must agree with ccusage.
 - A job started in its window runs to its end and says when it ran past the window (D-190).
 - Item 31, the look (docs/design.md, D-187): colours only as tokens in `web/src/styles.css` (night
   under `:root[data-theme='dark']` and the `prefers-color-scheme` block, morning under `:root`);

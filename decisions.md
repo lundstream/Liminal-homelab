@@ -2152,7 +2152,13 @@ created from current main" without a second branch name, a force-push or a histo
   and its test of the model, the 11 reports in the dev database (18 calls), the 4 log analyses and
   3 model tests in the dev database, and 3 integration-test calls. None was left over; the owner's
   other programs use other models or other machines. Each call is in
-  `docs/competition/lokala-token.csv`. Prompt eval counts below the prompt's size are Ollama's
-  cache, the local equivalent of cache reads.
+  `docs/competition/lokala-token.csv`, with the prompt's whole size and the part the server log says
+  was computed outside Ollama's cache (the local equivalent of cache reads).
+- *What Ollama's `prompt_eval_count` is.* The first draft of tokens.md said it was the computed part.
+  The real run on the lab (26 November, 23:34; three calls through the relay of item 33, opened for
+  the run and closed after) showed otherwise: the app recorded 1 744 for a second attempt whose
+  server-log line says 207 computed; 1 744 is the prompt's whole size there. So the app's prompt
+  tokens are whole prompts, the same measure as the recovered "prompt, whole" column, and tokens.md
+  says so. The three recorded calls matched the server log exactly (29 + 6, 1 234 + 304, 1 744 + 262).
 - *Not measured* (tokens.md says so): planning in chat with Claude, and ChatGPT's own estimate for
   six rounds of design review.

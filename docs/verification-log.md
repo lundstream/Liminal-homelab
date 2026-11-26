@@ -19,6 +19,28 @@ How to repeat it: `scripts/verify-dev.mjs` drives the running dev API over HTTP
 (`linux`, `docker`, `compose`, `stop`, `mail`, `logs-on`, `logs`, `log <job id>`),
 and `scripts/read-mailpit.mjs <since>` prints the mails mailpit received.
 
+## 2026-11-26 and 27, brief continuation 6: items 35 to 43 on the lab (branch next)
+
+The same lab host and guests (docs/lab.md). The app ran on lab-app from `next`, deployed with
+`node scripts/lab.mjs deploy`; owner actions were clicks in headless Edge.
+
+### Item 35: tokens
+
+- **Real**: `scripts/token-usage.ps1` on the workstation's own Claude Code logs gives, per session with
+  its subagents, exactly what ccusage gives (four sessions, to the token), and with `-Until '2026-11-26
+  21:20'` the owner's ccusage figure 1 546 875 777. Against made-up logs: the test in
+  `server/src/test/token-usage-script.test.ts`.
+- **Real**: on lab-app (e76064f), through the item-33 relay to the owner's Ollama (qwen2.5:14b,
+  read only; opened for the run, closed after), *Test the model* and one report (two attempts,
+  dropped by the rule). `llm_calls` holds three rows, `settings.test` 29 + 6, `reports.report`
+  1 234 + 304, `reports.report-retry` 1 744 + 262, the same as Ollama's server log for those requests.
+  Found: Ollama's `prompt_eval_count` is the whole prompt, not the part it computed (D-196). Settings,
+  Language model, *Tokens used*: `T35-3-tokens-used-{dark,light}.png`.
+- **Fake**: the OpenAI-compatible and Anthropic usage fields, and a call with no answer, only against
+  the test server in `services/llm.test.ts`.
+- **Recovered**: the 35 earlier local calls from Ollama's server log, matched to the app's records
+  (`docs/competition/lokala-token.csv`, D-196).
+
 ## 2026-11-26, brief continuation 5: items 29 to 34 on the lab (branch next)
 
 The same lab host as items 24 to 28 (docs/lab.md), with three guests added for this item:

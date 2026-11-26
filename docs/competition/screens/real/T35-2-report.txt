@@ -1,0 +1,33 @@
+{
+  "state": "dropped",
+  "model": "qwen2.5:14b",
+  "kind": "ollama",
+  "attempts": 2,
+  "summary": "",
+  "sections": [],
+  "facts": [
+    "F1 patched: lab-linux: Installed 126 updates, rebooted; healthy (finished 25 Nov, 22:12). (/jobs/2bc2ae8b-2f51-4890-8f5c-03ee91f9c455)",
+    "F2 patched: lab-win: Installed 5 updates, rebooted; healthy (finished 26 Nov, 01:38). (/jobs/adb6041b-65d4-4716-9c46-c245b7ef8055)",
+    "F3 patched: lab-linux: Installed 126 updates, rebooted; healthy (finished 26 Nov, 02:33). (/jobs/e587948e-0b64-4712-bfb3-a85d32b17e93)",
+    "F4 patched: lab-linux: Installed 126 updates, rebooted; healthy (finished 26 Nov, 07:55). (/jobs/b5aa2c9a-2b4d-4370-a87b-aebc45289cd5)",
+    "F5 patched: lab-linux: Installed 126 updates, rebooted; healthy (finished 26 Nov, 08:06). (/jobs/979036d2-8095-42ad-bb0d-589c9184d29b)",
+    "F6 patched: lab-win: Installed 4 updates, rebooted; healthy (finished 26 Nov, 09:22). (/jobs/cae8326b-72bd-4838-8ae9-b3a653e92999)",
+    "F7 patched: lab-win: Installed 5 updates, rebooted; healthy; finished 20 min after its maintenance window closed (finished 26 Nov, 11:32). (/jobs/1e2a7f11-d5de-4b20-804f-4134a4cf3bee)",
+    "F8 patched: lab-linux: Installed 126 updates, rebooted; healthy (finished 26 Nov, 22:22). (/jobs/d2e6a69c-07df-4e3b-b962-8f4c38fb8d75)",
+    "F9 rolled_back: lab-linux: Rolled back after a failed health check; healthy again (finished 25 Nov, 22:23). (/jobs/2c350782-8345-4313-9a23-dc83b5fc6c7a)",
+    "F10 rolled_back: lab-linux: Rolled back after scenario-d exited with 3, expected 0. Last lines: hello scenario D | token: [secret] | token length 22 | Filesystem      Size  Used Avail Use% Mounted on | /de…; healthy again (finished 25 Nov, 22:55). (/jobs/70807b18-e68a-4a09-baeb-c23c9c675500)",
+    "F11 rolled_back: lab-linux: Rolled back after scenario-d exited with 3, expected 0. Last lines: hello scenario D | token: [secret] | token length 22 | Filesystem      Size  Used Avail Use% Mounted on | /de…; still unhealthy after rollback (finished 25 Nov, 23:03). (/jobs/714bac60-d627-4cc3-81a9-c5972cb21ac5)",
+    "F12 rolled_back: lab-linux: Rolled back after scenario-d exited with 3, expected 0. Last lines: hello scenario D | token: [secret] | token length 22 | Filesystem      Size  Used Avail Use% Mounted on | /de…; healthy again (finished 25 Nov, 23:09). (/jobs/acf08eb7-9145-4786-aa5b-05e565a62e13)",
+    "F13 rolled_back: lab-win: Rolled back after a failed install; still unhealthy after rollback (finished 26 Nov, 00:52). (/jobs/bbf2da85-5220-409d-a4b4-943f1813df88)",
+    "F14 rolled_back: lab-win: Rolled back after 7zip.7zip: winget install 7zip.7zip exited -1073741515, expected 0 (helper job 83e38968-4f9f-44da-9126-524f3dbacbd0-action); healthy again (finished 26 Nov, 01:47). (/jobs/83e38968-4f9f-44da-9126-524f3dbacbd0)",
+    "F15 rolled_back: lab-linux: Rolled back after a failed health check; healthy again (finished 26 Nov, 07:41). (/jobs/4d1b1358-aafa-4333-beb5-73d1ed9a0cb1)",
+    "F16 rolled_back: lab-linux: Rolled back after a failed health check; healthy again (finished 26 Nov, 22:43). (/jobs/fa6eb5b8-c9ce-430e-a08f-1b372b78c32f)",
+    "F17 waiting: lab-win: 1 version is held back after a rollback. (/)",
+    "F18 waiting: Schedule scenario D: it failed in its last run: lab-linux: Rolled back after scenario-d exited with 3, expected 0. Last lines: hello scenario D | token: [secret] | token length 22 | Filesystem      Size  Used Avail Use% Mounted on | /de…; healthy again (/jobs/acf08eb7-9145-4786-aa5b-05e565a62e13)",
+    "F19 waiting: 2 targets without a ring: Listed and checked, but never patched automatically. (/rings)"
+  ],
+  "problems": [
+    "the summary: \"Both lab-linux and lab-win encountered issues requiring rollbacks.\" has the machine lab-win without citing a fact",
+    "the summary: \"Both lab-linux and lab-win encountered issues requiring rollbacks.\" has the machine lab-linux without citing a fact"
+  ]
+}

@@ -78,11 +78,20 @@ kommer från en annan dator och är inte med. Varje anrop finns i `lokala-token.
 | Utvecklingsmiljön, 21 och 24 nov | Integrationstest av logganalysen | 3 | 3 144 | 3 144 | 4 633 |
 | **Totalt** | | **35** | **68 649** | **30 425** | **17 402** |
 
-*Prompt, hela* är alla token i det som skickades. *Prompt, beräknad* är de som Ollama behövde
-räkna fram; resten låg kvar i dess cache från ett tidigare anrop med samma början, som
-cacheläsningarna i molnet. Det beräknade talet är det Ollama rapporterar som `prompt_eval_count`.
+*Prompt, hela* är alla token i det som skickades; det är det tal Ollama själv rapporterar som
+`prompt_eval_count`, och det appen nu sparar. *Prompt, beräknad* är de som Ollama behövde räkna
+fram; resten låg kvar i dess cache från ett tidigare anrop med samma början, som cacheläsningarna
+i molnet. Det syns bara i serverloggen. Att `prompt_eval_count` är hela prompten och inte bara den
+beräknade delen visade den riktiga körningen nedan: appen fick 1 744 från Ollama, och Ollamas logg
+skrev för samma anrop att 207 av dem beräknades.
 Ett av anropen, integrationstestet den 21 november, gick till qwen3-vl:8b i stället för
 qwen2.5:14b; det svaret blev 4 251 token långt, eftersom modellen tänker högt först.
+
+**Appens egen räkning, på riktigt.** Den 26 november kl. 23.34 kördes den nya versionen på labbet
+mot samma Ollama: *Test the model* och en rapport (två försök; regeln i koden släppte inte igenom
+den). Appen sparade tre anrop: 29 + 6, 1 234 + 304 och 1 744 + 262 token (prompt + svar), samma tal
+som Ollamas serverlogg har för hela prompten och svaret. Bilden är
+`screens/real/T35-3-tokens-used-dark.png`. De tre anropen är inte med i tabellen ovan.
 
 Jämfört med molnet är det litet: knappt 70 000 token lokalt mot 1,6 miljarder i molnet, eller
 drygt 17 000 token skrivna lokalt mot 3,6 miljoner. Den lokala modellen gör ett avgränsat jobb i
