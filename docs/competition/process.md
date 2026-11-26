@@ -9,7 +9,8 @@ Code, som också körde testerna och verifieringen.
 
 Uppdragen finns ordagrant i repot och läses i den här ordningen: `docs/brief.md`,
 `docs/brief-amendment.md`, `docs/brief-continuation-1.md`,
-`docs/brief-continuation-2.md` och `docs/brief-continuation-3.md`.
+`docs/brief-continuation-2.md`, `docs/brief-continuation-3.md`, `docs/brief-continuation-4.md` och
+`docs/brief-continuation-5.md`.
 
 ## Tidslinje
 
@@ -96,6 +97,34 @@ Labbet och hur det återställs eller tas bort står i `docs/lab.md`, resultaten
 | 01.56 till 02.18 | 04fd952, 86f0138 | Hjälparen går att uppdatera (D-176); winget installerar, hoppar över och tar bort 7-Zip. Scenario E klart. |
 | 02.26 till 02.38 | cbd1e2a, 25773e7 | Punkt 28: verifieringsloggen skiljer på riktigt och låtsat, etiketten "Verified only against fakes" tas bort där labbet nådde fram och bara där (D-177), guiden och de här texterna rättas. |
 | 02.30 till 03.33 | punktens sista commit | Scenario A en sista gång från `before-test` med den färdiga koden: "Installed 126 updates, rebooted; healthy". Appen tar själv bort sin ögonblicksbild efter en timme, första gången på riktigt. Labbet lämnas igång för ägarens egen demo, varje maskin vid sin `before-test`. |
+
+### Session 5: 26 november 2026: löftena från webbplatsen, licensen, utseendet och två moduler
+
+Ägaren var på jobbet hela dagen och borta från tangentbordet. Uppdraget
+(`docs/brief-continuation-5.md`) sa: frågor ställs inte, det oklara får den säkrare tolkningen
+och ett beslut i `decisions.md`. Webbplatsen lovar tre saker som nu skulle visas på riktiga
+maskiner: att uppdateringar körs medan ägaren sover, att lagring utan ögonblicksbilder skyddas
+av en kontrollerad backup, och att en container rullas tillbaka till förra avbilden. Dessutom
+skulle repot göras redo att bli publikt under GNU AGPL v3, appen få produktens utseende från
+webbplatsen, och två nya moduler byggas: sårbarhetsbevakning och rapporter skrivna av en
+språkmodell. Inget når `main` utan att först ha klarat en släppgrind: scenario B i labbet med
+den gren som ska in, kontrollerat utifrån.
+
+| Tid | Commit | Vad som hände |
+| --- | --- | --- |
+| 07.37 till 07.45 | d13a733, f5b8b14 | Steg 0: grinden kördes på `item-16` och gick igenom; grenen slogs ihop med `main` med en merge-commit. Allt därefter på grenen `next`. Guidens sista steg i scenario B slog på Debians uppdateringstimrar, och de installerade allt på tre minuter utan appen (D-178). |
+| 07.45 till 08.13 | aec5206, c2d4d7e | Punkt 29: en automatisk ring gjorde och körde ett jobb själv i sitt fönster, en ring med godkännande väntade, mejlade och körde när det godkändes. Den första riktiga backupen som skyddsnät kunde inte återställas: Proxmox krävde SDN.Use (D-180, D-181, D-182). Rättat och kört om: återställd från backupen, kontrollerat inifrån. |
+| 08.13 till 08.36 | 44a9f1d | Docker i labbet: en bra uppdatering och en trasig som rullades tillbaka. En LXC-container med en riktig ögonblicksbild och återställning. Felet med hjälparinstallationen på Windows som förra sessionen lämnade öppet hittades och rättades (D-184). |
+| 08.46 | ff68a5a | Punkt 30: licensen, CONTRIBUTING.md, SECURITY.md och `docs/licensing.md`; hela historiken genomsökt efter hemligheter med en låst gitleaks och för hand (`docs/going-public.md`). |
+| 08.55 | 4c5e6f3 | Punkt 31: natt- och morgontema med webbplatsens färger, typsnitt och märke, kontrasten uträknad för 66 färgpar. |
+| 09.10 | bf42c23 | Punkt 32: sårbarhetsbevakningen som modul, med NVD och CISA:s katalog, bara efter ägarens bekräftelse av varje adress. |
+| 09.26 till 09.34 | d6a794b, ee5034e, f909d04 | Ett jobb som drar över sitt fönster säger det nu (D-190). Punkt 33: en språkmodell för hela appen och rapporter vars text kontrolleras i koden. Den första rapporten med den riktiga modellen i labbet kastades av kontrollen; rättat, nästa behölls. |
+| 09.44 | 3d6bb12 | Punkt 30 klar; verifieringsloggen och bildlistan för punkt 29 till 33. Kontrollen av varje sida i båda temana i labbet hittade två sidor som blev för breda på en telefon. |
+| 09.52 | 3e9d754 | En ögonblicksbild som appen inte kan ta bort, på riktigt: root låste LXC-containern, städningen misslyckades och domen på översikten sa det med en länk till jobbet (D-183). Raden slutade mitt i en mening och rättades. |
+| 10.16 | 0e2785f | Den första schemalagda rapporten mejlades 10.08. Den kallade en CVE medelallvarlig som sårbarhetsbevakningen kallade kritisk; modulerna delar nu NVD:s bedömning genom kärnan (D-191). |
+| 10.22 | cdd6a46 | Punkt 31 klar med bilderna från labbet i båda temana. Låset togs bort och nästa städning tog bort ögonblicksbilden. |
+| 10.36 till 10.42 | 21276d2, e1597c2 | Med alla tolv veckor hämtade visade det sig att sidans förklaring av NVD:s siffror var fel; nu står andelen ur datan (D-192). Punkt 32 och 33 klara; modulen avslagen och vägen till språkmodellen stängd. |
+| 10.50 | 48f07e3 | De extra gästerna togs bort (D-193), deadlineprovet förbereddes, och en gammal felmarkering på Proxmox-noden rättades (D-179). |
 
 ## Det som gick fel
 
@@ -315,29 +344,104 @@ också finns på `main` står det sist i punkten.
   rättigheterna på mappen och låter allt under ärva dem, och tar bort en gammal låsfil. Finns
   på `main`.
 
+### Under löftena från webbplatsen och de nya modulerna (punkt 29 till 34, session 5)
+
+Allt nedan hittades i riktiga körningar i labbet, med appen från grenen `next`. Varje fel fick
+en rättning och ett test som hade fångat det, och körningen gjordes om från ett rent läge.
+
+* **Grinden startade det den skulle låta bli (D-178).** Guiden säger att man efter scenario B
+  slår på Debians automatiska uppdateringar igen. I labbet gjordes det, och den sparade timern
+  körde direkt: alla 125 uppdateringar installerades på tre minuter, utan appen. Grinden slår
+  inte längre på timrarna; labbet ska ha dem avstängda.
+* **En nod som bara visar sina gäster larmades som onåbar (D-179).** Guidens Proxmox-nod har
+  ingen SSH-nyckel, med flit: appen ska bara läsa dess inventering. Men den timvisa insamlingen
+  försökte ändå logga in med SSH, misslyckades varje timme, och klockan 02.48 kom ett mejl om att
+  `pve-p1` varit onåbar i fyra timmar, fast den svarade hela tiden. Nu samlas en sådan nod inte
+  in, och om den nås avgörs av inventeringen.
+* **En backup som inte gick att återställa (D-180).** Det första riktiga provet med en backup
+  som skyddsnät: backupen togs och hittades, uppdateringarna installerades, hälsokontrollen
+  fallerade med flit, appen stoppade maskinen för att återställa den, och då vägrade Proxmox:
+  tokenen saknade rättigheten SDN.Use på nätbryggan, något Proxmox VE 8 och senare kräver för
+  en återställning. Maskinen blev stående avstängd. Nu finns rättigheten i rollen och i guiden,
+  anslutningstestet och förkontrollen säger till om den saknas, och appen prövar rättigheten
+  innan den stoppar en maskin. Samma prov gjordes sedan om från ett rent läge och lyckades:
+  maskinen återställdes från backupen och var den gamla, kontrollerat inifrån.
+* **Den misslyckade återställningen mejlades inte (D-181).** Det enda spåret var en händelse
+  "job failed", som inte mejlas som standard. En återställning som misslyckas mejlas nu direkt.
+* **Planen sa ögonblicksbild när det skulle bli en backup (D-182).** Jobbsidans plan lovade en
+  ögonblicksbild som sparas i 24 timmar, för en disk som inte kan ta någon. Nu står det backup,
+  var den hamnar och hur länge den sparas.
+* **En ögonblicksbild som inte gick att ta bort syntes bara i loggen (D-183).** Översikten säger
+  det nu, med en länk till jobbet. Prövat på riktigt med en låst LXC-container.
+* **Hjälparinstallationen på Windows tog ibland exakt 120 sekunder och avbröts (D-184).** Det
+  felet lämnades öppet i förra sessionen. Nu kom det tillbaka direkt, och en spårning visade att
+  PowerShell väntade på slutet av sin indata: Windows OpenSSH skickade ibland inte vidare slutet
+  på ett skript på 38 kilobyte. Varje anrop till PowerShell berodde på det. Nu skickar appen
+  skriptets längd först, och PowerShell läser exakt så mycket. Fem installationer i rad tog sedan
+  nio sekunder var.
+* **Ett jobb som drog över sitt fönster sa ingenting om det (D-190).** En Windows Update som
+  startade i ett fönster på femton minuter höll på i 21 minuter efter att fönstret stängt. Appen
+  gjorde rätt som körde klart, för att avbryta mitt i en uppdatering hade varit sämre, men ägaren
+  kunde inte se det. Nu säger jobbet det.
+* **Sidorna gick att skrolla i sidled på en telefon.** Kontrollen av varje sida i båda temana
+  hittade att översikten och rapportsidan blev för breda vid 390 punkter: ett id för en uppgift i
+  Proxmox och namnet på en backupfil har inga mellanslag att bryta vid. Nu bryts sådana ord.
+* **Den första rapporten från språkmodellen kastades.** En mening nämnde maskiner utan att
+  hänvisa till något faktum, så kontrollen i koden kastade rapporten efter ett nytt försök, precis
+  som den ska. Två saker blev bättre av det: fakta tar inte med ett fel som ett senare jobb redan
+  rättat, och modellen får se ett exempel på hur en hänvisning ser ut. Nästa rapport behölls vid
+  första försöket.
+* **NVD svarade ibland inte på 30 sekunder.** Modulen gjorde som den skulle: källan visades som
+  nere och sidan visade det som hämtats tidigare. Tidsgränsen är nu 90 sekunder.
+* **Felet om en ögonblicksbild slutade mitt i en mening.** När Proxmox vägrade ta bort den låsta
+  containerns ögonblicksbild stod det "Task log (last lines):." sist på raden i domen, eftersom
+  felmeddelandets första rad också innehöll början på loggen. Nu är första raden en hel mening.
+* **Rapporten och sårbarhetsbevakningen sa olika saker (D-191).** Den första schemalagda rapporten
+  sa att ingen av de fyra öppna CVE:erna var allvarlig, medan sårbarhetsbevakningen kallade en av
+  dem kritisk med 9,4 enligt NVD. Rapporten använde skannerns egen bedömning. Modulerna får inte
+  läsa varandras data, så kärnan bär nu en offentlig bedömning per CVE som sårbarhetsbevakningen
+  lämnar och rapporten läser, och rapporten säger vems bedömning det är. Samma rapport räknade upp
+  alla 27 fakta i en allmän mening; nu är sammanfattningen allmän och utan hänvisningar.
+* **Sidan påstod något om NVD som inte stämde (D-192).** Med två veckor hämtade såg det ut som att
+  NVD bedömer de flesta nya CVE några veckor senare, och sidan sa det. Med alla tolv veckor syntes
+  att NVD:s filter bara hittar en bedömning för ungefär 8 av 100 CVE även i september. Nu står
+  andelen på sidan, räknad ur det som hämtats.
+* **En gammal felmarkering satt kvar för gott (D-179).** Efter rättningen av den onåbara noden
+  samlades den inte längre in, men felet från före rättningen låg kvar och visades som "state
+  failed" bredvid en nod som var uppsatt precis som guiden säger. Nu rensas det och noden heter
+  "inventory only".
+* **En andra läsning innan grenen når main (D-194).** Medan labbet väntade på riktig tid läste en
+  separat granskare det som `next` lägger till, utan författarens resonemang, och hittade nio fel.
+  De allvarligaste: en sparad nyckel till språkmodellen följde med till en ny adress, en borttagen
+  modell kom tillbaka vid varje start, publika IPv6-adresser räknades som det egna nätverket, och
+  kontrollen av rapporterna gick att ta sig förbi på flera sätt, till exempel med "48h" eller med en
+  siffra som råkade vara minuten i en tid. Kontrollen görs nu mening för mening mot de fakta varje
+  mening hänvisar till. Dessutom: ett jobb vars maskin inte kom tillbaka efter återställningen
+  mejlades inte direkt, och skyddsnätet efter ett misslyckat jobb kunde tas bort efter ett dygn
+  fast det kanske var enda vägen tillbaka. Alla nio rättades, var och en med ett test.
+
 ## Vad som fortfarande bara är provat mot låtsasvärlden
 
-Den fullständiga och ärliga listan finns sist i `docs/verification-log.md`, under
-rubriken om läget efter labbet. Efter session 4 har alla fem scenarierna i
-`docs/first-real-test.md` körts på riktiga maskiner i labbet: ögonblicksbild och
-återställning genom Proxmox för både Linux och Windows, Windows Update genom hjälparen
-med omstart, schemalagda skript med hemligheter på Linux, och paket med zip och winget
-på Windows. Dessutom har appen själv tagit bort en gammal ögonblicksbild när dess tid gick
-ut. Det som fortfarande bara är provat mot låtsasvärlden:
+Den fullständiga och ärliga listan finns i `docs/verification-log.md`. Efter session 4 hade alla
+fem scenarierna i `docs/first-real-test.md` körts på riktiga maskiner i labbet. Session 5 lade
+till, på riktigt i samma labb: planeraren som gör och kör jobb själv i ett fönster, med och utan
+godkännande; en backup med vzdump som skyddsnät och en riktig återställning från den; Docker med
+en bra och en trasig uppdatering av både en vanlig container och en tjänst i ett compose-projekt;
+en LXC-container med ögonblicksbild och återställning; en borttagning av en ögonblicksbild som
+misslyckas och syns på översikten, och som lyckas när låset är borta; sårbarhetsbevakningens
+hämtningar från NVD och CISA; och rapporter som en riktig språkmodell skrev, en kastad och en
+behållen. Det som fortfarande bara är provat mot låtsasvärlden:
 
-* Proxmox: backup med vzdump och återställning från den (där ögonblicksbild inte går),
-  en borttagning av en gammal ögonblicksbild som misslyckas (den sparas och loggas men syns
-  inte på översikten), LXC-containrar, kluster och Proxmox
-  Backup Server.
+* Proxmox: kluster och Proxmox Backup Server som lagring för backup (labbet använde en vanlig
+  katalog på värden).
 * Windows: PowerShell-skript genom hjälparen, att känna igen en installation med ett
   registervärde eller ett kommando, händelseloggar i logganalysen, och Windows Server 2019
   och 2022 (labbet körde 2025).
 * Linux: dnf (labbet körde Debian), paketinstallationer från programvarumodulen med en
   riktig ögonblicksbild, och Ubuntu.
-* Docker har bara körts mot utvecklingsmiljöns testvärd, inte i labbet, och e-post bara
-  mot en lokal postlåda.
-* Labbet körde grenen `item-16`. `main` har samma rättelser där de gäller den, men har
-  inte själv körts i labbet.
+* Rapporterna och loggmodulen med en språkmodell som tjänst på internet (OpenAI-kompatibel
+  eller Anthropic): bara mot låtsasservrar i testerna, ingen nyckel har använts.
+* E-post bara mot en e-postfångare, aldrig mot en riktig brevlåda.
 
 Det är därför etiketterna "Verified only against fakes" finns kvar i gränssnittet för
 just de vägarna, och bara för dem.

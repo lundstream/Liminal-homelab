@@ -95,7 +95,10 @@ export function LlmSettings() {
           <div className="field">
             <label>API key</label>
             <input type="password" value={key} autoComplete="new-password" onChange={(e) => setKey(e.target.value)} placeholder={l?.hasKey ? 'Saved; type to replace' : kind === 'openai' ? 'if the endpoint needs one' : ''} />
-            <div className="hint">Encrypted with the app's key; no module ever sees it.</div>
+            <div className="hint">
+              Encrypted with the app's key; no module ever sees it. It is kept only for this kind and address: change either and it is
+              removed unless you type it again. Sent only over https or to an address on your own network.
+            </div>
           </div>
         )}
       </div>

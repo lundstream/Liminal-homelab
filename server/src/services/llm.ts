@@ -42,26 +42,43 @@ export class LlmError extends Error {}
 const CONFIG_KEY = 'llm.config';
 const KEY_KEY = 'llm.key';
 const SEAL_CONTEXT = 'llm:key';
+const MIGRATED_KEY = 'llm.migrated';
+/** Where the log module kept its own endpoint before item 33. */
+const OLD_ENDPOINT_KEY = 'module:log-analysis:endpoint:llm';
 export const ANTHROPIC_VERSION = '2026-10-21';
 /** Models that accept server-side refusal fallbacks; others are sent without them. */
 const FALLBACK_MODELS = new Set(['claude-fable-5-2', 'claude-fable-5-1', 'claude-opus-5-5', 'claude-opus-5', 'claude-sonnet-5-5']);
 export const DEFAULT_MODELS: Record<LlmKind, string> = { ollama: 'llama3.1:8b', openai: 'gpt-4o-mini', anthropic: 'claude-sonnet-5-5' };
 
-/** True for an address inside the owner's network (data sent there does not leave it). */
+/**
+ * True for an address inside the owner's network (data sent there does not leave it): a private,
+ * loopback or link-local IPv4 or IPv6 address, a name without a dot (a LAN host name), or a name in
+ * a local-only domain. Anything else counts as outside, so the log module's extra redaction and
+ * the UI's "outside your network" apply (D-191 review: IPv6 literals and names that merely start
+ * with "fd" were counted as local).
+ */
 export function isLocalAddress(url: string): boolean {
   let host: string;
   try {
-    host = new URL(url).hostname.toLowerCase().replace(/^\[|\]$/g, '');
+    host = new URL(url).hostname.toLowerCase();
   } catch {
     return false;
   }
-  if (host === 'localhost' || host.endsWith('.local') || host.endsWith('.lan') || host.endsWith('.home') || host.endsWith('.internal') || !host.includes('.')) return true;
-  const m = /^(\d+)\.(\d+)\.\d+\.\d+$/.exec(host);
-  if (m) {
-    const [a, b] = [Number(m[1]), Number(m[2])];
-    return a === 10 || a === 127 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127);
+  if (host.startsWith('[')) {
+    const ip = host.slice(1, -1);
+    if (ip === '::1') return true;
+    const v4 = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(ip);
+    if (v4) return privateV4(v4[1]);
+    const first = parseInt(ip.split(':')[0] || '0', 16);
+    return (first & 0xfe00) === 0xfc00 || (first & 0xffc0) === 0xfe80; // fc00::/7 unique local, fe80::/10 link-local
   }
-  return host === '::1' || host.startsWith('fd') || host.startsWith('fe80');
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(host)) return privateV4(host);
+  if (host === 'localhost' || !host.includes('.')) return true;
+  return ['.local', '.lan', '.home', '.internal', '.home.arpa', '.localhost'].some((d) => host.endsWith(d));
+}
+function privateV4(ip: string): boolean {
+  const [a, b] = ip.split('.').map(Number);
+  return a === 10 || a === 127 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254);
 }
 
 async function readRow<T>(ctx: Pick<AppContext, 'db'>, key: string): Promise<T | null> {
@@ -90,6 +107,8 @@ export function validateLlmConfig(c: Partial<LlmConfig>): string | null {
   let url: URL;
   try { url = new URL(String(c.url)); } catch { return 'The address is not a URL (http://server:11434)'; }
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return 'The address must start with http:// or https://';
+  // A password in the address would be stored and shown in the clear: the key field is sealed.
+  if (url.username || url.password) return 'Put no user name or password in the address; a key goes in the key field, where it is stored sealed';
   if (typeof c.model !== 'string' || !c.model.trim() || c.model.length > 200 || /\s/.test(c.model)) return 'Name the model, without spaces';
   if (!Number.isInteger(c.contextSize) || c.contextSize! < 2048 || c.contextSize! > 1_048_576) return 'The context size is between 2048 and 1048576 tokens';
   if (!Number.isInteger(c.maxTokens) || c.maxTokens! < 1024 || c.maxTokens! > 64000) return 'The answer limit is between 1024 and 64000 tokens';
@@ -100,22 +119,35 @@ export async function saveLlmConfig(ctx: AppContext, userId: string | null, inpu
   const problem = validateLlmConfig(input);
   if (problem) throw new LlmError(problem);
   const c: LlmConfig = { kind: input.kind, url: input.url.trim().replace(/\/+$/, ''), model: input.model.trim(), contextSize: input.contextSize, maxTokens: input.maxTokens };
-  await writeRow(ctx, CONFIG_KEY, c, userId);
-  if (input.key !== undefined) {
-    if (input.key) await writeRow(ctx, KEY_KEY, { sealed: ctx.box.seal(input.key, SEAL_CONTEXT) }, userId);
-    else await ctx.db.delete(settings).where(eq(settings.key, KEY_KEY));
+  // A saved key belongs to the endpoint it was given for. When the kind or the address changes
+  // and no key comes with it, the old key is removed rather than sent somewhere new (found in
+  // review: an Anthropic key would otherwise go as a bearer token to any address typed next).
+  const prev = await readRow<LlmConfig>(ctx, CONFIG_KEY);
+  const sameEndpoint = !!prev && prev.kind === c.kind && origin(prev.url) === origin(c.url);
+  const keyAfter = input.key !== undefined ? !!input.key : sameEndpoint && !!(await readRow<{ sealed: string }>(ctx, KEY_KEY))?.sealed;
+  if (keyAfter && new URL(c.url).protocol === 'http:' && !isLocalAddress(c.url)) {
+    throw new LlmError('A key is sent only over https, or to an address on your own network');
   }
-  await audit(ctx, { userId, action: 'llm.config', subjectType: 'settings', subjectId: null, details: { kind: c.kind, url: c.url, model: c.model, keyChanged: input.key !== undefined } });
+  await writeRow(ctx, CONFIG_KEY, c, userId);
+  const dropped = input.key === undefined && !sameEndpoint;
+  if (input.key) await writeRow(ctx, KEY_KEY, { sealed: ctx.box.seal(input.key, SEAL_CONTEXT) }, userId);
+  else if (input.key !== undefined || dropped) await ctx.db.delete(settings).where(eq(settings.key, KEY_KEY));
+  await audit(ctx, { userId, action: 'llm.config', subjectType: 'settings', subjectId: null, details: { kind: c.kind, url: c.url, model: c.model, keyChanged: input.key !== undefined || dropped } });
   return (await getLlmConfig(ctx))!;
 }
 
 export async function clearLlmConfig(ctx: AppContext, userId: string | null) {
   await ctx.db.delete(settings).where(eq(settings.key, CONFIG_KEY));
   await ctx.db.delete(settings).where(eq(settings.key, KEY_KEY));
+  // Also what the migration copied from, so nothing can bring the removed model back.
+  await ctx.db.delete(settings).where(eq(settings.key, OLD_ENDPOINT_KEY));
+  await writeRow(ctx, MIGRATED_KEY, true, userId);
   await audit(ctx, { userId, action: 'llm.config_delete', subjectType: 'settings', subjectId: null, details: {} });
 }
 
-const tail = (s: string, n = 400) => s.replace(/\s+/g, ' ').trim().slice(0, n);
+const origin = (u: string) => { try { return new URL(u).origin; } catch { return u; } };
+/** The start of an endpoint's answer for an error message, with recognised secrets removed. */
+const tail = (s: string, n = 300) => redactSecrets(s.replace(/\s+/g, ' ').trim().slice(0, n));
 
 /** Sends one conversation to the configured model and returns its text. */
 export async function llmChat(ctx: AppContext, req: ChatRequest): Promise<{ text: string; model: string; kind: LlmKind }> {
@@ -204,8 +236,12 @@ export async function testLlm(ctx: AppContext): Promise<{ ok: true; ms: number; 
  * gets that endpoint as the app's language model, key included, unless one is set already.
  */
 export async function migrateLlmFromLogModule(ctx: AppContext): Promise<boolean> {
+  // Once means once: a model the owner removed later must not come back at the next start (found
+  // in review). The marker is set whatever happens below, and the old row is removed when copied.
+  if (await readRow(ctx, MIGRATED_KEY)) return false;
+  await writeRow(ctx, MIGRATED_KEY, true, null);
   if (await readRow(ctx, CONFIG_KEY)) return false;
-  const ep = await readRow<{ url: string; secret: string | null }>(ctx, 'module:log-analysis:endpoint:llm');
+  const ep = await readRow<{ url: string; secret: string | null }>(ctx, OLD_ENDPOINT_KEY);
   if (!ep?.url) return false;
   const s = await readRow<{ backend?: Partial<LlmConfig> }>(ctx, 'module:log-analysis:setting:config');
   const b = s?.backend ?? {};
@@ -217,9 +253,10 @@ export async function migrateLlmFromLogModule(ctx: AppContext): Promise<boolean>
   await writeRow(ctx, CONFIG_KEY, c, null);
   if (ep.secret) {
     try {
-      await writeRow(ctx, KEY_KEY, { sealed: ctx.box.seal(ctx.box.open(ep.secret, 'module:log-analysis:endpoint:llm'), SEAL_CONTEXT) }, null);
-    } catch { /* an unreadable key is left behind; the owner sets it again */ }
+      await writeRow(ctx, KEY_KEY, { sealed: ctx.box.seal(ctx.box.open(ep.secret, OLD_ENDPOINT_KEY), SEAL_CONTEXT) }, null);
+    } catch { /* an unreadable key is not carried over; the owner sets it again */ }
   }
+  await ctx.db.delete(settings).where(eq(settings.key, OLD_ENDPOINT_KEY));
   await audit(ctx, { userId: null, action: 'llm.config', subjectType: 'settings', subjectId: null, details: { kind: c.kind, url: c.url, model: c.model, from: 'log-analysis' } });
   return true;
 }

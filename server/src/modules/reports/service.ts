@@ -51,6 +51,8 @@ export const SYSTEM = [
   'Rules, all of them strict:',
   '- Every number, machine name and CVE id you write must appear in the facts. Write no other number, machine or CVE, not even a total you added up yourself.',
   '- Every sentence that names a machine, a number or a CVE ends with the ids it comes from in square brackets, like [F3] or [F2][F5]. Example: "lab-linux installed its updates and rebooted cleanly [F4]." A sentence without an id may only say something general, like "It was a quiet week."',
+  '- Each number, machine name and CVE in a sentence must be in the facts that sentence cites, not only somewhere in the list. Write numbers in digits, exactly as the facts write them. Write no dates or times: the facts below each paragraph show them.',
+  '- Write machine names exactly as the facts write them. Write no links, addresses or commands: plain sentences only.',
   '- Prefer fewer, shorter sentences: one sentence may cite several facts.',
   '- The summary says in general what the period was like, without machine names or numbers, so it needs no ids. Never list every id.',
   '- Write plain, calm English. No headings, no lists, no markdown. Do not give advice beyond what the facts say.',

@@ -187,7 +187,7 @@ test('a report that brings in a number of its own is corrected once, or dropped'
   assert.equal(report.attempts, 2);
   assert.equal(calls.length, 2);
   const retry = calls[1].body.messages.at(-1).content as string;
-  assert.match(retry, /Your report broke the rules:\n- the summary has the number 99, which is not in the facts/);
+  assert.match(retry, /Your report broke the rules:\n- the summary: "Twelve machines were patched \[F1\], 99 percent of them cleanly \[F1\]\." has the number 99, which is not in the facts it cites/);
   assert.match(retry, /the number "twelve"/);
 
   script = [bad];
@@ -204,7 +204,7 @@ test('a machine the facts do not name is not let through', async () => {
   script = [stranger];
   const { report } = await writeNow();
   assert.equal(report.state, 'dropped');
-  assert.ok(report.problems.some((p: string) => /names the machine pve/.test(p)), JSON.stringify(report.problems));
+  assert.ok(report.problems.some((p: string) => /has the machine pve, which is not in the facts it cites/.test(p)), JSON.stringify(report.problems));
 });
 
 test('with the vulnerability watch on, what is unpatched is in the facts', async () => {

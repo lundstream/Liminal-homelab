@@ -546,6 +546,7 @@ export class FakeProvider implements Provider {
         if (!snap) throw new Error(`snapshot ${name} not found`);
         const h = w.hostForGuest(vmid);
         if (h) w.restore(h, snap.image);
+        if (h && guest(vmid).downAfterRollback) h.reachable = false;
         guest(vmid).status = 'stopped';
       },
       async deleteSnapshot(_node, _type, vmid, name) {

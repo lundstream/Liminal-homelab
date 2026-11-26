@@ -2038,3 +2038,46 @@ out of its ring (it would have been patched at 08:46 the next morning), the repo
 never and the path to the owner's model server closed (item 33), and the vulnerability watch
 switched off with both sources unconfirmed, so lab-app does not reach the internet while the owner
 is away (it keeps its cache; switching it on and confirming the two addresses brings it back).
+
+**D-194 A second reading of `next` before it reaches main, and what it changed.** While the lab
+waited for real time (the deadline test), a separate reviewer read what `next` adds to main, with
+the project's rules and nothing of the author's reasoning, and reported nine defects; each was
+checked against the code before anything changed, and each fix has a test that fails without it.
+- *A saved model key followed any new address or kind.* Saving without a key kept the old one, so
+  switching from Anthropic to an OpenAI-compatible address sent the Anthropic key there as a
+  bearer token; anyone with a session could collect it the same way. A key now belongs to its kind
+  and origin: change either without typing a key and the key is removed. A key is only sent over
+  https or to an address on the owner's network, and an address with a user name or password in it
+  is refused (it would be stored and shown in the clear).
+- *A removed model came back at every start.* The migration from the log module's own endpoint
+  (D-189) ran whenever no model was set, so removing the model restored it, key included, at the
+  next update. It now runs once (a marker), removes the old row it copied, and removing the model
+  removes that row too.
+- *Public addresses counted as local.* Every IPv6 literal (no dot) and any name starting with
+  "fd" or "fe80" was "on your own network", which turns off the log module's extra redaction. Now
+  only private, loopback and link-local IPv4 and IPv6 addresses, names without a dot and local-only
+  domains count.
+- *The report checker could be passed.* Digits with letters attached ("48h", "3rd"), a count that
+  happened to equal the minute of a time in some fact, a lower-case sentence riding on the citation
+  of the one before, a clause after a semicolon or a list line, spelled numbers missing from the
+  list, and invented names all passed. The rule is now checked per sentence: every number, date or
+  time, machine and CVE in a sentence must be in the facts that sentence cites; dates and times
+  never count as numbers for anything else; sentences end at any full stop and at line breaks; all
+  spelled numbers count and vague ones ("hundreds") are refused; a name with digits is caught as a
+  number, and a hyphenated word that starts like one of the app's own names (`lab-…`) must be in
+  the cited facts. Ordinary hyphenated words are left alone: the first version of that check
+  dropped a good report on the real model ("non-existent"). With the stricter rule the owner's
+  model kept 5 of 5 reports in dev, each within the one allowed correction.
+- *A mailed report could carry a link or a command.* The facts include text from outside (NVD
+  descriptions, task errors); model text with a link, a mail address or code is now refused.
+- *Empty PowerShell input ran nothing and reported success.* With no length line, `[int]$null` was
+  0; it now exits 97 like any input that ends early.
+- *A guest that never came back after its rollback* raised only "job failed" (not mailed at once),
+  and the job's clean-up step, skipped, neither held the versions it tried nor kept the safety net
+  longer. Now that raises `rollback_failed` ("not back after the rollback"), the versions are held,
+  and any job that fails or stops keeps its safety nets for a week from then: after a failed
+  rollback the snapshot may be the owner's only way back, and the normal 24 hours could delete it
+  first.
+- *The model endpoint's answers in error messages* are cut shorter and redacted like everything else.
+Left as it is: a module with `findings.rate` can replace another module's rating of a CVE; only the
+vulnerability watch has the permission.

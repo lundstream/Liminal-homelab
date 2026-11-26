@@ -16,7 +16,11 @@ const BOOTSTRAP = [
   '[Console]::InputEncoding = [Text.Encoding]::UTF8',
   '[Console]::OutputEncoding = [Text.Encoding]::UTF8',
   '$__r = [Console]::In',
-  '$__n = [int]$__r.ReadLine()',
+  // No length line at all (input ended at once) must not run an empty script and report
+  // success: [int]$null is 0 (found in review).
+  '$__l = $__r.ReadLine()',
+  "if ($__l -notmatch '^\\d+$') { [Console]::Error.WriteLine('The script arrived without its length'); exit 97 }",
+  '$__n = [int]$__l',
   '$__b = New-Object char[] $__n',
   '$__o = 0',
   'while ($__o -lt $__n) { $__k = $__r.Read($__b, $__o, $__n - $__o); if ($__k -le 0) { break }; $__o += $__k }',

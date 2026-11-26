@@ -238,7 +238,12 @@ const recheck: StepDef = {
   async run(s) {
     const p = await s.executor.probe(s.ref);
     if (!p.up) {
-      if (s.attempt > 30) throw new Error('The guest did not come back after the rollback');
+      if (s.attempt > 30) {
+        // The job ends here without its clean-up step: hold the versions it tried now, or the next
+        // window would try them again on a guest that did not survive them (found in review).
+        await holdUpdates(s.ctx, s.job.id, (s.io.memo.updateIds as string[] | undefined) ?? []);
+        throw new Error('The guest did not come back after the rollback');
+      }
       return { kind: 'wait', ms: 20_000, reason: 'waiting for the guest to start after the rollback' };
     }
     const res = await runHealth(s, 'recheck');

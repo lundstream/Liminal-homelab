@@ -81,6 +81,10 @@ test('the bootstrap runs a large script without waiting for the end of its input
   const short = await bootstrapRun(powershellInput(script).slice(0, 2000), true);
   assert.equal(short.code, 97);
   assert.match(readablePowerShellText(short.stderr), /The script arrived incomplete: \d+ of \d+ characters/);
+  // Input that ends before the length line ran an empty script and exited 0 (found in review).
+  const empty = await bootstrapRun('', true);
+  assert.equal(empty.code, 97);
+  assert.match(readablePowerShellText(empty.stderr), /The script arrived without its length/);
 });
 
 test('install.ps1 finds the runner the app sets before it, through the app\'s own bootstrap (D-166)', { skip: process.platform !== 'win32' && 'needs Windows PowerShell' }, () => {

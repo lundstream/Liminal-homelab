@@ -123,6 +123,8 @@ export interface FakeGuest {
   deleteFails?: string;
   /** Set: a snapshot rollback or a restore fails with this message (item 29). */
   rollbackFails?: string;
+  /** Set: the rollback succeeds, but the guest's host never answers again afterwards. */
+  downAfterRollback?: boolean;
 }
 
 export interface FakeNode {

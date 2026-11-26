@@ -217,8 +217,35 @@ test('a rollback that fails is mailed at once as "rollback failed" (item 29)', a
     assert.equal(ev.title, 'docker01: rollback failed');
     assert.match(ev.body, /Check it now: it may be stopped, or still have the change that failed/);
     assert.ok(IMMEDIATE.rollback_failed, 'mailed at once, not only weekly');
+    // The failed job skipped its clean-up: the safety net, maybe the only way back, is still kept a week.
+    const [net] = await ctx.db.select().from(safetyNets).where(eq(safetyNets.jobId, j.id));
+    assert.ok(net.expiresAt.getTime() >= ctx.clock.now().getTime() + 6 * 86400_000, `kept about a week, not the normal retention (${net.expiresAt.toISOString()})`);
   } finally {
     delete ctx.world.guest(101).rollbackFails;
+    ctx.world.guest(101).status = 'running';
+  }
+});
+
+test('a guest that does not come back after its rollback: mailed at once, versions held, safety net kept (found in review)', async () => {
+  const host = ctx.world.host('docker01');
+  host.updates = [{ name: 'libgone', currentVersion: '1', newVersion: '2', security: false, severity: null }];
+  await collectAllStates(ctx);
+  host.healthFailsAfterApply = true;
+  ctx.world.guest(101).downAfterRollback = true;
+  try {
+    const j = await patchJob(docker01);
+    const done = await runToEnd(j.id, 80);
+    assert.equal(done.status, 'failed');
+    assert.deepEqual(await eventsOf(j.id), ['rollback_failed'], 'not an unmailed "job failed"');
+    const [ev] = await ctx.db.select().from(events).where(eq(events.jobId, j.id));
+    assert.equal(ev.title, 'docker01: not back after the rollback');
+    assert.equal(ev.severity, 'critical');
+    const held = (await openUpdates(ctx, docker01.id)).find((u) => u.name === 'libgone');
+    assert.ok(held?.heldAt, 'the version it tried is held, so the next window does not try it again');
+    const [net] = await ctx.db.select().from(safetyNets).where(eq(safetyNets.jobId, j.id));
+    assert.ok(net.expiresAt.getTime() >= ctx.clock.now().getTime() + 6 * 86400_000, 'safety net kept about a week');
+  } finally {
+    delete ctx.world.guest(101).downAfterRollback;
     ctx.world.guest(101).status = 'running';
   }
 });
