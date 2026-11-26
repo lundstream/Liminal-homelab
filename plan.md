@@ -60,7 +60,7 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 34 | 35 | Token accounting made complete (brief continuation 6) | done |
 | 35 | 36 | The screenshots the website and the entry still lack | done |
 | 36 | 37 | A status page that says why, and a wall view | done |
-| 37 | 38 | Liminal's own state, shown openly | not started |
+| 37 | 38 | Liminal's own state, shown openly | done |
 | 38 | 39 | Backup status from Proxmox Backup Server, read only | not started |
 | 39 | 40 | External service status (module) | not started |
 | 40 | 41 | A page of admin portals | not started |
@@ -571,7 +571,11 @@ address by the owner (the vulnerability watch's pattern, D-188).
   machine (Targets?focus) and the job. /wall: full screen, night look, large type, updates itself, behind
   the sign-in. Real on the lab: being patched, stopped in Proxmox, a named check still failing after a
   rollback, a rollback after a failed check (D-198). docs/status.md.
-- **38. Liminal's own state: not started.**
+- **38. Liminal's own state: done.** Version, commit (build argument), the containers' image ids and
+  digests (recorded by update.sh, read only), a daily offline Trivy scan of its own file system by
+  severity and place, stale, failed and old database said plainly; a card on the overview and Settings,
+  This app. The real scan found 11 fixable high CVEs: npm left out of the image, Debian's updates taken at
+  build; rescanned: none fixable (D-199).
 - **39. Backup status from Proxmox Backup Server: not started.**
 - **40. External service status (module): not started.**
 - **41. Portals: not started.**

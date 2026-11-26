@@ -290,3 +290,12 @@ Nattema, 1360 pixlar, riktiga händelser på labbet natten mot 27 november. Text
 | `S37-6-marker-check.png` | Scenario B:s kontroll, nu rätt. |
 | `S37-7-rollback-healthy-job.png`, `.txt` | Scenario B: återställt efter den misslyckade kontrollen, friskt igen. |
 | `S37-8-rolled-back-healthy-status.png`, `-wall.png` | Statussidan och väggvyn: kontrollen och jobbet namngivna, versionerna spärrade. |
+
+### Punkt 38: appens eget tillstånd
+
+| Fil | Vad den visar |
+| --- | --- |
+| `S38-1-this-app-scanned.png`, `.txt` | Settings, This app efter den första riktiga skanningen av appens egen avbild: 63 höga, 11 med en rättning. |
+| `S38-2-this-app-after-fix.png`, `.txt` | Samma sida efter att avbilden byggts om (D-199): 52 höga, ingen med en rättning. |
+| `S38-3-this-app-final.png`, `.txt` | Den slutliga ordalydelsen: inget att installera. |
+| `S38-4-overview-card.png`, `.txt` | Kortet This app på översikten. |

@@ -68,6 +68,18 @@ The same lab host and guests (docs/lab.md). The app ran on lab-app from `next`, 
   unreachable"), a job waiting for approval, past the deadline, a container that is not running: in
   `services/machine-status.test.ts`.
 
+### Item 38: the app's own state
+
+- **Real**, on lab-app: `update.sh` built the image with its commit and recorded both containers (image ids,
+  digests) in `/etc/liminal/state/running.json` (after the executable-bit fix, D-199); *Scan now* ran the
+  bundled Trivy 0.76.2 offline over the app's own file system in 20 s with the database of 26 November:
+  0 critical, 63 high (53 OS, 10 npm), 11 with a fix (`S38-1`). The ten npm ones were in the base image's
+  bundled npm, the OS one libzstd1; after the image change the rescan found 52 high, none with a fix, npm
+  gone, libzstd1 at deb13u1, the app healthy (`S38-2`, `S38-3`); the overview card (`S38-4`). Both
+  sections in both themes at 1360 and 390 px (one horizontal scroll at 390 px found and fixed).
+- **Fake**: a failed scan keeping the last good findings, a stale scan, an old database, a malformed or
+  foreign record: `services/self-state.test.ts`.
+
 ## 2026-11-26, brief continuation 5: items 29 to 34 on the lab (branch next)
 
 The same lab host as items 24 to 28 (docs/lab.md), with three guests added for this item:

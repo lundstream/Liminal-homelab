@@ -176,6 +176,12 @@ machines. Put it in a repo-root `.env` file or the environment.
   per machine and container and why, only from data the app already has (never a new probe); a
   feature that adds a reason registers it with `addStatusReasons` (keyed by target or inventory item
   id). The wall view is `/wall`, drawn by `App.tsx` outside the Shell, behind the sign-in (D-198).
+- Item 38: the app's own state (`services/self-state.ts`, Settings, This app, the overview card). The
+  self-scan is `trivy rootfs /` offline with the image scans' cache: it never downloads. The commit and
+  build time are build arguments; the running containers come from `/etc/liminal/state/running.json`,
+  written by `deploy/lib/record-running.sh` (install.sh, update.sh call it through `bash`). Files made on
+  Windows lose the executable bit: set it with `git update-index --chmod=+x`. The runtime image has no
+  npm and takes Debian's updates when built (D-199).
 - A job started in its window runs to its end and says when it ran past the window (D-190).
 - Item 31, the look (docs/design.md, D-187): colours only as tokens in `web/src/styles.css` (night
   under `:root[data-theme='dark']` and the `prefers-color-scheme` block, morning under `:root`);

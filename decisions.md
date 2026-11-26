@@ -2227,3 +2227,35 @@ created from current main" without a second branch name, a force-push or a histo
   and the Status page said so; that run is kept as the real "check failing" case. In Git Bash the
   command's paths also need `MSYS_NO_PATHCONV=1`. Scenario B then ran as the guide says. On a 390 px
   phone the four columns were cramped: the rows stack as small cards there.
+
+**D-199 Item 38: the app shows its own patch state, and its image was trimmed where the scan said.**
+- *What runs.* The version is the build's (as before); the commit and build time are build arguments
+  (`LIMINAL_COMMIT`, `LIMINAL_BUILT_AT`) set by `install.sh` and `update.sh`, last in the Dockerfile so a new
+  commit changes one layer. The containers' image ids and digests cannot be known from inside a container
+  without the Docker socket, which the app does not get (least privilege), so `deploy/lib/record-running.sh`
+  writes them after the stack starts to `/etc/liminal/state/running.json`, mounted read only into the
+  app; a malformed record is ignored, a record from another commit is said to be one. Found on the lab:
+  the script was committed from Windows without its executable bit; the scripts now call it through
+  `bash`, and the bit is set.
+- *Its own image, offline.* `trivy rootfs /` of the app's own file system, with `--skip-db-update`,
+  `--offline-scan` and the cache the image scans keep: the self-scan never fetches anything, so the
+  brief's rule for internet access does not come into play; the price is that its database is only as
+  fresh as the last image scan of a Docker host, and the page says how old it is (a warning past a week).
+  Considered: letting it update the database (a new fetch from ghcr.io, whose downloads redirect to
+  another host, which the module rule forbids), and scanning in `update.sh` on the host (only as fresh as
+  the owner's updates). Once a day in the background and on *Scan now*; a failed scan keeps the last good
+  findings with their date. Findings are counted per CVE and package, by place (OS, npm, other).
+- *The verdict.* As for guests: a finding with a fix asks the owner to update; one without a fix is
+  counted and listed but asks nothing ("Nothing to install: 52 high findings have no fix released yet"),
+  and its severities are named exactly.
+- *Fixed from the real scan* (26 to 27 November, Trivy database of 26 November): 0 critical, 63 high, 11 of
+  them with a fix. Ten were in the npm CLI that the Node base image bundles (pacote 19.0.2 and 20.0.1,
+  sigstore 3.1.0, ip-address 10.1.0, picomatch 4.0.3, brace-expansion 2.0.2 with five CVEs), under
+  `/usr/local/lib/node_modules/npm`; the app never runs npm, so the runtime image now leaves out npm, npx
+  and corepack (the app's own brace-expansion is 5.0.13 and was not flagged). One was libzstd1
+  1.5.7+dfsg-1, fixed in Debian's 1.5.7+dfsg-1+deb13u1, newer than the base image: the runtime stage now
+  runs `apt-get upgrade` when it is built. Rescanned on the lab: 52 high, none with a fix; the app healthy.
+  No dependency was added or changed. Not changed: `postgres:18-alpine` is shown by digest but neither
+  scanned (it would need a registry fetch) nor pulled by `update.sh` (it only pulls the base images it
+  builds on); keeping the database image current is `docker compose pull db` before an update, a choice
+  left to the owner and named in the final report.

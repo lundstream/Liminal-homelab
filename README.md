@@ -110,7 +110,9 @@ git pull
 app migrates its database when it starts) and waits until it answers, printing
 the old and new version. To go back, check out the previous version
 (`git checkout <tag or commit>`), run `update.sh` again, and if the database must
-go back too, restore the backup it made (below).
+go back too, restore the backup it made (below). It also records what runs (the image ids and
+digests of the containers), and Settings, This app shows it beside the scan of the app's own image
+(docs/status.md).
 
 ## Backup and restore
 
@@ -148,7 +150,7 @@ Details, moving to a new VM and testing a restore: docs/backup-restore.md.
 | docs/least-privilege.md | What each credential needs and why |
 | docs/first-real-test.md | A careful first run on real machines, and rolling back by hand |
 | docs/troubleshooting.md | Connection tests, safety nets, mail, sign-in, the app itself |
-| docs/status.md | The Status page and the wall view: every state and where it comes from |
+| docs/status.md | The Status page, the wall view, and the app's own patch state |
 | docs/backup-restore.md | Backups, restore, moving to a new VM |
 | docs/trust-model.md | Zones, executors, what a compromise would expose |
 | docs/modules.md | Optional features: the manifest, what a module may do, the rules |

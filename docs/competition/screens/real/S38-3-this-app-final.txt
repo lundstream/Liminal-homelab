@@ -1,0 +1,70 @@
+Item 38, 27 November 2026, on the lab: Settings, This app, after Scan now, with the final wording: 52 high findings, none with a fix released yet; nothing to install. Night theme, 1360 px.
+
+The page's text:
+
+Settings
+Mail and notifications
+Patching and schedules
+Language model
+Modules
+This app
+Account and segmentation
+Audit log
+This app
+
+A patching tool should show its own patch state. What runs, when its own image was last scanned with the bundled Trivy, and what that found, said as plainly as for your machines. The scan reads the app's own files (the operating system packages of its image and its npm dependencies), offline, with the vulnerability database the image scans of your Docker hosts keep; it never downloads anything itself.
+
+Nothing to install: 52 high findings have no fix released yet. As for your machines, only a finding with a fix asks something of you. These show with a fix here as soon as one is released.
+WHAT RUNS
+Version	0.1.0
+Commit	dd2a3c27760bd5cfa2f65b7545c85d6e496a849a
+Image built	Nov 27, 2026, 12:31 AM
+CONTAINER	IMAGE	IMAGE ID	REGISTRY DIGEST
+app	liminal-homelab:local	f53cd191fe1b	
+sha256:f53cd191fe1bb2692c441dcefbda93cfc8b16f23c3b71134a824c2cb1f446f43
+
+db	postgres:18-alpine	0115267ab5a5	
+sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+
+Recorded by deploy/update.sh at Nov 27, 2026, 12:31 AM, commit dd2a3c2.
+
+ITS OWN IMAGE
+Scan now
+Last scan Nov 27, 2026, 12:31 AM; it scans itself once a day.
+
+Findings of this scan, with Trivy's database of Nov 26, 2026, 08:04 AM.
+
+WHERE	CRITICAL	HIGH	MEDIUM	LOW	UNKNOWN
+Operating system (Debian)	0	52	79	76	13
+Dependencies (npm)	0	0	0	0	0
+Other (the bundled Trivy)	0	0	3	0	1
+All	0	52	82	76	14
+SEVERITY	CVE	PACKAGE	INSTALLED	FIXED IN	WHERE
+high	CVE-2026-76642	bsdutils	1:2.41.5-0+deb13u1	no fix yet	OS
+high	CVE-2026-78408	bsdutils	1:2.41.5-0+deb13u1	no fix yet	OS
+high	CVE-2026-78409	bsdutils	1:2.41.5-0+deb13u1	no fix yet	OS
+high	CVE-2026-78410	bsdutils	1:2.41.5-0+deb13u1	no fix yet	OS
+high	CVE-2026-54369	libacl1	2.3.2-2+b1	no fix yet	OS
+high	CVE-2026-76642	libblkid1	2.41.5-0+deb13u1	no fix yet	OS
+high	CVE-2026-78408	libblkid1	2.41.5-0+deb13u1	no fix yet	OS
+high	CVE-2026-78409	libblkid1	2.41.5-0+deb13u1	no fix yet	OS
+high	CVE-2026-78410	libblkid1	2.41.5-0+deb13u1	no fix yet	OS
+high	CVE-2026-76642	liblastlog2-2	2.41.5-0+deb13u1	no fix yet	OS
+high	CVE-2026-78408	liblastlog2-2	2.41.5-0+deb13u1	no fix yet	OS
+high	CVE-2026-78409	liblastlog2-2	2.41.5-0+deb13u1	no fix yet	OS
+high	CVE-2026-78410	liblastlog2-2	2.41.5-0+deb13u1	no fix yet	OS
+high	CVE-2026-76642	libmount1	2.41.5-0+deb13u1	no fix yet	OS
+high	CVE-2026-78408	libmount1	2.41.5-0+deb13u1	no fix yet	OS
+high	CVE-2026-78409	libmount1	2.41.5-0+deb13u1	no fix yet	OS
+high	CVE-2026-78410	libmount1	2.41.5-0+deb13u1	no fix yet	OS
+high	CVE-2026-76642	libsmartcols1	2.41.5-0+deb13u1	no fix yet	OS
+high	CVE-2026-78408	libsmartcols1	2.41.5-0+deb13u1	no fix yet	OS
+high	CVE-2026-78409	libsmartcols1	2.41.5-0+deb13u1	no fix yet	OS
+high	CVE-2026-78410	libsmartcols1	2.41.5-0+deb13u1	no fix yet	OS
+high	CVE-2026-119373	libsqlite3-0	3.46.1-7+deb13u2	no fix yet	OS
+high	CVE-2026-119374	libsqlite3-0	3.46.1-7+deb13u2	no fix yet	OS
+high	CVE-2026-119379	libsqlite3-0	3.46.1-7+deb13u2	no fix yet	OS
+high	CVE-2026-107494	libssl3t64	3.5.9-1~deb13u1	no fix yet	OS
+Show all 200
+
+Liminal Homelab, copyright 2026 PostLiminal Systems. Free software under the GNU Affero General Public License, version 3: source code.
