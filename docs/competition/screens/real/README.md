@@ -192,6 +192,20 @@ kan ta ögonblicksbilder), `lab-docker` (en Docker-värd) och `lab-lxc` (en cont
 | --- | --- |
 | `I30-signin-light.png`, `I30-signin-dark.png` | Inloggningssidan i morgon- och nattemat med licensraden: copyright PostLiminal Systems, GNU Affero General Public License version 3 och en länk till källkoden (AGPL avsnitt 13). |
 
+### Punkt 31: produktens utseende
+
+Från punkt 31 tas varje bild i båda temana: morgon (`-light`) och natt (`-dark`). Allt är
+labbets riktiga data från grenen `next`.
+
+| Fil | Vad den visar |
+| --- | --- |
+| `I31-overview-light.png`, `I31-overview-dark.png` | Översikten med labbets riktiga maskiner: domen överst med det som behöver ägaren, aktivitetsremsan fylld av två dygns jobb, sårbarhetsbevakningens kort och inventeringen av `pve-p1` med alla gäster. |
+| `I31-job-succeeded-*.png` | Ett lyckat jobb: planerarens första egna jobb på `lab-linux`, 126 uppdateringar och omstart, friskt. |
+| `I31-job-rolled-back-*.png` | Ett återställt jobb: `lab-nosnap`, hälsokontrollen fallerade med flit och maskinen återställdes från backupen. |
+| `I31-job-rolled-back-container-*.png` | Den trasiga uppdateringen av compose-tjänsten `shop-app-1`: förra avbilden och inställningarna tillbaka. |
+| `I31-schedules-*.png` | Schemasidan med scenarierna D och E från förra sessionen. |
+| `I31-findings-*.png` | Fyndsidan: sårbarheter som skannern hittade i avbilden för `web` på `lab-docker`, och säkerhetsuppdateringar som väntar på `lab-win` och `lab-nosnap`. |
+
 ### Punkt 32: sårbarhetsbevakningen
 
 | Fil | Vad den visar |

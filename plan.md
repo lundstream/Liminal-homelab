@@ -53,7 +53,7 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 27 | 28 | Make the results count | done |
 | 28 | 29 | The website's promises on real machines (brief continuation 5) | in progress: all but the deadline test, which needs real time (D-185) |
 | 29 | 30 | Licence, and getting ready to be public | done |
-| 30 | 31 | The app takes on the product's identity | in progress: the lab set in both themes |
+| 30 | 31 | The app takes on the product's identity | done |
 | 31 | 32 | Module: vulnerability watch | in progress: the lab screenshots |
 | 32 | 33 | Module: reports written with a language model | in progress: the scheduled mail on the lab |
 | 33 | 34 | Close the session | not started |
@@ -493,9 +493,11 @@ branch, through the API and the UI in headless Edge; screenshots in docs/competi
   CONTRIBUTING.md, SECURITY.md, docs/licensing.md; the history scanned with pinned gitleaks and by
   hand (docs/going-public.md: no real secret; the low findings in the tree fixed; the 16 old
   screenshots removed); D-186. On the lab: the sign-in page with the licence line in both themes.
-- **31. The app takes on the product's identity: in progress.** Night and morning themes, the
-  website's fonts served by the app, the mark and favicon through brand.json (D-187); contrast
-  checked by script (docs/design.md); the lab set in both themes remains.
+- **31. The app takes on the product's identity: done.** Night and morning themes, the website's
+  fonts served by the app, the mark and favicon through brand.json (D-187); contrast checked by
+  script (docs/design.md). On the lab every page in both themes at 1360 and 390 px: the first run
+  found two pages too wide on a phone (words with no space to break at), fixed; the set of
+  screenshots in both themes (`I31-*`).
 - **32. Module: vulnerability watch: in progress.** Built and tested against recorded answers
   (D-188); the first real fetch ran on the lab; screenshots remain.
 - **33. Module: reports written with a language model: in progress.** One language model for the

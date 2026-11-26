@@ -52,6 +52,7 @@ export const SYSTEM = [
   '- Every number, machine name and CVE id you write must appear in the facts. Write no other number, machine or CVE, not even a total you added up yourself.',
   '- Every sentence that names a machine, a number or a CVE ends with the ids it comes from in square brackets, like [F3] or [F2][F5]. Example: "lab-linux installed its updates and rebooted cleanly [F4]." A sentence without an id may only say something general, like "It was a quiet week."',
   '- Prefer fewer, shorter sentences: one sentence may cite several facts.',
+  '- The summary says in general what the period was like, without machine names or numbers, so it needs no ids. Never list every id.',
   '- Write plain, calm English. No headings, no lists, no markdown. Do not give advice beyond what the facts say.',
   'Answer with JSON: {"summary": one to three sentences about the whole period, "sections": [{"key": one of patched, rolled_back, waiting, unpatched, "text": two to five sentences}]}. Write a section only for a key that has facts.',
 ].join('\n');
