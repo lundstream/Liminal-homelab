@@ -1,0 +1,3 @@
+install 1: job f3c736cc-43f4-4c1c-abad-323b8bd134f7 succeeded in 11.7 s: Helper 1.1.3 installed and verified
+install 2: job a52a5fb4-0c5c-432c-bc10-13a1b45fa47b failed in 123.3 s: Install the helper failed: Command timed out after 120s
+install 3: job 4a995433-bec6-4673-a4b5-27545dc51bbe failed in 123.3 s: Install the helper failed: Command timed out after 120s

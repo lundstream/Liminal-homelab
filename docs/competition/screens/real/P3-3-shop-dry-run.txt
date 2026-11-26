@@ -1,0 +1,80 @@
+Liminal Homelab: job log
+Job:      86c571ee-f05a-4e66-9011-e07b7b1283cc
+Type:     Container update (container_update), dry run, shop-app-1
+Target:   lab-docker (docker, 192.168.1.173)
+Zone:     00000000-0000-4000-8000-000000000001, executor core
+Trigger:  manual
+Status:   succeeded
+Created:  2026-11-26T07:16:04.436Z
+Started:  2026-11-26T07:16:07.884Z
+Finished: 2026-11-26T07:16:09.625Z
+Summary:  Dry run: preflight passed; the plan is ready
+
+Plan:
+{
+  "apply": "Pull and recreate through compose project shop, service app",
+  "checks": [
+    {
+      "ok": true,
+      "name": "Container",
+      "detail": "shop-app-1 (running)"
+    },
+    {
+      "ok": true,
+      "name": "Newer image",
+      "detail": "busybox:1.37: a7dbc319b143 replaces 73aaf090f3d8"
+    },
+    {
+      "ok": true,
+      "name": "Compose project",
+      "detail": "shop/app in /opt/shop"
+    },
+    {
+      "ok": true,
+      "name": "Free space for images",
+      "detail": "9737 MB free under /var/lib/docker, 2048 MB needed"
+    },
+    {
+      "ok": true,
+      "name": "Safety net",
+      "detail": "Snapshot of qemu 9005 on pve-p1 is possible"
+    }
+  ],
+  "health": [
+    "running",
+    "not restarting",
+    "Docker healthcheck if the image defines one"
+  ],
+  "target": "shop-app-1 on lab-docker",
+  "updates": [
+    {
+      "to": "sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec",
+      "from": "sha256:73aaf090f3d85aa34ee199857f03fa3a95c8ede2ffd4cc2cdb5b94e566b11662",
+      "name": "busybox:1.37",
+      "security": false
+    }
+  ],
+  "volumes": "Image rollback does not undo data changes inside volumes",
+  "onFailure": "Point the tag back at the recorded image and recreate through compose",
+  "safetyNet": "Recorded configuration and image of shop-app-1; plus a snapshot of the Docker host VM (manual fallback)"
+}
+
+Steps:
+  1. Preflight: succeeded, 2026-11-26T07:16:07.887Z to 2026-11-26T07:16:09.609Z
+  2. Safety net: skipped
+  3. Update container: skipped
+  4. Health check: skipped
+  5. Restore the previous image: skipped
+  6. Health check after restore: skipped
+  7. Clean up: skipped
+
+Log:
+2026-11-26T07:16:07.891Z INFO  [step 1 Preflight] Preflight (zone Default, executor core)
+2026-11-26T07:16:09.586Z INFO  [step 1 Preflight] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9005/feature feature=snapshot
+2026-11-26T07:16:09.601Z INFO  [step 1 Preflight] Proxmox API: HTTP 200
+2026-11-26T07:16:09.602Z INFO  [step 1 Preflight] ok: Container: shop-app-1 (running)
+2026-11-26T07:16:09.603Z INFO  [step 1 Preflight] ok: Newer image: busybox:1.37: a7dbc319b143 replaces 73aaf090f3d8
+2026-11-26T07:16:09.604Z INFO  [step 1 Preflight] ok: Compose project: shop/app in /opt/shop
+2026-11-26T07:16:09.604Z INFO  [step 1 Preflight] ok: Free space for images: 9737 MB free under /var/lib/docker, 2048 MB needed
+2026-11-26T07:16:09.605Z INFO  [step 1 Preflight] ok: Safety net: Snapshot of qemu 9005 on pve-p1 is possible
+2026-11-26T07:16:09.626Z INFO  [job] Job succeeded: Dry run: preflight passed; the plan is ready

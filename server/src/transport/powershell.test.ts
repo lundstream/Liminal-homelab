@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
-import { POWERSHELL_COMMAND, PowerShellError, readablePowerShellText } from './powershell';
+import { spawn, spawnSync } from 'node:child_process';
+import { POWERSHELL_COMMAND, PowerShellError, powershellInput, readablePowerShellText } from './powershell';
 
 // What the failed install printed on stderr, as PowerShell 5.1 sent it over SSH.
 const CLIXML = '#< CLIXML\r\n<Objs Version="1.1.0.1" xmlns="http://schemas.microsoft.com/powershell/2004/04"><Obj S="progress" RefId="0"><TN RefId="0"><T>System.Management.Automation.PSCustomObject</T></TN><MS><I64 N="SourceId">1</I64><PR N="Record"><AV>Preparing modules for first use.</AV></PR></MS></Obj>'
@@ -50,6 +50,39 @@ test('install.ps1 can run again over an earlier install: the files keep their pe
   }
 });
 
+/** Runs the app's bootstrap in this workstation's powershell.exe, writes `input`, and leaves stdin open unless told to close it. */
+function bootstrapRun(input: string, closeStdin: boolean): Promise<{ code: number | null; stdout: string; stderr: string; timedOut: boolean }> {
+  const encoded = POWERSHELL_COMMAND.split(' ').pop()!;
+  return new Promise((resolve) => {
+    const p = spawn('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded]);
+    let stdout = '';
+    let stderr = '';
+    let timedOut = false;
+    p.stdout.on('data', (d) => { stdout += d; });
+    p.stderr.on('data', (d) => { stderr += d; });
+    const timer = setTimeout(() => { timedOut = true; p.kill(); }, 45_000);
+    p.on('close', (code) => { clearTimeout(timer); resolve({ code, stdout, stderr, timedOut }); });
+    p.stdin.write(Buffer.from(input, 'utf8'));
+    if (closeStdin) p.stdin.end();
+  });
+}
+
+test('the bootstrap runs a large script without waiting for the end of its input (item 29, D-184)', { skip: process.platform !== 'win32' && 'needs Windows PowerShell' }, async () => {
+  // On the lab, Windows OpenSSH sometimes never passed the end of the 38 KB helper install on to
+  // PowerShell, which read stdin to its end and waited until the app's timeout. With stdin left
+  // open here, the old bootstrap waits the same way.
+  const blob = 'x'.repeat(40_000);
+  const script = `$blob = '${blob}'\nWrite-Output ("length=" + $blob.Length + " name=Ölandsgården")\n`;
+  const r = await bootstrapRun(powershellInput(script), false);
+  assert.equal(r.timedOut, false, 'PowerShell ran the script although stdin stayed open');
+  assert.equal(r.code, 0, readablePowerShellText(r.stderr));
+  assert.match(r.stdout, /length=40000 name=Ölandsgården/);
+  // Input that ends before the announced length is refused with a sentence, not waited on.
+  const short = await bootstrapRun(powershellInput(script).slice(0, 2000), true);
+  assert.equal(short.code, 97);
+  assert.match(readablePowerShellText(short.stderr), /The script arrived incomplete: \d+ of \d+ characters/);
+});
+
 test('install.ps1 finds the runner the app sets before it, through the app\'s own bootstrap (D-166)', { skip: process.platform !== 'win32' && 'needs Windows PowerShell' }, () => {
   // Only the part of install.ps1 before it creates anything: read only, nothing installed.
   const install = fs.readFileSync(path.resolve(import.meta.dirname, '..', '..', '..', 'deploy', 'windows', 'helper', 'install.ps1'), 'utf8');
@@ -57,7 +90,7 @@ test('install.ps1 finds the runner the app sets before it, through the app\'s ow
   assert.ok(head.includes('RunnerContent'), 'the head of install.ps1 decides where the runner comes from');
   const script = `$RunnerContent = 'the runner'\n$HelperVersion = '9.9.9'\n${head}\nWrite-Output "runner=$RunnerContent version=$HelperVersion"\n`;
   const encoded = POWERSHELL_COMMAND.split(' ').pop()!;
-  const r = spawnSync('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded], { input: script, encoding: 'utf8', timeout: 60_000 });
+  const r = spawnSync('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded], { input: powershellInput(script), encoding: 'utf8', timeout: 60_000 });
   assert.equal(r.status, 0, readablePowerShellText(r.stderr));
   assert.match(r.stdout, /runner=the runner version=9\.9\.9/);
 });

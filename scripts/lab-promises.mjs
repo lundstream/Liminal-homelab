@@ -269,6 +269,28 @@ export async function containerUpdate(container, mode, shotName) {
   return j;
 }
 
+/**
+ * D-176: the helper install timed out once after 120 s without a cause found. Installs it through
+ * the UI (Helper, Install) `times` times in a row on a Windows target and records how long each
+ * job and its PowerShell call took.
+ */
+async function helperTiming(name, times, label) {
+  const { helper } = await import('./lab.mjs');
+  const t = await targetByName(name);
+  const out = [];
+  for (let i = 1; i <= times; i++) {
+    const since = Date.now();
+    await helper(name, `${label}-${i}`);
+    const list = (await get(`/api/v1/jobs?targetId=${t.id}&limit=5`)).jobs;
+    const j = list.find((x) => new Date(x.createdAt).getTime() >= since - 5000) ?? list[0];
+    const secs = (new Date(j.finishedAt).getTime() - new Date(j.startedAt).getTime()) / 1000;
+    const line = `install ${i}: job ${j.id} ${j.status} in ${secs.toFixed(1)} s: ${j.summary}`;
+    say(line);
+    out.push(line);
+  }
+  saveText(label, out.join('\n'));
+}
+
 /** What identifies the guest from inside: written before the job, compared after the restore. */
 function identity(alias) {
   return ssh(alias, `cat /var/tmp/item29-identity 2>/dev/null || echo none; uname -r; dpkg-query -W -f='\${Package} \${Version}\\n' libc6 openssh-server; apt list --upgradable 2>/dev/null | grep -c 'upgradable from'; stat -c 'dpkg status %Y' /var/lib/dpkg/status; test /var/lib/dpkg/status -ot /var/tmp/before-patch; echo "marker check $?"`);
@@ -325,6 +347,7 @@ const commands = {
   'backup-run': () => backupRun(rest[0], rest[1], rest[2]),
   'rollback-run': () => backupRun(rest[0], rest[1], rest[2]),
   'collect-any': () => collectAny(rest[0]),
+  'helper-timing': () => helperTiming(rest[0], Number(rest[1] ?? 3), rest[2] ?? 'P5-helper'),
   'container-update': () => containerUpdate(rest[0], rest[1], rest[2]),
   'app-user': async () => appUser(rest[0]),
   log: async () => process.stdout.write(await logText(rest[0])),

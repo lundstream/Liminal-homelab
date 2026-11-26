@@ -1,0 +1,92 @@
+Liminal Homelab: job log
+Job:      fa4c0213-36e2-4c82-9dcb-adfa86a5723b
+Type:     Container update (container_update), web
+Target:   lab-docker (docker, 192.168.1.173)
+Zone:     00000000-0000-4000-8000-000000000001, executor core
+Trigger:  manual
+Status:   succeeded
+Created:  2026-11-26T07:15:31.201Z
+Started:  2026-11-26T07:15:32.890Z
+Finished: 2026-11-26T07:15:44.297Z
+Summary:  Updated to the new image; healthy
+
+Plan:
+{
+  "apply": "Pull, then recreate the container with identical configuration (the old one is kept until the new one is healthy)",
+  "checks": [
+    {
+      "ok": true,
+      "name": "Container",
+      "detail": "web (running)"
+    },
+    {
+      "ok": true,
+      "name": "Newer image",
+      "detail": "nginx:mainline-alpine: 7fc0fb4af7bf replaces 65645c7bb6a0"
+    },
+    {
+      "ok": true,
+      "name": "Free space for images",
+      "detail": "9836 MB free under /var/lib/docker, 2048 MB needed"
+    },
+    {
+      "ok": true,
+      "name": "Safety net",
+      "detail": "Snapshot of qemu 9005 on pve-p1 is possible"
+    }
+  ],
+  "health": [
+    "running",
+    "not restarting",
+    "Docker healthcheck if the image defines one"
+  ],
+  "target": "web on lab-docker",
+  "updates": [
+    {
+      "to": "sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae",
+      "from": "sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10",
+      "name": "nginx:mainline-alpine",
+      "security": false
+    }
+  ],
+  "volumes": "Image rollback does not undo data changes inside volumes",
+  "onFailure": "Restore the original container",
+  "safetyNet": "Recorded configuration and image of web; plus a snapshot of the Docker host VM (manual fallback)"
+}
+
+Steps:
+  1. Preflight: succeeded, 2026-11-26T07:15:32.900Z to 2026-11-26T07:15:34.424Z
+  2. Safety net: succeeded, 2026-11-26T07:15:34.428Z to 2026-11-26T07:15:36.865Z
+  3. Update container: succeeded, 2026-11-26T07:15:36.868Z to 2026-11-26T07:15:42.803Z
+  4. Health check: succeeded, 2026-11-26T07:15:42.806Z to 2026-11-26T07:15:43.176Z
+  5. Restore the previous image: skipped
+  6. Health check after restore: skipped
+  7. Clean up: succeeded, 2026-11-26T07:15:43.182Z to 2026-11-26T07:15:44.292Z
+
+Log:
+2026-11-26T07:15:32.909Z INFO  [step 1 Preflight] Preflight (zone Default, executor core)
+2026-11-26T07:15:34.405Z INFO  [step 1 Preflight] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9005/feature feature=snapshot
+2026-11-26T07:15:34.416Z INFO  [step 1 Preflight] Proxmox API: HTTP 200
+2026-11-26T07:15:34.417Z INFO  [step 1 Preflight] ok: Container: web (running)
+2026-11-26T07:15:34.418Z INFO  [step 1 Preflight] ok: Newer image: nginx:mainline-alpine: 7fc0fb4af7bf replaces 65645c7bb6a0
+2026-11-26T07:15:34.419Z INFO  [step 1 Preflight] ok: Free space for images: 9836 MB free under /var/lib/docker, 2048 MB needed
+2026-11-26T07:15:34.420Z INFO  [step 1 Preflight] ok: Safety net: Snapshot of qemu 9005 on pve-p1 is possible
+2026-11-26T07:15:34.433Z INFO  [step 2 Safety net] Safety net (zone Default, executor core)
+2026-11-26T07:15:34.437Z INFO  [step 2 Safety net] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9005/feature feature=snapshot
+2026-11-26T07:15:34.447Z INFO  [step 2 Safety net] Proxmox API: HTTP 200
+2026-11-26T07:15:34.449Z INFO  [step 2 Safety net] Creating snapshot liminal_fa4c021336e2 of qemu 9005 on pve-p1 (without RAM state)
+2026-11-26T07:15:34.450Z INFO  [step 2 Safety net] Proxmox API: POST /api2/json/nodes/pve-p1/qemu/9005/snapshot snapname=liminal_fa4c021336e2 description=Safety net for job fa4c0213-36e2-4c82-9dcb-adfa86a5723b. Deleted automatically after its retention period. vmstate=0
+2026-11-26T07:15:34.465Z INFO  [step 2 Safety net] Proxmox API: HTTP 200
+2026-11-26T07:15:36.483Z INFO  [step 2 Safety net] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9005/snapshot
+2026-11-26T07:15:36.493Z INFO  [step 2 Safety net] Proxmox API: HTTP 200
+2026-11-26T07:15:36.494Z INFO  [step 2 Safety net] Snapshot liminal_fa4c021336e2 verified
+2026-11-26T07:15:36.863Z INFO  [step 2 Safety net] Recorded configuration of web and its image 65645c7bb6a0
+2026-11-26T07:15:36.871Z INFO  [step 3 Update container] Update container (zone Default, executor core)
+2026-11-26T07:15:37.151Z INFO  [step 3 Update container] Pulling nginx:mainline-alpine
+2026-11-26T07:15:42.100Z INFO  [step 3 Update container] Stopping web and keeping it as web-liminal-old
+2026-11-26T07:15:42.800Z INFO  [step 3 Update container] Started the new web on 7fc0fb4af7bf
+2026-11-26T07:15:42.810Z INFO  [step 4 Health check] Health check (zone Default, executor core)
+2026-11-26T07:15:43.172Z INFO  [step 4 Health check] ok: Running: running
+2026-11-26T07:15:43.173Z INFO  [step 4 Health check] ok: Not restarting: 0 restart(s)
+2026-11-26T07:15:43.185Z INFO  [step 7 Clean up] Clean up (zone Default, executor core)
+2026-11-26T07:15:44.300Z INFO  [job] Job succeeded: Updated to the new image; healthy

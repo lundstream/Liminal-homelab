@@ -1,0 +1,4 @@
+sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae nginx:mainline-alpine ["SITE=lab-web","PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin","NGINX_VERSION=1.31.10","PKG_RELEASE=1","DYNPKG_RELEASE=1","NJS_VERSION=1.0.2","NJS_RELEASE=1","ACME_VERSION=0.4.2"] {"maintainer":"NGINX Docker Maintainers <docker-maint@nginx.com>","role":"lab-test"} unless-stopped {"80/tcp":[{"HostIp":"","HostPort":"8080"}]} running
+http 200
+web Up 12 seconds
+shop-app-1 Up 22 minutes

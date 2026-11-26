@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import type { ExecResult, SshSession } from '../transport/ssh';
-import { POWERSHELL_COMMAND } from '../transport/powershell';
+import { POWERSHELL_COMMAND, powershellInput } from '../transport/powershell';
 import { HELPER_ROOT, helperOver } from './windows-helper';
 import { WINDOWS_BASELINE_SERVICES } from './windows-patch';
 
@@ -22,7 +22,7 @@ function localSession(root: string): SshSession {
     hostKey: 'SHA256:local',
     async exec(_command: string, opts: { stdin?: string; timeoutMs?: number } = {}): Promise<ExecResult> {
       const script = String(opts.stdin ?? '').split(HELPER_ROOT).join(root);
-      const r = spawnSync('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded], { input: script, encoding: 'utf8', timeout: 90_000 });
+      const r = spawnSync('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded], { input: powershellInput(script), encoding: 'utf8', timeout: 90_000 });
       return { code: r.status, signal: null, stdout: r.stdout ?? '', stderr: r.stderr ?? '', truncated: false };
     },
     close() {},

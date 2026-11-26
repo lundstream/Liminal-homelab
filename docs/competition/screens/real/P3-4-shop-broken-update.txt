@@ -1,0 +1,126 @@
+Liminal Homelab: job log
+Job:      af68c304-92d5-4db5-ad00-eb7cf7091e87
+Type:     Container update (container_update), shop-app-1
+Target:   lab-docker (docker, 192.168.1.173)
+Zone:     00000000-0000-4000-8000-000000000001, executor core
+Trigger:  manual
+Status:   rolled_back
+Created:  2026-11-26T07:16:16.347Z
+Started:  2026-11-26T07:16:17.886Z
+Finished: 2026-11-26T07:18:21.277Z
+Summary:  Previous image restored; healthy again
+
+Plan:
+{
+  "apply": "Pull and recreate through compose project shop, service app",
+  "checks": [
+    {
+      "ok": true,
+      "name": "Container",
+      "detail": "shop-app-1 (running)"
+    },
+    {
+      "ok": true,
+      "name": "Newer image",
+      "detail": "busybox:1.37: a7dbc319b143 replaces 73aaf090f3d8"
+    },
+    {
+      "ok": true,
+      "name": "Compose project",
+      "detail": "shop/app in /opt/shop"
+    },
+    {
+      "ok": true,
+      "name": "Free space for images",
+      "detail": "9737 MB free under /var/lib/docker, 2048 MB needed"
+    },
+    {
+      "ok": true,
+      "name": "Safety net",
+      "detail": "Snapshot of qemu 9005 on pve-p1 is possible"
+    }
+  ],
+  "health": [
+    "running",
+    "not restarting",
+    "Docker healthcheck if the image defines one"
+  ],
+  "target": "shop-app-1 on lab-docker",
+  "updates": [
+    {
+      "to": "sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec",
+      "from": "sha256:73aaf090f3d85aa34ee199857f03fa3a95c8ede2ffd4cc2cdb5b94e566b11662",
+      "name": "busybox:1.37",
+      "security": false
+    }
+  ],
+  "volumes": "Image rollback does not undo data changes inside volumes",
+  "onFailure": "Point the tag back at the recorded image and recreate through compose",
+  "safetyNet": "Recorded configuration and image of shop-app-1; plus a snapshot of the Docker host VM (manual fallback)"
+}
+
+Steps:
+  1. Preflight: succeeded, 2026-11-26T07:16:17.891Z to 2026-11-26T07:16:19.563Z
+  2. Safety net: succeeded, 2026-11-26T07:16:19.565Z to 2026-11-26T07:16:22.010Z
+  3. Update container: succeeded, 2026-11-26T07:16:22.013Z to 2026-11-26T07:16:34.729Z
+  4. Health check: failed (attempts: 4), 2026-11-26T07:16:34.732Z to 2026-11-26T07:18:18.357Z
+       Unhealthy: Not restarting: 10 restart(s)
+  5. Restore the previous image: succeeded, 2026-11-26T07:18:18.360Z to 2026-11-26T07:18:19.303Z
+  6. Health check after restore: succeeded, 2026-11-26T07:18:19.305Z to 2026-11-26T07:18:19.701Z
+  7. Clean up: succeeded, 2026-11-26T07:18:19.703Z to 2026-11-26T07:18:21.275Z
+
+Log:
+2026-11-26T07:16:17.895Z INFO  [step 1 Preflight] Preflight (zone Default, executor core)
+2026-11-26T07:16:19.534Z INFO  [step 1 Preflight] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9005/feature feature=snapshot
+2026-11-26T07:16:19.554Z INFO  [step 1 Preflight] Proxmox API: HTTP 200
+2026-11-26T07:16:19.555Z INFO  [step 1 Preflight] ok: Container: shop-app-1 (running)
+2026-11-26T07:16:19.556Z INFO  [step 1 Preflight] ok: Newer image: busybox:1.37: a7dbc319b143 replaces 73aaf090f3d8
+2026-11-26T07:16:19.558Z INFO  [step 1 Preflight] ok: Compose project: shop/app in /opt/shop
+2026-11-26T07:16:19.558Z INFO  [step 1 Preflight] ok: Free space for images: 9737 MB free under /var/lib/docker, 2048 MB needed
+2026-11-26T07:16:19.559Z INFO  [step 1 Preflight] ok: Safety net: Snapshot of qemu 9005 on pve-p1 is possible
+2026-11-26T07:16:19.568Z INFO  [step 2 Safety net] Safety net (zone Default, executor core)
+2026-11-26T07:16:19.572Z INFO  [step 2 Safety net] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9005/feature feature=snapshot
+2026-11-26T07:16:19.581Z INFO  [step 2 Safety net] Proxmox API: HTTP 200
+2026-11-26T07:16:19.582Z INFO  [step 2 Safety net] Creating snapshot liminal_af68c30492d5 of qemu 9005 on pve-p1 (without RAM state)
+2026-11-26T07:16:19.583Z INFO  [step 2 Safety net] Proxmox API: POST /api2/json/nodes/pve-p1/qemu/9005/snapshot snapname=liminal_af68c30492d5 description=Safety net for job af68c304-92d5-4db5-ad00-eb7cf7091e87. Deleted automatically after its retention period. vmstate=0
+2026-11-26T07:16:19.597Z INFO  [step 2 Safety net] Proxmox API: HTTP 200
+2026-11-26T07:16:21.618Z INFO  [step 2 Safety net] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9005/snapshot
+2026-11-26T07:16:21.629Z INFO  [step 2 Safety net] Proxmox API: HTTP 200
+2026-11-26T07:16:21.630Z INFO  [step 2 Safety net] Snapshot liminal_af68c30492d5 verified
+2026-11-26T07:16:22.007Z INFO  [step 2 Safety net] Recorded configuration of shop-app-1 and its image 73aaf090f3d8
+2026-11-26T07:16:22.016Z INFO  [step 3 Update container] Update container (zone Default, executor core)
+2026-11-26T07:16:22.297Z INFO  [step 3 Update container] Updating through compose project shop, service app
+2026-11-26T07:16:34.725Z INFO  [step 3 Update container] Image busybox:1.37 Pulling 
+     68fe9bff2ad4 Pulling fs layer 0B
+     68fe9bff2ad4 Downloading 1.049MB
+     68fe9bff2ad4 Download complete 0B
+     68fe9bff2ad4 Extracting 1B
+     9177639ff916 Download complete 0B
+     68fe9bff2ad4 Pull complete 0B
+     Image busybox:1.37 Pulled 
+     Container shop-app-1 Recreate 
+     Container shop-app-1 Recreated 
+     Container shop-app-1 Starting 
+     Container shop-app-1 Started
+2026-11-26T07:16:34.739Z INFO  [step 4 Health check] Health check (zone Default, executor core)
+2026-11-26T07:16:35.226Z INFO  [step 4 Health check] ok: Running: restarting
+2026-11-26T07:16:35.227Z INFO  [step 4 Health check] FAILED: Not restarting: 2 restart(s)
+2026-11-26T07:16:35.231Z INFO  [step 4 Health check] Waiting: the container is not healthy yet, checking again
+2026-11-26T07:17:07.927Z INFO  [step 4 Health check] Health check: continuing (attempt 2)
+2026-11-26T07:17:08.373Z INFO  [step 4 Health check] ok: Running: restarting
+2026-11-26T07:17:08.374Z INFO  [step 4 Health check] FAILED: Not restarting: 9 restart(s)
+2026-11-26T07:17:42.915Z INFO  [step 4 Health check] Health check: continuing (attempt 3)
+2026-11-26T07:17:43.336Z INFO  [step 4 Health check] ok: Running: restarting
+2026-11-26T07:17:43.349Z INFO  [step 4 Health check] FAILED: Not restarting: 10 restart(s)
+2026-11-26T07:18:17.909Z INFO  [step 4 Health check] Health check: continuing (attempt 4)
+2026-11-26T07:18:18.340Z INFO  [step 4 Health check] ok: Running: restarting
+2026-11-26T07:18:18.353Z INFO  [step 4 Health check] FAILED: Not restarting: 10 restart(s)
+2026-11-26T07:18:18.358Z WARN  [step 4 Health check] Health check found a problem: Unhealthy: Not restarting: 10 restart(s)
+2026-11-26T07:18:18.363Z INFO  [step 5 Restore the previous image] Restore the previous image (zone Default, executor core)
+2026-11-26T07:18:18.364Z INFO  [step 5 Restore the previous image] Restoring because the health check failed
+2026-11-26T07:18:19.300Z INFO  [step 5 Restore the previous image] Restored app on the recorded image 73aaf090f3d8
+2026-11-26T07:18:19.308Z INFO  [step 6 Health check after restore] Health check after restore (zone Default, executor core)
+2026-11-26T07:18:19.685Z INFO  [step 6 Health check after restore] ok: Running: running
+2026-11-26T07:18:19.698Z INFO  [step 6 Health check after restore] ok: Not restarting: 0 restart(s)
+2026-11-26T07:18:19.705Z INFO  [step 7 Clean up] Clean up (zone Default, executor core)
+2026-11-26T07:18:21.278Z WARN  [job] Job rolled_back: Previous image restored; healthy again

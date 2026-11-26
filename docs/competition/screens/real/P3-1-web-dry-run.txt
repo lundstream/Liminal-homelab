@@ -1,0 +1,74 @@
+Liminal Homelab: job log
+Job:      ac5671c0-3f71-4925-9d21-246cba225734
+Type:     Container update (container_update), dry run, web
+Target:   lab-docker (docker, 192.168.1.173)
+Zone:     00000000-0000-4000-8000-000000000001, executor core
+Trigger:  manual
+Status:   succeeded
+Created:  2026-11-26T07:15:18.905Z
+Started:  2026-11-26T07:15:22.881Z
+Finished: 2026-11-26T07:15:24.484Z
+Summary:  Dry run: preflight passed; the plan is ready
+
+Plan:
+{
+  "apply": "Pull, then recreate the container with identical configuration (the old one is kept until the new one is healthy)",
+  "checks": [
+    {
+      "ok": true,
+      "name": "Container",
+      "detail": "web (running)"
+    },
+    {
+      "ok": true,
+      "name": "Newer image",
+      "detail": "nginx:mainline-alpine: 7fc0fb4af7bf replaces 65645c7bb6a0"
+    },
+    {
+      "ok": true,
+      "name": "Free space for images",
+      "detail": "9836 MB free under /var/lib/docker, 2048 MB needed"
+    },
+    {
+      "ok": true,
+      "name": "Safety net",
+      "detail": "Snapshot of qemu 9005 on pve-p1 is possible"
+    }
+  ],
+  "health": [
+    "running",
+    "not restarting",
+    "Docker healthcheck if the image defines one"
+  ],
+  "target": "web on lab-docker",
+  "updates": [
+    {
+      "to": "sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae",
+      "from": "sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10",
+      "name": "nginx:mainline-alpine",
+      "security": false
+    }
+  ],
+  "volumes": "Image rollback does not undo data changes inside volumes",
+  "onFailure": "Restore the original container",
+  "safetyNet": "Recorded configuration and image of web; plus a snapshot of the Docker host VM (manual fallback)"
+}
+
+Steps:
+  1. Preflight: succeeded, 2026-11-26T07:15:22.885Z to 2026-11-26T07:15:24.472Z
+  2. Safety net: skipped
+  3. Update container: skipped
+  4. Health check: skipped
+  5. Restore the previous image: skipped
+  6. Health check after restore: skipped
+  7. Clean up: skipped
+
+Log:
+2026-11-26T07:15:22.890Z INFO  [step 1 Preflight] Preflight (zone Default, executor core)
+2026-11-26T07:15:24.455Z INFO  [step 1 Preflight] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9005/feature feature=snapshot
+2026-11-26T07:15:24.465Z INFO  [step 1 Preflight] Proxmox API: HTTP 200
+2026-11-26T07:15:24.467Z INFO  [step 1 Preflight] ok: Container: web (running)
+2026-11-26T07:15:24.467Z INFO  [step 1 Preflight] ok: Newer image: nginx:mainline-alpine: 7fc0fb4af7bf replaces 65645c7bb6a0
+2026-11-26T07:15:24.468Z INFO  [step 1 Preflight] ok: Free space for images: 9836 MB free under /var/lib/docker, 2048 MB needed
+2026-11-26T07:15:24.469Z INFO  [step 1 Preflight] ok: Safety net: Snapshot of qemu 9005 on pve-p1 is possible
+2026-11-26T07:15:24.485Z INFO  [job] Job succeeded: Dry run: preflight passed; the plan is ready

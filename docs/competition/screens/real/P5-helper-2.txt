@@ -1,0 +1,38 @@
+Liminal Homelab: job log
+Job:      a52a5fb4-0c5c-432c-bc10-13a1b45fa47b
+Type:     Windows helper install (windows_helper)
+Target:   lab-win (windows, 192.168.1.189)
+Zone:     00000000-0000-4000-8000-000000000001, executor core
+Trigger:  manual
+Status:   failed
+Created:  2026-11-26T07:19:33.772Z
+Started:  2026-11-26T07:19:37.904Z
+Finished: 2026-11-26T07:21:41.250Z
+Summary:  Install the helper failed: Command timed out after 120s
+
+Error:
+Command timed out after 120s
+
+Plan:
+{
+  "before": {
+    "bundled": "1.1.3",
+    "version": "1.1.3",
+    "installed": true
+  },
+  "bundled": "1.1.3"
+}
+
+Steps:
+  1. Check the installed helper: succeeded, 2026-11-26T07:19:37.918Z to 2026-11-26T07:19:40.931Z
+  2. Install the helper: failed, 2026-11-26T07:19:40.933Z to 2026-11-26T07:21:41.224Z
+       Command timed out after 120s
+  3. Verify the helper: skipped
+
+Log:
+2026-11-26T07:19:37.921Z INFO  [step 1 Check the installed helper] Check the installed helper (zone Default, executor core)
+2026-11-26T07:19:40.918Z INFO  [step 1 Check the installed helper] Before: version 1.1.3 installed; this version of the app bundles 1.1.3
+2026-11-26T07:19:40.935Z INFO  [step 2 Install the helper] Install the helper (zone Default, executor core)
+2026-11-26T07:19:41.067Z INFO  [step 2 Install the helper] Running PowerShell "Windows helper: install": install.ps1 for helper 1.1.3 (runner.ps1 embedded as base64), sent as powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand <UTF-8 stdin bootstrap>, script on stdin
+2026-11-26T07:21:41.225Z ERROR [step 2 Install the helper] Install the helper failed: Command timed out after 120s
+2026-11-26T07:21:41.252Z WARN  [job] Job failed: Install the helper failed: Command timed out after 120s

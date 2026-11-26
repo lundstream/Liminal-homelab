@@ -3,14 +3,31 @@
 // problems and the cmd.exe 8191-character command line limit.
 import type { ExecResult, SshSession } from './ssh';
 
+//
+// The script's length in characters comes first, on a line of its own, and the bootstrap reads
+// exactly that many characters (`powershellInput`). It used to read stdin to its end, and on the
+// lab (item 29, D-184) Windows OpenSSH sometimes never passed the end of a 38 KB script on to
+// PowerShell: the helper install then waited until the app's 120 s timeout, and its
+// powershell.exe went on waiting after the session closed. Input that ends early now exits 97
+// with a sentence instead of waiting.
 const BOOTSTRAP = [
   '$ErrorActionPreference = "Stop"',
   '$ProgressPreference = "SilentlyContinue"',
   '[Console]::InputEncoding = [Text.Encoding]::UTF8',
   '[Console]::OutputEncoding = [Text.Encoding]::UTF8',
-  '$__s = [Console]::In.ReadToEnd()',
-  '& ([scriptblock]::Create($__s))',
+  '$__r = [Console]::In',
+  '$__n = [int]$__r.ReadLine()',
+  '$__b = New-Object char[] $__n',
+  '$__o = 0',
+  'while ($__o -lt $__n) { $__k = $__r.Read($__b, $__o, $__n - $__o); if ($__k -le 0) { break }; $__o += $__k }',
+  'if ($__o -lt $__n) { [Console]::Error.WriteLine("The script arrived incomplete: $__o of $__n characters"); exit 97 }',
+  '& ([scriptblock]::Create((New-Object string($__b, 0, $__n))))',
 ].join('; ');
+
+/** What goes on stdin for the bootstrap: the script's length in UTF-16 characters, a newline, the script. */
+export function powershellInput(script: string): string {
+  return `${script.length}\n${script}`;
+}
 
 const ENCODED = Buffer.from(BOOTSTRAP, 'utf16le').toString('base64');
 
@@ -64,7 +81,7 @@ export class PowerShellError extends Error {
 }
 
 export async function runPowerShell(ssh: SshSession, script: string, opts: PowerShellOptions = {}): Promise<ExecResult> {
-  return ssh.exec(POWERSHELL_COMMAND, { stdin: script, timeoutMs: opts.timeoutMs ?? 120_000, maxBytes: opts.maxBytes });
+  return ssh.exec(POWERSHELL_COMMAND, { stdin: powershellInput(script), timeoutMs: opts.timeoutMs ?? 120_000, maxBytes: opts.maxBytes });
 }
 
 /** Like runPowerShell, but a non-zero exit code throws a PowerShellError. */
