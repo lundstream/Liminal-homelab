@@ -85,6 +85,32 @@ function Resolve-Winget {
   if (-not $out.error) { $out.error = 'App Installer (Microsoft.DesktopAppInstaller) is not installed' }
   return $out
 }
+
+function Add-WingetDependencies([string]$WingetPath) {
+  # Started directly as SYSTEM (not through its package), winget.exe cannot find the DLLs of the
+  # framework packages it depends on and exits 0xC0000135 (found on Windows Server 2025 with App
+  # Installer 1.29: WindowsAppRuntime 1.8, VCLibs 140.00 and its UWPDesktop variant). Put the
+  # package folder and the newest installed folder of each dependency in its manifest first on
+  # PATH for this process and the programs it starts. Read only; returns the folders added.
+  $added = @()
+  if (-not $WingetPath) { return $added }
+  $pkgDir = Split-Path -Parent $WingetPath
+  $arch = 'x64'
+  if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { $arch = 'arm64' } elseif (-not [Environment]::Is64BitOperatingSystem) { $arch = 'x86' }
+  try {
+    $root = Split-Path -Parent $pkgDir
+    [xml]$manifest = Get-Content -LiteralPath (Join-Path $pkgDir 'AppxManifest.xml') -ErrorAction Stop
+    foreach ($dep in @($manifest.Package.Dependencies.PackageDependency)) {
+      $name = [string]$dep.Name
+      if (-not $name) { continue }
+      $best = Get-ChildItem -LiteralPath $root -Directory -Filter "$($name)_*_$($arch)__*" -ErrorAction SilentlyContinue |
+        Sort-Object { try { [version](($_.Name -split '_')[1]) } catch { [version]'0.0' } } -Descending | Select-Object -First 1
+      if ($best) { $added += $best.FullName }
+    }
+  } catch { }
+  $env:PATH = ((@($pkgDir) + $added) -join ';') + ';' + $env:PATH
+  return $added
+}
 # END Resolve-Winget
 
 # BEGIN Test-Attachment
@@ -343,6 +369,8 @@ function Invoke-WingetJob($Job) {
   $w = Resolve-Winget
   if (-not $w.path) { throw "winget was not found: $($w.error). Install App Installer for all users, or use a zip package instead." }
   Write-JobLog $id 'info' "winget: $($w.path) ($($w.source))"
+  $deps = @(Add-WingetDependencies $w.path)
+  if ($deps.Count) { Write-JobLog $id 'info' "Its framework packages on PATH: $(($deps | ForEach-Object { Split-Path -Leaf $_ }) -join ', ')" }
   $pkg = [string]$Job.payload.id
   $ver = [string]$Job.payload.version
   $op = [string]$Job.payload.op

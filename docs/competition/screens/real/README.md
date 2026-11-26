@@ -85,4 +85,6 @@ privata nycklar syns.
 | `C-3-helper-job.png`, `.txt` | Hjälparen installerad och kontrollerad (efter rättningen D-166). |
 | `C-4-preflight.png`, `.txt` | Förkontrollen på Windows: hjälparen, dess uppgift, Windows Update, winget. |
 | `C-4-dry-run-plan.png`, `.txt` | Planen med sex KB-nummer. |
-| `C-5-apply-running.png`, `.txt` | Jobbsidan medan hjälparen installerar (efter rättningen D-169). |
+| `C-5-run1-apply-running.png`, `.txt` | Första körningen: jobbsidan medan hjälparen installerar (efter rättningen D-169). |
+| `C-5-run1-patch-finished.png`, `.txt` | Första körningen: Windows eget verktyg mot skadlig kod hängde sig och stoppades för hand (D-172), uppdateringen misslyckades och appen rullade tillbaka hela Windows-maskinen. Den första riktiga återställningen av Windows. Kontrollen efteråt larmade felaktigt om fem fördröjda tjänster (rättat i D-173). |
+| `C-5-run1-checked-from-outside.txt` | Kontrollen utifrån efter återställningen: Proxmox uppgifter av `liminal@pve`, samma byggnummer och den äldre Defender-versionen tillbaka, de fem tjänsterna igång tre minuter senare. |

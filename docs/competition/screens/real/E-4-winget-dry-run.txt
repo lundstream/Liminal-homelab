@@ -1,0 +1,99 @@
+Liminal Homelab: job log
+Job:      773d148a-f91a-43fa-81dd-9e27fbce9993
+Type:     Software package (software.package), dry run
+Target:   lab-win (windows, 192.168.1.189)
+Zone:     00000000-0000-4000-8000-000000000001, executor core
+Trigger:  schedule
+Status:   succeeded
+Created:  2026-11-26T00:44:49.597Z
+Started:  2026-11-26T00:44:54.011Z
+Finished: 2026-11-26T00:45:09.698Z
+Summary:  Dry run: preflight passed; the plan is ready
+
+Plan:
+{
+  "apply": "Install 7zip.7zip (latest) with winget",
+  "state": "winget checks whether it is installed when the job runs",
+  "action": {
+    "what": "Install 7zip.7zip (latest) with winget",
+    "runsAs": "SYSTEM, through the Windows helper",
+    "command": "winget install --id \"7zip.7zip\" --exact --silent --scope machine --accept-package-agreements --accept-source-agreements --disable-interactivity",
+    "timeout": "1800 s"
+  },
+  "checks": [
+    {
+      "ok": true,
+      "name": "Reachable",
+      "detail": "SSH and PowerShell work"
+    },
+    {
+      "ok": true,
+      "name": "Free space on C:",
+      "detail": "41.4 GB free, 5 GB needed"
+    },
+    {
+      "ok": true,
+      "name": "Windows helper",
+      "detail": "Version 1.1.2"
+    },
+    {
+      "ok": true,
+      "name": "No reboot pending",
+      "detail": "none",
+      "warning": false
+    },
+    {
+      "ok": true,
+      "name": "Safety net",
+      "detail": "Snapshot of qemu 9003 on pve-p1 is possible"
+    },
+    {
+      "ok": true,
+      "name": "Verified only against fakes",
+      "detail": "Scripts and installs through the Windows helper have not yet run on a real Windows machine (docs/verification-log.md); try one machine first",
+      "warning": true
+    },
+    {
+      "ok": true,
+      "name": "Windows helper for this job",
+      "detail": "Version 1.1.2 runs winget jobs"
+    },
+    {
+      "ok": true,
+      "name": "winget",
+      "detail": "version unknown at C:\\Program Files\\WindowsApps\\Microsoft.DesktopAppInstaller_1.29.380.0_x64__8wekyb3d8bbwe\\winget.exe (App Installer package folder Microsoft.DesktopAppInstaller_1.29.380.0_x64__8wekyb3d8bbwe); run as SYSTEM from there, since winget is not on the path for SYSTEM"
+    }
+  ],
+  "health": [
+    "reachable",
+    "services that ran before still run (enabled ones on Linux; on Windows automatic ones that start with the machine)"
+  ],
+  "target": "lab-win",
+  "onFailure": "Roll back to the safety net, start the guest, check again, notify the owner",
+  "safetyNet": "Proxmox snapshot of qemu 9003 on pve-p1 without RAM state; if the storage cannot snapshot, a verified backup instead; kept 24 h after success",
+  "nothingToDo": null
+}
+
+Steps:
+  1. Preflight: succeeded, 2026-11-26T00:44:54.016Z to 2026-11-26T00:45:09.687Z
+  2. Safety net: skipped
+  3. Install 7-Zip: skipped
+  4. Health check: skipped
+  5. Roll back: skipped
+  6. Health check after rollback: skipped
+  7. Clean up: skipped
+
+Log:
+2026-11-26T00:44:54.019Z INFO  [step 1 Preflight] Preflight (zone Default, executor core)
+2026-11-26T00:45:02.623Z INFO  [step 1 Preflight] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9003/feature feature=snapshot
+2026-11-26T00:45:02.646Z INFO  [step 1 Preflight] Proxmox API: HTTP 200
+2026-11-26T00:45:09.676Z INFO  [step 1 Preflight] ok: Reachable: SSH and PowerShell work
+2026-11-26T00:45:09.678Z INFO  [step 1 Preflight] ok: Free space on C:: 41.4 GB free, 5 GB needed
+2026-11-26T00:45:09.679Z INFO  [step 1 Preflight] ok: Windows helper: Version 1.1.2
+2026-11-26T00:45:09.680Z INFO  [step 1 Preflight] ok: No reboot pending: none
+2026-11-26T00:45:09.681Z INFO  [step 1 Preflight] ok: Safety net: Snapshot of qemu 9003 on pve-p1 is possible
+2026-11-26T00:45:09.682Z INFO  [step 1 Preflight] warning: Verified only against fakes: Scripts and installs through the Windows helper have not yet run on a real Windows machine (docs/verification-log.md); try one machine first
+2026-11-26T00:45:09.683Z INFO  [step 1 Preflight] ok: Windows helper for this job: Version 1.1.2 runs winget jobs
+2026-11-26T00:45:09.683Z INFO  [step 1 Preflight] ok: winget: version unknown at C:\Program Files\WindowsApps\Microsoft.DesktopAppInstaller_1.29.380.0_x64__8wekyb3d8bbwe\winget.exe (App Installer package folder Microsoft.DesktopAppInstaller_1.29.380.0_x64__8wekyb3d8bbwe); run as SYSTEM from there, since winget is not on the path for SYSTEM
+2026-11-26T00:45:09.684Z INFO  [step 1 Preflight] Note: Windows script and install jobs run through the Windows helper, which has only been verified against fakes so far (docs/verification-log.md)
+2026-11-26T00:45:09.700Z INFO  [job] Job succeeded: Dry run: preflight passed; the plan is ready

@@ -1,0 +1,4 @@
+> Get-Content 'C:\Program Files\ScenarioE\hello.txt'
+installed by scenario E
+> Get-ChildItem C:\ProgramData\LiminalHelper\running, C:\ProgramData\LiminalHelper\inbox
+0 item(s)

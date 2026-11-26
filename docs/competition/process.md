@@ -281,6 +281,23 @@ också finns på `main` står det sist i punkten.
 * **126 klick för att försöka igen (D-170).** En återställning spärrar varje version jobbet
   provade, och att släppa dem krävde ett klick var. Nu finns "Offer all N again". Finns på
   `main`.
+* **Disken fylldes sakta (D-171).** Efter tio uppdateringar av appen låg 3,9 GB byggcache kvar
+  på en maskin med 20 GB disk, den storlek README:n föreslår. `update.sh` städar nu bort
+  gamla lager efter en lyckad uppdatering. Finns på `main`.
+* **Windows eget verktyg hängde sig (D-172).** Under Windows-uppdateringen körde verktyget mot
+  skadlig kod (KB890830) sin genomsökning på under en minut och väntade sedan i en timme
+  utan att göra något. Det var Windows, inte appen. Claude stoppade processen för hand, så
+  att uppdateringen misslyckades, och då gjorde appen vad den ska: den rullade tillbaka hela
+  maskinen. Det blev den första riktiga återställningen av en Windows-maskin. Sedan kördes C
+  igen med just den uppdateringen spärrad.
+* **Windows startar vissa tjänster senare (D-173).** Efter den återställningen sa
+  kontrollen "still unhealthy": fem tjänster saknades 45 sekunder efter omstarten. Alla fem
+  är av typen "Automatic (Delayed Start)" och körde tre minuter senare. Efter en lyckad
+  patch hade samma sak rullat tillbaka en bra uppdatering. Nu räknas bara tjänster som
+  startar med maskinen, precis som på Linux (D-165). Finns på `main`.
+* **Ett test som berodde på slumpen (D-174).** Ett test började falla varje gång efter en
+  ändring av en text: två jobb i testet blev klara på exakt samma tidpunkt, och översikten
+  valde det "senaste" efter radernas ordning i databasen. Nu avgör tiden de skapades.
 
 ## Vad som fortfarande bara är provat mot låtsasvärlden
 

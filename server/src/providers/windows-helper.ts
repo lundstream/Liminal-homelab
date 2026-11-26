@@ -23,7 +23,8 @@ export const HELPER_SINCE: Record<HelperJobType, string> = {
   detect: '1.1.0',
   'install-zip': '1.1.0',
   'uninstall-zip': '1.1.0',
-  winget: '1.1.0',
+  // 1.1.3 puts winget's framework packages on PATH; without it winget exits 0xC0000135 as SYSTEM (D-175).
+  winget: '1.1.3',
 };
 
 export type HelperJobType = 'windows-update' | 'script' | 'detect' | 'install-zip' | 'uninstall-zip' | 'winget';
@@ -185,7 +186,11 @@ ${runnerBlock('Resolve-Winget')}
 $build = [int](Get-CimInstance Win32_OperatingSystem).BuildNumber
 $w = Resolve-Winget
 $ver = $null; $err = $w.error
-if ($w.path) { try { $ver = (& $w.path --version 2>$null | Select-Object -First 1) } catch { $err = $_.Exception.Message } }
+if ($w.path) {
+  [void](Add-WingetDependencies $w.path)
+  try { $ver = (& $w.path --version 2>$null | Select-Object -First 1) } catch { $err = $_.Exception.Message }
+  if (-not $ver -and $LASTEXITCODE -eq -1073741515) { $err = 'winget.exe cannot start: a DLL of a framework package it depends on was not found (0xC0000135)' }
+}
 ${emitJson('[ordered]@{ path = $w.path; source = $w.source; version = $ver; build = $build; error = $err }')}
 `, { timeoutMs: 60_000, label: 'Windows: where is winget (read only)' });
     },

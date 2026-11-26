@@ -1,0 +1,133 @@
+Liminal Homelab: job log
+Job:      83e38968-4f9f-44da-9126-524f3dbacbd0
+Type:     Software package (software.package)
+Target:   lab-win (windows, 192.168.1.189)
+Zone:     00000000-0000-4000-8000-000000000001, executor core
+Trigger:  schedule
+Status:   rolled_back
+Created:  2026-11-26T00:45:24.715Z
+Started:  2026-11-26T00:45:29.015Z
+Finished: 2026-11-26T00:47:05.239Z
+Summary:  Rolled back after 7zip.7zip: winget install 7zip.7zip exited -1073741515, expected 0 (helper job 83e38968-4f9f-44da-9126-524f3dbacbd0-action); healthy again
+
+Plan:
+{
+  "apply": "Install 7zip.7zip (latest) with winget",
+  "state": "winget checks whether it is installed when the job runs",
+  "action": {
+    "what": "Install 7zip.7zip (latest) with winget",
+    "runsAs": "SYSTEM, through the Windows helper",
+    "command": "winget install --id \"7zip.7zip\" --exact --silent --scope machine --accept-package-agreements --accept-source-agreements --disable-interactivity",
+    "timeout": "1800 s"
+  },
+  "checks": [
+    {
+      "ok": true,
+      "name": "Reachable",
+      "detail": "SSH and PowerShell work"
+    },
+    {
+      "ok": true,
+      "name": "Free space on C:",
+      "detail": "41.4 GB free, 5 GB needed"
+    },
+    {
+      "ok": true,
+      "name": "Windows helper",
+      "detail": "Version 1.1.2"
+    },
+    {
+      "ok": true,
+      "name": "No reboot pending",
+      "detail": "none",
+      "warning": false
+    },
+    {
+      "ok": true,
+      "name": "Safety net",
+      "detail": "Snapshot of qemu 9003 on pve-p1 is possible"
+    },
+    {
+      "ok": true,
+      "name": "Verified only against fakes",
+      "detail": "Scripts and installs through the Windows helper have not yet run on a real Windows machine (docs/verification-log.md); try one machine first",
+      "warning": true
+    },
+    {
+      "ok": true,
+      "name": "Windows helper for this job",
+      "detail": "Version 1.1.2 runs winget jobs"
+    },
+    {
+      "ok": true,
+      "name": "winget",
+      "detail": "version unknown at C:\\Program Files\\WindowsApps\\Microsoft.DesktopAppInstaller_1.29.380.0_x64__8wekyb3d8bbwe\\winget.exe (App Installer package folder Microsoft.DesktopAppInstaller_1.29.380.0_x64__8wekyb3d8bbwe); run as SYSTEM from there, since winget is not on the path for SYSTEM"
+    }
+  ],
+  "health": [
+    "reachable",
+    "services that ran before still run (enabled ones on Linux; on Windows automatic ones that start with the machine)"
+  ],
+  "target": "lab-win",
+  "onFailure": "Roll back to the safety net, start the guest, check again, notify the owner",
+  "safetyNet": "Proxmox snapshot of qemu 9003 on pve-p1 without RAM state; if the storage cannot snapshot, a verified backup instead; kept 24 h after success",
+  "nothingToDo": null
+}
+
+Steps:
+  1. Preflight: succeeded, 2026-11-26T00:45:29.028Z to 2026-11-26T00:45:44.447Z
+  2. Safety net: succeeded, 2026-11-26T00:45:44.449Z to 2026-11-26T00:45:50.533Z
+  3. Install 7-Zip: failed, 2026-11-26T00:45:50.535Z to 2026-11-26T00:46:22.854Z
+       7zip.7zip: winget install 7zip.7zip exited -1073741515, expected 0 (helper job 83e38968-4f9f-44da-9126-524f3dbacbd0-action)
+  4. Health check: skipped
+  5. Roll back: succeeded, 2026-11-26T00:46:22.860Z to 2026-11-26T00:46:26.969Z
+  6. Health check after rollback: succeeded (attempts: 2), 2026-11-26T00:46:26.972Z to 2026-11-26T00:47:05.226Z
+  7. Clean up: succeeded, 2026-11-26T00:47:05.228Z to 2026-11-26T00:47:05.236Z
+
+Log:
+2026-11-26T00:45:29.031Z INFO  [step 1 Preflight] Preflight (zone Default, executor core)
+2026-11-26T00:45:37.694Z INFO  [step 1 Preflight] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9003/feature feature=snapshot
+2026-11-26T00:45:37.713Z INFO  [step 1 Preflight] Proxmox API: HTTP 200
+2026-11-26T00:45:44.429Z INFO  [step 1 Preflight] ok: Reachable: SSH and PowerShell work
+2026-11-26T00:45:44.439Z INFO  [step 1 Preflight] ok: Free space on C:: 41.4 GB free, 5 GB needed
+2026-11-26T00:45:44.440Z INFO  [step 1 Preflight] ok: Windows helper: Version 1.1.2
+2026-11-26T00:45:44.441Z INFO  [step 1 Preflight] ok: No reboot pending: none
+2026-11-26T00:45:44.442Z INFO  [step 1 Preflight] ok: Safety net: Snapshot of qemu 9003 on pve-p1 is possible
+2026-11-26T00:45:44.443Z INFO  [step 1 Preflight] warning: Verified only against fakes: Scripts and installs through the Windows helper have not yet run on a real Windows machine (docs/verification-log.md); try one machine first
+2026-11-26T00:45:44.443Z INFO  [step 1 Preflight] ok: Windows helper for this job: Version 1.1.2 runs winget jobs
+2026-11-26T00:45:44.444Z INFO  [step 1 Preflight] ok: winget: version unknown at C:\Program Files\WindowsApps\Microsoft.DesktopAppInstaller_1.29.380.0_x64__8wekyb3d8bbwe\winget.exe (App Installer package folder Microsoft.DesktopAppInstaller_1.29.380.0_x64__8wekyb3d8bbwe); run as SYSTEM from there, since winget is not on the path for SYSTEM
+2026-11-26T00:45:44.445Z INFO  [step 1 Preflight] Note: Windows script and install jobs run through the Windows helper, which has only been verified against fakes so far (docs/verification-log.md)
+2026-11-26T00:45:44.452Z INFO  [step 2 Safety net] Safety net (zone Default, executor core)
+2026-11-26T00:45:44.454Z INFO  [step 2 Safety net] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9003/feature feature=snapshot
+2026-11-26T00:45:44.467Z INFO  [step 2 Safety net] Proxmox API: HTTP 200
+2026-11-26T00:45:44.469Z INFO  [step 2 Safety net] Creating snapshot liminal_83e389684f9f of qemu 9003 on pve-p1 (without RAM state)
+2026-11-26T00:45:44.469Z INFO  [step 2 Safety net] Proxmox API: POST /api2/json/nodes/pve-p1/qemu/9003/snapshot snapname=liminal_83e389684f9f description=Safety net for job 83e38968-4f9f-44da-9126-524f3dbacbd0. Deleted automatically after its retention period. vmstate=0
+2026-11-26T00:45:44.484Z INFO  [step 2 Safety net] Proxmox API: HTTP 200
+2026-11-26T00:45:50.514Z INFO  [step 2 Safety net] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9003/snapshot
+2026-11-26T00:45:50.527Z INFO  [step 2 Safety net] Proxmox API: HTTP 200
+2026-11-26T00:45:50.529Z INFO  [step 2 Safety net] Snapshot liminal_83e389684f9f verified
+2026-11-26T00:45:50.538Z INFO  [step 3 Install 7-Zip] Install 7-Zip (zone Default, executor core)
+2026-11-26T00:45:50.541Z INFO  [step 3 Install 7-Zip] Through the Windows helper as SYSTEM. This path has only been verified against fakes so far.
+2026-11-26T00:45:54.606Z INFO  [step 3 Install 7-Zip] Handed to the Windows helper (job 83e38968-4f9f-44da-9126-524f3dbacbd0-action, type winget)
+2026-11-26T00:46:22.839Z INFO  [step 3 Install 7-Zip] 2026-11-26T00:45:57.0763408Z [info] Job winget started by helper 1.1.2
+    2026-11-26T00:45:57.2696089Z [info] winget: C:\Program Files\WindowsApps\Microsoft.DesktopAppInstaller_1.29.380.0_x64__8wekyb3d8bbwe\winget.exe (App Installer package folder Microsoft.DesktopAppInstaller_1.29.380.0_x64__8wekyb3d8bbwe)
+    2026-11-26T00:45:59.4499327Z [info] Running as SYSTEM: winget install --id "7zip.7zip" --exact --silent --scope machine --accept-package-agreements --accept-source-agreements --disable-interactivity
+    2026-11-26T00:46:03.4989574Z [info] Job finished: failed (winget install 7zip.7zip exited -1073741515)
+2026-11-26T00:46:22.855Z ERROR [step 3 Install 7-Zip] Install 7-Zip failed: 7zip.7zip: winget install 7zip.7zip exited -1073741515, expected 0 (helper job 83e38968-4f9f-44da-9126-524f3dbacbd0-action)
+2026-11-26T00:46:22.864Z INFO  [step 5 Roll back] Roll back (zone Default, executor core)
+2026-11-26T00:46:22.865Z INFO  [step 5 Roll back] Rolling back because 7zip.7zip: winget install 7zip.7zip exited -1073741515, expected 0 (helper job 83e38968-4f9f-44da-9126-524f3dbacbd0-action)
+2026-11-26T00:46:22.868Z INFO  [step 5 Roll back] Rolling back qemu 9003 to snapshot liminal_83e389684f9f
+2026-11-26T00:46:22.869Z INFO  [step 5 Roll back] Proxmox API: POST /api2/json/nodes/pve-p1/qemu/9003/snapshot/liminal_83e389684f9f/rollback
+2026-11-26T00:46:22.883Z INFO  [step 5 Roll back] Proxmox API: HTTP 200
+2026-11-26T00:46:24.899Z INFO  [step 5 Roll back] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9003/status/current
+2026-11-26T00:46:24.924Z INFO  [step 5 Roll back] Proxmox API: HTTP 200
+2026-11-26T00:46:24.925Z INFO  [step 5 Roll back] Starting the guest
+2026-11-26T00:46:24.927Z INFO  [step 5 Roll back] Proxmox API: POST /api2/json/nodes/pve-p1/qemu/9003/status/start
+2026-11-26T00:46:24.942Z INFO  [step 5 Roll back] Proxmox API: HTTP 200
+2026-11-26T00:46:26.976Z INFO  [step 6 Health check after rollback] Health check after rollback (zone Default, executor core)
+2026-11-26T00:46:34.124Z INFO  [step 6 Health check after rollback] Waiting: waiting for the guest to start after the rollback
+2026-11-26T00:46:59.041Z INFO  [step 6 Health check after rollback] Health check after rollback: continuing (attempt 2)
+2026-11-26T00:47:05.222Z INFO  [step 6 Health check after rollback] ok: Reachable: SSH and PowerShell work
+2026-11-26T00:47:05.224Z INFO  [step 6 Health check after rollback] ok: Services: 39 automatic services that ran before still run
+2026-11-26T00:47:05.232Z INFO  [step 7 Clean up] Clean up (zone Default, executor core)
+2026-11-26T00:47:05.240Z WARN  [job] Job rolled_back: Rolled back after 7zip.7zip: winget install 7zip.7zip exited -1073741515, expected 0 (helper job 83e38968-4f9f-44da-9126-524f3dbacbd0-action); healthy again

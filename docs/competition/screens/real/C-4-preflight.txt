@@ -23,11 +23,11 @@ passed
 	Scheduled tasks	Available (the helper runs as an on-demand SYSTEM task)
 ✓
 passed
-	Windows helper	Version 1.1.1
+	Windows helper	Version 1.1.2
 READY TO PATCH
 ✓
 passed
-	Windows helper	Version 1.1.1
+	Windows helper	Version 1.1.2
 ✓
 passed
 	Helper task	\Liminal\LiminalHelper is Ready
@@ -51,7 +51,7 @@ passed
 	Snapshot possible	Every disk of VM 9003 on pve-p1 is on storage that can snapshot
 ✓
 passed
-	Free space on local-lvm	375 GiB free of 395 GiB (lvmthin); the guest's disks there: 60 GiB
+	Free space on local-lvm	374 GiB free of 395 GiB (lvmthin); the guest's disks there: 60 GiB
 ✓
 passed
 	Backup storage	local (dir): 29 GiB free; the guest's disks are 60 GiB before compression; only a fallback, the snapshot comes first
@@ -59,7 +59,7 @@ passed
 passed
 	QEMU guest agent	Answers: snapshots and backups freeze the file systems first, and the guest IP can be read
 
-Checked Nov 25, 2026, 11:26 PM.
+Checked Nov 26, 2026, 01:04 AM.
 
 Next: dry run
 Run again

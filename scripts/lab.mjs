@@ -763,8 +763,8 @@ async function cWatch(jobId) {
     if (TERMINAL.includes(d.job.status)) break;
     const step = d.steps.find((s) => s.status === 'running' || s.status === 'waiting');
     if (step?.key === 'apply' && !appliedShot) {
-      const lines = (await get(`/api/v1/jobs/${jobId}`)).logs.filter((l) => l.stepId === step.id || /helper|KB\d+|Download|Install/i.test(l.message)).length;
-      if (lines >= 8) {
+      // The helper's lines arrive as one log entry per poll: shoot once it is installing.
+      if ((await get(`/api/v1/jobs/${jobId}`)).logs.some((l) => /\[info\] Installing \d+ update/.test(l.message))) {
         await job(jobId, 'C-5-apply-running');
         appliedShot = true;
       }

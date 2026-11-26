@@ -1,0 +1,3 @@
+> Test-Path 'C:\Program Files\ScenarioE'
+False
+> helper running + inbox: 0

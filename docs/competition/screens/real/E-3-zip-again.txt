@@ -1,0 +1,99 @@
+Liminal Homelab: job log
+Job:      c19d48b3-d78d-445d-99ec-c7695f5c8ad3
+Type:     Software package (software.package)
+Target:   lab-win (windows, 192.168.1.189)
+Zone:     00000000-0000-4000-8000-000000000001, executor core
+Trigger:  schedule
+Status:   succeeded
+Created:  2026-11-26T00:42:24.185Z
+Started:  2026-11-26T00:42:28.997Z
+Finished: 2026-11-26T00:42:43.696Z
+Summary:  Already installed: C:\Program Files\ScenarioE\hello.txt exists; nothing to do
+
+Plan:
+{
+  "apply": "Install from scenario-e.zip (361 bytes, SHA-256 d7ebf87842854ebe2b4ce08e45eac5f7da82a18611ad1d7c90bba66153eb7901)",
+  "state": "C:\\Program Files\\ScenarioE\\hello.txt exists",
+  "action": {
+    "what": "Install from scenario-e.zip (361 bytes, SHA-256 d7ebf87842854ebe2b4ce08e45eac5f7da82a18611ad1d7c90bba66153eb7901)",
+    "runsAs": "SYSTEM, through the Windows helper; the checksum is verified on the target before anything is extracted",
+    "command": "install.cmd",
+    "timeout": "1800 s",
+    "detection": "installed when C:\\Program Files\\ScenarioE\\hello.txt exists",
+    "expectedExitCodes": [
+      0,
+      3010
+    ]
+  },
+  "checks": [
+    {
+      "ok": true,
+      "name": "Reachable",
+      "detail": "SSH and PowerShell work"
+    },
+    {
+      "ok": true,
+      "name": "Free space on C:",
+      "detail": "41.4 GB free, 5 GB needed"
+    },
+    {
+      "ok": true,
+      "name": "Windows helper",
+      "detail": "Version 1.1.2"
+    },
+    {
+      "ok": true,
+      "name": "No reboot pending",
+      "detail": "none",
+      "warning": false
+    },
+    {
+      "ok": true,
+      "name": "Safety net",
+      "detail": "Snapshot of qemu 9003 on pve-p1 is possible"
+    },
+    {
+      "ok": true,
+      "name": "Verified only against fakes",
+      "detail": "Scripts and installs through the Windows helper have not yet run on a real Windows machine (docs/verification-log.md); try one machine first",
+      "warning": true
+    },
+    {
+      "ok": true,
+      "name": "Windows helper for this job",
+      "detail": "Version 1.1.2 runs install-zip jobs"
+    }
+  ],
+  "health": [
+    "reachable",
+    "services that ran before still run (enabled ones on Linux; on Windows automatic ones that start with the machine)"
+  ],
+  "target": "lab-win",
+  "onFailure": "Roll back to the safety net, start the guest, check again, notify the owner",
+  "safetyNet": "Proxmox snapshot of qemu 9003 on pve-p1 without RAM state; if the storage cannot snapshot, a verified backup instead; kept 24 h after success",
+  "nothingToDo": "Already installed: C:\\Program Files\\ScenarioE\\hello.txt exists; nothing to do"
+}
+
+Steps:
+  1. Preflight: succeeded, 2026-11-26T00:42:29.011Z to 2026-11-26T00:42:43.679Z
+  2. Safety net: skipped
+  3. Install Scenario E: skipped
+  4. Health check: skipped
+  5. Roll back: skipped
+  6. Health check after rollback: skipped
+  7. Clean up: succeeded, 2026-11-26T00:42:43.690Z to 2026-11-26T00:42:43.695Z
+
+Log:
+2026-11-26T00:42:29.014Z INFO  [step 1 Preflight] Preflight (zone Default, executor core)
+2026-11-26T00:42:37.513Z INFO  [step 1 Preflight] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9003/feature feature=snapshot
+2026-11-26T00:42:37.537Z INFO  [step 1 Preflight] Proxmox API: HTTP 200
+2026-11-26T00:42:43.660Z INFO  [step 1 Preflight] ok: Reachable: SSH and PowerShell work
+2026-11-26T00:42:43.670Z INFO  [step 1 Preflight] ok: Free space on C:: 41.4 GB free, 5 GB needed
+2026-11-26T00:42:43.671Z INFO  [step 1 Preflight] ok: Windows helper: Version 1.1.2
+2026-11-26T00:42:43.672Z INFO  [step 1 Preflight] ok: No reboot pending: none
+2026-11-26T00:42:43.673Z INFO  [step 1 Preflight] ok: Safety net: Snapshot of qemu 9003 on pve-p1 is possible
+2026-11-26T00:42:43.674Z INFO  [step 1 Preflight] warning: Verified only against fakes: Scripts and installs through the Windows helper have not yet run on a real Windows machine (docs/verification-log.md); try one machine first
+2026-11-26T00:42:43.675Z INFO  [step 1 Preflight] ok: Windows helper for this job: Version 1.1.2 runs install-zip jobs
+2026-11-26T00:42:43.676Z INFO  [step 1 Preflight] Note: Windows script and install jobs run through the Windows helper, which has only been verified against fakes so far (docs/verification-log.md)
+2026-11-26T00:42:43.693Z INFO  [step 7 Clean up] Clean up (zone Default, executor core)
+2026-11-26T00:42:43.698Z INFO  [job] Job succeeded: Already installed: C:\Program Files\ScenarioE\hello.txt exists; nothing to do

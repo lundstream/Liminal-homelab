@@ -79,6 +79,30 @@ test('the Windows health baseline leaves out delayed and trigger-started service
   for (const s of [...delayed, ...triggered]) assert.equal(baseline.includes(s), false, `${s} starts late or on demand and must not be in the baseline`);
 });
 
+test('winget\'s framework packages go on PATH before it starts as SYSTEM, the newest of each (D-175)', { skip: !onWindows && 'needs Windows PowerShell' }, () => {
+  // A WindowsApps folder laid out like lab-win's: App Installer and the packages its manifest names.
+  const apps = fs.mkdtempSync(path.join(os.tmpdir(), 'liminal-apps-'));
+  try {
+    const ai = path.join(apps, 'Microsoft.DesktopAppInstaller_1.29.380.0_x64__8wekyb3d8bbwe');
+    fs.mkdirSync(ai);
+    fs.writeFileSync(path.join(ai, 'winget.exe'), '');
+    fs.writeFileSync(path.join(ai, 'AppxManifest.xml'), '<?xml version="1.0" encoding="utf-8"?><Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"><Dependencies>'
+      + '<PackageDependency Name="Microsoft.WindowsAppRuntime.1.8" MinVersion="8000.616.304.0" />'
+      + '<PackageDependency Name="Microsoft.VCLibs.140.00.UWPDesktop" MinVersion="14.0.33728.0" /></Dependencies></Package>');
+    for (const d of ['Microsoft.WindowsAppRuntime.1.8_8000.616.304.0_x64__8wekyb3d8bbwe', 'Microsoft.WindowsAppRuntime.1.8_8000.994.2142.0_x64__8wekyb3d8bbwe',
+      'Microsoft.VCLibs.140.00.UWPDesktop_14.0.33728.0_x64__8wekyb3d8bbwe', 'Microsoft.VCLibs.140.00.UWPDesktop_14.0.33728.0_x86__8wekyb3d8bbwe']) fs.mkdirSync(path.join(apps, d));
+    const runner = path.resolve(import.meta.dirname, '..', '..', '..', 'deploy', 'windows', 'helper', 'runner.ps1');
+    const script = `. '${runner}'; $added = Add-WingetDependencies '${path.join(ai, 'winget.exe')}'; [ordered]@{ added = @($added | ForEach-Object { Split-Path -Leaf $_ }); pathStart = @($env:PATH.Split(';') | Select-Object -First 3 | ForEach-Object { Split-Path -Leaf $_ }) } | ConvertTo-Json -Compress`;
+    const r = spawnSync('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script], { encoding: 'utf8', timeout: 90_000 });
+    assert.equal(r.status, 0, r.stderr);
+    const out = JSON.parse(r.stdout) as { added: string[]; pathStart: string[] };
+    assert.deepEqual(out.added, ['Microsoft.WindowsAppRuntime.1.8_8000.994.2142.0_x64__8wekyb3d8bbwe', 'Microsoft.VCLibs.140.00.UWPDesktop_14.0.33728.0_x64__8wekyb3d8bbwe']);
+    assert.deepEqual(out.pathStart, ['Microsoft.DesktopAppInstaller_1.29.380.0_x64__8wekyb3d8bbwe', ...out.added]);
+  } finally {
+    fs.rmSync(apps, { recursive: true, force: true });
+  }
+});
+
 test('the runner reads its version as plain text (D-169)', { skip: !onWindows && 'needs Windows PowerShell' }, () => {
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'liminal-runner-'));
   try {

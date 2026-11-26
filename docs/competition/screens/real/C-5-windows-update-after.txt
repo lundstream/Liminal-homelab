@@ -1,0 +1,18 @@
+00:39:31 
+build: 26100.33822
+Defender platform: 4.18.26100.4
+
+Windows Update history (newest first):
+2026-11-26 00:32  result 2  Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.470.0) - Current Channel (Broad)
+2026-11-26 00:32  result 2  Update for Windows Security platform - KB5007651 (Version 10.0.29680.1000) - Current Channel (Broad)
+2026-11-26 00:32  result 2  Update for Microsoft Defender Antivirus antimalware platform - KB4052623 (Version 4.18.26100.4) - Current Channel (Broad)
+2026-11-26 00:32  result 2  2026-11 Security Update (KB5131080) (26100.33822)
+2026-11-26 00:32  result 2  2026-10 .NET Framework Security Update (KB5127690)
+2026-11-26 00:24  result 2  Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.470.0) - Current Channel (Broad)
+2026-11-26 00:13  result 2  Update for Microsoft Defender Antivirus antimalware platform - KB4052623 (Version 4.18.26100.4) - Current Channel (Broad)
+2026-11-25 21:33  result 2  9NRZT3Q9R3DL-Microsoft.WindowsAppRuntime.2
+2026-11-25 21:33  result 2  9NRZT3Q9R3DL-Microsoft.WindowsAppRuntime.2
+2026-11-25 21:31  result 2  Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Version 1.463.468.0) - Current Channel (Broad)
+
+still pending: 
+Windows Malicious Software Removal Tool x64 - v5.147 (KB890830)

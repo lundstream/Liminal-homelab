@@ -1643,3 +1643,25 @@ finish time, then creation time. In real use two jobs on one machine rarely fini
 millisecond, but the overview must not depend on row layout. The existing test covers it (it
 failed before the fix, passes after).
 
+**D-175 winget runs as SYSTEM with its framework packages on PATH (helper 1.1.3).** Found in
+scenario E's winget install, the first time: the job ended "Rolled back after 7zip.7zip: winget
+install 7zip.7zip exited -1073741515", which is 0xC0000135, a DLL not found. Started directly
+from its package folder (not through package activation, which is the only way SYSTEM can
+start it), winget.exe cannot load the DLLs of the framework packages its manifest depends on:
+on lab-win, App Installer 1.29.380 (the Store had updated it in the background since the
+preflight saw 1.26.510) needs WindowsAppRuntime 1.8, VCLibs 140.00 and VCLibs 140.00
+UWPDesktop. Reproduced as SYSTEM through the guest agent (`winget --version` exits
+0xC0000135), and with the newest installed folder of each dependency first on PATH it answered
+"v1.29.380". The runner's shared `Resolve-Winget` block gains `Add-WingetDependencies` (reads
+the App Installer's AppxManifest.xml, picks the newest folder of each dependency for the
+machine's architecture, prepends them and the package folder to PATH); the winget job calls it
+before `winget list` and the install, and logs which packages it added; the app's read-only
+winget preflight calls it before `--version` and says plainly when winget cannot start. The
+safety chain did its job meanwhile: the failed install was rolled back by a real snapshot and
+the machine was healthy again. runner.ps1 changed, so the helper is 1.1.3, and winget jobs
+need 1.1.3 (an older helper is named in the job's preflight). Test: a WindowsApps layout in a
+temporary folder with two versions of one dependency and another architecture, the real runner
+dot-sourced on this workstation (the newest x64 folders, in manifest order, first on PATH);
+runner.ps1 parses in 5.1 and 7, helper-check.ps1 passes; the real check is the rerun on
+lab-win. Main has no winget installs.
+
