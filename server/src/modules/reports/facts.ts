@@ -52,7 +52,8 @@ export async function buildFacts(api: ModuleApi, from: Date, to: Date): Promise<
       add('unpatched', `${cve} (${sev}) is open on ${machines.join(', ')}; ${fix}.`, '/m/vuln-watch', list.flatMap((f) => [f.targetName, f.subject]), [cve]);
     }
     const rest = byCve.size - top.length;
-    if (rest > 0) add('unpatched', `${rest} more CVE${rest === 1 ? ' is' : 's are'} open, rated medium or lower or fewer than the ten above.`, '/m/vuln-watch', []);
+    if (rest > 0 && !top.length) add('unpatched', `${rest} CVE${rest === 1 ? ' is' : 's are'} open on your machines, none rated high or critical.`, '/m/vuln-watch', []);
+    else if (rest > 0) add('unpatched', `${rest} more CVE${rest === 1 ? ' is' : 's are'} open besides the ${top.length} above.`, '/m/vuln-watch', []);
   }
 
   const targets = await api.targets.list();

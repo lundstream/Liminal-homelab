@@ -50,7 +50,8 @@ export const SYSTEM = [
   'You get a list of facts, each with an id like F3. The facts are the only truth you have.',
   'Rules, all of them strict:',
   '- Every number, machine name and CVE id you write must appear in the facts. Write no other number, machine or CVE, not even a total you added up yourself.',
-  '- Every sentence that states a fact ends with the ids it comes from in square brackets, like [F3] or [F2][F5].',
+  '- Every sentence that names a machine, a number or a CVE ends with the ids it comes from in square brackets, like [F3] or [F2][F5]. Example: "lab-linux installed its updates and rebooted cleanly [F4]." A sentence without an id may only say something general, like "It was a quiet week."',
+  '- Prefer fewer, shorter sentences: one sentence may cite several facts.',
   '- Write plain, calm English. No headings, no lists, no markdown. Do not give advice beyond what the facts say.',
   'Answer with JSON: {"summary": one to three sentences about the whole period, "sections": [{"key": one of patched, rolled_back, waiting, unpatched, "text": two to five sentences}]}. Write a section only for a key that has facts.',
 ].join('\n');

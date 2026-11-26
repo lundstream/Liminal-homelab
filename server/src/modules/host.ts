@@ -552,6 +552,10 @@ export class ModuleHost {
         async period(from, to) {
           need('summary.read');
           const p = await collectPeriod(ctx, from, to);
+          // As the overview's verdict: a failure that a later success of the same kind fixed no
+          // longer waits for the owner (item 33: on the lab, eight old helper-install failures).
+          const fixedLater = (j: (typeof p.finished)[number]) => p.finished.some((o) => o.status === 'succeeded' && !o.dryRun && o.type === j.type
+            && o.targetName === j.targetName && o.subject === j.subject && o.finishedAt! > j.finishedAt!);
           const job = (j: (typeof p.finished)[number]) => ({
             jobId: j.id, target: j.targetName ?? 'a removed target', subject: j.subject, summary: j.summary ?? j.status, status: j.status,
             finishedAt: j.finishedAt!.toISOString(), link: `/jobs/${j.id}`,
@@ -561,7 +565,7 @@ export class ModuleHost {
           const status = await computeStatus(ctx);
           return {
             from: from.toISOString(), to: to.toISOString(),
-            patched: p.patched.map(job), rolledBack: p.rolledBack.map(job), failedOrStopped: p.failed.map(job),
+            patched: p.patched.map(job), rolledBack: p.rolledBack.map(job), failedOrStopped: p.failed.filter((j) => !fixedLater(j)).map(job),
             awaitingApproval: p.waiting.map((w) => ({ jobId: w.id, target: w.targetName ?? 'a removed target', subject: w.subject, since: w.createdAt.toISOString(), link: `/jobs/${w.id}` })),
             unreachable: p.unreachable.map((u) => ({ target: u.name, since: u.since.toISOString(), link: '/targets' })),
             heldBack: p.held.map((h) => ({ target: h.targetName, subject: h.subject, name: h.name, version: h.version, link: '/' })),

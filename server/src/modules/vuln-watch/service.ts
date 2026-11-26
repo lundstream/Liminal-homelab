@@ -53,7 +53,8 @@ async function fetchFrom(d: Deps, name: SourceName, path: string): Promise<strin
   let res;
   try {
     res = await d.api.http.request(name, {
-      path, timeoutMs: name === 'kev' ? 60_000 : 30_000, headers: { accept: 'application/json' },
+      // The NVD answers a count over a whole week slowly at times (on the lab, once over 30 s).
+      path, timeoutMs: name === 'kev' ? 60_000 : 90_000, headers: { accept: 'application/json' },
       // The core puts the sealed key into the header; the module never sees it.
       secretHeader: name === 'nvd' && ep.hasSecret ? { header: 'apiKey' } : undefined,
     });

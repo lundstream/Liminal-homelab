@@ -166,6 +166,19 @@ test('a report that keeps to the facts is kept, names its model, and cites where
   assert.match(mail, /\[F1\] docker01: Installed .* \{\{app:\/jobs\/[0-9a-f-]{36}\}\}/);
 });
 
+test('a failure that a later job of the same kind fixed no longer waits for the owner (as the overview says)', async () => {
+  // Found on the lab: eight old helper-install failures, each followed by a good install, were "waiting".
+  const [ok] = await ctx.db.select().from(jobs).where(eq(jobs.status, 'succeeded'));
+  const at = new Date(ok.finishedAt!.getTime() - 60_000);
+  await ctx.db.insert(jobs).values({
+    type: ok.type, status: 'stopped', targetId: ok.targetId, zoneId: ok.zoneId, executor: ok.executor, trigger: 'manual',
+    summary: 'Preflight failed: Package manager free: In use', createdAt: at, startedAt: at, finishedAt: at,
+  });
+  script = [good];
+  const { report } = await writeNow();
+  assert.equal(report.facts.filter((f: { text: string }) => /Preflight failed: Package manager free/.test(f.text)).length, 0);
+});
+
 test('a report that brings in a number of its own is corrected once, or dropped', async () => {
   const bad = (facts: Array<{ id: string; section: string }>) => ({ ...good(facts), summary: `Twelve machines were patched [${facts[0].id}], 99 percent of them cleanly [${facts[0].id}].` });
   script = [bad, good];

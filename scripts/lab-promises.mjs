@@ -291,6 +291,164 @@ async function helperTiming(name, times, label) {
   saveText(label, out.join('\n'));
 }
 
+/** Settings, Modules: switches the named modules on (shot of their cards first), then Restart now. */
+export async function modulesOn(names, shotName) {
+  const page = await browser({ height: 1000 });
+  try {
+    await signIn(page);
+    await open(page, '/settings#modules', 'Modules');
+    await page.click('Modules');
+    await page.waitText(names[0], 20_000);
+    await sleep(800);
+    if (shotName) await shot(page, shotName);
+    for (const name of names) {
+      const state = await page.evaluate(`(() => {
+        const card = [...document.querySelectorAll('.card')].find((c) => c.querySelector('h2')?.textContent.includes(${JSON.stringify(name)}));
+        const b = card && [...card.querySelectorAll('button')].find((x) => /Switch (on|off)/.test(x.textContent));
+        if (!b) return 'none';
+        if (b.textContent.includes('Switch on')) { b.click(); return 'switched on'; }
+        return 'already on';
+      })()`);
+      say(`${name}: ${state}`);
+      await sleep(1200);
+    }
+    if (await page.evaluate('[...document.querySelectorAll("button")].some((b) => b.textContent.trim() === "Restart now")')) {
+      await page.evaluate('window.confirm = () => true');
+      await page.click('Restart now');
+      say('Restart now: the app restarts');
+      await sleep(5000);
+    }
+  } finally { await page.close(); }
+  for (let i = 0; i < 60; i++) {
+    try { if ((await fetch(`https://${'192.168.1.220'}/api/v1/health`)).ok) break; } catch { /* restarting */ }
+    await sleep(2000);
+  }
+}
+
+/** The vulnerability watch's page: "Confirm this address" on every source, then "Fetch now". */
+export async function vulnConfirm() {
+  const page = await browser({ height: 1000 });
+  try {
+    await signIn(page);
+    await open(page, '/m/vuln-watch', 'Sources');
+    await sleep(1000);
+    for (let i = 0; i < 3; i++) {
+      const has = await page.evaluate('[...document.querySelectorAll("button")].some((b) => b.textContent.trim() === "Confirm this address")');
+      if (!has) break;
+      await page.click('Confirm this address');
+      await sleep(1500);
+    }
+    await page.waitText('Fetch now', 10_000);
+    await page.click('Fetch now');
+    say('both sources confirmed in the page; fetch started');
+  } finally { await page.close(); }
+}
+
+/** Findings: "Scan images now" (the pinned Trivy scans the images of the Docker hosts). */
+export async function scanImages() {
+  const page = await browser();
+  try {
+    await signIn(page);
+    await open(page, '/findings', 'Findings');
+    await page.click('Scan images now', { timeoutMs: 15_000 });
+    await page.waitFor('![...document.querySelectorAll("button")].some((b) => /Scanning/.test(b.textContent))', 600_000);
+    say('image scan finished');
+  } finally { await page.close(); }
+}
+
+/** Settings, Language model: the app's one model, Save, Test the model. */
+export async function llmSet(kind, url, model, shotName) {
+  const page = await browser();
+  try {
+    await signIn(page);
+    await open(page, '/settings#llm', 'Language model');
+    await page.click('Language model');
+    await page.waitText('Test the model', 20_000);
+    await page.fill('Kind', kind);
+    await page.fill('Address', url);
+    await page.fill('Model', model);
+    if (kind === 'ollama') await page.fill('Context size (tokens)', '16384');
+    await page.click('Save');
+    await sleep(1500);
+    await page.click('Test the model');
+    await page.waitFor('!!document.querySelector(".alert.ok, .alert.bad") && ![...document.querySelectorAll("button")].some((b) => b.textContent.trim() === "Asking…")', 300_000);
+    const r = await page.evaluate('[...document.querySelectorAll(".alert.ok, .alert.bad")].map((a) => a.innerText).join(" | ")');
+    say(`test: ${r}`);
+    if (shotName) await shot(page, shotName);
+  } finally { await page.close(); }
+}
+
+/** Reports: "Write a report of the last 7 days", then the report as shown. */
+export async function reportNow(shotName) {
+  const page = await browser({ height: 1000 });
+  try {
+    await signIn(page);
+    await open(page, '/m/reports', 'Reports');
+    await page.click('Write a report of the last 7 days');
+    await page.waitFor('[...document.querySelectorAll("button")].some((b) => b.textContent.trim() === "Write a report of the last 7 days" && !b.disabled)', 900_000);
+    await sleep(2500);
+    if (shotName) await shot(page, shotName);
+    say('report written');
+  } finally { await page.close(); }
+  await apiLogin();
+  const o = await get('/api/v1/modules/reports/overview');
+  const r = (await get(`/api/v1/modules/reports/reports/${o.reports[0].id}`)).report;
+  say(`report ${r.id}: ${r.state}, ${r.attempts} attempt(s), model ${r.model}; ${r.facts.length} facts; problems: ${r.problems.join(' | ') || 'none'}`);
+  if (shotName) saveText(shotName, JSON.stringify({ state: r.state, model: r.model, kind: r.kind, attempts: r.attempts, summary: r.summary, sections: r.sections, facts: r.facts.map((f) => `${f.id} ${f.section}: ${f.text} (${f.link})`), problems: r.problems }, null, 2));
+  return r;
+}
+
+const PAGES = [
+  ['/', 'Inventory', 'overview'], ['/jobs', 'Jobs', 'jobs'], ['/schedules', 'New schedule', 'schedules'], ['/schedules?tab=scripts', 'New script', 'scripts'],
+  ['/findings', 'Findings', 'findings'], ['/rings', 'Membership', 'rings'], ['/targets', 'Add target', 'targets'], ['/settings', 'Settings', 'settings'],
+  ['/settings#llm', 'Language model', 'settings-llm'], ['/settings#modules', 'Modules', 'settings-modules'], ['/m/software', 'Add a package', 'software'],
+  ['/m/vuln-watch', 'Sources', 'vuln-watch'], ['/m/reports', 'Reports', 'reports'],
+];
+
+/** Item 31: every page in both themes at 1360 and 390 px; console errors and horizontal scroll fail it. */
+export async function identityCheck(outDir, jobIds) {
+  const pages = [...PAGES, ...jobIds.map((id, i) => [`/jobs/${id}`, 'Copy log as text', `job-${i + 1}`])];
+  const problems = [];
+  fs.mkdirSync(outDir, { recursive: true });
+  for (const scheme of ['light', 'dark']) {
+    for (const width of [1360, 390]) {
+      const page = await browser({ width, height: 900, scheme });
+      try {
+        await signIn(page);
+        for (const [p, landmark, name] of pages) {
+          await open(page, p, landmark);
+          await sleep(1200);
+          const wide = await page.evaluate('document.documentElement.scrollWidth > document.documentElement.clientWidth + 1');
+          if (wide) problems.push(`${name} ${scheme} ${width}: horizontal page scroll`);
+          await shot(page, `${name}-${scheme}-${width}`, { dir: outDir });
+        }
+        if (page.errors.length) problems.push(`${scheme} ${width}: console errors: ${page.errors.join(' | ')}`);
+      } finally { await page.close(); }
+    }
+  }
+  say(problems.length ? `PROBLEMS:\n${problems.join('\n')}` : `all ${pages.length} pages, both themes, 1360 and 390 px: no console errors, no horizontal scroll`);
+  return problems;
+}
+
+/** Item 31: the set the website and the entry need, from the lab, in both themes. */
+export async function identitySet(prefix, succeeded, rolledBack, rolledBackContainer) {
+  for (const scheme of ['light', 'dark']) {
+    const page = await browser({ width: 1360, height: 900, scheme });
+    try {
+      await signIn(page);
+      for (const [p, landmark, name] of [
+        ['/', 'Inventory', 'overview'], [`/jobs/${succeeded}`, 'Copy log as text', 'job-succeeded'], [`/jobs/${rolledBack}`, 'Copy log as text', 'job-rolled-back'],
+        [`/jobs/${rolledBackContainer}`, 'Copy log as text', 'job-rolled-back-container'], ['/schedules', 'New schedule', 'schedules'], ['/findings', 'Findings', 'findings'],
+      ]) {
+        await open(page, p, landmark);
+        await sleep(1500);
+        await shot(page, `${prefix}-${name}-${scheme}`);
+      }
+      if (page.errors.length) say(`console errors (${scheme}): ${page.errors.join(' | ')}`);
+    } finally { await page.close(); }
+  }
+}
+
 /** What identifies the guest from inside: written before the job, compared after the restore. */
 function identity(alias) {
   return ssh(alias, `cat /var/tmp/item29-identity 2>/dev/null || echo none; uname -r; dpkg-query -W -f='\${Package} \${Version}\\n' libc6 openssh-server; apt list --upgradable 2>/dev/null | grep -c 'upgradable from'; stat -c 'dpkg status %Y' /var/lib/dpkg/status; test /var/lib/dpkg/status -ot /var/tmp/before-patch; echo "marker check $?"`);
@@ -347,6 +505,20 @@ const commands = {
   'backup-run': () => backupRun(rest[0], rest[1], rest[2]),
   'rollback-run': () => backupRun(rest[0], rest[1], rest[2]),
   'collect-any': () => collectAny(rest[0]),
+  'vuln-confirm': vulnConfirm,
+  'identity-check': async () => { if ((await identityCheck(rest[0], rest.slice(1))).length) process.exitCode = 1; },
+  'identity-set': () => identitySet(rest[0], rest[1], rest[2], rest[3]),
+  'llm-set': () => llmSet(rest[0], rest[1], rest[2], rest[3]),
+  'report-now': () => reportNow(rest[0]),
+  'report-last': async () => {
+    await apiLogin();
+    const o = await get('/api/v1/modules/reports/overview');
+    const r = (await get(`/api/v1/modules/reports/reports/${o.reports[0].id}`)).report;
+    say(`report ${r.id}: ${r.state}, ${r.attempts} attempt(s), model ${r.model}; ${r.facts.length} facts; problems: ${r.problems.join(' | ') || 'none'}`);
+    if (rest[0]) saveText(rest[0], JSON.stringify({ state: r.state, model: r.model, kind: r.kind, attempts: r.attempts, summary: r.summary, sections: r.sections, facts: r.facts.map((f) => `${f.id} ${f.section}: ${f.text} (${f.link})`), problems: r.problems }, null, 2));
+  },
+  'scan-images': scanImages,
+  'modules-on': () => modulesOn(rest.filter((r) => !r.startsWith('shot=')), rest.find((r) => r.startsWith('shot='))?.slice(5)),
   'helper-timing': () => helperTiming(rest[0], Number(rest[1] ?? 3), rest[2] ?? 'P5-helper'),
   'container-update': () => containerUpdate(rest[0], rest[1], rest[2]),
   'app-user': async () => appUser(rest[0]),
