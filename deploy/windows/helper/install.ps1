@@ -25,6 +25,10 @@ foreach ($d in 'bin', 'inbox', 'running', 'done', 'logs') {
 # (A recursive /inheritance:r with these folder-only grants left the files of an earlier install
 # with an empty access list, so an update could not overwrite runner.ps1: D-176.)
 # BEGIN acl
+# A leftover lock from an earlier runner is recreated, with these permissions, by the next one;
+# one with an empty access list made every runner exit without a word (seen on the lab). A lock
+# a runner holds right now cannot be removed, and need not be.
+Remove-Item -LiteralPath (Join-Path $Root 'runner.lock') -Force -ErrorAction SilentlyContinue
 & icacls.exe $Root /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' /C /Q | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "Setting permissions on $Root failed ($LASTEXITCODE)" }
 & icacls.exe (Join-Path $Root '*') /reset /T /C /Q | Out-Null

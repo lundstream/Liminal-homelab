@@ -1,0 +1,3 @@
+> Test-Path 'C:\Program Files\7-Zip\7z.exe'
+False
+> helper running + inbox: 0

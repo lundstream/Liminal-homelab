@@ -1,0 +1,4 @@
+> Test-Path 'C:\Program Files\7-Zip\7z.exe'
+True
+> installed programs:
+7-Zip 26.06 (x64 edition) 26.06.00.0

@@ -1,68 +1,38 @@
 Liminal Homelab: job log
-Job:      33ef8db0-4793-46a2-b8e6-d87fd37d48d9
+Job:      5163bbb1-cdd7-4ad1-b1a5-726ad81cf235
 Type:     Windows helper install (windows_helper)
 Target:   lab-win (windows, 192.168.1.189)
 Zone:     00000000-0000-4000-8000-000000000001, executor core
 Trigger:  manual
 Status:   failed
-Created:  2026-11-26T00:52:16.810Z
-Started:  2026-11-26T00:52:18.318Z
-Finished: 2026-11-26T00:52:29.545Z
-Summary:  Install the helper failed: PowerShell "Windows helper: install" failed with exit code 1.
+Created:  2026-11-26T00:57:06.720Z
+Started:  2026-11-26T00:57:08.309Z
+Finished: 2026-11-26T00:59:16.284Z
+Summary:  Install the helper failed: Command timed out after 120s
 
 Error:
-PowerShell "Windows helper: install" failed with exit code 1.
-Command: powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand <UTF-8 stdin bootstrap>, script on stdin
-stderr:
-Set-Content : Access to the path 'C:\ProgramData\LiminalHelper\bin\runner.ps1' is denied.
-At line:29 char:1
-+ Set-Content -Path (Join-Path $Root 'bin\runner.ps1') -Value $RunnerCo ...
-+ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    + CategoryInfo          : NotSpecified: (:) [Set-Content], UnauthorizedAccessException
-    + FullyQualifiedErrorId : System.UnauthorizedAccessException,Microsoft.PowerShell.Commands.SetContentCommand
-stdout:
-(empty)
+Command timed out after 120s
 
 Plan:
 {
   "before": {
     "bundled": "1.1.3",
-    "version": "1.1.2",
-    "installed": true
+    "version": null,
+    "installed": false
   },
   "bundled": "1.1.3"
 }
 
 Steps:
-  1. Check the installed helper: succeeded, 2026-11-26T00:52:18.335Z to 2026-11-26T00:52:26.810Z
-  2. Install the helper: failed, 2026-11-26T00:52:26.816Z to 2026-11-26T00:52:29.539Z
-       PowerShell "Windows helper: install" failed with exit code 1.
-       Command: powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand <UTF-8 stdin bootstrap>, script on stdin
-       stderr:
-       Set-Content : Access to the path 'C:\ProgramData\LiminalHelper\bin\runner.ps1' is denied.
-       At line:29 char:1
-       + Set-Content -Path (Join-Path $Root 'bin\runner.ps1') -Value $RunnerCo ...
-       + ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-           + CategoryInfo          : NotSpecified: (:) [Set-Content], UnauthorizedAccessException
-           + FullyQualifiedErrorId : System.UnauthorizedAccessException,Microsoft.PowerShell.Commands.SetContentCommand
-       stdout:
-       (empty)
+  1. Check the installed helper: succeeded, 2026-11-26T00:57:08.319Z to 2026-11-26T00:57:15.938Z
+  2. Install the helper: failed, 2026-11-26T00:57:15.940Z to 2026-11-26T00:59:16.278Z
+       Command timed out after 120s
   3. Verify the helper: skipped
 
 Log:
-2026-11-26T00:52:18.354Z INFO  [step 1 Check the installed helper] Check the installed helper (zone Default, executor core)
-2026-11-26T00:52:26.804Z INFO  [step 1 Check the installed helper] Before: version 1.1.2 installed; this version of the app bundles 1.1.3
-2026-11-26T00:52:26.822Z INFO  [step 2 Install the helper] Install the helper (zone Default, executor core)
-2026-11-26T00:52:26.972Z INFO  [step 2 Install the helper] Running PowerShell "Windows helper: install": install.ps1 for helper 1.1.3 (runner.ps1 embedded as base64), sent as powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand <UTF-8 stdin bootstrap>, script on stdin
-2026-11-26T00:52:29.541Z ERROR [step 2 Install the helper] Install the helper failed: PowerShell "Windows helper: install" failed with exit code 1.
-    Command: powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand <UTF-8 stdin bootstrap>, script on stdin
-    stderr:
-    Set-Content : Access to the path 'C:\ProgramData\LiminalHelper\bin\runner.ps1' is denied.
-    At line:29 char:1
-    + Set-Content -Path (Join-Path $Root 'bin\runner.ps1') -Value $RunnerCo ...
-    + ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-        + CategoryInfo          : NotSpecified: (:) [Set-Content], UnauthorizedAccessException
-        + FullyQualifiedErrorId : System.UnauthorizedAccessException,Microsoft.PowerShell.Commands.SetContentCommand
-    stdout:
-    (empty)
-2026-11-26T00:52:29.547Z WARN  [job] Job failed: Install the helper failed: PowerShell "Windows helper: install" failed with exit code 1.
+2026-11-26T00:57:08.326Z INFO  [step 1 Check the installed helper] Check the installed helper (zone Default, executor core)
+2026-11-26T00:57:15.924Z INFO  [step 1 Check the installed helper] Before: not installed; this version of the app bundles 1.1.3
+2026-11-26T00:57:15.945Z INFO  [step 2 Install the helper] Install the helper (zone Default, executor core)
+2026-11-26T00:57:16.155Z INFO  [step 2 Install the helper] Running PowerShell "Windows helper: install": install.ps1 for helper 1.1.3 (runner.ps1 embedded as base64), sent as powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand <UTF-8 stdin bootstrap>, script on stdin
+2026-11-26T00:59:16.280Z ERROR [step 2 Install the helper] Install the helper failed: Command timed out after 120s
+2026-11-26T00:59:16.286Z WARN  [job] Job failed: Install the helper failed: Command timed out after 120s

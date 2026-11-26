@@ -43,7 +43,7 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 23 | 24 | The lab host: check it, build the lab (brief continuation 4) | done |
 | 24 | 25 | Scenarios A and B on the lab | done |
 | 25 | 26 | Scenario D on the lab | done |
-| 26 | 27 | Scenarios C and E on Windows | not started |
+| 26 | 27 | Scenarios C and E on Windows | done |
 | 27 | 28 | Make the results count | not started |
 | – | 10 | Proxmox host patching | on hold, waiting for real-machine test |
 
@@ -439,8 +439,16 @@ whether main has it.
   after the last discovery stayed unlinked; on main too). Each was rerun on the lab from a clean
   snapshot. Guide differences for item 28: the parameters appear after a machine is ticked; the
   secret check must include the journal and build its pattern at run time.
-- **27. Scenarios C and E on Windows: not started.** The evaluation ISO is on Microsoft's page
-  without a form (checked 2026-11-25) and is on the lab host.
+- **27. Scenarios C and E on Windows: done, both passed for real.** lab-win: Windows Server 2025
+  evaluation from Microsoft's page (no form), installed unattended with the VirtIO drivers and
+  guest tools, OpenSSH by the guide (after D-161), 5 updates pending. C: the first real Windows
+  connection, helper install (after D-166), preflight and dry run; the first patch run ended in
+  the first real Windows rollback after Windows' own MRT hung and was stopped (D-172), which also
+  showed D-169 and D-173; again from the clean snapshot (D-168 moved it after step 2): "Installed
+  5 updates, rebooted; healthy", build 26100.33822 checked from outside. E: the zip package
+  installed, nothing to do, removed; winget failed with 0xC0000135 and was rolled back (D-175),
+  then with helper 1.1.3 installed, nothing to do, removed. Defects: D-161, D-162, D-166 to
+  D-176 (D-171 and D-174 found on the side). Helper 1.1.3.
 - **28. Make the results count: not started.**
 
 The original scope, for reference:

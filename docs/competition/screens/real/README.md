@@ -83,8 +83,36 @@ privata nycklar syns.
 | `C-2-lab-win-changed-identity.png` | Efter en återställning till en bild från före steg 1: appen stoppar på en ändrad värdnyckel och visar både den förväntade och den nya (D-168). |
 | `C-2-lab-win-connected.png`, `.txt` | Den första riktiga anslutningen till Windows: PowerShell 5.1, Administrator, Windows Update. |
 | `C-3-helper-job.png`, `.txt` | Hjälparen installerad och kontrollerad (efter rättningen D-166). |
+| `C-3-helper-update-1.1.3.txt` | Uppdateringen av hjälparen som misslyckades: filerna hade tomma behörighetslistor (D-176). |
+| `C-3-helper-update-repro.png`, `.txt` | Samma uppdatering efter rättningen: hjälparen 1.1.3 installerad. |
 | `C-4-preflight.png`, `.txt` | Förkontrollen på Windows: hjälparen, dess uppgift, Windows Update, winget. |
-| `C-4-dry-run-plan.png`, `.txt` | Planen med sex KB-nummer. |
+| `C-4-dry-run-plan.png`, `.txt` | Planen i andra körningen: fem KB-nummer, KB890830 spärrad efter den första. |
+| `C-5-apply-running.png`, `.txt` | Andra körningen: jobbsidan medan hjälparen installerar. |
+| `C-5-patch-finished.png`, `.txt` | Andra körningen: "Installed 5 updates, rebooted; healthy", tillbaka efter 212 sekunder. |
+| `C-5-windows-update-after.txt` | I maskinen efteråt: byggnummer 26100.33822 och Windows Updates historik med de fem uppdateringarna. |
 | `C-5-run1-apply-running.png`, `.txt` | Första körningen: jobbsidan medan hjälparen installerar (efter rättningen D-169). |
 | `C-5-run1-patch-finished.png`, `.txt` | Första körningen: Windows eget verktyg mot skadlig kod hängde sig och stoppades för hand (D-172), uppdateringen misslyckades och appen rullade tillbaka hela Windows-maskinen. Den första riktiga återställningen av Windows. Kontrollen efteråt larmade felaktigt om fem fördröjda tjänster (rättat i D-173). |
 | `C-5-run1-checked-from-outside.txt` | Kontrollen utifrån efter återställningen: Proxmox uppgifter av `liminal@pve`, samma byggnummer och den äldre Defender-versionen tillbaka, de fem tjänsterna igång tre minuter senare. |
+
+Skärmen under omstarten fångades utifrån var sjätte sekund, men bara under de första 72
+sekunderna, då skärmen var svart. De bilderna är borttagna; omstarten syns i jobbets logg
+("Back after 212 s").
+
+## Scenario E: programinstallation på Windows med zip och winget
+
+| Fil | Vad den visar |
+| --- | --- |
+| `E-0-software-page.png` | Sidan Software efter att modulen slagits på. |
+| `E-2-add-zip-package.png` | Formuläret för ett zip-paket med den uppladdade filens SHA-256, samma som arbetsstationen räknade fram. |
+| `E-2-zip-schedule.png`, `E-2-zip-dry-run.png`, `.txt` | Schemat och torrkörningens plan: filen, storleken, kontrollsumman, kommandot, "does not exist". |
+| `E-3-zip-install.png`, `.txt` | Installationen som SYSTEM genom hjälparen: kopierad med SFTP, kontrollsumman kontrollerad, uppackad, körd. |
+| `E-3-zip-checked-on-the-vm.txt` | I maskinen: filen som installationen skrev, och hjälparens mappar tomma. |
+| `E-3-zip-again.png`, `.txt` | Andra körningen: redan installerat, inget att göra, ingen ögonblicksbild. |
+| `E-3-zip-remove-schedule.png`, `E-3-zip-remove-dry-run.png`, `.txt`, `E-3-zip-removed.png`, `.txt` | Borttagningen, först som torrkörning, sedan på riktigt. |
+| `E-3-zip-removed-checked-on-the-vm.txt` | I maskinen: mappen borta. |
+| `E-4-add-winget-package.png`, `E-4-winget-schedule.png`, `E-4-winget-dry-run.png`, `.txt` | Ett winget-paket (7-Zip) och planen med det exakta kommandot. |
+| `E-4-run1-winget-rolled-back.png`, `.txt` | Första försöket: winget kunde inte starta som SYSTEM (D-175), och installationen rullades tillbaka med en riktig ögonblicksbild. |
+| `E-4-winget-install.png`, `.txt` | Efter rättningen: winget installerar 7-Zip som SYSTEM. |
+| `E-4-winget-checked-on-the-vm.txt` | I maskinen: `7z.exe` finns och 7-Zip 26.06 står bland de installerade programmen. |
+| `E-4-winget-again.png`, `.txt` | Andra körningen: inget att göra. |
+| `E-4-winget-remove-schedule.png`, `E-4-winget-remove-dry-run.png`, `.txt`, `E-4-winget-removed.png`, `.txt`, `E-4-winget-removed-checked-on-the-vm.txt` | Borttagningen och kontrollen i maskinen. |

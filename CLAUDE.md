@@ -185,8 +185,15 @@ machines. Put it in a repo-root `.env` file or the environment.
 - Everything that talks to the Windows helper is in `providers/windows-helper.ts` and
   `deploy/windows/helper/runner.ps1` (D-147). If runner.ps1 changes, raise
   `deploy/windows/helper/VERSION` and `HELPER_SINCE` for new job types; check it with the
-  PowerShell parser (5.1 and 7). Windows actions are verified against fakes only: keep the
-  "Verified only against fakes" line until a real run says otherwise.
+  PowerShell parser (5.1 and 7). On the lab (items 25 to 27) Windows Update through the helper,
+  zip and winget installs ran for real; Windows PowerShell *scripts* have still only run against
+  fakes, so their "Verified only against fakes" line stays. Windows PowerShell 5.1 traps found
+  there: lines from `Get-Content` carry provider objects into `ConvertTo-Json` (make them plain
+  strings, D-169); the app's bootstrap runs scripts in a child scope (no `-Scope Script`, D-166);
+  winget as SYSTEM needs its framework packages on PATH (`Add-WingetDependencies`, D-175); the
+  health baseline leaves out delayed and trigger-started services (D-173). Tests that run the
+  real PowerShell on this workstation, read only, live in `windows-poll.test.ts` and
+  `transport/powershell.test.ts`.
 - Software installation is the module `software` (D-148): it describes packages through
   `api.actionSource`; the host turns that into the kind of work and job type
   `software.package` on the core's chain, and resolves library scripts and stored files

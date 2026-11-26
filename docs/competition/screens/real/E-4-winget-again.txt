@@ -1,0 +1,123 @@
+Liminal Homelab: job log
+Job:      23c8a651-7a82-4db0-bc59-4c3d2144a9bd
+Type:     Software package (software.package)
+Target:   lab-win (windows, 192.168.1.189)
+Zone:     00000000-0000-4000-8000-000000000001, executor core
+Trigger:  schedule
+Status:   succeeded
+Created:  2026-11-26T01:13:37.090Z
+Started:  2026-11-26T01:13:38.443Z
+Finished: 2026-11-26T01:14:19.560Z
+Summary:  Nothing to do: 7zip.7zip is installed; healthy
+
+Plan:
+{
+  "apply": "Install 7zip.7zip (latest) with winget",
+  "state": "winget checks whether it is installed when the job runs",
+  "action": {
+    "what": "Install 7zip.7zip (latest) with winget",
+    "runsAs": "SYSTEM, through the Windows helper",
+    "command": "winget install --id \"7zip.7zip\" --exact --silent --scope machine --accept-package-agreements --accept-source-agreements --disable-interactivity",
+    "timeout": "1800 s"
+  },
+  "checks": [
+    {
+      "ok": true,
+      "name": "Reachable",
+      "detail": "SSH and PowerShell work"
+    },
+    {
+      "ok": true,
+      "name": "Free space on C:",
+      "detail": "41.3 GB free, 5 GB needed"
+    },
+    {
+      "ok": true,
+      "name": "Windows helper",
+      "detail": "Version 1.1.3"
+    },
+    {
+      "ok": true,
+      "name": "No reboot pending",
+      "detail": "none",
+      "warning": false
+    },
+    {
+      "ok": true,
+      "name": "Safety net",
+      "detail": "Snapshot of qemu 9003 on pve-p1 is possible"
+    },
+    {
+      "ok": true,
+      "name": "Verified only against fakes",
+      "detail": "Scripts and installs through the Windows helper have not yet run on a real Windows machine (docs/verification-log.md); try one machine first",
+      "warning": true
+    },
+    {
+      "ok": true,
+      "name": "Windows helper for this job",
+      "detail": "Version 1.1.3 runs winget jobs"
+    },
+    {
+      "ok": true,
+      "name": "winget",
+      "detail": "version unknown at C:\\Program Files\\WindowsApps\\Microsoft.DesktopAppInstaller_1.29.380.0_x64__8wekyb3d8bbwe\\winget.exe (App Installer package folder Microsoft.DesktopAppInstaller_1.29.380.0_x64__8wekyb3d8bbwe); run as SYSTEM from there, since winget is not on the path for SYSTEM"
+    }
+  ],
+  "health": [
+    "reachable",
+    "services that ran before still run (enabled ones on Linux; on Windows automatic ones that start with the machine)"
+  ],
+  "target": "lab-win",
+  "onFailure": "Roll back to the safety net, start the guest, check again, notify the owner",
+  "safetyNet": "Proxmox snapshot of qemu 9003 on pve-p1 without RAM state; if the storage cannot snapshot, a verified backup instead; kept 24 h after success",
+  "nothingToDo": null
+}
+
+Steps:
+  1. Preflight: succeeded, 2026-11-26T01:13:38.456Z to 2026-11-26T01:13:44.968Z
+  2. Safety net: succeeded, 2026-11-26T01:13:44.970Z to 2026-11-26T01:13:51.066Z
+  3. Install 7-Zip: succeeded, 2026-11-26T01:13:51.068Z to 2026-11-26T01:14:18.797Z
+  4. Health check: succeeded, 2026-11-26T01:14:18.800Z to 2026-11-26T01:14:19.545Z
+  5. Roll back: skipped
+  6. Health check after rollback: skipped
+  7. Clean up: succeeded, 2026-11-26T01:14:19.552Z to 2026-11-26T01:14:19.558Z
+
+Log:
+2026-11-26T01:13:38.460Z INFO  [step 1 Preflight] Preflight (zone Default, executor core)
+2026-11-26T01:13:42.549Z INFO  [step 1 Preflight] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9003/feature feature=snapshot
+2026-11-26T01:13:42.562Z INFO  [step 1 Preflight] Proxmox API: HTTP 200
+2026-11-26T01:13:44.942Z INFO  [step 1 Preflight] ok: Reachable: SSH and PowerShell work
+2026-11-26T01:13:44.953Z INFO  [step 1 Preflight] ok: Free space on C:: 41.3 GB free, 5 GB needed
+2026-11-26T01:13:44.954Z INFO  [step 1 Preflight] ok: Windows helper: Version 1.1.3
+2026-11-26T01:13:44.955Z INFO  [step 1 Preflight] ok: No reboot pending: none
+2026-11-26T01:13:44.956Z INFO  [step 1 Preflight] ok: Safety net: Snapshot of qemu 9003 on pve-p1 is possible
+2026-11-26T01:13:44.957Z INFO  [step 1 Preflight] warning: Verified only against fakes: Scripts and installs through the Windows helper have not yet run on a real Windows machine (docs/verification-log.md); try one machine first
+2026-11-26T01:13:44.958Z INFO  [step 1 Preflight] ok: Windows helper for this job: Version 1.1.3 runs winget jobs
+2026-11-26T01:13:44.959Z INFO  [step 1 Preflight] ok: winget: version unknown at C:\Program Files\WindowsApps\Microsoft.DesktopAppInstaller_1.29.380.0_x64__8wekyb3d8bbwe\winget.exe (App Installer package folder Microsoft.DesktopAppInstaller_1.29.380.0_x64__8wekyb3d8bbwe); run as SYSTEM from there, since winget is not on the path for SYSTEM
+2026-11-26T01:13:44.960Z INFO  [step 1 Preflight] Note: Windows script and install jobs run through the Windows helper, which has only been verified against fakes so far (docs/verification-log.md)
+2026-11-26T01:13:44.973Z INFO  [step 2 Safety net] Safety net (zone Default, executor core)
+2026-11-26T01:13:44.975Z INFO  [step 2 Safety net] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9003/feature feature=snapshot
+2026-11-26T01:13:44.984Z INFO  [step 2 Safety net] Proxmox API: HTTP 200
+2026-11-26T01:13:44.985Z INFO  [step 2 Safety net] Creating snapshot liminal_23c8a6517a82 of qemu 9003 on pve-p1 (without RAM state)
+2026-11-26T01:13:44.986Z INFO  [step 2 Safety net] Proxmox API: POST /api2/json/nodes/pve-p1/qemu/9003/snapshot snapname=liminal_23c8a6517a82 description=Safety net for job 23c8a651-7a82-4db0-bc59-4c3d2144a9bd. Deleted automatically after its retention period. vmstate=0
+2026-11-26T01:13:45.000Z INFO  [step 2 Safety net] Proxmox API: HTTP 200
+2026-11-26T01:13:51.034Z INFO  [step 2 Safety net] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9003/snapshot
+2026-11-26T01:13:51.059Z INFO  [step 2 Safety net] Proxmox API: HTTP 200
+2026-11-26T01:13:51.061Z INFO  [step 2 Safety net] Snapshot liminal_23c8a6517a82 verified
+2026-11-26T01:13:51.070Z INFO  [step 3 Install 7-Zip] Install 7-Zip (zone Default, executor core)
+2026-11-26T01:13:51.073Z INFO  [step 3 Install 7-Zip] Through the Windows helper as SYSTEM. This path has only been verified against fakes so far.
+2026-11-26T01:13:52.625Z INFO  [step 3 Install 7-Zip] Handed to the Windows helper (job 23c8a651-7a82-4db0-bc59-4c3d2144a9bd-action, type winget)
+2026-11-26T01:13:54.618Z INFO  [step 3 Install 7-Zip] 2026-11-26T01:13:52.7431522Z [info] Job winget started by helper 1.1.3
+    2026-11-26T01:13:52.8138066Z [info] winget: C:\Program Files\WindowsApps\Microsoft.DesktopAppInstaller_1.29.380.0_x64__8wekyb3d8bbwe\winget.exe (App Installer package folder Microsoft.DesktopAppInstaller_1.29.380.0_x64__8wekyb3d8bbwe)
+    2026-11-26T01:13:52.8730568Z [info] Its framework packages on PATH: Microsoft.WindowsAppRuntime.1.8_8000.994.2142.0_x64__8wekyb3d8bbwe, Microsoft.VCLibs.140.00_14.0.33519.0_x64__8wekyb3d8bbwe, Microsoft.VCLibs.140.00.UWPDesktop_14.0.33728.0_x64__8wekyb3d8bbwe
+2026-11-26T01:14:16.500Z INFO  [step 3 Install 7-Zip] 2026-11-26T01:13:54.9657815Z [info] Name                      Id        Version    Source
+    2026-11-26T01:13:54.9683015Z [info] ------------------------------------------------------
+    2026-11-26T01:13:54.9783395Z [info] 7-Zip 26.06 (x64 edition) 7zip.7zip 26.06.00.0 winget
+    2026-11-26T01:13:55.0036841Z [info] Job finished: succeeded (Nothing to do: 7zip.7zip is installed)
+2026-11-26T01:14:18.804Z INFO  [step 4 Health check] Health check (zone Default, executor core)
+2026-11-26T01:14:19.530Z INFO  [step 4 Health check] ok: Reachable: SSH and PowerShell work
+2026-11-26T01:14:19.541Z INFO  [step 4 Health check] ok: Services: 39 automatic services that ran before still run
+2026-11-26T01:14:19.555Z INFO  [step 7 Clean up] Clean up (zone Default, executor core)
+2026-11-26T01:14:19.556Z INFO  [step 7 Clean up] The safety net is kept for 24 hours, then deleted
+2026-11-26T01:14:19.562Z INFO  [job] Job succeeded: Nothing to do: 7zip.7zip is installed; healthy

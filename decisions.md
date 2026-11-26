@@ -1679,5 +1679,13 @@ folder an earlier version broke. Test: the script's own ACL lines run twice on a
 folder, with this unelevated user's SID in place of SYSTEM and Administrators, and the runner
 written after each (fails with the old line). install.ps1 parses in 5.1 and 7. Main has the
 same defect: updating the helper from the app, as scenario E's prerequisites ask, fails
-there.
+there. Two more things seen while repairing the lab: the first install with the fix timed
+out after 120 s for a reason not found (its powershell.exe was still waiting when stopped;
+the same broken state installed and repaired in seconds afterwards, twice); and `runner.lock`
+kept an empty access list, so every runner the app started exited at once, silently, as if
+another runner held the lock, and a winget job waited in the inbox. install.ps1 now removes a
+leftover `runner.lock` before resetting the permissions (the next runner recreates it with
+them). Not changed, noted: a runner that cannot open its lock for any reason exits without a
+word, and when an SSH-run PowerShell call times out on Windows, its powershell.exe keeps
+running after the session closes.
 
