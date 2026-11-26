@@ -120,7 +120,7 @@ check free memory and free space on `local-lvm` before creating.
 | VM | Snapshot | When |
 | --- | --- | --- |
 | 9002 `lab-linux` | `before-test` | taken again at the close of item 34 (D-195), right after rolling back to the first one (scenario A step 3, 2026-11-25 21:55), so the same starting point: the `liminal` user, its sudo rule and the app's key in place, 125 upgradable packages (126 updates in the app: the new kernel adds one package), the apt timers off, no RAM state |
-| 9003 `lab-win` | `before-test` | taken again at the close of item 34, right after rolling back to the first one (after scenario C step 2, D-168, 2026-11-25 23:25): OpenSSH limited to lab-app, the app's key in place, updates pending (6 in the app), no helper yet, no RAM state |
+| 9003 `lab-win` | `before-test` | taken again at the close of item 34, right after rolling back to the first one (after scenario C step 2, D-168, 2026-11-25 23:25): OpenSSH limited to lab-app, the app's key in place, updates pending (5 in the app at the close), no helper yet, no RAM state. Taken at 22:49 (Swedish time), lab-linux's at 22:49 too, lab-app's right after |
 | 9001 `lab-app` | `before-test` | taken last at the close of item 34: the app on `main` (the merge of `next` after its gate), tidied as section 4 says, lab-linux and lab-win at their new `before-test` and collected; file systems frozen by the guest agent, no RAM state. The first one (end of item 28, the code of `item-16`) was replaced |
 
 The app's own `liminal_…` snapshots come and go with its jobs (kept 24 hours after success,
@@ -193,10 +193,11 @@ the app on `main`, and left there:
 | --- | --- | --- |
 | 9001 `lab-app` | `main`, deployed with the README's update; modules *Software installation* and *Reports* on, *Vulnerability watch* and *Log analysis* off; `before-test` taken right after (section 2) | targets `pve-p1` (inventory only, D-179), `lab-linux`, `lab-win`, none in a ring, so nothing is patched by itself (the rings "Lab nightly" and "Lab windows" of item 29 are there without members); the guests of item 29 removed from the inventory as well; the script `scenario-d`, the packages `Scenario E` (zip) and `7-Zip` (winget) and the five schedules of item 28, all *Only when you click Run now*; Reports: schedule off, and Settings, Language model still names the owner's model behind the relay of item 33, which is closed, so no report can be written until a model is set; the vulnerability watch's two sources unconfirmed; snapshot retention 24 hours, no backup storage set |
 | 9002 `lab-linux` | at `before-test`: 125 upgradable packages, the apt timers off | 126 updates pending (47 security), none held |
-| 9003 `lab-win` | at `before-test`: OpenSSH and the app's key, no helper | 6 updates pending; KB890830 (the removal tool that hung, D-172) held back |
+| 9003 `lab-win` | at `before-test`: OpenSSH and the app's key, no helper | 5 updates pending at the close, KB890830 (the removal tool that hung, D-172) among them and held back. Windows Update's list changes on its own between collections: 6 at 22:30 the same evening, as at the end of item 28 |
 
-The overview still says what the tests left: scenario D's schedule failed in its last run (on
-purpose, item 26), the hold on lab-win, and the targets without a ring. The app's own
+The overview still says what the tests left: "1 update rolled back this week" (lab-linux, the
+closing gate's scenario B), scenario D's schedule failed in its last run (on purpose, item 26),
+the hold on lab-win, and the targets without a ring. The app's own
 `liminal_…` snapshots from the tests are still on 9002 and 9003. The app deletes them when
 their time is up (24 hours after a success, 7 days after trouble, D-194); one that is already
 gone counts as deleted, and a deletion that fails shows on the overview (D-183).

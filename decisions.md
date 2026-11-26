@@ -2104,4 +2104,8 @@ members (the two rings of item 29 stay, empty), the vanished guests of item 29 r
 inventory, lab-linux and lab-win collected at their starting point, nothing held on lab-linux.
 Rolled back together, the three agree. The earlier snapshots go in the process (a snapshot name
 is unique per VM); for lab-linux and lab-win they held the same starting point, for lab-app the
-code of `item-16`.
+code of `item-16`. After the merge, checking the lab before lab-app's snapshot showed two things
+docs/lab.md had not said exactly (lab-win's update list had changed from 6 to 5 on its own, and
+the overview also lists the gate's own rollback). They were corrected in one more docs-only commit,
+merged the same way: nothing outside the docs differs from the gated commit e035be4. A second gate
+for it would only put another rollback on the overview the owner records.
