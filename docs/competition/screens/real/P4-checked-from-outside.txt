@@ -1,0 +1,19 @@
+Job 6e09b375-00b4-417e-8e15-6aee9827e8ff: rolled_back: Rolled back after a failed health check; healthy again
+Proxmox task vzsnapshot by liminal@pve: OK
+Proxmox task vzrollback by liminal@pve: OK
+Proxmox task vzstart by liminal@pve: OK
+Backups on lab-backup:
+(none)
+Snapshots of container 9006:
+`-> before-test                 2026-11-26 08:18:50     Liminal lab: item 29.4 (user liminal, sudo, the app key; 67 updates pending)
+ `-> liminal_6e09b37500b4       2026-11-26 08:21:04     Safety net for job 6e09b375-00b4-417e-8e15-6aee9827e8ff. Deleted automatically after its retention period.
+  `-> current                                           You are here!
+From inside lab-lxc after the job:
+item29-mwx83mtp-r7ikzi
+7.0.14-28-pve
+libc6 2.41-12+deb13u3
+openssh-server 1:10.0p1-7+deb13u4
+67
+dpkg status 1795676327
+marker check 0
+The identity written before the job (item29-mwx83mtp-r7ikzi) is there: the restored guest is the old one.

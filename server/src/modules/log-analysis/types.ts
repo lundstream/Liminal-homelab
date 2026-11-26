@@ -80,14 +80,6 @@ export interface Analysis {
 export interface Settings {
   /** Targets the daily collection runs for. Off by default. */
   targets: Record<string, boolean>;
-  backend: {
-    kind: BackendKind;
-    model: string;
-    /** Ollama: context size, sent as options.num_ctx. */
-    contextSize: number;
-    /** Anthropic: max_tokens of the answer. */
-    maxTokens: number;
-  };
   /** Replace user names, addresses, host and domain names before sending to a backend outside the network. */
   redact: boolean;
   /** Local time the daily collection starts, "HH:MM". */
@@ -107,7 +99,6 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = {
   targets: {},
-  backend: { kind: 'ollama', model: 'llama3.1:8b', contextSize: 16384, maxTokens: 16000 },
   redact: true,
   collectAt: '05:00',
   window: null,
@@ -122,12 +113,4 @@ export const DEFAULT_SETTINGS: Settings = {
   ],
   maxLines: 20000,
   maxBytes: 8 * 1024 * 1024,
-};
-
-/** The default model per backend, offered when the owner switches backends. */
-export const DEFAULT_MODELS: Record<BackendKind, string> = {
-  ollama: 'llama3.1:8b',
-  /** Whatever the endpoint serves (LM Studio, vLLM, a hosted service): the owner names it. */
-  openai: '',
-  anthropic: 'claude-opus-5-5',
 };

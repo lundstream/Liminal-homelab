@@ -1,76 +1,114 @@
-/* Liminal Homelab UI. Calm, dense, readable. Light and dark from one set of tokens. */
+/* Liminal Homelab UI. Calm, dense, readable. The product patches at night and you read about it
+   in the morning: the dark theme is the night, the light theme is the morning (item 31, D-187).
+   Every text colour reaches 4.5:1 on every surface it is drawn on: node scripts/contrast.mjs. */
+
+/* Fonts are served by the app itself (web/public/fonts, SIL Open Font License, OFL.txt there):
+   Syne for headings and the verdict, IBM Plex Sans for text, IBM Plex Mono for logs, times and code. */
+@font-face { font-family: 'LH Display'; font-style: normal; font-weight: 700; font-display: swap; src: url('/fonts/syne-700.woff2') format('woff2'); }
+@font-face { font-family: 'LH Display'; font-style: normal; font-weight: 800; font-display: swap; src: url('/fonts/syne-800.woff2') format('woff2'); }
+@font-face { font-family: 'LH Text'; font-style: normal; font-weight: 400; font-display: swap; src: url('/fonts/plex-sans-400.woff2') format('woff2'); }
+@font-face { font-family: 'LH Text'; font-style: normal; font-weight: 600; font-display: swap; src: url('/fonts/plex-sans-600.woff2') format('woff2'); }
+@font-face { font-family: 'LH Mono'; font-style: normal; font-weight: 400; font-display: swap; src: url('/fonts/plex-mono-400.woff2') format('woff2'); }
+
+/* Morning: the dawn tone (#FBE3C4) and the ink (#1A1730), toned down so long tables stay easy
+   to read; failure and healthy darker than at night so they hold their contrast on light paper. */
 :root {
-  --bg: #f6f7f5;
-  --surface: #ffffff;
-  --surface-2: #f0f2ef;
-  --border: #dde1dc;
-  --border-strong: #c5cbc4;
-  --text: #1c211e;
-  --muted: #5f6a63;
-  --faint: #8b958e;
-  --accent: #2f6f5e;
-  --accent-text: #ffffff;
-  --accent-soft: #e2f0ea;
-  --ok: #2e7d4f;
-  --ok-soft: #e3f3e8;
-  --warn: #9a6400;
-  --warn-soft: #fbf0d9;
-  --bad: #b3261e;
-  --bad-soft: #fbe5e3;
-  --info: #2c5d8f;
-  --info-soft: #e3edf7;
-  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+  --bg: #faf5ee;
+  --surface: #fffdf9;
+  --surface-2: #f4ebdf;
+  --border: #e6dacb;
+  --border-strong: #cdbda8;
+  --text: #1a1730;
+  --muted: #514b66;
+  --faint: #635d78;
+  --accent: #27306a;
+  --accent-text: #fffdf9;
+  --accent-soft: #e7e7f3;
+  --ok: #17694f;
+  --ok-soft: #e0f1e9;
+  --warn: #7f4e00;
+  --warn-soft: #f9ead2;
+  --bad: #a9311a;
+  --bad-soft: #fbe3da;
+  --info: #284a95;
+  --info-soft: #e3e9f6;
+  --mark: #27306a;
+  --focus: #17694f;
+  /* Severity of CVEs, an ordinal one-hue ramp (item 32; checked with the dataviz validator). */
+  --sev-low: #dc9b6c;
+  --sev-medium: #c06d3e;
+  --sev-high: #9a4a22;
+  --sev-critical: #682810;
+  --sev-none: #cdbda8;
+  --display: 'LH Display', 'Trebuchet MS', system-ui, sans-serif;
+  --body: 'LH Text', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --mono: 'LH Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
   --radius: 6px;
-  --shadow: 0 1px 2px rgba(20, 30, 25, 0.06);
+  --shadow: 0 1px 2px rgba(26, 23, 48, 0.06);
   color-scheme: light;
 }
 
+/* Night: the website's sky. Healthy and restored is the aurora, failure the flare. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --bg: #121614;
-    --surface: #191e1b;
-    --surface-2: #202622;
-    --border: #2c332f;
-    --border-strong: #3b443f;
-    --text: #e3e8e4;
-    --muted: #9aa59e;
-    --faint: #6f7a73;
-    --accent: #5fb89a;
-    --accent-text: #0d1411;
-    --accent-soft: #1d3029;
-    --ok: #63c08a;
-    --ok-soft: #1a2e22;
-    --warn: #e0a84a;
-    --warn-soft: #33291a;
-    --bad: #ef7b72;
-    --bad-soft: #3a1f1d;
-    --info: #7fb0e0;
-    --info-soft: #1b2733;
+    --bg: #121a3a;
+    --surface: #1b2550;
+    --surface-2: #212c5b;
+    --border: #2c3868;
+    --border-strong: #3d4a82;
+    --text: #e9ecf5;
+    --muted: #a7aecb;
+    --faint: #a0a8c8;
+    --accent: #c9ccda;
+    --accent-text: #121a3a;
+    --accent-soft: #2c3768;
+    --ok: #7fe3c0;
+    --ok-soft: #183a48;
+    --warn: #f4c56e;
+    --warn-soft: #3a3343;
+    --bad: #ff6b4a;
+    --bad-soft: #3e2340;
+    --info: #a9c1ff;
+    --info-soft: #263466;
+    --mark: #c9ccda;
+    --focus: #7fe3c0;
+    --sev-low: #9c4e38;
+    --sev-medium: #c8674a;
+    --sev-high: #ec8f68;
+    --sev-critical: #ffc6a8;
+    --sev-none: #3d4a82;
     --shadow: none;
     color-scheme: dark;
   }
 }
 
 :root[data-theme='dark'] {
-  --bg: #121614;
-  --surface: #191e1b;
-  --surface-2: #202622;
-  --border: #2c332f;
-  --border-strong: #3b443f;
-  --text: #e3e8e4;
-  --muted: #9aa59e;
-  --faint: #6f7a73;
-  --accent: #5fb89a;
-  --accent-text: #0d1411;
-  --accent-soft: #1d3029;
-  --ok: #63c08a;
-  --ok-soft: #1a2e22;
-  --warn: #e0a84a;
-  --warn-soft: #33291a;
-  --bad: #ef7b72;
-  --bad-soft: #3a1f1d;
-  --info: #7fb0e0;
-  --info-soft: #1b2733;
+  --bg: #121a3a;
+  --surface: #1b2550;
+  --surface-2: #212c5b;
+  --border: #2c3868;
+  --border-strong: #3d4a82;
+  --text: #e9ecf5;
+  --muted: #a7aecb;
+  --faint: #a0a8c8;
+  --accent: #c9ccda;
+  --accent-text: #121a3a;
+  --accent-soft: #2c3768;
+  --ok: #7fe3c0;
+  --ok-soft: #183a48;
+  --warn: #f4c56e;
+  --warn-soft: #3a3343;
+  --bad: #ff6b4a;
+  --bad-soft: #3e2340;
+  --info: #a9c1ff;
+  --info-soft: #263466;
+  --mark: #c9ccda;
+  --focus: #7fe3c0;
+  --sev-low: #9c4e38;
+  --sev-medium: #c8674a;
+  --sev-high: #ec8f68;
+  --sev-critical: #ffc6a8;
+  --sev-none: #3d4a82;
   --shadow: none;
   color-scheme: dark;
 }
@@ -80,15 +118,16 @@ html, body { margin: 0; padding: 0; }
 body {
   background: var(--bg);
   color: var(--text);
-  font: 14px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  font: 14px/1.5 var(--body);
   -webkit-font-smoothing: antialiased;
 }
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
-code, pre, .mono { font-family: var(--mono); font-size: 12.5px; }
-h1 { font-size: 18px; margin: 0 0 12px; font-weight: 600; }
-h2 { font-size: 15px; margin: 20px 0 8px; font-weight: 600; }
-h3 { font-size: 13px; margin: 14px 0 6px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+code, pre, .mono, .time { font-family: var(--mono); font-size: 12.5px; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+h1 { font-family: var(--display); font-size: 21px; margin: 0 0 12px; font-weight: 700; letter-spacing: -0.005em; }
+h2 { font-family: var(--display); font-size: 16px; margin: 20px 0 8px; font-weight: 700; }
+h3 { font-family: var(--display); font-size: 12.5px; margin: 14px 0 6px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
 p { margin: 0 0 8px; }
 hr { border: 0; border-top: 1px solid var(--border); margin: 16px 0; }
 
@@ -99,8 +138,10 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 16px 0; }
   background: var(--surface); border-bottom: 1px solid var(--border);
   position: sticky; top: 0; z-index: 10;
 }
-.brand { display: flex; align-items: center; gap: 8px; font-weight: 650; margin-right: 16px; color: var(--text); }
-.brand img { width: 20px; height: 20px; }
+.brand { display: flex; align-items: center; gap: 9px; font-family: var(--display); font-weight: 700; font-size: 16px; margin-right: 16px; color: var(--text); white-space: nowrap; }
+.brand-mark { display: inline-block; flex: none; width: 34px; height: 25px; background: var(--mark); -webkit-mask: var(--mark-url) center / contain no-repeat; mask: var(--mark-url) center / contain no-repeat; }
+.auth-card .brand-mark { width: 46px; height: 34px; }
+
 .nav a {
   display: inline-block; padding: 13px 10px; color: var(--muted); border-bottom: 2px solid transparent;
 }
@@ -183,7 +224,9 @@ a.btn.small { padding: 3px 9px; font-size: 12.5px; }
 .alert.info { background: var(--info-soft); border-color: transparent; color: var(--info); }
 
 /* ---- auth pages ---- */
-.auth-wrap { min-height: 100vh; display: grid; place-items: center; padding: 16px; }
+.auth-wrap { min-height: 100vh; display: grid; place-items: center; align-content: center; gap: 12px; padding: 16px; }
+.source-notice { margin: 16px 0 0; max-width: 520px; }
+.auth-wrap .source-notice { margin: 0; text-align: center; }
 .auth-card { width: 100%; max-width: 380px; }
 .auth-card h1 { display: flex; align-items: center; gap: 8px; }
 
@@ -229,12 +272,16 @@ dl.kv dd { margin: 0; }
 .status-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--ok); flex: none; }
 .status.attention .status-dot { background: var(--warn); }
 .status.critical .status-dot { background: var(--bad); }
-.status-verdict { font-size: 19px; margin: 0; }
+.status-verdict { font-family: var(--display); font-size: 21px; font-weight: 700; margin: 0; }
 .status-facts { margin: 6px 0 0 22px; }
 .attention-list { list-style: none; margin: 12px 0 0; padding: 0; border-top: 1px solid var(--border); }
 .attention-list > li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--border); }
 .attention-list .sev { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--warn); margin-right: 8px; vertical-align: 1px; }
 .attention-list li.critical .sev { background: var(--bad); }
+/* A detail can hold a Proxmox task id or a volume name with no space in it: break it rather than
+   push the page sideways at phone width (found on the lab, item 31). */
+.attention-list > li > div { min-width: 0; overflow-wrap: anywhere; }
+.attention-list > li > .btn { flex: none; }
 
 .attention-list > li:last-child { border-bottom: 0; }
 .not-yet { background: transparent; box-shadow: none; border-style: dashed; }
@@ -250,7 +297,7 @@ dl.kv dd { margin: 0; }
 /* ---- the job page, live (item 21) ---- */
 .job-head .status-head { align-items: flex-start; }
 .job-head .status-dot { margin-top: 6px; }
-.job-verdict { font-size: 17px; font-weight: 600; }
+.job-verdict { font-family: var(--display); font-size: 18px; font-weight: 700; }
 .job-explain { margin: 6px 0 0 22px; max-width: 900px; }
 .job-facts { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin: 10px 0 0 22px; }
 .safety-line {
@@ -259,6 +306,7 @@ dl.kv dd { margin: 0; }
 }
 .safety-label { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
 .safety-line .mono { font-size: 12.5px; overflow-wrap: anywhere; }
+.safety-line .safety-delete { flex-basis: 100%; margin: 4px 0 0; }
 .job-steps { counter-reset: none; }
 .job-steps > li { border-left: 3px solid transparent; }
 .step-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
@@ -337,3 +385,26 @@ dl.kv dd { margin: 0; }
   th, td { padding: 6px 7px; }
 }
 .is-linked td { background: var(--accent-soft); }
+
+/* ---- vulnerability watch (item 32) ---- */
+.vw-chart { margin-top: 6px; }
+.vw-svg { width: 100%; height: auto; display: block; overflow: visible; }
+.vw-svg g[tabindex]:focus { outline: none; }
+.vw-svg g[tabindex]:focus-visible rect:first-of-type { stroke: var(--focus); stroke-width: 2; }
+.vw-axis { font-family: var(--mono); font-size: 11px; fill: var(--muted); }
+.vw-legend { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 6px; padding: 0; }
+.vw-legend li { display: flex; align-items: center; gap: 6px; }
+.vw-hover { margin: 4px 0 0; }
+.vw-sources { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.vw-sources li { border-top: 1px solid var(--border); padding-top: 10px; }
+.vw-down { color: var(--warn); }
+.vw-others { margin: 4px 0 0; padding-left: 18px; }
+
+/* ---- reports (item 33) ---- */
+.report-mark { margin: 10px 0; }
+.report-summary { font-size: 15px; }
+.report-section { margin-top: 14px; }
+.report-section p { margin-bottom: 6px; max-width: 900px; }
+.report-facts { margin: 4px 0 0; padding-left: 18px; }
+.report p, .report li, .report .alert { overflow-wrap: anywhere; }
+.report-cite { font-family: var(--mono); font-size: 11.5px; padding: 0 4px; margin: 0 1px; border: 1px solid var(--border-strong); border-radius: 4px; text-decoration: none; }

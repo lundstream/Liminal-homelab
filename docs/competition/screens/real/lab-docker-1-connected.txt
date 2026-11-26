@@ -1,0 +1,16 @@
+Connection test: lab-docker
+✕
+Connected. Connected to Docker 29.10.1
+Next step: Put targets and containers in a ring. 2 target(s) and 2 container(s) have no ring, so they are never patched automatically.
+Assign rings
+✓
+passed
+	SSH	Host key SHA256:ZnOMHNnLII+w1Vfg875/WdtoZtx2TecBV3F55eyMZhk
+✓
+passed
+	Docker API	Docker 29.10.1 (API 1.57) via forwarded socket
+✓
+passed
+	List containers	2 container(s)
+Test again
+Close

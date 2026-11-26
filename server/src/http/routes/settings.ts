@@ -7,6 +7,7 @@ import { audit } from '../../lib/audit';
 import { badRequest } from '../errors';
 import { and, desc, eq, like, lt } from 'drizzle-orm';
 import { auditLog, users } from '../../db/schema';
+import { clearLlmConfig, DEFAULT_MODELS, getLlmConfig, LlmError, saveLlmConfig, testLlm, type LlmKind } from '../../services/llm';
 
 /** Editable numeric settings and their allowed range. */
 const RANGES = {
@@ -94,5 +95,37 @@ export async function settingsRoutes(app: FastifyInstance, ctx: AppContext) {
     }
     await audit(ctx, { userId: req.user!.id, action: 'settings.general', subjectType: 'settings', details: changed });
     return general(ctx);
+  });
+
+  // Item 33: the one language model of the app (D-189). The key is sealed and never returned.
+  app.get('/api/v1/settings/llm', async () => ({ llm: await getLlmConfig(ctx), defaults: DEFAULT_MODELS }));
+  app.put<{ Body: { kind: LlmKind; url: string; model: string; contextSize: number; maxTokens: number; key?: string | null } }>('/api/v1/settings/llm', {
+    schema: {
+      body: {
+        type: 'object', additionalProperties: false, required: ['kind', 'url', 'model', 'contextSize', 'maxTokens'],
+        properties: {
+          kind: { type: 'string', enum: ['ollama', 'openai', 'anthropic'] }, url: { type: 'string', maxLength: 500 }, model: { type: 'string', maxLength: 200 },
+          contextSize: { type: 'integer' }, maxTokens: { type: 'integer' }, key: { type: ['string', 'null'], maxLength: 500 },
+        },
+      },
+    },
+  }, async (req) => {
+    try {
+      return { llm: await saveLlmConfig(ctx, req.user!.id, req.body) };
+    } catch (err) {
+      if (err instanceof LlmError) throw badRequest(err.message);
+      throw err;
+    }
+  });
+  app.delete('/api/v1/settings/llm', async (req) => {
+    await clearLlmConfig(ctx, req.user!.id);
+    return { llm: null };
+  });
+  app.post('/api/v1/settings/llm/test', async () => {
+    try {
+      return await testLlm(ctx);
+    } catch (err) {
+      throw badRequest(err instanceof Error ? err.message : String(err));
+    }
   });
 }

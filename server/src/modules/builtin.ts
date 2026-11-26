@@ -4,5 +4,7 @@
 import type { ModuleDefinition } from './api';
 import { logAnalysis } from './log-analysis';
 import { software } from './software';
+import { vulnWatch } from './vuln-watch';
+import { reports } from './reports';
 
-export const BUILTIN_MODULES: ModuleDefinition[] = [logAnalysis, software];
+export const BUILTIN_MODULES: ModuleDefinition[] = [logAnalysis, software, vulnWatch, reports];

@@ -4,6 +4,8 @@
 import type { ComponentType } from 'react';
 import { LogAnalysisPage } from './log-analysis/LogAnalysisPage';
 import { SoftwarePage } from './software/SoftwarePage';
+import { VulnWatchPage } from './vuln-watch/VulnWatchPage';
+import { ReportsPage } from './reports/ReportsPage';
 
 export interface ModulePageProps {
   moduleId: string;
@@ -14,4 +16,6 @@ export interface ModulePageProps {
 export const MODULE_PAGES: Record<string, Record<string, ComponentType<ModulePageProps>>> = {
   'log-analysis': { '': LogAnalysisPage },
   software: { '': SoftwarePage },
+  'vuln-watch': { '': VulnWatchPage },
+  reports: { '': ReportsPage },
 };

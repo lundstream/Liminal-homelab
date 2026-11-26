@@ -11,7 +11,7 @@ In a shell on the node, as root:
 
 ```sh
 pveum user add liminal@pve --comment "Liminal Homelab"
-pveum role add LiminalPatch -privs "Sys.Audit VM.Audit VM.Snapshot VM.Snapshot.Rollback VM.Backup VM.PowerMgmt Datastore.Audit Datastore.AllocateSpace VM.GuestAgent.Audit VM.Migrate"
+pveum role add LiminalPatch -privs "Sys.Audit VM.Audit VM.Snapshot VM.Snapshot.Rollback VM.Backup VM.PowerMgmt Datastore.Audit Datastore.AllocateSpace SDN.Use VM.GuestAgent.Audit VM.Migrate"
 pveum acl modify / -user liminal@pve -role LiminalPatch
 pveum user token add liminal@pve patch --privsep 0
 ```

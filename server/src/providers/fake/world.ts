@@ -119,6 +119,12 @@ export interface FakeGuest {
   /** False: the QEMU guest agent is not enabled (item 20). Default true. */
   agent?: boolean;
   snapshots?: Array<{ name: string; description: string; image: FakeHostImage }>;
+  /** Set: deleting a snapshot fails with this message (Proxmox's "VM is locked", item 29). */
+  deleteFails?: string;
+  /** Set: a snapshot rollback or a restore fails with this message (item 29). */
+  rollbackFails?: string;
+  /** Set: the rollback succeeds, but the guest's host never answers again afterwards. */
+  downAfterRollback?: boolean;
 }
 
 export interface FakeNode {

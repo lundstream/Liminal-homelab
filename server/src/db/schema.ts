@@ -2,7 +2,7 @@
 // (drizzle `casing: 'snake_case'`, set in db/index.ts and drizzle.config.ts).
 import { sql } from 'drizzle-orm';
 import {
-  pgTable, uuid, text, timestamp, jsonb, index, uniqueIndex, bigserial, integer, boolean, type AnyPgColumn,
+  pgTable, uuid, text, timestamp, jsonb, index, uniqueIndex, bigserial, integer, boolean, real, type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 import type { TargetKind, TargetSettings, TargetState } from '../providers/types';
 import type { Timing } from '../policy/timing';
@@ -272,6 +272,23 @@ export const findings = pgTable('findings', {
   uniqueIndex('findings_uq').on(t.targetId, t.subject, t.source, t.vulnId, t.pkg),
   index('findings_open_idx').on(t.targetId).where(sql`${t.resolvedAt} is null`),
 ]);
+
+/**
+ * A public rating of a vulnerability (item 32, D-191): the NVD's severity and score and its one
+ * line, attached by a module with `findings.rate` (the vulnerability watch). The scanner's own
+ * severity stays on the finding; `findings.known()` gives both, so a module that writes about a
+ * CVE says what the vulnerability watch's page says.
+ */
+export const vulnRatings = pgTable('vuln_ratings', {
+  vulnId: text().primaryKey(),
+  severity: text().$type<Severity>().notNull(),
+  score: real(),
+  /** Who rated it ("NVD"). */
+  source: text().notNull(),
+  summary: text().notNull().default(''),
+  moduleId: text().notNull(),
+  updatedAt: tz().notNull(),
+});
 
 /** One scan per image digest, shared by every container that runs it. */
 export const imageScans = pgTable('image_scans', {

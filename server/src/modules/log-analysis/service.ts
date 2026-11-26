@@ -4,9 +4,9 @@
 // vulnerability findings, and summarise new and increased ones for the weekly mail.
 import { ModuleRequestError, type ModuleApi, type OverviewCard, type WeeklySection } from '../api';
 import { reduce } from './reduce';
-import { isLocalAddress, Redactor, restore } from './privacy';
+import { Redactor, restore } from './privacy';
 import { buildUserMessage, InvalidAnswer, parseAnswer, RETRY_PROMPT, SYSTEM_PROMPT } from './prompt';
-import { BackendUnavailable, chat, ENDPOINT } from './backends';
+import { BackendUnavailable, chat } from './backends';
 import { DEFAULT_SETTINGS, type AiFinding, type Analysis, type Digest, type Pattern, type Settings, type Trend } from './types';
 
 const DAY = 86400_000;
@@ -24,7 +24,9 @@ export function inWindow(window: Settings['window'], now: Date): boolean {
 
 export async function loadSettings(api: ModuleApi): Promise<Settings> {
   const s = await api.settings.get<Partial<Settings>>('config', {});
-  return { ...DEFAULT_SETTINGS, ...s, backend: { ...DEFAULT_SETTINGS.backend, ...(s.backend ?? {}) }, targets: s.targets ?? {} };
+  // A stored "backend" from before item 33 is ignored: the model is the app's (Settings, Language model).
+  const { backend: _old, ...rest } = s as Partial<Settings> & { backend?: unknown };
+  return { ...DEFAULT_SETTINGS, ...rest, targets: s.targets ?? {} };
 }
 
 const key = (targetId: string, day: string) => `${targetId}:${day}`;
@@ -68,26 +70,27 @@ const SEVERITY = { high: 'HIGH', medium: 'MEDIUM', low: 'LOW' } as const;
 export async function analyze(api: ModuleApi, s: Settings, a: Analysis, now = api.now()): Promise<Analysis> {
   const digest = (await api.store.get<Digest>('digests', key(a.targetId, a.day)))?.data;
   if (!digest) throw new Error('The digest of that day is gone');
-  const ep = await api.http.endpoint(ENDPOINT);
-  if (!ep) throw new BackendUnavailable('No model backend is set up yet (Log analysis, Settings)');
+  // The app's one language model (Settings, Language model; item 33).
+  const llm = await api.llm.config();
+  if (!llm) throw new BackendUnavailable('No language model is set up yet (Settings, Language model)');
   const facts = await api.targets.facts(a.targetId);
   const names = (await api.targets.list()).map((t) => t.name);
-  const redactor = s.redact && !isLocalAddress(ep.url) ? new Redactor(names) : null;
+  const redactor = s.redact && !llm.local ? new Redactor(names) : null;
   // Ollama gets as much as its context holds (about 3 characters per token, room for the answer).
-  const maxChars = s.backend.kind === 'ollama' ? Math.max(6000, (s.backend.contextSize - 3000) * 3) : 400_000;
+  const maxChars = llm.kind === 'ollama' ? Math.max(6000, (llm.contextSize - 3000) * 3) : 400_000;
   const req = buildUserMessage(digest, facts, maxChars, redactor);
   const known = new Set(req.included);
 
   a.attempts++;
   a.lastAttemptAt = now.toISOString();
-  const first = await chat(api.http, s.backend, SYSTEM_PROMPT, [{ role: 'user', content: req.user }]);
+  const first = await chat(api, SYSTEM_PROMPT, [{ role: 'user', content: req.user }]);
   let parsed;
   try {
     parsed = parseAnswer(first, known);
   } catch (err) {
     if (!(err instanceof InvalidAnswer)) throw err;
     // Once more, saying what was wrong; a second invalid answer fails the analysis.
-    const second = await chat(api.http, s.backend, SYSTEM_PROMPT, [
+    const second = await chat(api, SYSTEM_PROMPT, [
       { role: 'user', content: req.user },
       { role: 'assistant', content: first.slice(0, 8000) || '(empty)' },
       { role: 'user', content: RETRY_PROMPT },
@@ -101,7 +104,7 @@ export async function analyze(api: ModuleApi, s: Settings, a: Analysis, now = ap
   }));
   Object.assign(a, {
     state: 'done', finishedAt: now.toISOString(), error: null, findings, dropped: parsed.dropped, omittedPatterns: req.omitted,
-    redactions: redactor?.map() ?? {}, backend: { kind: s.backend.kind, model: s.backend.model, url: ep.url },
+    redactions: redactor?.map() ?? {}, backend: { kind: llm.kind, model: llm.model, url: llm.url },
   } satisfies Partial<Analysis>);
   await reportFindings(api, s, digest, a, byId);
   return a;

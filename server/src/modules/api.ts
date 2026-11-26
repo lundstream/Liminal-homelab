@@ -33,11 +33,24 @@ export type ModulePermission =
    */
   | 'targets.act'
   /** Accept uploaded files (zip packages, item 16.4); the core stores them with their SHA-256 and size. */
-  | 'files.store';
+  | 'files.store'
+  /** Read the findings the core already has (image vulnerabilities, security updates): CVE or advisory, package, machine, severity, fix (item 32). */
+  | 'findings.read'
+  /**
+   * Attach a public rating (severity, score, one line, who rated it) to a CVE, which `findings.known()`
+   * then gives every module with findings.read; the finding's own severity is not changed (D-191).
+   */
+  | 'findings.rate'
+  /** Use the app's language model, set once in Settings (item 33). */
+  | 'llm.use'
+  /** Read what happened in a period and what waits now, as data (item 33). */
+  | 'summary.read'
+  /** Send a mail to the owner's recipients through the app's mail path (item 33). */
+  | 'mail.send';
 
 export const MODULE_PERMISSIONS: ModulePermission[] = [
   'targets.read', 'targets.collectLogs', 'targets.state', 'findings.write', 'jobs.run', 'events.emit', 'mail.weekly', 'net.endpoints', 'ui.overview',
-  'targets.act', 'files.store',
+  'targets.act', 'files.store', 'findings.read', 'findings.rate', 'llm.use', 'summary.read', 'mail.send',
 ];
 
 export interface ModuleManifest {
@@ -53,6 +66,23 @@ export interface ModuleManifest {
   permissions: ModulePermission[];
   /** Empty for now. Nothing reads it to decide anything; see decisions D-108 (no phone-home). */
   license: string;
+  /**
+   * Addresses on the internet the module needs (item 32), shown in Settings, Modules before it is
+   * switched on. Nothing is fetched until the owner confirms each one as an endpoint (permission
+   * net.endpoints), and requests never leave a confirmed endpoint.
+   */
+  network?: ModuleNetworkNeed[];
+}
+
+export interface ModuleNetworkNeed {
+  /** The endpoint name the module uses with api.http. */
+  name: string;
+  /** The address the owner is asked to confirm (https). */
+  url: string;
+  /** What is fetched from it and how often, in one sentence. */
+  purpose: string;
+  /** If the endpoint takes an optional key: what the key changes. */
+  key?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -147,6 +177,60 @@ export interface ModuleFindings {
   /** Resolves this module's open findings on the target whose keys are not in `keep`. */
   resolveOthers(targetId: string, keep: string[]): Promise<number>;
   list(query?: { targetId?: string; open?: boolean }): Promise<ModuleFinding[]>;
+  /** The open findings of the core (image vulnerabilities, security updates), read only (permission findings.read). */
+  known(query?: { targetId?: string }): Promise<KnownFinding[]>;
+  /**
+   * Attaches public ratings to CVEs (permission findings.rate): replaces what is stored for each id.
+   * Only CVE ids; at most 500 per call. Returns how many were stored.
+   */
+  rate(ratings: VulnRatingInput[]): Promise<number>;
+}
+
+/** A public rating of one CVE, as a module gives it (`findings.rate`). */
+export interface VulnRatingInput {
+  vulnId: string;
+  severity: FindingSeverity;
+  /** The CVSS base score, 0 to 10, when known. */
+  score?: number | null;
+  /** Who rated it, for example "NVD"; shown beside the rating. */
+  source: string;
+  /** One line on what it is. */
+  summary?: string;
+}
+
+/** A rating as `findings.known()` gives it. */
+export interface VulnRating { severity: FindingSeverity; score: number | null; source: string; summary: string; updatedAt: Date }
+
+/** One open finding of the core, as a module with findings.read sees it. */
+export interface KnownFinding {
+  id: string;
+  targetId: string;
+  targetName: string;
+  /** A container name, or "" for the target itself. */
+  subject: string;
+  /** trivy, apt, dnf or wua. */
+  source: string;
+  /** A CVE id when known; otherwise an advisory (RHSA-..., KB...) or "security-update:<package>". */
+  vulnId: string;
+  pkg: string;
+  installedVersion: string | null;
+  fixedVersion: string | null;
+  severity: FindingSeverity;
+  fixAvailable: boolean;
+  title: string | null;
+  firstSeenAt: Date;
+  acknowledged: boolean;
+  /**
+   * The pending update for it, if the core knows one: the package's update on the machine, or a
+   * newer image for the container (which may or may not fix it until it is scanned). `held`: the
+   * version was held back after a rollback.
+   */
+  pendingUpdate: { name: string; version: string | null; held: boolean } | null;
+  /**
+   * A public rating of this CVE that a module attached (`findings.rate`, D-191), for example the
+   * NVD's through the vulnerability watch; `severity` above stays the scanner's own. Null when none.
+   */
+  rating: VulnRating | null;
 }
 
 export interface ModuleRecord<T = Record<string, unknown>> {
@@ -427,6 +511,65 @@ export interface ModuleApi {
   createJob(input: { type: string; targetId: string; params?: Record<string, unknown>; dryRun?: boolean; userId?: string | null }): Promise<{ jobId: string }>;
   /** An audit entry, as "module.<id>.<action>". */
   audit(action: string, details: Record<string, unknown>, userId: string | null): Promise<void>;
+  /** The app's one language model, set in Settings (permission llm.use, item 33). */
+  readonly llm: ModuleLlm;
+  /** What happened in a period and what waits now, as data (permission summary.read, item 33). */
+  readonly summary: ModuleSummary;
+  /** A mail to the owner's recipients through the app's mail path (permission mail.send, item 33). */
+  readonly mail: ModuleMail;
+  /** Whether another module is loaded and on (item 33: a report mentions what the vulnerability watch adds only when it is on). */
+  moduleActive(id: string): boolean;
+}
+
+/** The language model the owner configured once for the whole app (Settings, Language model). */
+export interface ModuleLlmConfig {
+  kind: 'ollama' | 'openai' | 'anthropic';
+  model: string;
+  /** The endpoint's address (never its key). */
+  url: string;
+  /** True when the address is inside the owner's network: data sent to it does not leave it. */
+  local: boolean;
+  contextSize: number;
+  maxTokens: number;
+}
+export interface ModuleLlm {
+  config(): Promise<ModuleLlmConfig | null>;
+  /**
+   * One conversation. The core redacts the secrets it recognises from everything sent, sends it to
+   * the configured endpoint with its sealed key, and returns the text. Throws ModuleLlmError.
+   */
+  chat(req: { system: string; messages: Array<{ role: 'user' | 'assistant'; content: string }>; schema?: Record<string, unknown>; timeoutMs?: number }): Promise<{ text: string; model: string; kind: string }>;
+}
+/** `retryable`: the model could not be reached now (try later); otherwise the request itself failed. */
+export class ModuleLlmError extends Error {
+  constructor(message: string, public readonly retryable: boolean) {
+    super(message);
+  }
+}
+
+export interface PeriodJob { jobId: string; target: string; subject: string; summary: string; status: string; finishedAt: string; link: string }
+export interface PeriodSummary {
+  from: string;
+  to: string;
+  patched: PeriodJob[];
+  rolledBack: PeriodJob[];
+  failedOrStopped: PeriodJob[];
+  awaitingApproval: Array<{ jobId: string; target: string; subject: string; since: string; link: string }>;
+  unreachable: Array<{ target: string; since: string; link: string }>;
+  heldBack: Array<{ target: string; subject: string; name: string; version: string | null; link: string }>;
+  /** Open findings with a fix, by severity; the worst first, at most 20 listed. */
+  openWithFix: { total: number; bySeverity: Record<string, number>; worst: Array<{ id: string; severity: string; target: string; subject: string; pkg: string; fixedVersion: string | null; link: string }> };
+  reviewsDue: number;
+  noRing: { targets: number; containers: number; link: string };
+  /** The overview's verdict right now: each thing that needs the owner, with where it is fixed. */
+  attention: Array<{ severity: 'critical' | 'warning'; title: string; detail: string; link: string }>;
+}
+export interface ModuleSummary {
+  period(from: Date, to: Date): Promise<PeriodSummary>;
+}
+export interface ModuleMail {
+  /** Sends to the recipients in Settings, Mail; the body is redacted like every mail, and "{{app:/path}}" becomes a link into the app. `sent: false` with the reason when mail is not set up. */
+  send(m: { subject: string; text: string }): Promise<{ sent: boolean; reason: string | null }>;
 }
 
 export interface ModuleDefinition {

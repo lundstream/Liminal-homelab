@@ -80,6 +80,17 @@ export function ModuleSettings() {
             {m.manifest.permissions.map((p) => <li key={p}>{PERMISSION_TEXT[p] ?? p}</li>)}
             {!m.manifest.permissions.length && <li className="muted">nothing beyond its own pages</li>}
           </ul>
+          {!!m.manifest.network?.length && (
+            <div className="alert warn small">
+              <strong>Needs the internet from the app's VM</strong>, which the rest of the app does not. It would fetch from these addresses, and only
+              after you confirm each one on its page:
+              <ul style={{ margin: '6px 0 0' }}>
+                {m.manifest.network.map((n) => (
+                  <li key={n.name}><span className="mono">{n.url}</span>: {n.purpose}{n.key ? ` ${n.key}` : ''}</li>
+                ))}
+              </ul>
+            </div>
+          )}
           {m.active && m.pages.length > 0 && (
             <div className="small">Open: {m.pages.map((p) => <Link key={p.path} to={`/m/${m.manifest.id}${p.path ? `/${p.path}` : ''}`}>{p.title}</Link>)}</div>
           )}

@@ -1,0 +1,491 @@
+Liminal Homelab: job log
+Job:      b9bc9147-67cf-4cf7-9e8b-cd3c22973360
+Type:     Patch (patch), dry run
+Target:   lab-lxc (linux, 192.168.1.167)
+Zone:     00000000-0000-4000-8000-000000000001, executor core
+Trigger:  manual
+Status:   succeeded
+Created:  2026-11-26T07:20:49.028Z
+Started:  2026-11-26T07:20:52.910Z
+Finished: 2026-11-26T07:20:55.165Z
+Summary:  Dry run: preflight passed; the plan is ready
+
+Plan:
+{
+  "apply": "Non-interactive full upgrade (apt-get dist-upgrade or dnf upgrade) as a transient unit",
+  "checks": [
+    {
+      "ok": true,
+      "name": "Reachable",
+      "detail": "SSH works"
+    },
+    {
+      "ok": true,
+      "name": "Free space on /",
+      "detail": "3017 MB free, 1024 MB needed"
+    },
+    {
+      "ok": true,
+      "name": "Package manager",
+      "detail": "apt"
+    },
+    {
+      "ok": true,
+      "name": "Root access",
+      "detail": "root or passwordless sudo"
+    },
+    {
+      "ok": true,
+      "name": "No package operation running",
+      "detail": "idle"
+    },
+    {
+      "ok": true,
+      "name": "Safety net",
+      "detail": "Snapshot of lxc 9006 on pve-p1 is possible"
+    },
+    {
+      "ok": true,
+      "name": "Node free",
+      "detail": "No other job on pve-p1"
+    }
+  ],
+  "health": [
+    "reachable",
+    "services that ran before still run (enabled ones on Linux; on Windows automatic ones that start with the machine)",
+    "command check"
+  ],
+  "reboot": "Only if the updates require it; then wait for the target to come back",
+  "target": "lab-lxc",
+  "updates": [
+    {
+      "to": "2.41-12+deb13u5",
+      "from": "2.41-12+deb13u3",
+      "name": "libc6",
+      "security": false
+    },
+    {
+      "to": "13.8+deb13u8",
+      "from": "13.8+deb13u6",
+      "name": "base-files",
+      "security": false
+    },
+    {
+      "to": "5.2.37-2+b10",
+      "from": "5.2.37-2+b9",
+      "name": "bash",
+      "security": false
+    },
+    {
+      "to": "1:2.41.5-0+deb13u1",
+      "from": "1:2.41-5",
+      "name": "bsdutils",
+      "security": true
+    },
+    {
+      "to": "1.13-1+deb13u1",
+      "from": "1.13-1",
+      "name": "gzip",
+      "security": false
+    },
+    {
+      "to": "5.40.1-6+deb13u1",
+      "from": "5.40.1-6",
+      "name": "libperl5.40",
+      "security": false
+    },
+    {
+      "to": "5.40.1-6+deb13u1",
+      "from": "5.40.1-6",
+      "name": "perl",
+      "security": false
+    },
+    {
+      "to": "5.40.1-6+deb13u1",
+      "from": "5.40.1-6",
+      "name": "perl-base",
+      "security": false
+    },
+    {
+      "to": "5.40.1-6+deb13u1",
+      "from": "5.40.1-6",
+      "name": "perl-modules-5.40",
+      "security": false
+    },
+    {
+      "to": "1:1.3.dfsg+really1.3.1-1+deb13u1",
+      "from": "1:1.3.dfsg+really1.3.1-1+b1",
+      "name": "zlib1g",
+      "security": true
+    },
+    {
+      "to": "2.41.5-0+deb13u1",
+      "from": "2.41-5",
+      "name": "liblastlog2-2",
+      "security": true
+    },
+    {
+      "to": "2.41.5-0+deb13u1",
+      "from": "2.41-5",
+      "name": "bsdextrautils",
+      "security": true
+    },
+    {
+      "to": "2.41.5-0+deb13u1",
+      "from": "2.41-5",
+      "name": "util-linux-extra",
+      "security": true
+    },
+    {
+      "to": "2.41.5-0+deb13u1",
+      "from": "2.41-5",
+      "name": "libblkid1",
+      "security": true
+    },
+    {
+      "to": "2.41.5-0+deb13u1",
+      "from": "2.41-5",
+      "name": "libmount1",
+      "security": true
+    },
+    {
+      "to": "2.41.5-0+deb13u1",
+      "from": "2.41-5",
+      "name": "libsmartcols1",
+      "security": true
+    },
+    {
+      "to": "2.41.5-0+deb13u1",
+      "from": "2.41-5",
+      "name": "mount",
+      "security": true
+    },
+    {
+      "to": "2.41.5-0+deb13u1",
+      "from": "2.41-5",
+      "name": "fdisk",
+      "security": true
+    },
+    {
+      "to": "2.41.5-0+deb13u1",
+      "from": "2.41-5",
+      "name": "libuuid1",
+      "security": true
+    },
+    {
+      "to": "2.41.5-0+deb13u1",
+      "from": "2.41-5",
+      "name": "util-linux",
+      "security": true
+    },
+    {
+      "to": "2.41.5-0+deb13u1",
+      "from": "2.41-5",
+      "name": "libfdisk1",
+      "security": true
+    },
+    {
+      "to": "1:4.0.2-2+deb13u1",
+      "from": "1:4.0.2-2",
+      "name": "libaudit-common",
+      "security": false
+    },
+    {
+      "to": "1:4.0.2-2+deb13u1",
+      "from": "1:4.0.2-2+b2",
+      "name": "libaudit1",
+      "security": false
+    },
+    {
+      "to": "3.46.1-7+deb13u2",
+      "from": "3.46.1-7+deb13u1",
+      "name": "libsqlite3-0",
+      "security": false
+    },
+    {
+      "to": "5.8.1-1+deb13u2",
+      "from": "5.8.1-1+deb13u1",
+      "name": "liblzma5",
+      "security": true
+    },
+    {
+      "to": "3.5.9-1~deb13u1",
+      "from": "3.5.6-1~deb13u2",
+      "name": "openssl-provider-legacy",
+      "security": false
+    },
+    {
+      "to": "1.5.7+dfsg-1+deb13u1",
+      "from": "1.5.7+dfsg-1",
+      "name": "libzstd1",
+      "security": true
+    },
+    {
+      "to": "3.5.9-1~deb13u1",
+      "from": "3.5.6-1~deb13u2",
+      "name": "libssl3t64",
+      "security": false
+    },
+    {
+      "to": "3.0.4",
+      "from": "3.0.3",
+      "name": "libapt-pkg7.0",
+      "security": true
+    },
+    {
+      "to": "3.0.4",
+      "from": "3.0.3",
+      "name": "apt",
+      "security": true
+    },
+    {
+      "to": "3.0.4",
+      "from": "3.0.3",
+      "name": "apt-utils",
+      "security": true
+    },
+    {
+      "to": "2.41-12+deb13u5",
+      "from": "2.41-12+deb13u3",
+      "name": "libc-bin",
+      "security": false
+    },
+    {
+      "to": "1:4.16.0-2+really2.41.5-0+deb13u1",
+      "from": "1:4.16.0-2+really2.41-5",
+      "name": "login",
+      "security": true
+    },
+    {
+      "to": "1.47.2-3+b12",
+      "from": "1.47.2-3+b11",
+      "name": "logsave",
+      "security": false
+    },
+    {
+      "to": "1.47.2-3+b12",
+      "from": "1.47.2-3+b11",
+      "name": "libext2fs2t64",
+      "security": false
+    },
+    {
+      "to": "1.47.2-3+b12",
+      "from": "1.47.2-3+b11",
+      "name": "e2fsprogs",
+      "security": false
+    },
+    {
+      "to": "2.9.0-1~deb13u1",
+      "from": "2.7.1-2",
+      "name": "libexpat1",
+      "security": true
+    },
+    {
+      "to": "3.10.13-0+deb13u1",
+      "from": "3.10.12-0+deb13u2",
+      "name": "postfix",
+      "security": true
+    },
+    {
+      "to": "3.13.5-2+deb13u5",
+      "from": "3.13.5-2+deb13u3",
+      "name": "python3.13",
+      "security": false
+    },
+    {
+      "to": "3.13.5-2+deb13u5",
+      "from": "3.13.5-2+deb13u3",
+      "name": "libpython3.13-stdlib",
+      "security": false
+    },
+    {
+      "to": "3.13.5-2+deb13u5",
+      "from": "3.13.5-2+deb13u3",
+      "name": "python3.13-minimal",
+      "security": false
+    },
+    {
+      "to": "3.13.5-2+deb13u5",
+      "from": "3.13.5-2+deb13u3",
+      "name": "libpython3.13-minimal",
+      "security": false
+    },
+    {
+      "to": "2026f-0+deb13u1",
+      "from": "2026b-0+deb13u1",
+      "name": "tzdata",
+      "security": false
+    },
+    {
+      "to": "1:4.17.4-2+deb13u1",
+      "from": "1:4.17.4-2",
+      "name": "login.defs",
+      "security": true
+    },
+    {
+      "to": "1:4.17.4-2+deb13u1",
+      "from": "1:4.17.4-2",
+      "name": "passwd",
+      "security": true
+    },
+    {
+      "to": "1:2.75-10+deb13u1+b3",
+      "from": "1:2.75-10+deb13u1+b1",
+      "name": "libcap2",
+      "security": false
+    },
+    {
+      "to": "10.46-1~deb13u3",
+      "from": "10.46-1~deb13u1",
+      "name": "libpcre2-8-0",
+      "security": true
+    },
+    {
+      "to": "1:10.1.0-11+deb13u5",
+      "from": "1:10.1.0-11+deb13u3",
+      "name": "dhcpcd-base",
+      "security": false
+    },
+    {
+      "to": "2:9.1.1230-2+deb13u2",
+      "from": "2:9.1.1230-2",
+      "name": "vim-tiny",
+      "security": true
+    },
+    {
+      "to": "2:9.1.1230-2+deb13u2",
+      "from": "2:9.1.1230-2",
+      "name": "vim-common",
+      "security": true
+    },
+    {
+      "to": "1.21.3-5+deb13u2",
+      "from": "1.21.3-5+deb13u1",
+      "name": "libgssapi-krb5-2",
+      "security": true
+    },
+    {
+      "to": "1.21.3-5+deb13u2",
+      "from": "1.21.3-5+deb13u1",
+      "name": "libkrb5-3",
+      "security": true
+    },
+    {
+      "to": "1.21.3-5+deb13u2",
+      "from": "1.21.3-5+deb13u1",
+      "name": "libkrb5support0",
+      "security": true
+    },
+    {
+      "to": "1.21.3-5+deb13u2",
+      "from": "1.21.3-5+deb13u1",
+      "name": "libk5crypto3",
+      "security": true
+    },
+    {
+      "to": "1.47.2-3+b12",
+      "from": "1.47.2-3+b11",
+      "name": "libcom-err2",
+      "security": false
+    },
+    {
+      "to": "1.64.0-1.1+deb13u2",
+      "from": "1.64.0-1.1+deb13u1",
+      "name": "libnghttp2-14",
+      "security": false
+    },
+    {
+      "to": "1:9.20.30-1~deb13u1",
+      "from": "1:9.20.23-1~deb13u1",
+      "name": "bind9-dnsutils",
+      "security": true
+    },
+    {
+      "to": "1:9.20.30-1~deb13u1",
+      "from": "1:9.20.23-1~deb13u1",
+      "name": "bind9-host",
+      "security": true
+    },
+    {
+      "to": "1:9.20.30-1~deb13u1",
+      "from": "1:9.20.23-1~deb13u1",
+      "name": "bind9-libs",
+      "security": true
+    },
+    {
+      "to": "3.5.9-1~deb13u1",
+      "from": "3.5.6-1~deb13u2",
+      "name": "openssl",
+      "security": false
+    },
+    {
+      "to": "20250419+deb13u1",
+      "from": "20250419",
+      "name": "ca-certificates",
+      "security": true
+    },
+    {
+      "to": "1.21.3-5+deb13u2",
+      "from": "1.21.3-5+deb13u1",
+      "name": "krb5-locales",
+      "security": true
+    },
+    {
+      "to": "2.41-12+deb13u5",
+      "from": "2.41-12+deb13u3",
+      "name": "libc-l10n",
+      "security": false
+    },
+    {
+      "to": "2.41-12+deb13u5",
+      "from": "2.41-12+deb13u3",
+      "name": "locales",
+      "security": false
+    },
+    {
+      "to": "5.8.1-1+deb13u2",
+      "from": "5.8.1-1+deb13u1",
+      "name": "xz-utils",
+      "security": true
+    },
+    {
+      "to": "1:2.75-10+deb13u1+b3",
+      "from": "1:2.75-10+deb13u1+b1",
+      "name": "libcap2-bin",
+      "security": false
+    },
+    {
+      "to": "1.47.2-3+b12",
+      "from": "1.47.2-3+b11",
+      "name": "libss2",
+      "security": false
+    }
+  ],
+  "heldBack": [],
+  "onFailure": "Roll back to the safety net, start the guest, check again, notify the owner",
+  "safetyNet": "Proxmox snapshot of lxc 9006 on pve-p1 without RAM state; if the storage cannot snapshot, a verified backup instead; kept 24 h after success"
+}
+
+Steps:
+  1. Preflight: succeeded, 2026-11-26T07:20:52.923Z to 2026-11-26T07:20:55.143Z
+  2. Safety net: skipped
+  3. Apply updates: skipped
+  4. Reboot: skipped
+  5. Health check: skipped
+  6. Roll back: skipped
+  7. Health check after rollback: skipped
+  8. Clean up: skipped
+
+Log:
+2026-11-26T07:20:52.926Z INFO  [step 1 Preflight] Preflight (zone Default, executor core)
+2026-11-26T07:20:53.215Z INFO  [step 1 Preflight] Proxmox API: GET /api2/json/nodes/pve-p1/lxc/9006/feature feature=snapshot
+2026-11-26T07:20:53.225Z INFO  [step 1 Preflight] Proxmox API: HTTP 200
+2026-11-26T07:20:53.232Z INFO  [step 1 Preflight] Collecting the pending updates now (never collected before)
+2026-11-26T07:20:55.135Z INFO  [step 1 Preflight] ok: Reachable: SSH works
+2026-11-26T07:20:55.136Z INFO  [step 1 Preflight] ok: Free space on /: 3017 MB free, 1024 MB needed
+2026-11-26T07:20:55.137Z INFO  [step 1 Preflight] ok: Package manager: apt
+2026-11-26T07:20:55.138Z INFO  [step 1 Preflight] ok: Root access: root or passwordless sudo
+2026-11-26T07:20:55.138Z INFO  [step 1 Preflight] ok: No package operation running: idle
+2026-11-26T07:20:55.139Z INFO  [step 1 Preflight] ok: Safety net: Snapshot of lxc 9006 on pve-p1 is possible
+2026-11-26T07:20:55.140Z INFO  [step 1 Preflight] ok: Node free: No other job on pve-p1
+2026-11-26T07:20:55.168Z INFO  [job] Job succeeded: Dry run: preflight passed; the plan is ready

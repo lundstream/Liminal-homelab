@@ -1,0 +1,22 @@
+Connection test: lab-lxc
+✕
+Connected. Connected to lab-lxc
+Next step: Put targets and containers in a ring. 3 target(s) and 2 container(s) have no ring, so they are never patched automatically.
+Assign rings
+✓
+passed
+	SSH	Signed in as liminal; host key SHA256:pVvdj0/C+BoQYd1F6mLmtKze++b94fZ/FqM30Q5qpW0
+✓
+passed
+	Operating system	Debian GNU/Linux 13 (trixie), kernel 7.0.14-28-pve
+✓
+passed
+	Package manager	apt
+✓
+passed
+	Root access	Passwordless sudo works
+✓
+passed
+	systemd	Running
+Test again
+Close

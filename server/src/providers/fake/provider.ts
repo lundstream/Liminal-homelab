@@ -510,15 +510,19 @@ export class FakeProvider implements Provider {
     return {
       async permissions(path) {
         w.record(`hv:permissions:${path}`);
-        const all = ['Sys.Audit', 'VM.Audit', 'VM.Snapshot', 'VM.Snapshot.Rollback', 'VM.Backup', 'VM.PowerMgmt', 'Datastore.Audit', 'Datastore.AllocateSpace'];
+        const all = ['Sys.Audit', 'VM.Audit', 'VM.Snapshot', 'VM.Snapshot.Rollback', 'VM.Backup', 'VM.PowerMgmt', 'Datastore.Audit', 'Datastore.AllocateSpace', 'SDN.Use'];
         const missing = new Set([...pve.missingPrivileges, ...(path.startsWith('/vms/') ? pve.missingGuestPrivileges : [])]);
         return Object.fromEntries(all.filter((p) => !missing.has(p)).map((p) => [p, true]));
       },
       async guestConfig(_node, type, vmid) {
         const g = guest(vmid);
         return type === 'lxc'
-          ? { rootfs: `local-lvm:vm-${vmid}-disk-0,size=8G` }
-          : { scsi0: `local-lvm:vm-${vmid}-disk-0,iothread=1,size=32G`, ide2: 'none,media=cdrom', agent: g.agent === false ? '0' : '1' };
+          ? { rootfs: `local-lvm:vm-${vmid}-disk-0,size=8G`, net0: 'name=eth0,bridge=vmbr0,ip=dhcp' }
+          : { scsi0: `local-lvm:vm-${vmid}-disk-0,iothread=1,size=32G`, ide2: 'none,media=cdrom', agent: g.agent === false ? '0' : '1', net0: 'virtio=BC:24:11:00:00:01,bridge=vmbr0' };
+      },
+      async restoreBlockers() {
+        // As the real node: SDN.Use on the bridge, from the role on "/" (Proxmox VE 8 and later).
+        return pve.missingPrivileges.includes('SDN.Use') ? ['SDN.Use on /sdn/zones/localnetwork/vmbr0'] : [];
       },
       async storageStatus(_node, storage) {
         return { type: storage === 'pbs' ? 'pbs' : 'lvmthin', totalBytes: 500 * GiB, availBytes: w.storageFreeGiB * GiB, active: true };
@@ -537,15 +541,18 @@ export class FakeProvider implements Provider {
       },
       async rollbackSnapshot(_node, _type, vmid, name) {
         w.record(`hv:rollbackSnapshot:${vmid}:${name}`);
+        if (guest(vmid).rollbackFails) throw new Error(guest(vmid).rollbackFails);
         const snap = guest(vmid).snapshots?.find((s) => s.name === name);
         if (!snap) throw new Error(`snapshot ${name} not found`);
         const h = w.hostForGuest(vmid);
         if (h) w.restore(h, snap.image);
+        if (h && guest(vmid).downAfterRollback) h.reachable = false;
         guest(vmid).status = 'stopped';
       },
       async deleteSnapshot(_node, _type, vmid, name) {
         w.record(`hv:deleteSnapshot:${vmid}:${name}`);
         const g = guest(vmid);
+        if (g.deleteFails) throw new Error(g.deleteFails);
         g.snapshots = (g.snapshots ?? []).filter((s) => s.name !== name);
       },
       async listSnapshots(_node, _type, vmid) {
@@ -564,6 +571,7 @@ export class FakeProvider implements Provider {
       },
       async restoreBackup(_node, _type, vmid, volid) {
         w.record(`hv:restoreBackup:${vmid}:${volid}`);
+        if (guest(vmid).rollbackFails) { guest(vmid).status = 'stopped'; throw new Error(guest(vmid).rollbackFails); }
         const img = w.backups.get(volid);
         if (!img) throw new Error(`backup ${volid} not found`);
         const h = w.hostForGuest(vmid);

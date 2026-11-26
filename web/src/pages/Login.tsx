@@ -2,6 +2,8 @@ import { useState, type FormEvent } from 'react';
 import { api } from '../api';
 import { useAction } from '../hooks';
 import { BRAND } from '../brand';
+import { SourceNotice } from '../components/SourceNotice';
+import { BrandMark } from '../components/BrandMark';
 
 export function LoginPage({ onDone }: { onDone: () => void }) {
   const [username, setUsername] = useState('');
@@ -17,7 +19,7 @@ export function LoginPage({ onDone }: { onDone: () => void }) {
   return (
     <div className="auth-wrap">
       <form className="card pad auth-card" onSubmit={submit}>
-        <h1>{BRAND.name}</h1>
+        <h1><BrandMark />{BRAND.name}</h1>
         {error && <div className="alert bad">{error}</div>}
         <div className="field">
           <label htmlFor="u">Username</label>
@@ -31,6 +33,7 @@ export function LoginPage({ onDone }: { onDone: () => void }) {
           {busy ? 'Signing in…' : 'Sign in'}
         </button>
       </form>
+      <SourceNotice />
     </div>
   );
 }

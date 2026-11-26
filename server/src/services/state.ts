@@ -11,6 +11,7 @@ import { errorMessage } from '../lib/log';
 import { Semaphore } from '../lib/semaphore';
 import { audit } from '../lib/audit';
 import { syncHostFindings } from './findings';
+import { conflict } from '../http/errors';
 
 export interface CollectResult {
   targetId: string;
@@ -108,14 +109,28 @@ export async function collectTargetState(ctx: AppContext, row: TargetRow, opts: 
 
 const slots = new Semaphore(4);
 
+/**
+ * A Proxmox node without an SSH key is inventory only (the guide's setup): its packages and kernel
+ * need SSH, so it has no state to collect, and trying only ever recorded a failure (item 29, D-179).
+ */
+export const inventoryOnly = (t: Pick<TargetRow, 'kind' | 'sshCredentialId'>) => t.kind === 'proxmox' && !t.sshCredentialId;
+
 export async function collectAllStates(ctx: AppContext): Promise<CollectResult[]> {
+  const all = await ctx.db.select().from(targets);
+  // A failure stored before D-179 would otherwise stay on such a node for good ("state failed"
+  // beside a node set up as the guide says; found on the lab).
+  const stale = all.filter(inventoryOnly).map((t) => t.id);
+  if (stale.length) await ctx.db.delete(targetStates).where(inArray(targetStates.targetId, stale));
   // Only targets that passed a connection test (lastOkAt) and still have a credential.
-  const ready = (await ctx.db.select().from(targets).where(isNotNull(targets.lastOkAt))).filter((t) => t.credentialId);
+  const ready = all.filter((t) => t.lastOkAt && t.credentialId && !inventoryOnly(t));
   return Promise.all(ready.map((t) => slots.run(() => collectTargetState(ctx, t))));
 }
 
 export async function collectNow(ctx: AppContext, userId: string, targetId: string) {
   const row = await getTargetRow(ctx, targetId);
+  if (inventoryOnly(row)) {
+    throw conflict(`${row.name} is inventory only: without an SSH key for the node the app reads its guests through the API and has no package or kernel state to collect. Host patching is not in this version.`);
+  }
   const result = await collectTargetState(ctx, row, { force: true });
   await audit(ctx, { userId, action: 'state.collect', subjectType: 'target', subjectId: targetId, zoneId: row.zoneId, details: { ok: result.ok } });
   return result;

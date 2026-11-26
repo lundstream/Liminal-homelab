@@ -1,0 +1,69 @@
+Preflight: lab-nosnap
+✕
+
+Reads only: nothing is installed, started, snapshotted or changed on lab-nosnap or its hypervisor. It checks what the first real patch job will need, and says what to change where it is not there yet.
+
+1 to fix
+1 thing to fix before the first patch job. Nothing was changed on the target.
+CONNECTION
+✓
+passed
+	SSH	Signed in as liminal; host key SHA256:h9yRRuLLaBJW07osxY8qeOiDTQaayzIB7BUal4eAJd8
+✓
+passed
+	Operating system	Debian GNU/Linux 13 (trixie), kernel 6.12.41+deb13-cloud-amd64
+✓
+passed
+	Package manager	apt
+✓
+passed
+	Root access	Passwordless sudo works
+✓
+passed
+	systemd	Running
+READY TO PATCH
+✓
+passed
+	sudo for the patch commands	Allowed without a password: sh, apt-get, systemctl, systemd-run, journalctl
+✓
+passed
+	Package manager free	No package operation running, no lock held
+✓
+passed
+	Free space on /	2748 MB free, 1024 MB needed
+✓
+passed
+	Reboot possible	systemctl reboot (kvm)
+✓
+passed
+	Token privileges for the guest	VM.Audit, VM.Snapshot, VM.Snapshot.Rollback, VM.Backup, VM.PowerMgmt on /vms/9004
+✓
+passed
+	Token privileges on the node	Sys.Audit on /nodes/pve-p1
+!
+warning
+	Snapshot possible	No: a disk of this guest is on storage that cannot snapshot (for example LVM-thick or raw on a directory). A verified backup will be the safety net instead (slower; restoring it replaces the whole guest).
+Change: Move the guest's disks to storage that can snapshot (LVM-thin, ZFS, Ceph RBD, or qcow2 on a directory): in Proxmox, VM 9004 on pve-p1 > Hardware > the disk > Disk Action > Move Storage.
+
+✓
+passed
+	Free space on lab-nosnap	27 GiB free of 47 GiB (dir); the guest's disks there: 4.0 GiB
+✓
+passed
+	Backup storage	lab-backup (dir): 27 GiB free; the guest's disks are 4.0 GiB before compression; this backup is the safety net
+✓
+passed
+	Token privileges on lab-backup	Datastore.AllocateSpace, Datastore.Audit on /storage/lab-backup
+✕
+failed
+	Token privileges to restore	Missing SDN.Use on /sdn/zones/localnetwork/vmbr0 (to restore the backup over the guest: Proxmox checks every bridge it uses)
+Change: In a shell on the Proxmox node, as root: pveum role modify LiminalPatch -append 1 -privs "SDN.Use" (or, in the web UI, Datacenter > Permissions > Roles > LiminalPatch > Edit). The role must apply on /sdn/zones/localnetwork/vmbr0 or a parent path such as /; with a token created with --privsep 1, the token needs the role itself (Datacenter > Permissions > Add > API Token Permission).
+
+✓
+passed
+	QEMU guest agent	Answers: snapshots and backups freeze the file systems first, and the guest IP can be read
+
+Checked Nov 26, 2026, 08:14 AM.
+
+Run again
+Close

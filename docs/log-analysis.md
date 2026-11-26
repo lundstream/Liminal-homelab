@@ -11,8 +11,10 @@ for you to read: it gets no tools, and nothing it writes is executed.
 
 1. **Settings, Modules, Log analysis, Switch on.** The page lists what the module
    may do. It applies when the app starts again: *Restart now* in production.
-2. **Logs** (now in the menu), **Model backend**: choose the backend, its address
-   and the model, *Save*, *Test the backend*.
+2. **Settings, Language model**: choose the backend, its address and the model, *Save*,
+   *Test the model*. This is the app's one language model (item 33): every module that
+   uses one (this module, the reports) uses it, and the key is kept by the app. The
+   **Logs** page names it and has *Test it with this module's request*.
 3. **Machines**: switch on the machines to watch. *Collect now* runs one
    collection and analysis at once so you can see the result.
 

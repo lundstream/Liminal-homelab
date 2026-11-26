@@ -1,0 +1,2 @@
+install 1: job 9ead22f5-a931-44cf-a952-a9d8260826f1 succeeded in 8.9 s: Helper 1.1.3 installed and verified
+install 2: job fea49333-8d68-452b-a5ee-e06925b069ba failed in 123.4 s: Install the helper failed: Command timed out after 120s

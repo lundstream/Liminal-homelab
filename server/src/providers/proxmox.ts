@@ -25,6 +25,11 @@ export const REQUIRED_PRIVILEGES = [
   'Datastore.Audit',
   'Datastore.AllocateSpace',
 ];
+/**
+ * Proxmox VE 8 and later: restoring a backup over a guest checks SDN.Use on each bridge it uses
+ * (item 29: found on the lab, where the guide's role could take the backup but not restore it).
+ */
+export const REQUIRED_PRIVILEGES_PVE8 = ['SDN.Use'];
 /** Useful but not required: guest agent IP lookup and cluster migration. */
 export const OPTIONAL_PRIVILEGES_PVE9 = ['VM.GuestAgent.Audit', 'VM.Migrate'];
 export const OPTIONAL_PRIVILEGES_PVE8 = ['VM.Monitor', 'VM.Migrate'];
@@ -73,7 +78,7 @@ export class ProxmoxProvider implements Provider {
 
       const perms = await api.get<Record<string, Record<string, number>>>('/access/permissions', { path: '/' });
       const root = perms['/'] ?? {};
-      const missing = REQUIRED_PRIVILEGES.filter((p) => !root[p]);
+      const missing = [...REQUIRED_PRIVILEGES, ...(major >= 8 ? REQUIRED_PRIVILEGES_PVE8 : [])].filter((p) => !root[p]);
       checks.push({
         name: 'Token privileges',
         ok: missing.length === 0,

@@ -74,7 +74,7 @@ export function TimeAgo({ value }: { value: string | Date | null | undefined }) 
   }, []);
   if (!value) return <span className="faint">never</span>;
   const d = typeof value === 'string' ? new Date(value) : value;
-  return <span title={d.toLocaleString()}>{timeAgo(d)}</span>;
+  return <span className="time" title={d.toLocaleString()}>{timeAgo(d)}</span>;
 }
 
 export function formatDate(value: string | Date | null | undefined): string {

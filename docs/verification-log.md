@@ -19,6 +19,128 @@ How to repeat it: `scripts/verify-dev.mjs` drives the running dev API over HTTP
 (`linux`, `docker`, `compose`, `stop`, `mail`, `logs-on`, `logs`, `log <job id>`),
 and `scripts/read-mailpit.mjs <since>` prints the mails mailpit received.
 
+## 2026-11-26, brief continuation 5: items 29 to 34 on the lab (branch next)
+
+The same lab host as items 24 to 28 (docs/lab.md), with three guests added for this item:
+`lab-nosnap` (a disk that cannot snapshot), `lab-docker` (a Docker host) and `lab-lxc` (an LXC
+container). The app ran on lab-app from the branch `next`, deployed with `node scripts/lab.mjs
+deploy`, and used only what the guides give it (after D-180, the role with `SDN.Use`). Owner
+actions were clicks in headless Edge (`scripts/lab-promises.mjs`, `scripts/lab.mjs`); the API
+followed jobs; root and the lab admin prepared and checked from outside.
+
+### Step 0: the release gate
+
+| Check | Against | Result | Real or fake |
+| --- | --- | --- | --- |
+| `node scripts/lab.mjs gate item-16`: deploy item-16 (838f36e), lab-linux to `before-test`, scenario B as the guide says | lab-app, lab-linux, `pve-p1` | **passed**: "Rolled back after a failed health check; healthy again"; Proxmox tasks `qmsnapshot`, `qmrollback`, `qmstart` by `liminal@pve` OK; kernel 6.12.41, libc6 2.41-12, 125 upgradable, marker check 0, 126 held. item-16 merged into main (d13a733) | real |
+| The guide's "Afterwards" (`systemctl start apt-daily.timer apt-daily-upgrade.timer`) | lab-linux | the persistent upgrade timer fired at once and unattended-upgrades installed all 125 updates within three minutes; the lab keeps the timers off, so the gate no longer starts them (D-178); lab-linux reset | real |
+
+### 29.1 The planner
+
+| Check | Against | Result | Real or fake |
+| --- | --- | --- | --- |
+| Rings: *Add ring* "Lab nightly", automatic, delay 0, deadline 7 d, window every day 07:53 for 1 h; *Membership*: lab-linux; then nothing | lab-app | the overview: "1 due, next window 07:53"; at 07:53:54 the planner made the job itself (trigger `policy`); "Installed 126 updates, rebooted; healthy" in 2 min, inside the window. From outside: kernel 6.12.118, Debian 13.8, nothing upgradable | **real: the first planner job on a real machine** |
+| The same ring in approval mode, window 08:03 (lab-linux back at `before-test`, *Collect now*) | lab-app, lab-linux | at 08:03:54 the planner made a job *awaiting approval*; the overview: "1 job waiting for your approval: lab-linux"; the mail "lab-linux: updates wait for your approval"; *Approve for next window* (the window being open) ran it at once: "Installed 126 updates, rebooted; healthy" | real |
+| The overview's verdict before the planner tests | lab-app | "1 target cannot be reached: pve-p1", and a mail "pve-p1: unreachable for more than 4 hours" at 01:48 that night, while the node answered its API: the guide's inventory-only node failed its hourly SSH state collection by design (D-179). Fixed | real |
+| The overview's inventory after the guests of item 29 were removed (`P1-14`) | lab-app | pve-p1 still showed "state failed": the failure stored before D-179 stayed, since the node is no longer collected. Fixed (D-179, later the same day) and deployed: after the next hourly collection the stale row was gone and the inventory says "inventory only" (`P1-20`) | real |
+
+### 29.2 A backup as the safety net
+
+| Check | Against | Result | Real or fake |
+| --- | --- | --- | --- |
+| Settings: *Backup storage for guests that cannot snapshot* = `lab-backup`; lab-nosnap added through the target form; *Preflight* | lab-nosnap, `pve-p1` | "Snapshot possible: No ... A verified backup will be the safety net instead"; backup storage lab-backup with the token's privileges | real |
+| Scenario B's check, *Patch now* | lab-nosnap, `pve-p1` | **failed**: backup taken and found ("Backup lab-backup:backup/vzdump-qemu-9004-2026_11_26-07_57_42.vma.zst completed and found on lab-backup"), 125 updates, reboot, the check failed three times, the VM stopped for the restore, then Proxmox refused it: "403 Permission check failed (/sdn/zones/localnetwork/vmbr0, SDN.Use)"; the job ended "Roll back failed", the VM stopped (disk untouched: the updated system), and only an unmailed "job failed" event (D-180, D-181). The plan had said "Proxmox snapshot ... kept 24 h" (D-182). Fixed | **real: the first real vzdump by the token, and the first restore attempt** |
+| With the fix and the old role: the node's *Test*, lab-nosnap's *Preflight*, *Patch now* | lab-app, `pve-p1` | Test: "Token privileges: Missing on "/": SDN.Use"; Preflight: "Token privileges to restore: Missing SDN.Use on /sdn/zones/localnetwork/vmbr0" with the `pveum` line; the job stopped in preflight, no backup, the VM running, mailed "lab-nosnap: job stopped" | real |
+| The guide's line on the host (`pveum role modify LiminalPatch -append 1 -privs "SDN.Use"`), *Test* | `pve-p1` | Connected | real |
+| Scenario B's check again from the clean state (restored by root from the job's own backup, then a protected root backup as lab-nosnap's starting point) | lab-nosnap, `pve-p1` | **passed**: "Rolled back after a failed health check; healthy again"; Proxmox tasks `vzdump`, `qmstop`, `qmrestore`, `qmstart` by `liminal@pve` OK. From inside afterwards: the identity token written before the job is there, kernel 6.12.41, libc6 2.41-12, 125 upgradable, the marker check 0: the restored guest is the old one | **real: the first real restore of a backup as the safety net** |
+
+### 29.3 Docker on the lab
+
+| Check | Against | Result | Real or fake |
+| --- | --- | --- | --- |
+| lab-docker added as a Docker host (key limited with `from=` to the app VM, host snapshot before each batch), *Collect now* | lab-docker | Docker 29.10.1 (API 1.57) via the forwarded socket; 2 containers; 2 image updates | real |
+| `web` (plain container): *Update…*, *Dry run*, then *Update now* | lab-docker, Docker Hub, `pve-p1` | "Updated to the new image; healthy": nginx 1.27.5 to 1.31.10, environment, labels, restart policy and port kept, HTTP 200; a snapshot of the host VM through the token first | **real: first container update on the lab** |
+| `shop-app-1` (compose project `shop`), the broken BusyBox: *Dry run*, *Update now* | lab-docker, Docker Hub | "Previous image restored; healthy again": "Unhealthy: Not restarting: 10 restart(s)", the previous image (the same digest 73aaf090...), command, environment, labels and compose project back, running; the digest held (1 pending, 1 held); the mail "shop-app-1 on lab-docker: update rolled back" | real |
+
+### 29.4 An LXC container
+
+| Check | Against | Result | Real or fake |
+| --- | --- | --- | --- |
+| lab-lxc added through the target form, linked to container 9006 by its address; `before-test` by root | lab-lxc | Connected (Debian 13, systemd running) | real |
+| Scenario B's check, dry run, *Patch now* | lab-lxc, `pve-p1` | **passed**: "Rolled back after a failed health check; healthy again"; Proxmox tasks `vzsnapshot`, `vzrollback`, `vzstart` by `liminal@pve` OK; afterwards the identity token there, libc6 2.41-12+deb13u3, 67 upgradable, the marker check 0 | **real: the first LXC snapshot and rollback** |
+
+### 29.5 What the last report left open
+
+| Check | Against | Result | Real or fake |
+| --- | --- | --- | --- |
+| D-176, the helper install timeout: *Helper*, *Install* three times in a row | lab-win | **reproduced**: 11.7 s, then 123 s and 123 s, "Command timed out after 120s"; the timed-out powershell.exe processes kept waiting, idle. Through the guest agent the same script over the existing helper took 1.4 s. A trace in install.ps1 and then in the bootstrap: the hanging run never got past `[Console]::In.ReadToEnd()`: Windows OpenSSH did not pass the end of the 38 KB script on (D-184). Fixed | real |
+| After the fix (D-184): *Helper*, *Install* five times in a row | lab-win | 9.1 to 9.7 s each, no powershell.exe left behind (`P5-helper-fixed-*`) | real |
+| D-183, a safety-net snapshot the cleanup cannot delete: after a *Patch now* on lab-lxc (snapshot `liminal_2c335f680295`, retention one hour), root locked the container (`pct set 9006 --lock backup`, the lock a running backup holds) | lab-lxc, `pve-p1` | at the first cleanup after the retention (08:48 UTC) Proxmox refused: "CT is locked (backup)" (task `vzdelsnapshot` by `liminal@pve`); the overview's verdict: "1 safety-net snapshot could not be deleted", linked to the job; the job page: "Could not be deleted after its retention", why, and how to delete it by hand (`P4-5`, `P4-6`). Found: the line ended "Task log (last lines):." (the first line of a failed task's error was cut there); fixed and deployed, and the next cleanup wrote the whole sentence (`P4-7`). Root removed the lock (`pct unlock 9006`, 09:04 UTC); the next cleanup (09:19) deleted the snapshot: Proxmox lists three `vzdelsnapshot` tasks of 9006 by `liminal@pve`, two "CT is locked (backup)" and the third OK, `pct listsnapshot 9006` no longer has it, and the line left the verdict (`P4-8`) | **real: the first failed and then successful deletion by the app** |
+
+### 29.1 continued: a window that closes before the job finishes
+
+| Check | Against | Result | Real or fake |
+| --- | --- | --- | --- |
+| A ring with a 15-minute window (08:46 to 09:01 local) and lab-win as its member; the planner's job | lab-app, lab-win | the planner started the job at 08:49; Windows Update installed, rebooted, and the health check ran until 09:22, 21 minutes after the window closed, and the job did not say so (D-190). Fixed: such a job now logs that the window closed and that it was finished, not stopped halfway, and its summary says how long after | real (the run); the new wording is tested against the fake clock |
+| The same run again after the fix, from a clean state: lab-win back at `before-test`, *Collect now*, *Helper*, *Install*, a ring with a 15-minute window (10:58 to 11:13 local) | lab-app, lab-win | the planner made the job at 10:59:52; "Installed 5 updates, rebooted; healthy; finished 20 min after its maintenance window closed", and the log: "The maintenance window closed at 10:13 UTC; the job had started in it and was finished, not stopped halfway (20 min past the window)" (`P1-15`, `P1-16`, `P1-18`) | **real** |
+| After the review's PowerShell fix (D-194: input without its length line exits 97), deployed: *Collect now* and *Helper*, *Install* on lab-win | lab-app, lab-win | collected; "Helper 1.1.3 installed and verified" (`P1-19`) | real |
+
+### 29.1 continued: a deadline that has passed
+
+| Check | Against | Result | Real or fake |
+| --- | --- | --- | --- |
+| The ring "Lab nightly": automatic, delay 0, deadline 1 d, window every day 22:20 local for 1 h, lab-linux its only member, back at `before-test`; its 126 updates first seen 25 November 21:10:15 UTC (`P1-12`, `P1-13`). Then only waiting for real time (D-185) | lab-app, lab-linux | 21 s after the deadline (21:10:36 UTC) the overview: "1 target or container past the patch deadline", lab-linux (`P1-21`); at 21:10:47 the mail "lab-linux: patch deadline missed": "126 update(s) passed their deadline (26 Nov 2026, 22:10) in ring Lab nightly: ... The next maintenance window opens 26 Nov 2026, 22:20." (`P1-22`) | **real** |
+| The window at 22:20 local | lab-app, lab-linux | at 21:20:17 UTC the planner made the job itself (trigger `policy`); "Installed 126 updates, rebooted; healthy" at 21:22:15, apt: "125 upgraded, 1 newly installed" (`P1-23`). From outside: before, kernel 6.12.41, Debian 13.0, 125 upgradable; after, kernel 6.12.118, Debian 13.8, nothing upgradable, systemd running, no failed unit (`P1-deadline-before.txt`, `P1-deadline-after.txt`). The overview: "1 up to date", the deadline line gone (`P1-24`) | **real** |
+
+### Item 30: licence and going public
+
+| Check | Against | Result | Real or fake |
+| --- | --- | --- | --- |
+| gitleaks 8.24.3 (pinned by digest) through Docker over the history of every branch and over the tree, and searches by hand | the repository | no real secret; fixtures and public host-key fingerprints only; low findings listed in docs/going-public.md, those in the tree fixed | real (scanner), not a target |
+| The licence line on the sign-in page and in Settings | lab-app, headless Edge | "Liminal Homelab, copyright 2026 PostLiminal Systems. Free software under the GNU Affero General Public License, version 3: source code" with the link from brand.json | real browser |
+
+### Item 31: the product's identity
+
+| Check | Against | Result | Real or fake |
+| --- | --- | --- | --- |
+| `node scripts/contrast.mjs`: 66 colour pairs, both themes | styles.css | all pass; lowest text contrast 4.73:1 (night, the flare on table heads) | not a target |
+| Every page in both themes at 1360 and 390 px | dev environment, headless Edge | no console errors, no horizontal scroll | real browser, dev data |
+| The same on the lab: 16 pages (with a succeeded, a rolled-back and a rolled-back container job), both themes, 1360 and 390 px (`identity-check`) | lab-app, headless Edge | first run: the overview and the report page scrolled sideways at 390 px (a Proxmox task id and a backup volume name with no space to break at); fixed, deployed, run again: no console errors, no sideways scroll | real browser, real data |
+| The production image with the brand files and fonts | `docker build` on the workstation | built; `/brand/mark.svg`, `/brand/favicon.svg`, `/fonts/*.woff2` served by the app | real |
+
+### Item 32: vulnerability watch
+
+| Check | Against | Result | Real or fake |
+| --- | --- | --- | --- |
+| Settings, Modules before switching on | lab-app, headless Edge | the card lists the two addresses and what is fetched from each | real browser |
+| The module page, *Confirm this address* twice, *Fetch now* | lab-app, the internet (NVD, CISA) | CISA's catalogue fetched at 09:28; NVD counts for the newest weeks and the four CVEs found on lab-docker fetched within the round, 6.5 s apart | **real: first fetch from the lab** |
+| The background rounds every 30 minutes until all twelve weeks were in (10:03: 7 weeks, 35 requests; 10:29: the last 2, 10 requests; no errors) | lab-app, the NVD | the chart complete; **found**: the page said the NVD rates most new CVEs "weeks later", but its severity filter finds a v3 rating for about 8 of every 100 CVEs of September's weeks and 17 of the current week. The page now states the share from the data (D-192) | real |
+| After D-191 was deployed: the round's ratings in the core | lab-app | `vuln_ratings`: CVE-2026-4738 CRITICAL 9.4, CVE-2026-124317 MEDIUM 6.3, CVE-2026-128241 MEDIUM 4.1, CVE-2026-134703 MEDIUM 6.3, all NVD; a report written then: "CVE-2026-4738, a critical vulnerability in OSGeo gdal, is unpatched on web on lab-docker [F26]", kept at the first attempt (`P33-6`, `P33-8`) | real |
+| *Stop using it* on both sources, then Settings, Modules, *Switch off*, *Restart now* | lab-app | "not confirmed: nothing is fetched" on both, the cache still shown; with the module off the card shows both addresses and what each is for, as before it was first switched on (`P32-3`, `P32-4`) | real browser |
+| Tests against recorded answers (parsing; the module end to end on a fake NVD and CISA) | recorded responses of 26 November | pass | fake (recorded) |
+
+### Item 33: reports written with a language model
+
+| Check | Against | Result | Real or fake |
+| --- | --- | --- | --- |
+| A report from the dev environment with the owner's model server (qwen2.5:14b, read-only inference, a model already there) | the workstation's Ollama | kept at the first attempt in 6 s, 60 facts, every sentence citing its facts | real model, dev data |
+| The same on lab-app (the workstation offered its local Ollama to lab-app over an SSH session it opened, relayed to the app's container only, because the workstation's firewall does not let lab-app in; nothing on the owner's machines was changed) | lab-app, the workstation's Ollama | first try: **dropped** by the checker after the retry (a sentence naming machines without a citation): the rule works on a real model; the facts also listed failures a later job had fixed, now left out | real |
+| After the two fixes (fixed-later failures left out, the citation form shown by example), *Write a report of the last 7 days* again | lab-app, the workstation's Ollama | **kept** at the first attempt: 26 facts, every paragraph citing them, marked as written by `qwen2.5:14b` (`P33-3-report`) | real |
+| *By mail: every day, 10:00*, then waiting for the slot | lab-app, the workstation's Ollama, the lab's mail catcher | at 10:08 (the module's 10-minute round after 10:00) the report was written, kept after one correction (27 facts), and mailed through the app's mail path: "[Liminal] Daily report, written by a language model", the model named, the facts under each paragraph with links into the app (`P33-4`, `P33-5`) | **real: the first scheduled report** |
+| The mailed report against the vulnerability watch's page | the same mail, lab-app | **defect**: the report said "4 CVEs are open on your machines, none rated high or critical", while the watch rated CVE-2026-4738 critical 9.4 (NVD); the report used the image scanner's rating. Fixed (D-191): the watch gives the NVD's rating to the core, the report names whose rating it uses | real |
+| The same mail's summary cited all 27 facts in one general sentence; the prompt now says the summary is general and needs no ids. Two reports in dev with the real model (7 days, 60 facts; 1 day, 43 facts) | the dev environment, the workstation's Ollama | both kept at the first attempt, summaries without ids | real model, dev data |
+| After the review's fixes (D-194: the rule checked per sentence against the facts each sentence cites, no links or code): reports in dev with the real model, 1 day and 7 days | the dev environment, the workstation's Ollama | the first try of the hyphen check dropped one report for "non-existent" (narrowed); then 5 of 5 kept, each within the one allowed correction | real model, dev data |
+| The hosted backends (OpenAI-compatible, Anthropic) | fake model servers | request shapes, keys in their headers, redaction | fake |
+
+### Item 34: closing, the gate and the lab left for the owner
+
+| Check | Against | Result | Real or fake |
+| --- | --- | --- | --- |
+| `scripts/lab.mjs`, the gate's "Afterwards", read before the closing gate | the script, D-178 | **defect**: it still started `apt-daily.timer` and `apt-daily-upgrade.timer`, which D-178 says the lab keeps off; after a passing gate, unattended-upgrades would have patched lab-linux by itself. Fixed: only the marker goes (D-195) | the script, not the app |
+| Rings, *Membership*: lab-linux and lab-win to *No ring*; the Overview's inventory, *Remove* on each guest marked "Vanished" (9004 to 9006) | lab-app | no member in any ring; the three gone from the inventory, "2 targets without a ring" (`P34-1`) | real |
+| lab-win rolled back to `before-test` by root, *Collect now* | lab-win, lab-app | 6 pending (2 security), KB890830 held back: as item 28 left it | real |
+| `node scripts/lab.mjs gate next`: deploy `next` (e035be4), lab-linux to `before-test`, scenario B as the guide says (`gate-next-*`) | lab-app, lab-linux, `pve-p1` | **passed**: the dry run "preflight passed"; the job 22:38:38 to 22:43:04 local "Rolled back after a failed health check; healthy again"; Proxmox tasks `qmsnapshot`, `qmrollback`, `qmstart` by `liminal@pve` OK; from outside kernel 6.12.41, libc6 2.41-12, 125 upgradable, marker check 0; in the app 126 pending, all 126 held, then released by the gate's last step. Afterwards the apt timers inactive and still 125 upgradable: the fixed "Afterwards" (D-195) | **real** |
+
 ## 2026-11-25, the first real test on the lab host (brief continuation 4, items 24 to 28)
 
 The owner lent one Proxmox VE node for the first real test (docs/lab.md): `pve-p1`,

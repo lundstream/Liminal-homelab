@@ -13,7 +13,7 @@ import path from 'node:path';
 import { launch } from './lib/cdp.mjs';
 
 const UI = process.env.LIMINAL_UI ?? 'http://localhost:5400';
-const USER = process.env.LIMINAL_USER ?? 'fredrik';
+const USER = process.env.LIMINAL_USER ?? 'owner';
 const PASSWORD = process.env.LIMINAL_PASSWORD ?? 'a long dev password 123';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 

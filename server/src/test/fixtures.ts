@@ -28,7 +28,7 @@ async function creds(ctx: TestContext, userId: string) {
 }
 
 /** Adds a target at fake:<host>, trusts its identity and runs the connection test. */
-export async function addFakeTarget(ctx: TestContext, userId: string, kind: TargetKind, host: string, name = host): Promise<TargetRow> {
+export async function addFakeTarget(ctx: TestContext, userId: string, kind: TargetKind, host: string, name = host, opts: { inventoryOnly?: boolean } = {}): Promise<TargetRow> {
   const c = await creds(ctx, userId);
   const fake = ctx.world.host(host, kind);
   const { target: row } = await createTarget(ctx, userId, {
@@ -37,7 +37,7 @@ export async function addFakeTarget(ctx: TestContext, userId: string, kind: Targ
     address: `fake:${host}`,
     port: 22,
     credentialId: kind === 'proxmox' ? c.token : c.key,
-    sshCredentialId: kind === 'proxmox' ? c.key : undefined,
+    sshCredentialId: kind === 'proxmox' && !opts.inventoryOnly ? c.key : undefined,
     settings: kind === 'proxmox' ? { apiPort: 8006 } : {},
   });
   if (kind === 'proxmox') await trustIdentity(ctx, userId, { kind: 'tls', host: `fake:${host}`, port: 8006, fingerprint: fake.tlsFingerprint });

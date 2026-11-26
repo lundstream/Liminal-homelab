@@ -8,7 +8,7 @@ import { and, eq } from 'drizzle-orm';
 import { createTestContext, type TestContext } from '../test/helpers';
 import { addFakeTarget, seedUser } from '../test/fixtures';
 import { seedDemoWorld } from '../providers/fake/world';
-import { events, jobs, jobSteps, rings, safetyNets } from '../db/schema';
+import { events, jobLogs, jobs, jobSteps, rings, safetyNets } from '../db/schema';
 import { discoverAll } from '../services/inventory';
 import { collectAllStates, openUpdates } from '../services/state';
 import { createRing, setTargetRing } from '../services/rings';
@@ -17,6 +17,7 @@ import { createJob, JobRunner } from './engine';
 import { PATCH } from './patch';
 import { approveJob, cleanupSafetyNets, planPolicyJobs } from './planner';
 import { jobOutcome, jobSafetyNet } from './story';
+import { IMMEDIATE } from '../services/notify';
 
 let ctx: TestContext;
 let userId: string;
@@ -170,6 +171,83 @@ test('storage without snapshots: a verified backup, restored on failure', async 
   assert.ok(ctx.world.calls.some((c) => c.startsWith('hv:backupGuest:101:pbs')));
   assert.ok(ctx.world.calls.some((c) => c.startsWith('hv:restoreBackup:101')));
   assert.match(String(done.summary), /failed install/);
+  // Item 29: the plan says a backup, not "Proxmox snapshot ... kept 24 h" (seen on the lab).
+  assert.equal(done.plan?.safetyNet, "A verified backup of qemu 101 on pve to pbs, because its storage cannot snapshot; restoring it replaces the whole guest; the backup is kept by the storage's own retention");
+});
+
+test('a backup the token cannot restore is no safety net: the job stops before changing anything (item 29)', async () => {
+  // Found on the lab: Proxmox VE 9 took the backup with the guide's role, then refused the
+  // restore ("403 Permission check failed (/sdn/zones/localnetwork/vmbr0, SDN.Use)") after the
+  // VM had been stopped for it.
+  const pve = ctx.world.host('pve');
+  pve.missingPrivileges = ['SDN.Use'];
+  const host = ctx.world.host('docker01');
+  host.updates = [{ name: 'libsdn', currentVersion: '1', newVersion: '2', security: false, severity: null }];
+  await collectAllStates(ctx);
+  ctx.world.guest(101).snapshotCapable = false;
+  const applies = ctx.world.calls.filter((c) => c === 'linux:applyUpdates:docker01').length;
+  const backups = ctx.world.calls.filter((c) => c.startsWith('hv:backupGuest:101')).length;
+  try {
+    const j = await patchJob(docker01);
+    const done = await runToEnd(j.id);
+    assert.equal(done.status, 'stopped');
+    assert.match(String(done.summary), /could be taken but not restored: the token lacks SDN\.Use on \/sdn\/zones\/localnetwork\/vmbr0/);
+    assert.match(String(done.error ?? done.summary), /pveum role modify LiminalPatch -append 1 -privs "SDN\.Use"/);
+    assert.equal(ctx.world.calls.filter((c) => c === 'linux:applyUpdates:docker01').length, applies, 'nothing was applied');
+    assert.equal(ctx.world.calls.filter((c) => c.startsWith('hv:backupGuest:101')).length, backups, 'no backup was taken');
+    assert.deepEqual(await eventsOf(j.id), ['safety_net_failed']);
+  } finally {
+    pve.missingPrivileges = [];
+  }
+});
+
+test('a rollback that fails is mailed at once as "rollback failed" (item 29)', async () => {
+  const host = ctx.world.host('docker01');
+  host.updates = [{ name: 'libroll', currentVersion: '1', newVersion: '2', security: false, severity: null }];
+  await collectAllStates(ctx);
+  host.healthFailsAfterApply = true;
+  ctx.world.guest(101).rollbackFails = 'Rollback to liminal_x failed: task ended with exit status "VM is locked (backup)"';
+  try {
+    const j = await patchJob(docker01);
+    const done = await runToEnd(j.id);
+    assert.equal(done.status, 'failed');
+    assert.deepEqual(await eventsOf(j.id), ['rollback_failed']);
+    const [ev] = await ctx.db.select().from(events).where(eq(events.jobId, j.id));
+    assert.equal(ev.severity, 'critical');
+    assert.equal(ev.title, 'docker01: rollback failed');
+    assert.match(ev.body, /Check it now: it may be stopped, or still have the change that failed/);
+    assert.ok(IMMEDIATE.rollback_failed, 'mailed at once, not only weekly');
+    // The failed job skipped its clean-up: the safety net, maybe the only way back, is still kept a week.
+    const [net] = await ctx.db.select().from(safetyNets).where(eq(safetyNets.jobId, j.id));
+    assert.ok(net.expiresAt.getTime() >= ctx.clock.now().getTime() + 6 * 86400_000, `kept about a week, not the normal retention (${net.expiresAt.toISOString()})`);
+  } finally {
+    delete ctx.world.guest(101).rollbackFails;
+    ctx.world.guest(101).status = 'running';
+  }
+});
+
+test('a guest that does not come back after its rollback: mailed at once, versions held, safety net kept (found in review)', async () => {
+  const host = ctx.world.host('docker01');
+  host.updates = [{ name: 'libgone', currentVersion: '1', newVersion: '2', security: false, severity: null }];
+  await collectAllStates(ctx);
+  host.healthFailsAfterApply = true;
+  ctx.world.guest(101).downAfterRollback = true;
+  try {
+    const j = await patchJob(docker01);
+    const done = await runToEnd(j.id, 80);
+    assert.equal(done.status, 'failed');
+    assert.deepEqual(await eventsOf(j.id), ['rollback_failed'], 'not an unmailed "job failed"');
+    const [ev] = await ctx.db.select().from(events).where(eq(events.jobId, j.id));
+    assert.equal(ev.title, 'docker01: not back after the rollback');
+    assert.equal(ev.severity, 'critical');
+    const held = (await openUpdates(ctx, docker01.id)).find((u) => u.name === 'libgone');
+    assert.ok(held?.heldAt, 'the version it tried is held, so the next window does not try it again');
+    const [net] = await ctx.db.select().from(safetyNets).where(eq(safetyNets.jobId, j.id));
+    assert.ok(net.expiresAt.getTime() >= ctx.clock.now().getTime() + 6 * 86400_000, 'safety net kept about a week');
+  } finally {
+    delete ctx.world.guest(101).downAfterRollback;
+    ctx.world.guest(101).status = 'running';
+  }
 });
 
 test('the PBS guest never uses a backup as its safety net', async () => {
@@ -302,6 +380,20 @@ test('one job per node at a time; a closed window cancels a job that never start
   const c = await createJob(ctx, { type: PATCH, target: docker01, dryRun: true, trigger: 'policy', createdBy: null, notAfter: new Date(ctx.clock.now().getTime() - 1000) });
   await runner.drain();
   assert.equal((await job(c.id)).status, 'cancelled');
+});
+
+test('a job that started in its window is finished, and says it ran past it (item 29)', async () => {
+  // On the lab a Windows patch in a 15-minute window ended 21 minutes after the window closed.
+  const host = ctx.world.host('docker01');
+  host.updates = [{ name: 'libslow', currentVersion: '1', newVersion: '2', security: false, severity: null }];
+  host.rebootAfterApply = true;
+  await collectAllStates(ctx);
+  const j = await createJob(ctx, { type: PATCH, target: docker01, dryRun: false, trigger: 'policy', createdBy: null, notAfter: new Date(ctx.clock.now().getTime() + 1_000) });
+  const done = await runToEnd(j.id);
+  assert.equal(done.status, 'succeeded', 'not stopped halfway');
+  assert.match(String(done.summary), /^Installed 1 update, rebooted; healthy; finished \d+ min after its maintenance window closed$/);
+  const lines = (await ctx.db.select().from(jobLogs).where(eq(jobLogs.jobId, j.id))).map((l) => l.message);
+  assert.ok(lines.some((m) => /The maintenance window closed at \d\d:\d\d UTC; the job had started in it and was finished, not stopped halfway/.test(m)));
 });
 
 test('snapshots are deleted after their retention, never left behind', async () => {

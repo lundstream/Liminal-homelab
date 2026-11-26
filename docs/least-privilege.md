@@ -12,7 +12,7 @@ Create a dedicated user, role and token on the node (as root, in a shell on the 
 
 ```sh
 pveum user add liminal@pve --comment "Liminal Homelab"
-pveum role add LiminalPatch -privs "Sys.Audit VM.Audit VM.Snapshot VM.Snapshot.Rollback VM.Backup VM.PowerMgmt Datastore.Audit Datastore.AllocateSpace VM.GuestAgent.Audit VM.Migrate"
+pveum role add LiminalPatch -privs "Sys.Audit VM.Audit VM.Snapshot VM.Snapshot.Rollback VM.Backup VM.PowerMgmt Datastore.Audit Datastore.AllocateSpace SDN.Use VM.GuestAgent.Audit VM.Migrate"
 pveum acl modify / -user liminal@pve -role LiminalPatch
 pveum user token add liminal@pve patch --privsep 0
 ```
@@ -30,6 +30,7 @@ type *Proxmox API token* with token id `liminal@pve!patch` and that secret.
 | VM.PowerMgmt | Start a guest after rollback; check guests are running after a host reboot |
 | Datastore.Audit | Read backups on storages (freshness and verification before host patching) |
 | Datastore.AllocateSpace | Write the vzdump backup and snapshot data to a storage |
+| SDN.Use | Restore a backup over a guest: Proxmox VE 8 and later check it on every bridge the guest uses (`/sdn/zones/localnetwork/vmbr0`). Without it the backup is taken but cannot be restored, so the app treats such a backup as no safety net (found on the lab, item 29) |
 | VM.GuestAgent.Audit | Optional. Read guest IP addresses through the QEMU guest agent, to match guests to targets (PVE 8: `VM.Monitor` instead) |
 | VM.Migrate | Optional. Only for clusters: move guests away before a node is patched |
 
@@ -39,7 +40,7 @@ Notes:
   you must also grant the role to the token itself:
   `pveum acl modify / -token 'liminal@pve!patch' -role LiminalPatch`.
 - The ACL is on `/` so new guests and storages are covered automatically. You can
-  narrow it to `/vms` and `/storage` paths plus `/nodes/<node>` if you prefer.
+  narrow it to `/vms` and `/storage` paths plus `/nodes/<node>` and `/sdn/zones` if you prefer.
 - On Proxmox VE 8 replace `VM.GuestAgent.Audit` with `VM.Monitor`.
 - The token cannot change node configuration, users, or the firewall.
 

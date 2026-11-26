@@ -1,0 +1,8 @@
+From inside lab-lxc before the job (lab admin):
+item29-mwx83mtp-r7ikzi
+7.0.14-28-pve
+libc6 2.41-12+deb13u3
+openssh-server 1:10.0p1-7+deb13u4
+67
+dpkg status 1795676327
+marker check 0

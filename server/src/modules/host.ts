@@ -2,10 +2,10 @@
 // entitlement function, honours the owner's enable/disable setting, and builds the
 // API a module registers through. A module that is not enabled at startup adds
 // nothing: no routes, jobs, pages, background work or weekly sections.
-import { and, eq, isNull, notInArray } from 'drizzle-orm';
+import { and, eq, inArray, isNull, notInArray } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import type { AppContext } from '../context';
-import { findings, moduleMigrations, pendingUpdates, settings, targets, targetStates } from '../db/schema';
+import { findings, moduleMigrations, pendingUpdates, settings, targets, targetStates, vulnRatings } from '../db/schema';
 import { createJob, emitEvent, registerJobType, type StepDef } from '../jobs/engine';
 import { executorFor, getTargetRow, type TargetRow } from '../services/targets';
 import type { PeriodicTask } from '../services/scheduler';
@@ -20,9 +20,13 @@ import { registerActionJobType } from '../jobs/action';
 import { registerWorkKind, WorkError } from '../jobs/work';
 import { scriptAction, scriptVersionId } from '../services/scripts';
 import { moduleFile, storeUpload } from '../services/files';
+import { getLlmConfig, llmChat, LlmUnavailable } from '../services/llm';
+import { collectPeriod } from '../services/notify';
+import { computeStatus } from '../services/status';
+import { mailBaseUrl, mailReady, sendMail } from '../services/mail';
 import { HttpError } from '../http/errors';
 import {
-  MODULE_API_VERSION, MODULE_PERMISSIONS, ModulePermissionError, ModuleRequestError,
+  MODULE_API_VERSION, MODULE_PERMISSIONS, ModuleLlmError, ModulePermissionError, ModuleRequestError,
   type ModuleActionDetail, type ModuleActionSource,
   type ModuleApi, type ModuleBackgroundTask, type ModuleDefinition, type ModuleFinding, type ModuleJobType,
   type ModuleManifest, type ModuleMigration, type ModulePage, type ModulePermission, type ModuleRoute,
@@ -76,6 +80,17 @@ export function validateManifest(m: ModuleManifest): string | null {
   if (m.apiVersion !== MODULE_API_VERSION) return `it needs module API version ${m.apiVersion}; this version of the app has ${MODULE_API_VERSION}`;
   if (!Array.isArray(m.permissions) || m.permissions.some((p) => !MODULE_PERMISSIONS.includes(p))) return `permissions must be from: ${MODULE_PERMISSIONS.join(', ')}`;
   if (typeof m.license !== 'string') return 'license must be a string (empty for now)';
+  if (m.network !== undefined) {
+    if (!Array.isArray(m.network)) return 'network must be a list';
+    if (m.network.length && !m.permissions.includes('net.endpoints')) return 'a module that lists network needs must ask for net.endpoints';
+    for (const n of m.network) {
+      if (!n || typeof n.name !== 'string' || !/^[a-z][a-z0-9-]{0,30}$/.test(n.name)) return 'each network need has an endpoint name (lower case letters, digits, dashes)';
+      let url: URL;
+      try { url = new URL(n.url); } catch { return `network need ${n.name}: url is not a URL`; }
+      if (url.protocol !== 'https:') return `network need ${n.name}: only https addresses`;
+      if (typeof n.purpose !== 'string' || !n.purpose.trim()) return `network need ${n.name}: say what is fetched (purpose)`;
+    }
+  }
   return null;
 }
 
@@ -408,6 +423,52 @@ export class ModuleHost {
           if (q.open) conds.push(isNull(findings.resolvedAt));
           return (await ctx.db.select().from(findings).where(and(...conds))).map(toFinding);
         },
+        async known(q = {}) {
+          need('findings.read');
+          // Only the core's own findings (item 32): never another module's.
+          const conds = [isNull(findings.resolvedAt), inArray(findings.source, ['trivy', 'apt', 'dnf', 'wua'])];
+          if (q.targetId) conds.push(eq(findings.targetId, q.targetId));
+          const rows = await ctx.db.select({ f: findings, targetName: targets.name }).from(findings)
+            .innerJoin(targets, eq(targets.id, findings.targetId)).where(and(...conds));
+          const targetIds = [...new Set(rows.map((r) => r.f.targetId))];
+          const pending = targetIds.length ? await ctx.db.select().from(pendingUpdates)
+            .where(and(inArray(pendingUpdates.targetId, targetIds), isNull(pendingUpdates.resolvedAt))) : [];
+          // A container's pending update is a newer image; a host finding's is its package (or KB).
+          const pendingFor = (f: typeof findings.$inferSelect) => {
+            const p = f.subject
+              ? pending.find((u) => u.targetId === f.targetId && u.subject === f.subject)
+              : pending.find((u) => u.targetId === f.targetId && u.subject === '' && (u.name === f.pkg || u.name === f.vulnId));
+            return p ? { name: p.name, version: p.newVersion, held: !!p.heldAt } : null;
+          };
+          const ids = [...new Set(rows.map((r) => r.f.vulnId))];
+          const ratings = new Map((ids.length ? await ctx.db.select().from(vulnRatings).where(inArray(vulnRatings.vulnId, ids)) : [])
+            .map((r) => [r.vulnId, { severity: r.severity, score: r.score, source: r.source, summary: r.summary, updatedAt: r.updatedAt }]));
+          return rows.map(({ f, targetName }) => ({
+            id: f.id, targetId: f.targetId, targetName, subject: f.subject, source: f.source, vulnId: f.vulnId, pkg: f.pkg,
+            installedVersion: f.installedVersion, fixedVersion: f.fixedVersion, severity: f.severity, fixAvailable: f.fixAvailable,
+            title: f.title, firstSeenAt: f.firstSeenAt, acknowledged: !!f.ackAt, pendingUpdate: pendingFor(f),
+            rating: ratings.get(f.vulnId) ?? null,
+          }));
+        },
+        async rate(list) {
+          need('findings.rate');
+          if (!Array.isArray(list) || list.length > 500) throw new Error('findings.rate takes a list of at most 500 ratings');
+          const now = ctx.clock.now();
+          for (const r of list) {
+            if (!/^CVE-\d{4}-\d{4,}$/.test(r.vulnId ?? '')) throw new Error(`Only CVE ids can be rated: ${String(r.vulnId).slice(0, 40)}`);
+            if (!['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'UNKNOWN'].includes(r.severity)) throw new Error(`Unknown severity for ${r.vulnId}`);
+            if (r.score != null && !(Number.isFinite(r.score) && r.score >= 0 && r.score <= 10)) throw new Error(`A score is 0 to 10 (${r.vulnId})`);
+            if (typeof r.source !== 'string' || !r.source.trim() || r.source.length > 40) throw new Error(`A rating needs a short source (${r.vulnId})`);
+          }
+          for (const r of list) {
+            const row = {
+              vulnId: r.vulnId, severity: r.severity, score: r.score ?? null, source: r.source.trim(),
+              summary: (r.summary ?? '').replace(/\s+/g, ' ').trim().slice(0, 400), moduleId: id, updatedAt: now,
+            };
+            await ctx.db.insert(vulnRatings).values(row).onConflictDoUpdate({ target: vulnRatings.vulnId, set: row });
+          }
+          return list.length;
+        },
       },
 
       store: createStore(ctx.db, id, () => ctx.clock.now()),
@@ -492,6 +553,70 @@ export class ModuleHost {
         checkName('Audit action', action);
         await audit(ctx, { userId, action: `module.${id}.${action}`, subjectType: 'module', subjectId: id, details });
       },
+
+      // Item 33: one language model for the whole app; the module never sees its key.
+      llm: {
+        async config() {
+          need('llm.use');
+          const c = await getLlmConfig(ctx);
+          return c ? { kind: c.kind, model: c.model, url: c.url, local: c.local, contextSize: c.contextSize, maxTokens: c.maxTokens } : null;
+        },
+        async chat(req) {
+          need('llm.use');
+          try {
+            return await llmChat(ctx, req);
+          } catch (err) {
+            throw new ModuleLlmError(errorMessage(err), err instanceof LlmUnavailable);
+          }
+        },
+      },
+
+      summary: {
+        async period(from, to) {
+          need('summary.read');
+          const p = await collectPeriod(ctx, from, to);
+          // As the overview's verdict: a failure that a later success of the same kind fixed no
+          // longer waits for the owner (item 33: on the lab, eight old helper-install failures).
+          const fixedLater = (j: (typeof p.finished)[number]) => p.finished.some((o) => o.status === 'succeeded' && !o.dryRun && o.type === j.type
+            && o.targetName === j.targetName && o.subject === j.subject && o.finishedAt! > j.finishedAt!);
+          const job = (j: (typeof p.finished)[number]) => ({
+            jobId: j.id, target: j.targetName ?? 'a removed target', subject: j.subject, summary: j.summary ?? j.status, status: j.status,
+            finishedAt: j.finishedAt!.toISOString(), link: `/jobs/${j.id}`,
+          });
+          const bySeverity: Record<string, number> = {};
+          for (const f of p.openFix) bySeverity[f.severity] = (bySeverity[f.severity] ?? 0) + 1;
+          const status = await computeStatus(ctx);
+          return {
+            from: from.toISOString(), to: to.toISOString(),
+            patched: p.patched.map(job), rolledBack: p.rolledBack.map(job), failedOrStopped: p.failed.filter((j) => !fixedLater(j)).map(job),
+            awaitingApproval: p.waiting.map((w) => ({ jobId: w.id, target: w.targetName ?? 'a removed target', subject: w.subject, since: w.createdAt.toISOString(), link: `/jobs/${w.id}` })),
+            unreachable: p.unreachable.map((u) => ({ target: u.name, since: u.since.toISOString(), link: '/targets' })),
+            heldBack: p.held.map((h) => ({ target: h.targetName, subject: h.subject, name: h.name, version: h.version, link: '/' })),
+            openWithFix: {
+              total: p.openFix.length, bySeverity,
+              worst: p.openFix.slice(0, 20).map((f) => ({ id: f.vulnId, severity: f.severity, target: f.targetName, subject: f.subject, pkg: f.pkg, fixedVersion: f.fixed, link: '/findings' })),
+            },
+            reviewsDue: p.reviews.length,
+            noRing: { ...p.noRing, link: '/rings' },
+            attention: status.items.map((i) => ({ severity: i.severity, title: i.title, detail: i.detail, link: i.link })),
+          };
+        },
+      },
+
+      mail: {
+        async send(m) {
+          need('mail.send');
+          if (!(await mailReady(ctx))) return { sent: false, reason: 'Mail is not set up or turned off (Settings, Mail)' };
+          // "{{app:/jobs/<id>}}" becomes a link into the app (Settings, Mail: the app's address), or the path when none is set.
+          const base = await mailBaseUrl(ctx);
+          const text = m.text.replace(/\{\{app:(\/[^}\s]*)\}\}/g, (_, p: string) => (base ? `${base}${p}` : p));
+          await sendMail(ctx, { subject: m.subject, text });
+          await audit(ctx, { userId: null, action: `module.${id}.mail`, subjectType: 'module', subjectId: id, details: { subject: m.subject } });
+          return { sent: true, reason: null };
+        },
+      },
+
+      moduleActive: (other) => this.loaded.has(other),
     };
     return api;
   }

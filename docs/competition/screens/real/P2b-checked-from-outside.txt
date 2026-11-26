@@ -1,0 +1,28 @@
+Job c4fbb67e-9e72-47bd-b5ee-2ea208cb7b0a: rolled_back: Rolled back after a failed health check; healthy again
+Proxmox task vzdump by liminal@pve: OK
+Proxmox task qmstop by liminal@pve: OK
+Proxmox task qmrestore by liminal@pve: OK
+Proxmox task qmstart by liminal@pve: OK
+Backups on lab-backup:
+-rw-r--r-- 1 root root      1581 07:57:49 vzdump-qemu-9004-2026_11_26-07_57_42.log
+-rw-r--r-- 1 root root 357661979 07:57:48 vzdump-qemu-9004-2026_11_26-07_57_42.vma.zst
+-rw-r--r-- 1 root root        55 07:57:49 vzdump-qemu-9004-2026_11_26-07_57_42.vma.zst.notes
+-rw-r--r-- 1 root root      1449 08:10:53 vzdump-qemu-9004-2026_11_26-08_10_46.log
+-rw-r--r-- 1 root root 357660523 08:10:52 vzdump-qemu-9004-2026_11_26-08_10_46.vma.zst
+-rw-r--r-- 1 root root        41 08:10:52 vzdump-qemu-9004-2026_11_26-08_10_46.vma.zst.notes
+-rw-r--r-- 1 root root         0 08:10:52 vzdump-qemu-9004-2026_11_26-08_10_46.vma.zst.protected
+-rw-r--r-- 1 root root      1395 08:15:36 vzdump-qemu-9004-2026_11_26-08_15_30.log
+-rw-r--r-- 1 root root 357347986 08:15:36 vzdump-qemu-9004-2026_11_26-08_15_30.vma.zst
+-rw-r--r-- 1 root root        55 08:15:36 vzdump-qemu-9004-2026_11_26-08_15_30.vma.zst.notes
+Disk or snapshots of VM 9004:
+total 1093444
+2359568 -rw-r----- 1 root root 4294967296 08:19:40 vm-9004-disk-0.raw
+From inside lab-nosnap after the job:
+item29-mwx7wgfo-xaqrt3
+6.12.41+deb13-cloud-amd64
+libc6 2.41-12
+openssh-server 1:10.0p1-7
+125
+dpkg status 1795675869
+marker check 0
+The identity written before the job (item29-mwx7wgfo-xaqrt3) is there: the restored guest is the old one.

@@ -22,6 +22,7 @@ import { sentence } from '../lib/sentence';
 /** Event types mailed at once, and how a group of them is named in a subject. */
 export const IMMEDIATE: Record<string, string> = {
   rollback_performed: 'updates rolled back',
+  rollback_failed: 'rollbacks that failed',
   safety_net_failed: 'jobs stopped: no safety net',
   dc_rollback_refused: 'jobs stopped: domain controller rule',
   approval_needed: 'jobs wait for your approval',
@@ -72,11 +73,22 @@ export async function unreachableTargets(ctx: AppContext): Promise<UnreachableTa
   const now = ctx.clock.now();
   const rows = await ctx.db.select({
     id: targets.id, name: targets.name, lastOkAt: targets.lastOkAt, ok: targetStates.ok, collectedAt: targetStates.collectedAt, error: targetStates.error,
-    failingSince: targetStates.failingSince,
-  }).from(targets).innerJoin(targetStates, eq(targetStates.targetId, targets.id)).where(isNotNull(targets.lastOkAt));
+    failingSince: targetStates.failingSince, kind: targets.kind, sshCredentialId: targets.sshCredentialId,
+    lastDiscoveryAt: targets.lastDiscoveryAt, lastDiscoveryError: targets.lastDiscoveryError,
+  }).from(targets).leftJoin(targetStates, eq(targetStates.targetId, targets.id)).where(isNotNull(targets.lastOkAt));
   const out: UnreachableTarget[] = [];
   for (const r of rows) {
-    if (r.ok) continue;
+    // A Proxmox node without an SSH key is "inventory only", as the guide sets it up: its state
+    // is never collected over SSH, so only its discovery through the API says whether it answers
+    // (item 29: on the lab the node's by-design collection error read as an outage and was
+    // mailed as "unreachable for more than 4 hours" while its API answered every hour).
+    if (r.kind === 'proxmox' && !r.sshCredentialId) {
+      if (!r.lastDiscoveryError) continue;
+      const since = r.lastDiscoveryAt ?? r.lastOkAt!;
+      if (now.getTime() - since.getTime() > hours * 3600_000) out.push({ id: r.id, name: r.name, since, error: r.lastDiscoveryError });
+      continue;
+    }
+    if (r.ok !== false) continue;
     // From the first failure the app saw, so its own downtime is not an outage (item 19).
     const since = r.failingSince ?? r.collectedAt ?? r.lastOkAt!;
     if (now.getTime() - since.getTime() > hours * 3600_000) out.push({ id: r.id, name: r.name, since, error: r.error });
@@ -229,9 +241,11 @@ export interface WeeklyReport {
 const SEVERITY_ORDER = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'UNKNOWN'];
 const PATCH_TYPES = ['patch', 'container_update'];
 
-export async function buildWeeklyReport(ctx: AppContext, from: Date, to: Date): Promise<WeeklyReport> {
-  const base = await mailBaseUrl(ctx);
-  const link = (path: string) => (base ? ` ${base}${path}` : '');
+/**
+ * What happened in a period and what waits now, as data: the weekly mail tells it, and modules
+ * with summary.read get it to tell it their way (item 33: the language-model reports).
+ */
+export async function collectPeriod(ctx: AppContext, from: Date, to: Date) {
   const finished = await ctx.db.select({
     id: jobs.id, type: jobs.type, status: jobs.status, dryRun: jobs.dryRun, subject: jobs.subject, summary: jobs.summary,
     finishedAt: jobs.finishedAt, memo: jobs.memo, targetName: targets.name,
@@ -262,6 +276,14 @@ export async function buildWeeklyReport(ctx: AppContext, from: Date, to: Date): 
     .from(pendingUpdates).innerJoin(targets, eq(targets.id, pendingUpdates.targetId))
     .where(and(isNotNull(pendingUpdates.heldAt), isNull(pendingUpdates.resolvedAt)));
   const noRing = await noRingCounts(ctx);
+  return { finished, patched, rolledBack, failed, openFix, reviews, waiting, unreachable, held, noRing };
+}
+
+export async function buildWeeklyReport(ctx: AppContext, from: Date, to: Date): Promise<WeeklyReport> {
+  const base = await mailBaseUrl(ctx);
+  const link = (path: string) => (base ? ` ${base}${path}` : '');
+  const who = (j: { targetName: string | null; subject: string }) => `${j.subject ? `${j.subject} on ` : ''}${j.targetName ?? 'a removed target'}`;
+  const { patched, rolledBack, failed, openFix, reviews, waiting, unreachable, held, noRing } = await collectPeriod(ctx, from, to);
   // Sections from enabled modules (item 15); one that needs attention makes the week not fine.
   const moduleSections = await ctx.modules.weeklySections(from, to);
 

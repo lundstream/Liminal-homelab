@@ -7,6 +7,7 @@ import { Placeholder } from '../pages/Placeholder';
 import { TargetsPage } from '../pages/Targets';
 import { OverviewPage } from '../pages/Overview';
 import { BRAND } from '../brand';
+import { BrandMark } from './BrandMark';
 import { SettingsPage } from '../pages/Settings';
 import { FindingsPage } from '../pages/Findings';
 import { RingsPage } from '../pages/Rings';
@@ -86,6 +87,7 @@ export function Shell({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) 
     <ZonesProvider>
       <header className="topbar">
         <Link to="/" className="brand">
+          <BrandMark />
           {BRAND.shortName}
         </Link>
         <nav className="nav">

@@ -1,0 +1,57 @@
+Preflight: lab-lxc
+✕
+
+Reads only: nothing is installed, started, snapshotted or changed on lab-lxc or its hypervisor. It checks what the first real patch job will need, and says what to change where it is not there yet.
+
+Ready
+Ready for a patch job. Nothing was changed on the target.
+CONNECTION
+✓
+passed
+	SSH	Signed in as liminal; host key SHA256:pVvdj0/C+BoQYd1F6mLmtKze++b94fZ/FqM30Q5qpW0
+✓
+passed
+	Operating system	Debian GNU/Linux 13 (trixie), kernel 7.0.14-28-pve
+✓
+passed
+	Package manager	apt
+✓
+passed
+	Root access	Passwordless sudo works
+✓
+passed
+	systemd	Running
+READY TO PATCH
+✓
+passed
+	sudo for the patch commands	Allowed without a password: sh, apt-get, systemctl, systemd-run, journalctl
+✓
+passed
+	Package manager free	No package operation running, no lock held
+✓
+passed
+	Free space on /	3017 MB free, 1024 MB needed
+✓
+passed
+	Reboot possible	systemctl reboot (lxc)
+✓
+passed
+	Token privileges for the guest	VM.Audit, VM.Snapshot, VM.Snapshot.Rollback, VM.Backup, VM.PowerMgmt on /vms/9006
+✓
+passed
+	Token privileges on the node	Sys.Audit on /nodes/pve-p1
+✓
+passed
+	Snapshot possible	Every disk of container 9006 on pve-p1 is on storage that can snapshot
+✓
+passed
+	Free space on local-lvm	356 GiB free of 395 GiB (lvmthin); the guest's disks there: 4.0 GiB
+✓
+passed
+	Backup storage	lab-backup (dir): 27 GiB free; the guest's disks are 4.0 GiB before compression; only a fallback, the snapshot comes first
+
+Checked Nov 26, 2026, 08:20 AM.
+
+Next: dry run
+Run again
+Close

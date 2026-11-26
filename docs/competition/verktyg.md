@@ -9,14 +9,15 @@ intervallen står i `package.json`, `server/package.json` och `web/package.json`
 | Verktyg | Vad det användes till |
 | --- | --- |
 | Claude Code (Anthropic) | Agentverktyget som läste uppdragen, skrev all kod, alla tester och all dokumentation, körde kommandon, tester och webbläsarkontroller och gjorde varje commit. I session 2 och 3 kördes det som tillägg i VS Code. |
-| Claude Opus 5.5 (Anthropic) | Modellen bakom Claude Code i alla tre sessionerna. Varje commit bär raden `Co-Authored-By: Claude Opus 5.5`. |
+| Claude Opus 5.5 (Anthropic) | Modellen bakom Claude Code i alla sessionerna. Varje commit bär raden `Co-Authored-By: Claude Opus 5.5`. |
 | `scripts/token-usage.ps1` | Räknar tokenförbrukningen per session och dag ur Claude Codes egna loggar och skriver `token-usage.md` och `token-usage.csv` (commit 56d3a1f). |
 | ccusage | Räknade tokenförbrukningen för sessionerna ur Claude Codes egna loggar (se `tokens.md`). |
-| Ollama på ägarens nätverk, med modellerna qwen2.5:14b och qwen3-vl:8b | Provkörning av loggmodulen: appen skickar ett sammandrag av loggar och får fynd tillbaka. Bara modeller som redan fanns på servern användes; inget laddades ner eller ändrades. qwen2.5:14b användes i båda sessionerna, qwen3-vl:8b i session 1 (`plan.md`, punkt 13). |
+| Ollama på ägarens nätverk, med modellerna qwen2.5:14b och qwen3-vl:8b | Provkörning av loggmodulen: appen skickar ett sammandrag av loggar och får fynd tillbaka. I session 5 också rapporterna (punkt 33), i utvecklingsmiljön och i labbet. Bara modeller som redan fanns på servern användes; inget laddades ner eller ändrades. qwen2.5:14b användes i alla sessionerna som provade en modell, qwen3-vl:8b i session 1 (`plan.md`, punkt 13). |
 
-Loggmodulen kan också använda Anthropics Messages API (standardmodell
-`claude-opus-5-5`) och tjänster med OpenAI-kompatibelt API. De har bara provats mot en
-låtsasserver i testerna; ingen nyckel har använts.
+Appens språkmodell, som sedan session 5 ställs in på ett ställe och används av både loggmodulen
+och rapporterna, kan också vara Anthropics Messages API (standardmodell `claude-opus-5-5`) eller
+en tjänst med OpenAI-kompatibelt API. De har bara provats mot en låtsasserver i testerna; ingen
+nyckel har använts.
 
 ## Utvecklingsmiljö
 
@@ -96,11 +97,43 @@ sina zip-filer med `node:zlib`.
 | Proxmox VE | REST-API med API-token och fastlåst TLS-certifikat: inventering, ögonblicksbilder, backup, återställning, start av gäster. |
 | Proxmox Backup Server | Som lagring för backup när en gäst inte kan ta ögonblicksbilder. |
 | Linux (Debian, Ubuntu; Fedora och RHEL-familjen) | SSH med nyckel; apt eller dnf. |
-| Windows Server | Den inbyggda OpenSSH-servern och PowerShell; Windows Update Agent via en liten hjälpare som körs som SYSTEM. Från punkt 16 kör hjälparen också schemalagda skript och programinstallationer; zip-paket kopieras dit med SFTP. Bara provat mot låtsasvärlden. |
-| winget (Windows Package Manager) | Programinstallation på Windows (punkt 16.4); winget.exe hämtas ur App Installer-paketets mapp, eftersom det inte finns i sökvägen för SYSTEM. Bara provat mot låtsasvärlden; på arbetsstationen har bara uppslagningen av winget körts. |
+| Windows Server | Den inbyggda OpenSSH-servern och PowerShell; Windows Update Agent via en liten hjälpare som körs som SYSTEM. Från punkt 16 kör hjälparen också schemalagda skript och programinstallationer; zip-paket kopieras dit med SFTP. Windows Update, zip-paket och winget har körts på riktigt i labbet (session 4); PowerShell-skript genom hjälparen bara mot låtsasvärlden. |
+| winget (Windows Package Manager) | Programinstallation på Windows (punkt 16.4); winget.exe hämtas ur App Installer-paketets mapp, eftersom det inte finns i sökvägen för SYSTEM. Installerat, hoppat över och borttaget på riktigt i labbet (session 4, D-175). |
 | apt och dnf, för programinstallation | Punkt 16.3: installation och borttagning av paket efter namn, och en kontroll i paketdatabasen av om det redan är installerat. Provat på riktigt med apt i testcontainern. |
 | Docker Engine | Dockers API över SSH, och `docker compose` för compose-projekt. |
 | Containerregister (till exempel Docker Hub) | Via Docker-värden, för att se om en nyare avbild finns. |
 | SMTP | Ägarens egen e-postserver. |
 | Trivys sårbarhetsdatabas | Hämtas av Trivy vid skanning. |
-| En språkmodell (Ollama, OpenAI-kompatibel eller Anthropic) | Bara loggmodulen, bara om ägaren slår på den, och bara mot den adress ägaren anger. |
+| En språkmodell (Ollama, OpenAI-kompatibel eller Anthropic) | Loggmodulen och rapportmodulen, bara om ägaren slår på dem, och bara mot den adress ägaren anger i Settings, Language model. Hemligheter som appen känner igen tas bort innan något skickas. |
+| NVD (`services.nvd.nist.gov`) och CISA (`www.cisa.gov`) | Bara sårbarhetsbevakningen, bara om ägaren slår på den och bekräftar varje adress; långsamt, med cache (session 5). |
+
+## Session 5: typsnitt, datakällor och nya verktyg
+
+Session 5 lade inte till något bibliotek. Diagrammet i sårbarhetsbevakningen är handskriven SVG,
+rapporternas kontroll av siffror, maskiner och CVE-nummer är en egen funktion, och språkmodellen
+anropas med Nodes inbyggda `fetch`.
+
+| Typsnitt (filer, inte beroenden) | Var det kommer från | Vad det används till |
+| --- | --- | --- |
+| Syne 700 och 800 | Webbplatsens repo (`lundstream/postliminalsystems.com`, grenen `liminal-homelab`), SIL Open Font License 1.1 | Rubriker och domen överst på översikten. |
+| IBM Plex Sans 400 och 600 | Samma, SIL Open Font License 1.1 | Brödtext. |
+| IBM Plex Mono 400 | Samma, SIL Open Font License 1.1 | Loggar, tider och kod. |
+
+Typsnitten ligger som filer i `web/public/fonts/` tillsammans med licensen (`OFL.txt`) och
+levereras av appen själv: ingenting hämtas från nätet när sidan visas. Märket och favikonen
+kommer från samma repo och läses in genom `brand.json`.
+
+| Datakälla | Hur | Vad den används till |
+| --- | --- | --- |
+| NVD, National Vulnerability Database (`services.nvd.nist.gov`, CVE API 2.0) | Bara om ägaren slår på sårbarhetsbevakningen och bekräftar adressen. Högst 36 anrop var 30:e minut, 6,5 sekunder isär (0,7 med en egen gratis nyckel, som förseglas). | Antal nya CVE per vecka och allvarlighet, och allvarlighet, datum och en mening om varje CVE som appen redan hittat på maskinerna. |
+| CISA:s katalog över sårbarheter som utnyttjas (`www.cisa.gov`, Known Exploited Vulnerabilities) | En JSON-fil på ungefär 1,5 megabyte, en gång om dagen, med samma bekräftelse. | Vilka CVE som är kända för att utnyttjas, per vecka och på maskinerna. |
+| Ollama på ägarens nätverk med qwen2.5:14b | Läsande körning med en modell som redan fanns; inget laddades ner eller ändrades. I labbet nåddes den genom en SSH-tunnel som arbetsstationen själv öppnade. | Rapporterna som en språkmodell skriver (punkt 33) och loggmodulen, som nu använder appens enda språkmodell. |
+
+| Verktyg | Vad det användes till |
+| --- | --- |
+| gitleaks 8.24.3 (Docker, låst med digest) | Genomsökning av hela historiken och arbetsträdet efter hemligheter innan repot görs publikt (`docs/going-public.md`). |
+| `scripts/contrast.mjs` | Räknar kontrasten för 66 färgpar i båda temana enligt WCAG och skriver tabellen i `docs/design.md`. |
+| `scripts/lab-promises.mjs` | Driver punkt 29 till 33 i labbet: ringar, godkännanden, nya gäster, backup och återställning, Docker, modulerna, språkmodellen, rapporterna och kontrollen av varje sida i båda temana. |
+| socat (Debian) på `lab-app` | Vidarebefordrar från appens containernät till SSH-tunneln mot ägarens Ollama, bara under punkt 33. |
+| Proxmox mall `debian-13-standard_13.6-1` | LXC-containern `lab-lxc` i labbet. |
+| Docker CE 29.10.1 från Dockers paketförråd | Docker-värden `lab-docker` i labbet. |

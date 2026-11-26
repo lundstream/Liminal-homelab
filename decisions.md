@@ -1725,3 +1725,383 @@ VM's current branch. The run's log said "kept for 1 hours"; it now says "1 hour"
 changed: a deletion that fails is stored in `safety_nets.delete_error` and logged by the app,
 but nothing on the overview or in mail says so; snapshots would pile up unseen.
 
+
+## The website's promises on real machines, and going public (items 29 to 34, brief continuation 5)
+
+**D-178 A release gate before main, and one branch for the session.** Brief continuation 5 lets
+work reach main only through a gate: the branch deployed to lab-app, lab-linux rolled back to
+`before-test`, scenario B run as the guide says, and the result checked from outside as in item
+25. `node scripts/lab.mjs gate <label>` does exactly that and throws unless the job ended rolled
+back and healthy, a `qmrollback` by `liminal@pve` ended OK, the marker check passes again and
+the app holds every version it tried; it then does the guide's "Afterwards" so the lab is ready
+again. It passed on `item-16` (838f36e) on 26 November, and `item-16` was merged into main with a
+merge commit (d13a733). Everything since is on the branch `next`, made from main. Found on the
+way: the guide's "Afterwards" starts the apt timers again, and `apt-daily-upgrade.timer` is
+persistent, so its missed run fired at once and unattended-upgrades installed all 125 pending
+updates on lab-linux within three minutes. The lab keeps those timers off on purpose (docs/lab.md),
+so the gate removes only the marker; on an owner's own VM the guide's line is right. `deploy` now
+follows the current branch (`git checkout <branch>` on lab-app, then the README's `git pull` and
+`update.sh`).
+
+**D-179 A Proxmox node added for inventory only is never "unreachable" while its API answers.**
+Found on the lab at the start of item 29: the overview's verdict said "1 target cannot be reached:
+pve-p1 (no answer since 2026-11-25 21:46 UTC)", and the lab catcher held "pve-p1: unreachable for
+more than 4 hours" from 01:48 that night, while the node answered its API every hour. The guide
+adds the node with the token and no SSH key ("inventory only"); the hourly state collection then
+failed by design ("No SSH key set for this Proxmox node: package and kernel state need SSH"), and
+the unreachable rule read the failed collection as an outage. Every owner who follows the guide
+would get that mail on the first night. Now the hourly collection leaves such a node out, and
+whether it answers comes from its discovery through the API: it is unreachable when discovery has
+failed for longer than the setting. A node with an SSH key is collected as before. Test: an
+inventory-only node through six hourly collections and a discovery has no state row and no event;
+with its discovery failing for five hours it is mailed as unreachable (fails without the fix).
+Main has the same defect.
+Later the same day the overview's inventory still showed "state failed" beside pve-p1: the failure
+stored before this fix stayed, since such a node is no longer collected. The hourly collection now
+removes any state row of an inventory-only node, *Collect now* on one answers 409 with why it has
+nothing to collect instead of recording a failure, and the inventory shows "inventory only" in
+place of state badges and a *Collect now* link. Test: a stored failure is gone after the next
+collection, and *Collect now* is refused without recording one.
+
+**D-180 A backup that cannot be restored is no safety net.** Found in item 29.2, the first real
+backup safety net: lab-nosnap's disk is raw on a directory storage, so the job took a backup to
+`lab-backup` (vzdump by `liminal@pve`, OK, found on the storage), applied 125 updates, failed the
+health check as planned, stopped the VM for the restore, and then Proxmox VE 9.2 refused the
+restore task: "403 Permission check failed (/sdn/zones/localnetwork/vmbr0, SDN.Use)". Since
+Proxmox VE 8 a restore checks SDN.Use on every bridge the restored configuration uses, and the
+guide's role did not have it. The job ended "Roll back failed" with the VM stopped; its disk was
+untouched (started by root afterwards: the updated system). With the guide's privileges a backup
+could never have been restored, on main as well. Four changes:
+- The role in docs/first-real-test.md, docs/least-privilege.md and docs/setup-proxmox.md gains
+  `SDN.Use`, with a line for roles made earlier; the connection test requires it on Proxmox VE 8
+  and later (`REQUIRED_PRIVILEGES_PVE8`), so an existing install names it at the next test.
+- `HypervisorOps.restoreBlockers` (read only) lists what the token lacks to restore over a guest:
+  SDN.Use on `/sdn/zones/localnetwork/<bridge>` for each plain bridge, on `/sdn/zones` for an SDN
+  VNet (its zone would need SDN.Audit to look up), nothing before Proxmox VE 8.
+- The job's preflight and its safety-net step treat such a backup as no safety net: the job stops
+  before anything changes, with the `pveum` line, and the owner's preflight shows "Token
+  privileges to restore". A preflight that fails on its safety-net line now raises
+  `safety_net_failed`, which is mailed at once like a safety net that failed one step later; other
+  preflight failures stay optional mail.
+- The rollback checks the same before it stops the guest, so a restore Proxmox will refuse never
+  leaves a machine stopped; it fails with the guest running as it is, and says what to do.
+Tests: the fake node without SDN.Use stops the job in preflight with no backup and nothing applied
+(`safety_net_failed`); `restoreBlockers` against a stub for Proxmox VE 9 with and without the
+privilege, Proxmox VE 7, and a container with a plain bridge and a VNet. Both fail without the fix.
+Not done: the app does not start a guest that a refused restore left stopped, because it cannot
+tell a restore refused before it wrote from one that stopped halfway; D-181 makes sure the owner
+hears of it.
+
+**D-181 A rollback that fails is mailed at once.** In the same run the job's only event was
+`job_failed`, which is mailed only when the owner turns on failure mail: the worst outcome the
+app can have (a machine stopped, or still carrying the change that failed) would have reached the
+owner in the weekly mail. A failing step with the key `rollback` (patch, scripts and installs,
+container restore) now raises `rollback_failed`, critical and in `IMMEDIATE`: "<name>: rollback
+failed", the error, and "Check it now: it may be stopped, or still have the change that failed".
+Test: a fake rollback that fails gives exactly that event. Main has the same gap.
+
+**D-182 The plan says "backup" when the safety net will be a backup.** The job page's plan for
+lab-nosnap read "Proxmox snapshot of qemu 9004 on pve-p1 without RAM state; if the storage cannot
+snapshot, a verified backup instead; kept 24 h after success", while the preflight line above it
+already said a snapshot was impossible and the job took a backup, which is kept by the storage's
+own retention (D-075), not 24 hours. `safetyNetPlanText` (`jobs/story.ts`) now says "A verified
+backup of qemu 9004 on pve-p1 to lab-backup, because its storage cannot snapshot; restoring it
+replaces the whole guest; the backup is kept by the storage's own retention" when the preflight
+line says so, for patch jobs, scripts and installs. Test: the plan of the fake backup job.
+
+**D-183 A safety-net snapshot the cleanup cannot delete is in the verdict.** D-177 left it open:
+a failed deletion was stored in `safety_nets.delete_error` and logged, and snapshots would pile up
+unseen. `computeStatus` has a warning line per such snapshot, linked to its job; the job page's
+safety-net line says why and what to do (the app retries every 15 minutes; a snapshot deleted in
+Proxmox by hand counts as deleted, D-129). Test: the fake node refuses the deletion like a locked
+VM, the line and the job API name it, and both go once the next cleanup succeeds.
+
+**D-184 PowerShell reads exactly the script's length, never waits for the end of its input.**
+D-176 left one helper install that timed out after 120 s with no cause found. On lab-win it came
+back at once: after a fresh install (11.7 s), the next installs timed out after 123 s, and their
+powershell.exe processes stayed idle afterwards (1.9 s of CPU, every thread waiting). The same
+script through the guest agent's stdin took 1.4 s. A trace written by install.ps1 showed that the
+hanging runs never reached its first line; a trace in the bootstrap itself (patched into lab-app's
+bundle for one run, rebuilt away by the next deploy) showed that they never got past
+`[Console]::In.ReadToEnd()`: for the 38 KB install script, Windows OpenSSH sometimes did not pass
+the end of the input on to PowerShell, so it waited for more. Short scripts (358 bytes) always
+arrived. Every PowerShell call depended on that end of input. The app now sends the script's
+length in characters on the first line (`powershellInput`), and the bootstrap reads exactly that
+many characters; input that ends early exits 97 with "The script arrived incomplete: N of M
+characters". Considered: uploading large scripts over SFTP and running them with `-File` (a second
+path to maintain, and SFTP into a folder the script then has to clean), and a read with a deadline
+(still fails the install, only sooner). After the fix, five installs in a row on lab-win took 9.1 to
+9.7 s each and left no process behind. Test: the real bootstrap in this workstation's Windows
+PowerShell runs a 40 KB script with stdin left open (the old bootstrap waits until it is killed),
+counts non-ASCII characters right, and refuses input that ends early. The leftover processes from
+the reproduction were stopped as root through the guest agent. Main has the same defect.
+
+**D-185 The deadline test waits for real time; the following items go on meanwhile.** Item 29.1
+asks for "a deadline that has passed". A deadline counts from the day an update was first seen,
+the shortest a ring allows is one day, and lab-linux's updates were first seen at 22:10 on 25
+November (the first seen date survives a rollback, as it should). Changing that date in the
+database would test a database edit, not the app. So the deadline test runs after 22:10 on 26
+November, and items 30 and later go on in the meantime, each committed when done; item 29 is
+committed as done once the deadline test has run. The window that closes before the job can
+finish runs on lab-win (a Windows patch takes about 35 minutes) in a 15-minute window.
+It ran as planned on 26 November: the overview said "past the patch deadline" 21 s after 22:10,
+the mail "patch deadline missed" came at 22:10:47, and at 22:20:17 the planner made the job in
+the window and patched lab-linux (126 updates, checked from outside). Nothing in the database was
+touched; item 29 is done.
+
+**D-186 Item 30: the licence, and what a public reader sees.** `LICENSE` is the GNU AGPL version
+3 as published at https://www.gnu.org/licenses/agpl-3.0.txt (SHA-256 0d96a4ff...abcb0), and every
+package.json (and the lock file's three workspace entries) says `AGPL-3.0-only`: "only", because
+the owner chose version 3 and a later version is the owner's decision. The README has the usual
+notice with "Copyright (C) 2026 PostLiminal Systems". Because the AGPL asks that users of a
+program over a network can get its source, the sign-in and setup pages and Settings show one line
+with the licence and a link to the source, from `BRAND.url` (`components/SourceNotice.tsx`).
+CONTRIBUTING.md, SECURITY.md and docs/licensing.md say what the brief asks and nothing more; the
+contributor agreement and the module exception are named as coming, not drafted. The history was
+scanned with gitleaks 8.24.3 pinned by digest, through Docker, and by hand (docs/going-public.md):
+no real secret anywhere; the low findings in the tree were fixed: the dev scripts' default user is
+`owner` (was the owner's first name), the log module's address hint is `http://ollama.lan:11434`
+(was the owner's model server), `verify-dev.mjs` reads the Ollama address from `LIMINAL_OLLAMA`,
+and the 16 screenshots from the development environment, which showed both, were removed: the
+lab's screenshots replace them, and item 31 takes the full set. The history itself was not
+rewritten (the brief forbids it); going-public.md gives the owner the optional commands.
+
+**D-187 Item 31: the night and the morning, and the mark through the brand.** The app takes the
+website's identity (docs/design.md): the dark theme is the night (the website's colours exactly), the
+light theme the morning (derived from the dawn tone and the ink, toned down for long tables, with
+darker failure and healthy colours). Fonts are the website's WOFF2 files, served by the app from
+`web/public/fonts` with their OFL licence, so the page asks no one else for anything (the CSP
+already allows only its own origin). The mark and the favicon are brand files: `brand.json` names
+`brand/mark.svg` and `brand/favicon.svg`, `vite.config.ts` serves and builds them under
+`/brand/<file name>` and fills the favicon and the two theme colours into `index.html`, and the
+app draws the mark only as `BRAND.markUrl`, as a CSS mask in the theme's `--mark` colour, so one
+file serves both themes (an `<img>` could not follow the theme; inlining the SVG would have put
+markup from a brand file into React). Considered and left: Syne for every label (it is wide at
+12 px; table heads and form labels stay in Plex Sans), and a third accent colour (the night's
+moonlight and the morning's night blue carry links and the primary button, so failure and healthy
+keep their meaning). `scripts/contrast.mjs` checks 66 colour pairs in both themes; the lowest
+text contrast is 4.73:1. Relative times are set in the mono face like logs and code.
+
+**D-188 Item 32: the vulnerability watch, a module that needs the internet and says so.** The
+module `vuln-watch` (off by default; permissions findings.read, targets.read, net.endpoints,
+ui.overview) answers "what is happening in the world" and "what of it is unpatched here".
+- *Sources.* The NVD's CVE API 2.0 and CISA's catalogue of known exploited vulnerabilities, both
+  authoritative and both free. The owner's SecurityDashboard also used CIRCL; it is not used here,
+  because the NVD's own filters give the weekly counts by severity directly and every source is
+  one more address the owner must confirm. What was taken from SecurityDashboard (MIT, the owner's
+  own, read in a clone outside this repository, nothing copied verbatim): periods fetched one at a
+  time with a ledger of what is complete (here weeks, re-asked while the NVD still scores them, at
+  most twice a day for 30 days); the NVD's limit kept by spacing requests (6.5 s without a key, 0.7
+  s with one); the CVSS fallback chain, here newest version first (4.0, 3.1, 3.0, 2) and the NVD's
+  own "Primary" score first; the KEV catalogue as a set by CVE id, counted by the day it was added.
+  Not taken: its invented scores for CVEs without one (here such a CVE has no severity), its
+  missing filter for rejected CVEs (here they are left out and counted), unbounded fetches without
+  timeouts, hard-coded addresses, Chart.js from a CDN.
+- *What the NVD really gives.* Recorded on 26 November: of 4,601 CVEs published in the week of 9
+  November, the `cvssV3Severity` filter found 5 critical and 94 high; the v4 filter found none,
+  even for August. The filter counts only CVEs the NVD has scored itself, and it scores most of
+  them weeks later. The chart therefore shows exact totals, the NVD's severities where they exist,
+  and "not scored by the NVD yet" for the rest, and the page says why. The per-CVE lookups read the
+  CVE record, which carries the CNA's own score, so "here" has a severity for nearly everything.
+- *The internet, visible and confirmed.* The manifest gained an optional `network` list (each
+  endpoint name, the https address, what is fetched, what an optional key changes); Settings,
+  Modules shows it before the module is switched on. Nothing is fetched until the owner presses
+  *Confirm this address* on the module's page, which sets the module endpoint (D-110: requests
+  never leave it, no redirects, timeouts). The optional NVD key is the endpoint's sealed secret,
+  put into the `apiKey` header by the core; the module never sees it.
+- *Slowly, from a cache.* A background round every 30 minutes, at most 36 NVD requests without a
+  key (about four minutes): the three newest weeks, then the CVEs here, then older weeks, so
+  neither view waits an hour for the other. The catalogue once a day. A refusal or an outage (429,
+  403, 5xx, a network error) stops asking that source for the round and is recorded; the page says
+  "down since ..." and keeps showing what was fetched before.
+- *Here.* The core's findings came only to the core so far; a module may now read them with the
+  new permission `findings.read` (`api.findings.known()`: the open findings of trivy, apt, dnf and
+  wua with the machine, package, versions, severity, whether a fix exists and the pending update
+  for it; never another module's). Rows are CVEs, sorted known-exploited first, then severity, then
+  how long they have been open; each says where it is and what fixes it ("the pending update ...
+  fixes it", or for a container "a newer image is waiting; whether it fixes this shows after it is
+  scanned", or "fixed in ..., not yet in a newer image of this tag"). Security updates without CVE
+  numbers (Debian's apt, Windows KBs without CVE ids) are listed by package. The page says plainly
+  that this is not a software inventory.
+- *The chart* is SVG drawn by the app: severity is ordinal, so one hue light to dark (new tokens
+  `--sev-*`, checked with the dataviz validator in both themes), never the status colours; "not
+  scored yet" is hatched; a legend, a tooltip per bar (also on keyboard focus) and a table with the
+  same numbers. The CVEs added to CISA's catalogue are another measure, so they have their own small
+  chart instead of a second axis.
+Tests: the parsing against answers recorded from the real NVD and CISA (fixtures/), and the module
+end to end against a fake NVD and CISA serving them: nothing fetched before a source is confirmed,
+the spacing on the fake clock, the order of a round, nothing asked when fresh, the key in the header
+and never returned, the rows and their order, the overview card, a source that is down.
+
+**D-189 Item 33: one language model for the app, and reports whose prose is checked.**
+- *One place.* The owner sets the language model once, in Settings, Language model (kind, address,
+  model, context size, answer limit, a sealed key, a test). Modules ask for it with the new
+  permission `llm.use`: `api.llm.config()` (kind, model, address, whether it is on the owner's
+  network; never the key) and `api.llm.chat()`. The core sends the request: the three request
+  shapes of item 13d (Ollama's native API with num_ctx and think: false, OpenAI-compatible
+  endpoints, the Anthropic Messages API) moved from the log module to `services/llm.ts`, so no
+  module holds an endpoint or a key for a model and the boundary is kept: a module still cannot
+  reach the network or a secret. Considered: a shared endpoint name that every module may read
+  (each module would still build its own requests and carry its own copy of the shapes); a
+  "model module" others call (modules cannot call each other by design). The log module now
+  uses the app's model (permission `net.endpoints` replaced by `llm.use`; its page names the
+  model and links to Settings); an installation that had set a model in the log module gets it
+  as the app's model once at start, key included (`migrateLlmFromLogModule`).
+- *Secrets.* The core removes the secrets it recognises (`redactSecrets`: keys, tokens, passwords,
+  private keys) from everything sent to a model, for every module. The log module keeps its own
+  pseudonyms for names and addresses when the model is outside the owner's network.
+- *The facts come from the app.* The module `reports` (off by default; permissions summary.read,
+  llm.use, mail.send, findings.read, targets.read) gets what happened from the core through the new
+  `api.summary.period()` (permission `summary.read`: the same data the weekly mail uses, now
+  `collectPeriod` in notify.ts, plus the overview's current verdict), and with the vulnerability
+  watch on (new `api.moduleActive`) the critical and high CVEs from `api.findings.known()`. The app
+  writes every fact as one sentence with its machines, its CVEs and the page where it is checked
+  (F1, F2, ...). The model gets the facts and writes a summary and a paragraph per section, citing
+  fact ids, as JSON with a schema.
+- *The rule, in code* (`check.ts`): every number in the prose (digits, or a number word from two
+  to a thousand) must occur in the facts; a CVE id must be one of the facts'; a machine the app
+  knows that is not in the facts must not be named; every sentence that states something checkable
+  must cite a fact, and every cited id must exist. A report that breaks the rule gets one retry
+  with the violations listed; a second violation drops it: it is stored with its reasons, shown as
+  dropped, and nothing of it is shown or mailed. Considered: letting the model write the numbers
+  and checking them against computed totals (it would invite arithmetic, which the rule forbids).
+- *Marked and linked.* Every kept report says "Written by a language model: <model> (<kind>)", the
+  model's paragraphs link each cited fact to its page in the app, and the app's own list of facts
+  stands under each paragraph. On a schedule (daily or weekly at an hour) the same goes out by mail
+  through the app's mail path (`api.mail.send`, permission `mail.send`, which redacts like every
+  mail and turns `{{app:/path}}` into links with the app's address); once per slot, never a slot
+  that passed before the schedule was set.
+- Module API additions: `llm.use`, `summary.read`, `mail.send` and `api.moduleActive`, all additions;
+  the module API version stays 1.
+
+**D-190 A job that started in its window is finished, and says when it ran past it.** Item 29.1 asked
+what the app does when a window closes before the job can finish. On the lab, the planner started a
+Windows patch at 08:49 in a 15-minute window (08:46 to 09:01); it installed, rebooted and checked
+health until 09:22, 21 minutes after the window closed, and nothing in the job said so. The app
+was right to finish: a window bounds when work may start (an unstarted job is still cancelled when
+its window closes, D-073), while stopping Windows Update or apt halfway, or skipping the health
+check and the rollback, would leave the machine worse off than finishing. What was wrong is that
+the owner could not tell. A job that finishes a minute or more after its window now logs "The
+maintenance window closed at HH:MM UTC; the job had started in it and was finished, not stopped
+halfway", and its summary ends "finished N min after its maintenance window closed". Considered and
+left: predicting a job's length and not starting it late in a window (Windows Update times vary
+from minutes to hours; a guess would skip work for no gain). Test: a job whose window closes while it
+reboots finishes and says so.
+
+**D-191 A report says what the vulnerability watch's page says: the NVD's rating reaches the core.**
+The first scheduled report on the lab (09:08, 26 November, mailed) said "4 CVEs are open on your
+machines, none rated high or critical", while the vulnerability watch's page beside it rated
+CVE-2026-4738 critical, 9.4 from the NVD. The report's facts used the severity on the core's finding,
+which is the image scanner's own (Trivy said medium); the watch shows the NVD's once it has fetched it.
+Both are true, but a report that covers "what is unpatched" because the watch is on must not
+contradict the watch. The two modules cannot read each other's data (the boundary, docs/modules.md),
+so the core carries it: a new permission `findings.rate` lets a module attach a public rating to a CVE
+(`api.findings.rate`: severity, score, a short source such as "NVD", one line), stored in the table
+`vuln_ratings`, one row per CVE id; `api.findings.known()` gives it as `rating`, beside the finding's
+own severity, which is never changed. The vulnerability watch rates every CVE found here from its cache
+at the end of each round (also when the NVD is down). The report's fact then reads "CVE-2026-4738
+(critical 9.4, NVD) is open on ...; What it is: ...", and without a rating "(medium, the scanner)",
+so the reader always knows whose rating it is. Considered: letting the report module read the
+watch's records (breaks the boundary), a generic way for modules to share data (much more than this
+needs), changing the finding's severity to the NVD's (the Findings page and the scanner's own view
+would then disagree with the scanner, and switching the watch off could not undo it). Module API
+version stays 1 (an addition). Tests: the reports test with a finding the scanner calls medium and a
+rating of critical; the vulnerability watch's test that its round stores the NVD's ratings; the
+module host's test of the permission and the checks on what can be rated.
+
+**D-192 The chart says what the NVD's counts are, not what they will become.** D-188 assumed, from
+two recent weeks, that the NVD rates most new CVEs some weeks after publication, and the page said
+so: recent weeks are "mostly not scored yet and fill in later", the legend "Not scored by the NVD
+yet". With all twelve weeks fetched on the lab (26 November) the data says otherwise: the NVD's
+severity filter finds a CVSS v3 rating for about 8 of every 100 CVEs of the week of 7 September and
+17 of every 100 of the current week; old weeks are no more rated than new ones. The page now states
+the share from the data it shows ("in these 12 weeks: N of M, X%"), says that most of each bar is
+hatched because most CVEs have no rating there, in older weeks as in new ones, and the hatched part
+is called "No v3 rating at the NVD". It also says that the CVEs on the owner's machines are rated
+one by one from their own records (which carry the CNA's rating), so the two views are not mixed
+up. The legend reads "From the bottom:" in the bars' order, so a segment is found by its place as
+well as its colour. Considered: counting severities from the full CVE records (a week's 4,000 CVEs
+are two or three pages of 2,000 and several megabytes each, twice a day for the recent weeks: far
+past what a homelab module should fetch), and leaving the chart's colours out (the rated part is
+still the part with a known severity, which is what the owner looks for). Test: the world view
+gives the rated share of the weeks it has.
+
+**D-193 The guests item 29 made are removed before its last test; the lab is quiet while the owner
+is away.** Item 29 added `lab-nosnap`, `lab-docker` and `lab-lxc`; the brief says to remove the
+guests the session created when the item is done, unless a later item needs them. Only the deadline
+test was left, and it runs on lab-linux; the screenshots that needed the extra guests (items 31 to 33)
+were taken. So they were removed at 10:44 on 26 November, before the deadline test rather than after:
+the same result, and the host's footprint smaller for the hours of waiting. Their targets were
+deleted in the app through the UI first, because a target that no longer answers would put a
+critical line in the verdict and send a mail; deleting a target deletes its jobs in the app, so
+those jobs' logs and pictures are kept in docs/competition/screens/real and the verification log,
+and links to them from older reports on the Reports page no longer open. Then as root: the guests,
+the two directory storages and the files made for them (docs/lab.md lists each). `SDN.Use` stays in
+the role, since the guide's role has it now. For the same reason of a quiet lab: lab-win was taken
+out of its ring (it would have been patched at 08:46 the next morning), the report schedule set to
+never and the path to the owner's model server closed (item 33), and the vulnerability watch
+switched off with both sources unconfirmed, so lab-app does not reach the internet while the owner
+is away (it keeps its cache; switching it on and confirming the two addresses brings it back).
+
+**D-194 A second reading of `next` before it reaches main, and what it changed.** While the lab
+waited for real time (the deadline test), a separate reviewer read what `next` adds to main, with
+the project's rules and nothing of the author's reasoning, and reported nine defects; each was
+checked against the code before anything changed, and each fix has a test that fails without it.
+- *A saved model key followed any new address or kind.* Saving without a key kept the old one, so
+  switching from Anthropic to an OpenAI-compatible address sent the Anthropic key there as a
+  bearer token; anyone with a session could collect it the same way. A key now belongs to its kind
+  and origin: change either without typing a key and the key is removed. A key is only sent over
+  https or to an address on the owner's network, and an address with a user name or password in it
+  is refused (it would be stored and shown in the clear).
+- *A removed model came back at every start.* The migration from the log module's own endpoint
+  (D-189) ran whenever no model was set, so removing the model restored it, key included, at the
+  next update. It now runs once (a marker), removes the old row it copied, and removing the model
+  removes that row too.
+- *Public addresses counted as local.* Every IPv6 literal (no dot) and any name starting with
+  "fd" or "fe80" was "on your own network", which turns off the log module's extra redaction. Now
+  only private, loopback and link-local IPv4 and IPv6 addresses, names without a dot and local-only
+  domains count.
+- *The report checker could be passed.* Digits with letters attached ("48h", "3rd"), a count that
+  happened to equal the minute of a time in some fact, a lower-case sentence riding on the citation
+  of the one before, a clause after a semicolon or a list line, spelled numbers missing from the
+  list, and invented names all passed. The rule is now checked per sentence: every number, date or
+  time, machine and CVE in a sentence must be in the facts that sentence cites; dates and times
+  never count as numbers for anything else; sentences end at any full stop and at line breaks; all
+  spelled numbers count and vague ones ("hundreds") are refused; a name with digits is caught as a
+  number, and a hyphenated word that starts like one of the app's own names (`lab-…`) must be in
+  the cited facts. Ordinary hyphenated words are left alone: the first version of that check
+  dropped a good report on the real model ("non-existent"). With the stricter rule the owner's
+  model kept 5 of 5 reports in dev, each within the one allowed correction.
+- *A mailed report could carry a link or a command.* The facts include text from outside (NVD
+  descriptions, task errors); model text with a link, a mail address or code is now refused.
+- *Empty PowerShell input ran nothing and reported success.* With no length line, `[int]$null` was
+  0; it now exits 97 like any input that ends early.
+- *A guest that never came back after its rollback* raised only "job failed" (not mailed at once),
+  and the job's clean-up step, skipped, neither held the versions it tried nor kept the safety net
+  longer. Now that raises `rollback_failed` ("not back after the rollback"), the versions are held,
+  and any job that fails or stops keeps its safety nets for a week from then: after a failed
+  rollback the snapshot may be the owner's only way back, and the normal 24 hours could delete it
+  first.
+- *The model endpoint's answers in error messages* are cut shorter and redacted like everything else.
+Left as it is: a module with `findings.rate` can replace another module's rating of a CVE; only the
+vulnerability watch has the permission.
+
+**D-195 Closing the session: the gate's last step, its record, and the lab left fresh.** Three choices
+in item 34. *The gate's "Afterwards".* D-178 says the lab keeps the apt timers off and the gate removes
+only the marker afterwards, but `scripts/lab.mjs` still started `apt-daily.timer` and
+`apt-daily-upgrade.timer`; the code was never changed. Read before the closing gate: had it run,
+unattended-upgrades would have installed all 125 updates on lab-linux minutes after the gate,
+without the app, and left it unfit for the owner's recording of scenario B. Now only the marker
+goes. *The gate's record.* Its result can only be written after it ran, so it goes into one commit
+on `next` that changes only docs and screenshots (checked: no file outside `docs/` and the
+Markdown files differs from the gated commit), and that commit is part of the merge. Running the
+gate again for it would test the same code twice and only wear lab-linux. *"Fresh before-test
+snapshots".* Each VM's `before-test` is taken again at the very end, after main is deployed to
+lab-app. lab-linux and lab-win are first rolled back to their earlier `before-test`, so the new
+snapshot holds the starting point every scenario used (125 upgradable on lab-linux; the app's key
+and no helper on lab-win), only newer. lab-app's holds the app on main, tidied: no ring has
+members (the two rings of item 29 stay, empty), the vanished guests of item 29 removed from the
+inventory, lab-linux and lab-win collected at their starting point, nothing held on lab-linux.
+Rolled back together, the three agree. The earlier snapshots go in the process (a snapshot name
+is unique per VM); for lab-linux and lab-win they held the same starting point, for lab-app the
+code of `item-16`.

@@ -1,0 +1,121 @@
+// Item 33: the app's one language model. Secrets are redacted from everything sent, for every
+// module; the key is sealed and only put into the request; a log module's own endpoint from before
+// item 33 becomes the app's model once; without one, the call says where to set it up.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { eq } from 'drizzle-orm';
+import { createTestContext, type TestContext } from '../test/helpers';
+import { settings } from '../db/schema';
+import { clearLlmConfig, getLlmConfig, isLocalAddress, llmChat, LlmError, LlmUnavailable, migrateLlmFromLogModule, saveLlmConfig } from './llm';
+
+let ctx: TestContext;
+let server: http.Server;
+let base = '';
+const bodies: Array<{ url: string; headers: http.IncomingHttpHeaders; body: any }> = [];
+
+before(async () => {
+  server = http.createServer((req, res) => {
+    let data = '';
+    req.on('data', (d) => (data += d));
+    req.on('end', () => {
+      bodies.push({ url: req.url ?? '', headers: req.headers, body: JSON.parse(data) });
+      res.setHeader('content-type', 'application/json');
+      if (req.url === '/v1/messages') res.end(JSON.stringify({ stop_reason: 'end_turn', content: [{ type: 'text', text: '{"ok":true}' }] }));
+      else if (req.url === '/chat/completions') res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: '{"ok":true}' } }] }));
+      else res.end(JSON.stringify({ message: { role: 'assistant', content: '{"ok":true}' } }));
+    });
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()));
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  ctx = await createTestContext();
+});
+after(async () => {
+  server.close();
+  await ctx.close();
+});
+
+test('without a model set up, a call says where to set one up', async () => {
+  assert.equal(await getLlmConfig(ctx), null);
+  await assert.rejects(llmChat(ctx, { system: 's', messages: [{ role: 'user', content: 'x' }] }), (e: Error) => e instanceof LlmError && /Settings, Language model/.test(e.message));
+});
+
+test('secrets are redacted from everything sent, whichever module asks', async () => {
+  await saveLlmConfig(ctx, null, { kind: 'ollama', url: base, model: 'qwen2.5:14b', contextSize: 8192, maxTokens: 4096 });
+  const r = await llmChat(ctx, {
+    system: 'Context: password=hunter2hunter2 and Authorization: Bearer abcdefgh12345678',
+    messages: [{ role: 'user', content: 'a log line with api_key=sk-ant-api03-test-key-0123456789 in it' }],
+  });
+  assert.deepEqual(r, { text: '{"ok":true}', model: 'qwen2.5:14b', kind: 'ollama' });
+  const sent = JSON.stringify(bodies.at(-1)!.body);
+  assert.doesNotMatch(sent, /hunter2hunter2|abcdefgh12345678|sk-ant-api03-test-key/);
+  assert.match(sent, /password=\[redacted\]/);
+  assert.equal(bodies.at(-1)!.body.options.num_ctx, 8192);
+});
+
+test('the key is sealed, never returned, and only put into the request', async () => {
+  const view = await saveLlmConfig(ctx, null, { kind: 'anthropic', url: base, model: 'claude-sonnet-5-5', contextSize: 8192, maxTokens: 4096, key: 'sk-ant-api03-real-looking-key-000111' });
+  assert.equal(view.hasKey, true);
+  assert.doesNotMatch(JSON.stringify(view), /real-looking/);
+  const [row] = await ctx.db.select().from(settings).where(eq(settings.key, 'llm.key'));
+  assert.doesNotMatch(JSON.stringify(row.value), /real-looking/, 'sealed at rest');
+  await llmChat(ctx, { system: 's', messages: [{ role: 'user', content: 'x' }] });
+  assert.equal(bodies.at(-1)!.url, '/v1/messages');
+  assert.equal(bodies.at(-1)!.headers['x-api-key'], 'sk-ant-api03-real-looking-key-000111');
+  assert.equal(bodies.at(-1)!.body.max_tokens, 4096);
+});
+
+test('a model that cannot be reached is "unavailable" (try later), not an error', async () => {
+  await saveLlmConfig(ctx, null, { kind: 'ollama', url: 'http://127.0.0.1:1', model: 'qwen2.5:14b', contextSize: 8192, maxTokens: 4096, key: null });
+  await assert.rejects(llmChat(ctx, { system: 's', messages: [{ role: 'user', content: 'x' }], timeoutMs: 5000 }), (e: Error) => e instanceof LlmUnavailable);
+});
+
+test('a log module endpoint from before item 33 becomes the app\'s model, once, key included', async () => {
+  const fresh = await createTestContext();
+  try {
+    await fresh.db.insert(settings).values([
+      { key: 'module:log-analysis:endpoint:llm', value: { url: `${base}/`, secret: fresh.box.seal('local-vllm-key-123456', 'module:log-analysis:endpoint:llm') } },
+      { key: 'module:log-analysis:setting:config', value: { backend: { kind: 'openai', model: 'qwen2.5-14b', contextSize: 16384, maxTokens: 8000 }, redact: true } },
+    ]);
+    assert.equal(await migrateLlmFromLogModule(fresh), true);
+    const c = await getLlmConfig(fresh);
+    assert.deepEqual({ ...c }, { kind: 'openai', url: base, model: 'qwen2.5-14b', contextSize: 16384, maxTokens: 8000, hasKey: true, local: true });
+    await llmChat(fresh, { system: 's', messages: [{ role: 'user', content: 'x' }], schema: { type: 'object' } });
+    assert.equal(bodies.at(-1)!.url, '/chat/completions');
+    assert.equal(bodies.at(-1)!.headers.authorization, 'Bearer local-vllm-key-123456');
+    assert.equal(await migrateLlmFromLogModule(fresh), false, 'once');
+    // Found in review: a model the owner removed came back at every start, key included.
+    await clearLlmConfig(fresh, null);
+    assert.equal(await migrateLlmFromLogModule(fresh), false, 'removed stays removed');
+    assert.equal(await getLlmConfig(fresh), null);
+    assert.equal((await fresh.db.select().from(settings).where(eq(settings.key, 'module:log-analysis:endpoint:llm'))).length, 0, 'the old row is gone');
+  } finally {
+    await fresh.close();
+  }
+});
+
+test('a saved key never follows a new address or kind (found in review)', async () => {
+  const key = 'sk-ant-api03-must-stay-home-000222';
+  await saveLlmConfig(ctx, null, { kind: 'anthropic', url: base, model: 'claude-sonnet-5-5', contextSize: 8192, maxTokens: 4096, key });
+  // Same kind and address, key left out: kept.
+  assert.equal((await saveLlmConfig(ctx, null, { kind: 'anthropic', url: `${base}/`, model: 'claude-opus-5-5', contextSize: 8192, maxTokens: 4096 })).hasKey, true);
+  // Another kind at another address, key left out (the form's "type to replace"): dropped, never sent there.
+  const moved = await saveLlmConfig(ctx, null, { kind: 'openai', url: base.replace('127.0.0.1', 'localhost'), model: 'qwen', contextSize: 8192, maxTokens: 4096 });
+  assert.equal(moved.hasKey, false);
+  await llmChat(ctx, { system: 's', messages: [{ role: 'user', content: 'x' }] });
+  assert.equal(bodies.at(-1)!.headers.authorization, undefined);
+  assert.ok(!bodies.some((b) => b.url === '/chat/completions' && JSON.stringify(b.headers).includes('must-stay-home')));
+  // A key goes only over https or to the owner's own network.
+  await assert.rejects(saveLlmConfig(ctx, null, { kind: 'openai', url: 'http://llm.example.com', model: 'm', contextSize: 8192, maxTokens: 4096, key: 'k-123456789' }), /only over https/);
+  await assert.rejects(saveLlmConfig(ctx, null, { kind: 'openai', url: 'https://user:pw@llm.example.com', model: 'm', contextSize: 8192, maxTokens: 4096 }), /no user name or password/);
+});
+
+test('what counts as the owner\'s own network (found in review)', () => {
+  for (const u of ['http://192.168.1.50:11434', 'http://10.0.0.5', 'http://172.18.0.1:11434', 'http://ollama:11434', 'http://gpu.lan', 'http://[::1]:11434', 'http://[fd12:3456::1]', 'http://[fe80::1]', 'http://box.home.arpa']) {
+    assert.equal(isLocalAddress(u), true, u);
+  }
+  for (const u of ['http://[2606:4700:4700::1111]:11434', 'https://fdn-llm.example.com', 'https://fe80cloud.example.net', 'https://api.anthropic.com', 'http://8.8.8.8', 'http://172.32.0.1']) {
+    assert.equal(isLocalAddress(u), false, u);
+  }
+});

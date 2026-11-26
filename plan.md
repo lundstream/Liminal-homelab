@@ -14,7 +14,10 @@ material; the owner runs the first real test himself) and
 branch `item-16`; main stays the demo candidate; item 10 stays on hold) and
 **docs/brief-continuation-4.md** (items 24 to 28: the first real test, scenarios A to E, run
 on a lab hypervisor the owner lent, still on `item-16`; main unchanged until the owner
-merges; docs/lab.md describes the lab). Each item leaves the
+merges; docs/lab.md describes the lab) and **docs/brief-continuation-5.md** (items 29 to 34: the
+website's promises on real machines, the licence and going public, the product's identity, the
+vulnerability watch and language-model report modules, closing; work on the branch `next`, merged
+into main only through the release gate, D-178). Each item leaves the
 app runnable and ends with a commit and push. Item numbers are stable; the table
 is in execution order. Status values: **done**, **in progress**, **not started**,
 **on hold**. "Deferred" lists anything consciously left for later.
@@ -42,12 +45,18 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 19 | 21 | The job view shows the run live | done |
 | 20 | 22 | The overview shows history and the log analysis | done |
 | 21 | 23 | Competition material (docs/competition, Swedish) | done |
-| 22 | 16 | Scheduled jobs: scripts and software installation (branch item-16) | done on the branch item-16; not merged (waits for the first real test) |
+| 22 | 16 | Scheduled jobs: scripts and software installation (branch item-16) | done; merged into main after the release gate (d13a733) |
 | 23 | 24 | The lab host: check it, build the lab (brief continuation 4) | done |
 | 24 | 25 | Scenarios A and B on the lab | done |
 | 25 | 26 | Scenario D on the lab | done |
 | 26 | 27 | Scenarios C and E on Windows | done |
 | 27 | 28 | Make the results count | done |
+| 28 | 29 | The website's promises on real machines (brief continuation 5) | done |
+| 29 | 30 | Licence, and getting ready to be public | done |
+| 30 | 31 | The app takes on the product's identity | done |
+| 31 | 32 | Module: vulnerability watch | done |
+| 32 | 33 | Module: reports written with a language model | done |
+| 33 | 34 | Close the session | done |
 | – | 10 | Proxmox host patching | on hold, waiting for real-machine test |
 
 ## 1. Skeleton and continuity files: done
@@ -463,6 +472,57 @@ whether main has it.
   passed once more from `before-test` with the final code, and its safety net was deleted by
   the app after a 1-hour retention, the first real run of that cleanup. How to reset a scenario
   and remove the lab: docs/lab.md sections 4 and 5.
+
+### 29 to 34. The website's promises, going public, the identity, two modules (brief continuation 5)
+Step 0: the release gate (`node scripts/lab.mjs gate <label>`, D-178) passed on `item-16`, which was
+merged into main (d13a733); all work since is on `next`. Every item is exercised on lab-app from the
+branch, through the API and the UI in headless Edge; screenshots in docs/competition/screens/real.
+
+- **29. The website's promises on real machines: done.**
+  The planner made and ran jobs by itself in a window (automatic), waited for approval and ran when
+  approved; a Windows job that ran past its 15-minute window now says so (D-190). A verified backup
+  as the safety net: the first real restore was refused by Proxmox (SDN.Use, D-180) and left the VM
+  stopped with only an unmailed event (D-181); fixed, then restored for real and checked from inside.
+  Docker on the lab: a good update and a broken one rolled back to the previous image and
+  configuration, the digest held. LXC: a real snapshot rollback and a real patch. A failed snapshot
+  deletion is in the verdict, seen on the lab from the lock to the deletion (D-183); the helper
+  install timeout of D-176 found and fixed (D-184). The window overrun repeated after its fix:
+  "finished 20 min after its maintenance window closed". Also found: the guide's inventory-only node
+  was mailed as unreachable, and later still showed "state failed" (D-179), the plan said
+  "snapshot" for a backup (D-182). The extra guests removed (D-193). The deadline that has passed,
+  in real time (D-185): 21 s after it the overview said "past the patch deadline", the mail came
+  after 32 s, and in the next window the planner patched lab-linux by itself (126 updates,
+  checked from outside).
+- **30. Licence, and getting ready to be public: done.** LICENSE (AGPL v3 from gnu.org),
+  `AGPL-3.0-only` everywhere, README notice, the source link in the app (AGPL section 13),
+  CONTRIBUTING.md, SECURITY.md, docs/licensing.md; the history scanned with pinned gitleaks and by
+  hand (docs/going-public.md: no real secret; the low findings in the tree fixed; the 16 old
+  screenshots removed); D-186. On the lab: the sign-in page with the licence line in both themes.
+- **31. The app takes on the product's identity: done.** Night and morning themes, the website's
+  fonts served by the app, the mark and favicon through brand.json (D-187); contrast checked by
+  script (docs/design.md). On the lab every page in both themes at 1360 and 390 px: the first run
+  found two pages too wide on a phone (words with no space to break at), fixed; the set of
+  screenshots in both themes (`I31-*`).
+- **32. Module: vulnerability watch: done.** Built and tested against recorded answers (D-188);
+  on the lab the first real fetches from the NVD and CISA, all twelve weeks within three rounds
+  (one NVD timeout on the way, kept from the cache as designed, D-188). Found there: the page's
+  claim that the NVD rates most CVEs weeks later was wrong; it now states the rated share from
+  the data (D-192). The NVD's ratings reach other modules through `findings.rate` (D-191).
+  Screenshots in both themes; at the end both sources unconfirmed and the module switched off.
+- **33. Module: reports written with a language model: done.** One language model for the app,
+  the log module moved onto it, the report module with its rule checked in code (D-189). On the
+  lab with the owner's model server: one report dropped by the rule, then kept ones; the first
+  scheduled report mailed at 10:08. Found in that mail: it called the CVEs medium where the
+  watch said critical (fixed, D-191); its summary listed every fact (the prompt now keeps it
+  general). Afterwards the schedule set to never and the path to the model server closed.
+- **34. Close the session: done.** A second reading of `next` by a separate reviewer found nine
+  defects, all fixed with tests (D-194). The Swedish process.md and verktyg.md, the entry draft,
+  first-real-test.md and the screenshots README have their session 5 parts. Before the gate, its
+  last step was found to start the apt timers that D-178 says stay off; fixed (D-195). The lab
+  tidied through the UI (no ring members, the vanished guests removed). The gate passed on `next`
+  (e035be4): rolled back and healthy, checked from outside; its record is a docs-only commit,
+  and `next` was merged into main with a merge commit. Then main on lab-app and a fresh
+  `before-test` on all three VMs (docs/lab.md section 4).
 
 The original scope, for reference:
 Schedules: now, once at a time, daily/weekly/monthly/cron, or the next

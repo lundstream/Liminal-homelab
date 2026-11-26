@@ -1,0 +1,59 @@
+{
+  "state": "done",
+  "model": "qwen2.5:14b",
+  "kind": "ollama",
+  "attempts": 2,
+  "summary": "Multiple machines in the homelab installed updates and rebooted, with some experiencing rollbacks due to failed health checks and other issues [F1][F2][F3][F4][F5][F7][F8][F9][F10][F11][F12][F13][F14][F15][F16][F17][F18][F19][F20][F21][F22][F23][F24][F25][F26][F27].",
+  "sections": [
+    {
+      "key": "patched",
+      "text": "lab-linux installed 126 updates multiple times and rebooted cleanly [F1][F3][F4][F5]. lab-win installed 5 updates and then 4 more updates, rebooting after each [F2][F8]. lab-lxc installed 67 updates and rebooted [F7]. web on lab-docker updated to a new image and remained healthy [F6].",
+      "title": "What was patched"
+    },
+    {
+      "key": "rolled_back",
+      "text": "lab-linux rolled back after failed health checks and scenario-d exit issues [F9][F10][F11][F12][F15]. lab-win rolled back after a failed install and a 7zip installation issue [F13][F14]. shop-app-1 on lab-docker was rolled back and restored [F16]. lab-nosnap and lab-lxc rolled back after failed health checks [F17][F18].",
+      "title": "What was rolled back, and why"
+    },
+    {
+      "key": "waiting",
+      "text": "lab-nosnap encountered permission issues during a rollback and preflight checks [F19][F20]. lab-nosnap has 126 versions held back after a rollback [F21]. lab-win and shop-app-1 on lab-docker each have 1 version held back after rollbacks [F22][F23]. Scenario D needs to be rescheduled due to previous failures [F24]. A safety-net snapshot for lab-lxc could not be deleted [F25]. Two targets and two containers without a ring were listed and checked but not patched automatically [F26].",
+      "title": "What waits for you"
+    },
+    {
+      "key": "unpatched",
+      "text": "There are 4 open CVEs on the machines, none rated high or critical [F27].",
+      "title": "What is unpatched"
+    }
+  ],
+  "facts": [
+    "F1 patched: lab-linux: Installed 126 updates, rebooted; healthy (finished 25 Nov, 22:12). (/jobs/2bc2ae8b-2f51-4890-8f5c-03ee91f9c455)",
+    "F2 patched: lab-win: Installed 5 updates, rebooted; healthy (finished 26 Nov, 01:38). (/jobs/adb6041b-65d4-4716-9c46-c245b7ef8055)",
+    "F3 patched: lab-linux: Installed 126 updates, rebooted; healthy (finished 26 Nov, 02:33). (/jobs/e587948e-0b64-4712-bfb3-a85d32b17e93)",
+    "F4 patched: lab-linux: Installed 126 updates, rebooted; healthy (finished 26 Nov, 07:55). (/jobs/b5aa2c9a-2b4d-4370-a87b-aebc45289cd5)",
+    "F5 patched: lab-linux: Installed 126 updates, rebooted; healthy (finished 26 Nov, 08:06). (/jobs/979036d2-8095-42ad-bb0d-589c9184d29b)",
+    "F6 patched: web on lab-docker: Updated to the new image; healthy (finished 26 Nov, 08:15). (/jobs/fa4c0213-36e2-4c82-9dcb-adfa86a5723b)",
+    "F7 patched: lab-lxc: Installed 67 updates; healthy (finished 26 Nov, 08:40). (/jobs/2c335f68-0295-494f-b04c-daddabf5dd6b)",
+    "F8 patched: lab-win: Installed 4 updates, rebooted; healthy (finished 26 Nov, 09:22). (/jobs/cae8326b-72bd-4838-8ae9-b3a653e92999)",
+    "F9 rolled_back: lab-linux: Rolled back after a failed health check; healthy again (finished 25 Nov, 22:23). (/jobs/2c350782-8345-4313-9a23-dc83b5fc6c7a)",
+    "F10 rolled_back: lab-linux: Rolled back after scenario-d exited with 3, expected 0. Last lines: hello scenario D | token: [secret] | token length 22 | Filesystem      Size  Used Avail Use% Mounted on | /de…; healthy again (finished 25 Nov, 22:55). (/jobs/70807b18-e68a-4a09-baeb-c23c9c675500)",
+    "F11 rolled_back: lab-linux: Rolled back after scenario-d exited with 3, expected 0. Last lines: hello scenario D | token: [secret] | token length 22 | Filesystem      Size  Used Avail Use% Mounted on | /de…; still unhealthy after rollback (finished 25 Nov, 23:03). (/jobs/714bac60-d627-4cc3-81a9-c5972cb21ac5)",
+    "F12 rolled_back: lab-linux: Rolled back after scenario-d exited with 3, expected 0. Last lines: hello scenario D | token: [secret] | token length 22 | Filesystem      Size  Used Avail Use% Mounted on | /de…; healthy again (finished 25 Nov, 23:09). (/jobs/acf08eb7-9145-4786-aa5b-05e565a62e13)",
+    "F13 rolled_back: lab-win: Rolled back after a failed install; still unhealthy after rollback (finished 26 Nov, 00:52). (/jobs/bbf2da85-5220-409d-a4b4-943f1813df88)",
+    "F14 rolled_back: lab-win: Rolled back after 7zip.7zip: winget install 7zip.7zip exited -1073741515, expected 0 (helper job 83e38968-4f9f-44da-9126-524f3dbacbd0-action); healthy again (finished 26 Nov, 01:47). (/jobs/83e38968-4f9f-44da-9126-524f3dbacbd0)",
+    "F15 rolled_back: lab-linux: Rolled back after a failed health check; healthy again (finished 26 Nov, 07:41). (/jobs/4d1b1358-aafa-4333-beb5-73d1ed9a0cb1)",
+    "F16 rolled_back: shop-app-1 on lab-docker: Previous image restored; healthy again (finished 26 Nov, 08:18). (/jobs/af68c304-92d5-4db5-ad00-eb7cf7091e87)",
+    "F17 rolled_back: lab-nosnap: Rolled back after a failed health check; healthy again (finished 26 Nov, 08:19). (/jobs/c4fbb67e-9e72-47bd-b5ee-2ea208cb7b0a)",
+    "F18 rolled_back: lab-lxc: Rolled back after a failed health check; healthy again (finished 26 Nov, 08:24). (/jobs/6e09b375-00b4-417e-8e15-6aee9827e8ff)",
+    "F19 waiting: lab-nosnap: Roll back failed: Restoring lab-backup:backup/vzdump-qemu-9004-2026_11_26-07_57_42.vma.zst failed: task UPID:pve-p1:0032F8D3:076E3ECE:6B07D951:qmrestore:9004:liminal@pve!patch: ended with exit status \"403 Permission check failed (/sdn/zones/localnetwork/vmbr0, SDN.Use)\". Task log (last lines): (finished 26 Nov, 08:01). (/jobs/6c97b03b-c2ee-4d39-94f5-333dd63a95d4)",
+    "F20 waiting: lab-nosnap: Preflight failed: Safety net: Snapshot not possible, and a backup to lab-backup could be taken but not restored: the token lacks SDN.Use on /sdn/zones/localnetwork/vmbr0. Add it to the role (as root on the node: pveum role modify LiminalPatch -append 1 -privs \"SDN.Use\") and run the job again (finished 26 Nov, 08:14). (/jobs/6bbd4e8f-81fd-4038-a5a5-f750690b60b1)",
+    "F21 waiting: lab-nosnap: 126 versions are held back after a rollback. (/)",
+    "F22 waiting: lab-win: 1 version is held back after a rollback. (/)",
+    "F23 waiting: shop-app-1 on lab-docker: 1 version is held back after a rollback. (/)",
+    "F24 waiting: Schedule scenario D: it failed in its last run: lab-linux: Rolled back after scenario-d exited with 3, expected 0. Last lines: hello scenario D | token: [secret] | token length 22 | Filesystem      Size  Used Avail Use% Mounted on | /de…; healthy again (/jobs/acf08eb7-9145-4786-aa5b-05e565a62e13)",
+    "F25 waiting: 1 safety-net snapshot could not be deleted: liminal_2c335f680295 of lab-lxc (container 9006 on pve-p1): Deleting snapshot liminal_2c335f680295 failed: task UPID:pve-p1:0033ABA9:07797227:6B07F5FD:vzdelsnapshot:9006:liminal@pve!patch: ended with exit status \"CT is locked (backup)\". The app tries again every 15 minutes; a snapshot you delete in Proxmox yourself counts as deleted. (/jobs/2c335f68-0295-494f-b04c-daddabf5dd6b)",
+    "F26 waiting: 2 targets and 2 containers without a ring: Listed and checked, but never patched automatically. (/rings)",
+    "F27 unpatched: 4 CVEs are open on your machines, none rated high or critical. (/m/vuln-watch)"
+  ],
+  "problems": []
+}

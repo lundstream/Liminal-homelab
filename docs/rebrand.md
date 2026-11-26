@@ -13,9 +13,23 @@ technical identifiers listed at the end deliberately stay as they are.
   "name": "Liminal Homelab",
   "shortName": "Liminal",
   "vendor": "PostLiminal Systems",
-  "url": "https://github.com/lundstream/Liminal-homelab"
+  "url": "https://github.com/lundstream/Liminal-homelab",
+  "mark": "brand/mark.svg",
+  "favicon": "brand/favicon.svg",
+  "themeColorLight": "#faf5ee",
+  "themeColorDark": "#121a3a"
 }
 ```
+
+`mark` and `favicon` are files, with paths from the repository root (item 31). The mark is a
+one-colour SVG (`currentColor`): the app draws it as a mask in the theme's `--mark` colour, so
+it is moonlight at night and ink in the morning; the favicon is drawn as it is.
+`web/vite.config.ts` serves both under `/brand/<file name>` and puts them in the build; the web
+app refers to the mark only as `BRAND.markUrl` (`components/BrandMark.tsx`: the top bar, the
+sign-in and setup pages), and `index.html` gets the favicon and the two theme colours (the
+browser's bar) from the same file. `url` is also the source link the AGPL asks for
+(`components/SourceNotice.tsx`). To change the mark: replace the files in `brand/`, or point
+`brand.json` at others.
 
 It feeds three consumers, and nothing else may hold the name:
 
@@ -23,7 +37,7 @@ It feeds three consumers, and nothing else may hold the name:
 | --- | --- | --- |
 | Server brand module | `server/src/brand.ts` | log banners, error messages and hints, emails, generated recovery instructions, CLI output |
 | Web brand module | `web/src/brand.ts` | every UI text, `document.title` |
-| Page title in HTML | `web/vite.config.ts` replaces `%BRAND_NAME%` in `web/index.html` | the title before the app loads |
+| Page title, favicon and theme colour in HTML | `web/vite.config.ts` replaces `%BRAND_NAME%`, `%BRAND_FAVICON%` and `%BRAND_THEME_*%` in `web/index.html`, and serves the mark and favicon | the title and icon before the app loads |
 | Shell scripts | `deploy/lib/brand.sh` (sets `BRAND_NAME`, `BRAND_SHORT`, `BRAND_VENDOR`, `BRAND_URL`) | install and update script output |
 
 `name` is the full name (page titles, email subjects, banners); `shortName` is
@@ -31,7 +45,7 @@ used in running text ("Liminal connects out to each target").
 
 ## Steps
 
-1. Edit the four values in `brand.json`.
+1. Edit the values in `brand.json` (and the files `mark` and `favicon` point to).
 2. Run the tests: `npm test`. The brand test (`server/src/brand.test.ts`) fails
    if the name in `brand.json` appears as a literal in user-facing source outside
    the brand modules. Before editing, run it once with the old name still in

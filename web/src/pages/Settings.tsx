@@ -2,15 +2,17 @@ import { useState, type FormEvent } from 'react';
 import { api } from '../api';
 import { useAction } from '../hooks';
 import { ErrorNote, Modal } from '../components/ui';
+import { SourceNotice } from '../components/SourceNotice';
 import { useZones, type Zone } from '../zones';
 import type { PageProps } from '../components/Shell';
 import { MailSection, NotificationsSection } from '../components/MailSettings';
 import { GeneralSettings } from '../components/GeneralSettings';
+import { LlmSettings } from '../components/LlmSettings';
 import { AuditLog } from '../components/AuditLog';
 import { ModuleSettings } from '../components/ModuleSettings';
 
-type SettingsTab = 'notifications' | 'patching' | 'modules' | 'account' | 'audit';
-const TABS: Array<[SettingsTab, string]> = [['notifications', 'Mail and notifications'], ['patching', 'Patching and schedules'], ['modules', 'Modules'], ['account', 'Account and segmentation'], ['audit', 'Audit log']];
+type SettingsTab = 'notifications' | 'patching' | 'llm' | 'modules' | 'account' | 'audit';
+const TABS: Array<[SettingsTab, string]> = [['notifications', 'Mail and notifications'], ['patching', 'Patching and schedules'], ['llm', 'Language model'], ['modules', 'Modules'], ['account', 'Account and segmentation'], ['audit', 'Audit log']];
 
 export function SettingsPage({ me }: PageProps) {
   const [tab, setTab] = useState<SettingsTab>(() => {
@@ -36,6 +38,7 @@ export function SettingsPage({ me }: PageProps) {
         </div>
       )}
       {tab === 'patching' && <GeneralSettings />}
+      {tab === 'llm' && <LlmSettings />}
       {tab === 'audit' && <AuditLog />}
       {tab === 'modules' && <ModuleSettings />}
       {tab === 'account' && (
@@ -44,6 +47,7 @@ export function SettingsPage({ me }: PageProps) {
           <ZonesSection />
         </div>
       )}
+      <SourceNotice />
     </>
   );
 }

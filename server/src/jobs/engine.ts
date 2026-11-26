@@ -6,7 +6,7 @@
 import crypto from 'node:crypto';
 import { and, asc, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
 import type { AppContext } from '../context';
-import { events, jobLogs, jobs, jobSteps, targets, type JobStatus } from '../db/schema';
+import { events, jobLogs, jobs, jobSteps, safetyNets, targets, type JobStatus } from '../db/schema';
 import type { Executor, TargetRef } from '../executors/types';
 import type { JobIO } from '../providers/types';
 import { StopJob } from '../providers/guest-safety';
@@ -151,6 +151,16 @@ export async function emitEvent(ctx: AppContext, e: EventInput & { jobId?: strin
   });
 }
 
+/** How long the safety net of a job that went wrong is kept: long enough to look, never forever. */
+export const KEEP_AFTER_TROUBLE_MS = 7 * 86400_000;
+
+/** Keeps the job's safety nets for a week from now (never shortens one already kept longer). */
+export async function keepSafetyNetsAfterTrouble(ctx: AppContext, jobId: string): Promise<void> {
+  const until = new Date(ctx.clock.now().getTime() + KEEP_AFTER_TROUBLE_MS);
+  await ctx.db.update(safetyNets).set({ expiresAt: until })
+    .where(and(eq(safetyNets.jobId, jobId), isNull(safetyNets.deletedAt), lt(safetyNets.expiresAt, until)));
+}
+
 /** The first line of a long error, for summaries and lists; the full text stays in the error. */
 export function firstLine(message: string, max = 300): string {
   const line = message.split('\n')[0].trim();
@@ -283,6 +293,16 @@ export class JobRunner {
     const now = this.ctx.clock.now();
     await this.ctx.db.update(jobSteps).set({ status: 'skipped', finishedAt: now })
       .where(and(eq(jobSteps.jobId, jobId), eq(jobSteps.status, 'pending')));
+    // A job started in its maintenance window runs to its end: stopping an install halfway, or
+    // skipping the health check and the rollback, would leave the machine worse off. The owner is
+    // told when it ran past the window (item 29: on the lab, a Windows patch in a 15-minute window
+    // finished 21 minutes after it closed, and nothing said so).
+    const [row] = await this.ctx.db.select({ notAfter: jobs.notAfter, startedAt: jobs.startedAt, dryRun: jobs.dryRun }).from(jobs).where(eq(jobs.id, jobId));
+    if (row?.notAfter && row.startedAt && !row.dryRun && now.getTime() - row.notAfter.getTime() >= 60_000) {
+      const late = Math.round((now.getTime() - row.notAfter.getTime()) / 60_000);
+      await jobLog(this.ctx, jobId, null, `The maintenance window closed at ${row.notAfter.toISOString().slice(11, 16)} UTC; the job had started in it and was finished, not stopped halfway (${late} min past the window)`, 'warn');
+      summary = `${summary}; finished ${late} min after its maintenance window closed`;
+    }
     summary = redactSecrets(redactJob(jobId, summary));
     error = error === null ? null : redactSecrets(redactJob(jobId, error));
     await this.ctx.db.update(jobs).set({ status, summary, error, finishedAt: now, leaseOwner: null, leaseUntil: null }).where(eq(jobs.id, jobId));
@@ -360,6 +380,7 @@ export class JobRunner {
       const named = message.startsWith(`${row.title} failed`) ? message : `${row.title} failed: ${message}`;
       await jobLog(this.ctx, job.id, row.seq, named, 'error');
       if (err instanceof StopJob) {
+        await keepSafetyNetsAfterTrouble(this.ctx, job.id);
         await sctx.emit({ type: err.eventType, severity: 'critical', title: `${target.name}: job stopped`, body: message });
         await this.finish(job.id, 'stopped', firstLine(message), message);
         return false;
@@ -369,7 +390,26 @@ export class JobRunner {
         await io.saveMemo();
         return true;
       }
-      await sctx.emit({ type: 'job_failed', severity: 'warning', title: `${target.name}: ${def.title} failed`, body: named });
+      // A failed job skips its clean-up step, which kept the safety net longer: keep it here, since
+      // after a failed rollback it may be the owner's only way back (found in review).
+      await keepSafetyNetsAfterTrouble(this.ctx, job.id);
+      if (step.key === 'rollback') {
+        // A rollback that failed leaves the target in a state nobody chose (stopped, or still
+        // changed): always mailed at once, never only in the weekly mail (item 29: on the lab a
+        // refused restore left a VM stopped and raised only an unmailed "job failed").
+        await sctx.emit({
+          type: 'rollback_failed', severity: 'critical', title: `${target.name}: rollback failed`,
+          body: `${named}\n\nThe job could not put ${target.name} back. Check it now: it may be stopped, or still have the change that failed. The job page has the whole log.`,
+        });
+      } else if (step.key === 'recheck') {
+        // The rollback ran but the guest never answered again: as urgent as a failed rollback.
+        await sctx.emit({
+          type: 'rollback_failed', severity: 'critical', title: `${target.name}: not back after the rollback`,
+          body: `${named}\n\nThe job rolled ${target.name} back, but it did not come back. Check it now: it may not have started. Its safety net is kept for a week. The job page has the whole log.`,
+        });
+      } else {
+        await sctx.emit({ type: 'job_failed', severity: 'warning', title: `${target.name}: ${def.title} failed`, body: named });
+      }
       await this.finish(job.id, 'failed', firstLine(named), message);
       return false;
     }

@@ -2,6 +2,8 @@ import { useState, type FormEvent } from 'react';
 import { api } from '../api';
 import { useAction } from '../hooks';
 import { BRAND } from '../brand';
+import { SourceNotice } from '../components/SourceNotice';
+import { BrandMark } from '../components/BrandMark';
 
 export function SetupPage({ onDone }: { onDone: () => void }) {
   const [token, setToken] = useState('');
@@ -23,7 +25,7 @@ export function SetupPage({ onDone }: { onDone: () => void }) {
   return (
     <div className="auth-wrap">
       <form className="card pad auth-card" onSubmit={submit}>
-        <h1>{BRAND.name}: first-time setup</h1>
+        <h1><BrandMark />{BRAND.name}: first-time setup</h1>
         <p className="muted small">
           Create the admin account. The setup token was printed by the install script and is in the app log
           (<code>docker compose logs app</code>).
@@ -50,6 +52,7 @@ export function SetupPage({ onDone }: { onDone: () => void }) {
           {busy ? 'Creating…' : 'Create admin'}
         </button>
       </form>
+      <SourceNotice />
     </div>
   );
 }

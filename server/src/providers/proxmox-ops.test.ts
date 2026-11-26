@@ -107,3 +107,22 @@ test('the backup this task made is found, next to older ones', async () => {
   assert.equal(r.ok, true);
   assert.equal(r.volid, mine);
 });
+
+test('what the token lacks to restore over a guest: SDN.Use on each bridge, from Proxmox VE 8 (item 29)', async () => {
+  // As on the lab: Proxmox VE 9.2, a VM on vmbr0, the guide's role without SDN.Use.
+  const stub = (version: string, sdnUse: boolean, net: Record<string, string>) => ({
+    setTrace() {},
+    async get(path: string, params?: Record<string, string>) {
+      if (path === '/version') return { version };
+      if (path.endsWith('/config')) return { scsi0: 'lab-nosnap:9004/vm-9004-disk-0.raw,size=4G', ...net };
+      if (path === '/access/permissions') return { [params!.path]: sdnUse ? { 'SDN.Use': 1, 'VM.Audit': 1 } : { 'VM.Audit': 1 } };
+      return {};
+    },
+  }) as unknown as ProxmoxApi;
+  const vm = { net0: 'virtio=BC:24:11:06:71:92,bridge=vmbr0' };
+  assert.deepEqual(await proxmoxOps(stub('9.2.26', false, vm)).restoreBlockers('pve-p1', 'qemu', 9004), ['SDN.Use on /sdn/zones/localnetwork/vmbr0']);
+  assert.deepEqual(await proxmoxOps(stub('9.2.26', true, vm)).restoreBlockers('pve-p1', 'qemu', 9004), []);
+  assert.deepEqual(await proxmoxOps(stub('7.4-3', false, vm)).restoreBlockers('pve', 'qemu', 104), [], 'no SDN.Use before Proxmox VE 8');
+  const ct = { net0: 'name=eth0,bridge=vmbr0,ip=dhcp', net1: 'name=eth1,bridge=lab,ip=dhcp' };
+  assert.deepEqual(await proxmoxOps(stub('9.2.26', false, ct)).restoreBlockers('pve-p1', 'lxc', 9006), ['SDN.Use on /sdn/zones/localnetwork/vmbr0', 'SDN.Use on /sdn/zones']);
+});

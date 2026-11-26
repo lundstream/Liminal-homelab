@@ -1,0 +1,23 @@
+Connection test: pve-p1
+✕
+Failed. Token privileges: Missing on "/": SDN.Use
+
+See docs/least-privilege.md for what this credential needs.
+
+✓
+passed
+	API	Proxmox VE 9.2.26, token accepted
+✕
+failed
+	Token privileges	Missing on "/": SDN.Use
+!
+warning
+	Optional privileges	Missing VM.Migrate (moving guests between the nodes of a cluster; not used on a single node)
+✓
+passed
+	Nodes	pve-p1 (online)
+!
+warning
+	SSH	No SSH key set: inventory works, host patching does not
+Test again
+Close

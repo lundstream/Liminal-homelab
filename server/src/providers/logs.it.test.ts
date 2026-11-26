@@ -14,7 +14,9 @@ import { collectDockerLogs, collectLinuxLogs } from './logs';
 import { chat } from '../modules/log-analysis/backends';
 import { buildUserMessage, parseAnswer, SYSTEM_PROMPT } from '../modules/log-analysis/prompt';
 import { reduce } from '../modules/log-analysis/reduce';
-import type { ModuleHttp } from '../modules/api';
+import type { ModuleApi } from '../modules/api';
+import { createTestContext } from '../test/helpers';
+import { llmChat, saveLlmConfig } from '../services/llm';
 
 const ssh = process.env.LIMINAL_IT_SSH === '1';
 const ollama = process.env.LIMINAL_IT_OLLAMA;
@@ -73,16 +75,12 @@ test('real Docker host: container logs read, demultiplexed and filtered', { skip
   }
 });
 
-/** The module API's http, done directly for the test (the module itself never calls fetch). */
-const directHttp = (base: string): ModuleHttp => ({
-  async endpoint() {
-    return { name: 'llm', url: base, hasSecret: false };
-  },
-  async request(_name, req) {
-    const res = await fetch(`${base}${req.path ?? ''}`, { method: req.method, headers: req.headers, body: req.body, signal: AbortSignal.timeout(req.timeoutMs ?? 120_000) });
-    return { status: res.status, headers: {}, text: await res.text() };
-  },
-});
+/** The module API's llm for the test: the core's own call, with the model saved as the owner would (item 33). */
+async function coreLlm(base: string, model: string): Promise<{ api: ModuleApi; close: () => Promise<void> }> {
+  const ctx = await createTestContext();
+  await saveLlmConfig(ctx, null, { kind: 'ollama', url: base, model, contextSize: 8192, maxTokens: 4096 });
+  return { api: { llm: { chat: (r: Parameters<ModuleApi['llm']['chat']>[0]) => llmChat(ctx, r) } } as unknown as ModuleApi, close: () => ctx.close() };
+}
 
 test('real Ollama: one analysis through the native API with num_ctx and think: false', { skip: !(ollama && ollamaModel) && 'set LIMINAL_IT_OLLAMA and LIMINAL_IT_OLLAMA_MODEL', timeout: 10 * 60_000 }, async () => {
   const at = (m: number) => new Date(Date.UTC(2026, 10, 20, 0, 0) + m * 60_000).toISOString();
@@ -95,7 +93,8 @@ test('real Ollama: one analysis through the native API with num_ctx and think: f
   const digest = { targetId: 't', targetName: 'test-vm', targetKind: 'linux', day: '2026-11-20', collectedAt: at(1440), since: at(0), until: at(1440), lines: lines.length, truncated: false, facts: {}, patterns };
   const req = buildUserMessage(digest, { os: 'Debian GNU/Linux 13', kernel: '6.12', uptimeSeconds: 864000, pendingUpdates: 0, securityUpdates: 0, rebootRequired: false, roles: [], collectedAt: null }, 20_000, null);
   const started = Date.now();
-  const text = await chat(directHttp(ollama!), { kind: 'ollama', model: ollamaModel!, contextSize: 8192, maxTokens: 4096 }, SYSTEM_PROMPT, [{ role: 'user', content: req.user }]);
+  const llm = await coreLlm(ollama!, ollamaModel!);
+  const text = await chat(llm.api, SYSTEM_PROMPT, [{ role: 'user', content: req.user }]).finally(() => llm.close());
   const parsed = parseAnswer(text, new Set(req.included));
   console.log(`  ollama ${ollamaModel}: ${((Date.now() - started) / 1000).toFixed(1)} s, ${parsed.findings.length} finding(s), ${parsed.dropped} dropped`);
   for (const f of parsed.findings) console.log(`    [${f.severity}] ${f.title}: ${f.action}`);

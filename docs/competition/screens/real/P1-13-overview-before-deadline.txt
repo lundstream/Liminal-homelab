@@ -1,0 +1,19 @@
+5 things need attention.
+
+6 targets · 2 containers · 1 due, next window Nov 26, 2026, 10:20 PM · checked 15s ago · last patch job succeeded 1 h ago
+
+2 updates rolled back this week
+lab-nosnap, shop-app-1 on lab-docker. The safety net was restored; the versions that failed are held back.
+Open
+2 jobs failed or stopped this week
+lab-nosnap: Preflight failed: Safety net: Snapshot not possible, and a backup to lab-backup could be taken but not restored: the token lacks SDN.Use on /sdn/zones/localnetwork/vmbr0. Add it to the role (as root on the node: pveum role modify LiminalPatch -append 1 -privs "SDN.Use") and run the job again · lab-nosnap: Roll back failed: Restoring lab-backup:backup/vzdump-qemu-9004-2026_11_26-07_57_42.vma.zst failed: task UPID:pve-p1:0032F8D3:076E3ECE:6B07D951:qmrestore:9004:liminal@pve!patch: ended with exit status "403 Permission check failed (/sdn/zones/localnetwork/vmbr0, SDN.Use)". Task log (last lines):
+Open
+Schedule scenario D: it failed in its last run
+lab-linux: Rolled back after scenario-d exited with 3, expected 0. Last lines: hello scenario D | token: [secret] | token length 22 | Filesystem Size Used Avail Use% Mounted on | /de…; healthy again
+Open
+128 updates held back after a rollback
+libc6 on lab-nosnap, systemd-resolved on lab-nosnap, libsystemd-shared on lab-nosnap, systemd on lab-nosnap and 124 more. Newer versions are offered as usual; release a hold under the target's updates.
+Open
+2 targets and 2 containers without a ring
+Listed and checked, but never patched automatically.
+Open
