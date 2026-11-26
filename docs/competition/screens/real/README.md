@@ -173,6 +173,7 @@ kan ta ögonblicksbilder), `lab-docker` (en Docker-värd) och `lab-lxc` (en cont
 | `P1-16-overrun-ring.png` | Ringen "Lab windows": automatisk, ett fönster på femton minuter som öppnar om fem minuter. |
 | `P1-18-overrun-finished.png`, `.txt` | Planerarens jobb startade 10.59 i fönstret 10.58 till 11.13 och blev klart 11.32: "Installed 5 updates, rebooted; healthy; finished 20 min after its maintenance window closed". Loggen säger att fönstret stängde och att jobbet kördes klart i stället för att avbrytas mitt i (D-190). |
 | `P1-19-bootstrap-after-review.png`, `.txt` | Efter granskningens rättning av hur PowerShell tar emot sitt skript (D-194): hjälparen installerad igen på `lab-win` med den nya koden. |
+| `P1-20-inventory-only.png` | Efter rättningen: `pve-p1` står som "inventory only" i stället för "state failed", och de borttagna gästerna 9004 till 9006 som "Vanished". |
 | `P2-0-backup-storage-setting.png` | Inställningen för backuplagring, `lab-backup`. |
 | `lab-nosnap-1-install-the-key.png`, `lab-nosnap-2-connected.png`, `.txt` | `lab-nosnap` läggs till som mål. |
 | `P2-1-preflight.png`, `.txt` | Förkontrollen: ögonblicksbild går inte, en kontrollerad backup blir skyddsnätet. |

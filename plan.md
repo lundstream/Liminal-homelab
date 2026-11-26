@@ -56,7 +56,7 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 30 | 31 | The app takes on the product's identity | done |
 | 31 | 32 | Module: vulnerability watch | done |
 | 32 | 33 | Module: reports written with a language model | done |
-| 33 | 34 | Close the session | not started |
+| 33 | 34 | Close the session | in progress: the gate and merge wait for the deadline test |
 | – | 10 | Proxmox host patching | on hold, waiting for real-machine test |
 
 ## 1. Skeleton and continuity files: done
@@ -485,9 +485,12 @@ branch, through the API and the UI in headless Edge; screenshots in docs/competi
   stopped with only an unmailed event (D-181); fixed, then restored for real and checked from inside.
   Docker on the lab: a good update and a broken one rolled back to the previous image and
   configuration, the digest held. LXC: a real snapshot rollback and a real patch. A failed snapshot
-  deletion is in the verdict (D-183); the helper install timeout of D-176 found and fixed (D-184).
-  Also found: the guide's inventory-only node was mailed as unreachable (D-179), the plan said
-  "snapshot" for a backup (D-182). The deadline test runs after 22:10 (D-185).
+  deletion is in the verdict, seen on the lab from the lock to the deletion (D-183); the helper
+  install timeout of D-176 found and fixed (D-184). The window overrun repeated after its fix:
+  "finished 20 min after its maintenance window closed". Also found: the guide's inventory-only node
+  was mailed as unreachable, and later still showed "state failed" (D-179), the plan said
+  "snapshot" for a backup (D-182). The extra guests removed (D-193). The deadline test is set up
+  and runs after 22:10 (D-185).
 - **30. Licence, and getting ready to be public: done.** LICENSE (AGPL v3 from gnu.org),
   `AGPL-3.0-only` everywhere, README notice, the source link in the app (AGPL section 13),
   CONTRIBUTING.md, SECURITY.md, docs/licensing.md; the history scanned with pinned gitleaks and by
@@ -510,7 +513,10 @@ branch, through the API and the UI in headless Edge; screenshots in docs/competi
   scheduled report mailed at 10:08. Found in that mail: it called the CVEs medium where the
   watch said critical (fixed, D-191); its summary listed every fact (the prompt now keeps it
   general). Afterwards the schedule set to never and the path to the model server closed.
-- **34. Close the session: not started.**
+- **34. Close the session: in progress.** A second reading of `next` by a separate reviewer found nine
+  defects, all fixed with tests (D-194). The Swedish process.md and verktyg.md, the entry draft,
+  first-real-test.md and the screenshots README have their session 5 parts; the gate, the merge and
+  the lab left for the owner remain, after the deadline test.
 
 The original scope, for reference:
 Schedules: now, once at a time, daily/weekly/monthly/cron, or the next
