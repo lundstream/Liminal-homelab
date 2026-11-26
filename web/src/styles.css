@@ -457,3 +457,15 @@ tr.focused { outline: 2px solid var(--focus); outline-offset: -2px; }
 .wall-services .svc-critical .dot { background: var(--bad); }
 .wall-svc-name { font-weight: 600; min-width: 8em; }
 .wall-svc-text { color: var(--muted); }
+
+/* Item 41: Portals. */
+.portal-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 14px; }
+.portal-list { list-style: none; padding: 0; margin: 0; }
+.portal-list li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border); flex-wrap: wrap; }
+.portal-list li:first-child { border-top: 0; }
+.portal-main { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.portal-main a { font-weight: 600; }
+.wall-portals { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 6px 26px; margin: 0 0 28px; }
+.wall-portals h3 { margin: 6px 0 4px; font-size: 16px; color: var(--muted); }
+.wall-portals ul { list-style: none; padding: 0; margin: 0; }
+.wall-portals li { overflow-wrap: anywhere; }

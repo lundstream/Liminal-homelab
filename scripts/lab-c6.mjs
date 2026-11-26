@@ -401,6 +401,32 @@ export async function outsideUnconfirm() {
   } finally { await page.close(); }
 }
 
+/** Item 41: Portals: every suggestion added through its form, the wall display on; the rel of each link read back. */
+export async function portalsDemo(shotName) {
+  const { shot } = await import('./lab.mjs');
+  const page = await browser({ width: 1360, height: 900, scheme: 'dark' });
+  try {
+    await signIn(page);
+    await open(page, '/portals', 'Add a link');
+    for (let i = 0; i < 6; i++) {
+      const n = await page.evaluate('[...document.querySelectorAll("button")].filter((b) => b.textContent.trim() === "Add…").length');
+      if (!n) break;
+      await page.click('Add…');
+      await page.waitText('Save', 10_000);
+      await page.click('Save');
+      await sleep(1500);
+    }
+    if (!(await page.evaluate('document.querySelector(\'input[type="checkbox"]\').checked'))) {
+      await page.evaluate('document.querySelector(\'input[type="checkbox"]\').click()');
+      await sleep(1500);
+    }
+    const rels = await page.evaluate('[...document.querySelectorAll(".portal-list a")].map((a) => a.getAttribute("target") + " " + a.getAttribute("rel") + " " + a.getAttribute("href"))');
+    say(`links: ${JSON.stringify(rels)}`);
+    await shot(page, shotName);
+    saveText(shotName, `${await page.evaluate('document.querySelector("main")?.innerText ?? ""')}\n\nEach link's target, rel and address, read from the page: ${JSON.stringify(rels)}`);
+  } finally { await page.close(); }
+}
+
 const [cmd, ...rest] = process.argv.slice(2);
 const opt = (k, d) => { const i = rest.indexOf(`--${k}`); return i >= 0 ? rest[i + 1] : d; };
 const run = {
@@ -422,6 +448,7 @@ const run = {
   'backups-read': () => backupsRead(rest[0]),
   'outside-confirm': () => outsideConfirm(rest[0]),
   'outside-unconfirm': () => outsideUnconfirm(),
+  'portals-demo': () => portalsDemo(rest[0]),
 }[cmd];
 if (import.meta.url === `file://${process.argv[1].replace(/\\/g, '/').replace(/^([A-Za-z]):/, '/$1:')}` || process.argv[1]?.endsWith('lab-c6.mjs')) {
   if (!run) { console.error('unknown command'); process.exit(2); }
