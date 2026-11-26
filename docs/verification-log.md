@@ -6,12 +6,14 @@ program over the network (sshd, the Docker daemon, apt, an SMTP server, Trivy, a
 Ollama server). "Fake" means the in-memory fake providers (`LIMINAL_DEV_FAKES=1`,
 `server/src/providers/fake/`) or a stub of an API in a test.
 
-Nothing in this log touched the owner's real Proxmox node, VMs or Windows
-machines. The only real targets are the dev containers from
-`docker-compose.dev.yml`: `linux-target` (Debian 13 with sshd, no systemd) and
-`docker-target` (Docker-in-Docker with sshd), plus `mailpit` for mail. The one
-exception is read-only inference on the owner's LAN Ollama (192.168.1.100) with a
-model that was already there (`qwen2.5:14b`); nothing was pulled or changed.
+The first section (the lab, items 24 to 28) ran on a Proxmox VE node the owner lent for
+the first real test, with VMs built for it: real Proxmox snapshots and rollbacks, a real
+Debian 13 VM with systemd, a real Windows Server 2025 (docs/lab.md). Nothing in this log
+touched the owner's own Proxmox node, its VMs or his Windows machines. Before the lab, the
+only real targets were the dev containers from `docker-compose.dev.yml`: `linux-target`
+(Debian 13 with sshd, no systemd) and `docker-target` (Docker-in-Docker with sshd), plus
+`mailpit` for mail; and read-only inference on the owner's LAN Ollama (192.168.1.100)
+with a model that was already there (`qwen2.5:14b`); nothing was pulled or changed.
 
 How to repeat it: `scripts/verify-dev.mjs` drives the running dev API over HTTP
 (`linux`, `docker`, `compose`, `stop`, `mail`, `logs-on`, `logs`, `log <job id>`),
@@ -97,6 +99,44 @@ mailbox.
 | E step 4: winget `7zip.7zip`, dry run, *Run now* | lab-win | **failed**: "Rolled back after 7zip.7zip: winget install 7zip.7zip exited -1073741515" (0xC0000135, a DLL not found): as SYSTEM, winget.exe could not load its framework packages (D-175); the install was rolled back by a real snapshot and the machine was healthy again. Fixed (helper 1.1.3) | real |
 | Updating the helper to 1.1.3 (*Helper*, *Install*) | lab-win | **failed**: "Access to the path ... runner.ps1 is denied": the earlier reinstall had left the helper's files with empty access lists (D-176). Fixed; the first attempt with the fix timed out (cause not found), the next ones repaired the folder and installed 1.1.3; a `runner.lock` with an empty access list then made the runner exit at once; repaired, and install.ps1 now removes a leftover lock | real |
 | E step 4 again with helper 1.1.3 | lab-win | **passed**: "Its framework packages on PATH: Microsoft.WindowsAppRuntime.1.8_..., Microsoft.VCLibs.140.00_..., Microsoft.VCLibs.140.00.UWPDesktop_...", winget "Found 7-Zip [7zip.7zip] Version 26.06", "Successfully verified installer hash", "Successfully installed"; "Installed 7zip.7zip (7zip.7zip is installed); healthy"; `C:\Program Files\7-Zip\7z.exe` exists, "7-Zip 26.06 (x64 edition)" in the installed programs. Again: "Nothing to do: 7zip.7zip is installed; healthy". *Remove from…*: "Removed 7zip.7zip (7zip.7zip is not installed); healthy", `7z.exe` gone, the helper's folders empty | **real: first real winget install as SYSTEM** |
+
+### Now verified for real, and still only against fakes (after the lab, 2026-11-26)
+
+**Ran for real** on the lab (Proxmox VE 9.2.26, Debian 13 VM with systemd, Windows Server 2025),
+with only the guide's privileges: the Proxmox connection test and its privilege check;
+discovery of a node and its VMs with addresses from the guest agent; every Proxmox line of the
+preflight (privileges per path, snapshot capability, storage, guest agent); snapshot create
+and verify, snapshot rollback and starting the guest, through the token, with the task waits;
+`deploy/install.sh` and `deploy/update.sh` on a VM with systemd, the backup timer installed;
+Linux: apt through `systemd-run`, a real reboot and the wait for it, the enabled-services and
+failed-units checks, a real rollback (B), holds of 126 versions honoured by a later plan; a
+script on a schedule, on time, with a secret that is found nowhere on the VM, and a failing
+version rolled back by a real snapshot (D); Windows: OpenSSH by the guide, the connection test,
+the helper install and update (1.1.1 to 1.1.3), its preflight, Windows Update through the helper
+with a reboot and the wait, the services check, a real rollback after a failed install, the KB
+allow-list (KB890830 held while the others installed), PowerShell's error text; zip installs
+with a file rule (SFTP, the runner's SHA-256 check, extraction, SYSTEM, cleanup, nothing to do,
+removal) and winget installs as SYSTEM (install, nothing to do, removal); the job page live,
+mails into a lab catcher; resuming a job after an app restart (`update.sh` during C's install).
+
+**Still only against fakes or stubs**, honestly:
+- **Proxmox**: a verified backup as the safety net (vzdump) and its restore (the lab's
+  storage could snapshot, so it was never needed); deleting the app's snapshots after their
+  retention (24 hours or 7 days: not yet reached when the session ended; they are on the lab
+  for the app to delete); LXC containers; clusters and migration; the backup-server rule;
+  the domain-controller rule.
+- **Windows**: PowerShell scripts through the helper; zip detection by a registry value or a
+  command; Windows event log collection for the log module; Windows Server 2019 and 2022.
+- **Linux**: dnf (Fedora, RHEL family); Linux package installs and library-script installs
+  through the Software module with a real snapshot (only the dev container and a fake snapshot);
+  Ubuntu.
+- **Planner jobs** (rings, maintenance windows, approval) on real targets: the lab's jobs were
+  started by hand or by a schedule.
+- **Docker**: only the dev Docker-in-Docker host (item 19), not on the lab.
+- **Mail through a public provider**: only mail catchers.
+- **Log analysis**: as in item 19.
+- **main itself**: the scenarios ran on `item-16`; main shares A, B and C's code and has most
+  of the defects found (decisions D-153 to D-176 say which), but main was not run on the lab.
 
 ## 2026-11-25, item 16 (scheduled jobs, brief continuation 3, branch item-16)
 

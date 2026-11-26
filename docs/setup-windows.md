@@ -83,9 +83,11 @@ also when it fails), and winget packages (winget.exe found inside the installed 
 Installer package folder, since it is not on the path for SYSTEM). After a restart of the
 machine it starts Windows Update again, but never an interrupted script or install. A
 machine with helper 1.0.0 keeps patching; scripts and installs need 1.1.0 or later, and the
-preflight says so. **These paths have only been tested against fakes so far**
-(docs/verification-log.md): try them on one machine first (docs/first-real-test.md,
-scenario E).
+preflight says so; winget installs need 1.1.3 (it puts winget's framework packages on its
+PATH, without which winget cannot start as SYSTEM). Zip installs with a file rule and winget
+installs ran for real on Windows Server 2025 (docs/verification-log.md); **PowerShell scripts
+and detection by registry value or command have only been tested against fakes so far**: try
+them on one machine first (docs/first-real-test.md, scenario E).
 
 To deploy the helper by hand or by GPO instead, copy `deploy/windows/helper/` from
 the repository and run, as an administrator:

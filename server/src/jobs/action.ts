@@ -125,7 +125,6 @@ export function registerActionJobType(def: ActionJobDef) {
       const checks = await healthChecksFor(s);
       const failed = lines.filter((l) => !l.ok && !l.warning);
       for (const l of lines) await io.log(`${l.ok ? (l.warning ? 'warning' : 'ok') : 'FAILED'}: ${l.name}: ${l.detail}`);
-      if (s.target.kind === 'windows') await io.log('Note: Windows script and install jobs run through the Windows helper, which has only been verified against fakes so far (docs/verification-log.md)');
       await s.setPlan({
         target: s.target.name,
         checks: lines,

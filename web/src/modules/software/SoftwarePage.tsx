@@ -20,8 +20,8 @@ const HOW: Record<Source, string> = { system: 'apt or dnf', script: 'library scr
 const CHOICES: Array<{ source: Source; label: string; hint: string }> = [
   { source: 'system', label: 'Linux: a package (apt or dnf)', hint: 'By name, as the distribution knows it' },
   { source: 'script', label: 'Linux: a script from the library', hint: 'For software without a package' },
-  { source: 'winget', label: 'Windows: winget', hint: 'By winget id; verified only against fakes' },
-  { source: 'zip', label: 'Windows: a zip package', hint: 'Upload, install command, detection; verified only against fakes' },
+  { source: 'winget', label: 'Windows: winget', hint: 'By winget id' },
+  { source: 'zip', label: 'Windows: a zip package', hint: 'Upload, install command, detection' },
 ];
 
 const opsOf = (v: Version | undefined) => (!v ? [] : v.spec.source === 'script' || (v.spec.source === 'zip' && !v.spec.uninstallCommand) ? ['install'] : ['install', 'uninstall']);
@@ -76,7 +76,7 @@ export function SoftwarePage(_props: ModulePageProps) {
               return (
                 <tr key={p.id}>
                   <td style={{ fontWeight: 550 }}>{p.name} {p.archived && <Badge>archived</Badge>}<div className="small muted" style={{ fontWeight: 400 }}>{p.description}</div></td>
-                  <td className="small">{p.platform === 'linux' ? 'Linux' : 'Windows'}{p.platform === 'windows' && <> <Badge kind="warn" title="Installs through the Windows helper have only been verified against fakes so far">fakes only</Badge></>}</td>
+                  <td className="small">{p.platform === 'linux' ? 'Linux' : 'Windows'}</td>
                   <td className="small">{HOW[p.source]}{v ? <div className="mono faint">{what(v)}</div> : null}</td>
                   <td className="small nowrap">{v ? <>v{v.version} <span className="muted">{formatDate(v.createdAt)}</span>{v.note ? <div className="faint">{v.note}</div> : null}</> : '–'}</td>
                   <td className="right">
@@ -210,7 +210,7 @@ function PackageForm({ pkg, onClose, onSaved }: { pkg: Pkg | null; onClose: () =
           </div>
         </>
       )}
-      {platform === 'windows' && <div className="alert warn small">Installs on Windows run as SYSTEM through the Windows helper (version 1.1.0 or later). That path has only been verified against fakes so far: try it on one machine first.</div>}
+      {platform === 'windows' && <div className="alert warn small">Installs on Windows run as SYSTEM through the Windows helper (version 1.1.3 or later). A detection rule by registry value or command has only been verified against fakes so far; zip installs with a file rule and winget ran for real.</div>}
       {source === 'system' && (
         <div className="form-grid">
           <div className="field"><label>Package name</label><input value={packageName} onChange={(e) => setPackageName(e.target.value)} placeholder={name || 'htop'} className="mono" /><div className="hint">Empty: the name above.</div></div>

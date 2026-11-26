@@ -15,7 +15,7 @@ import { FAKE_HELPER_VERSION, fakeName, type FakeWorld } from './world';
 import { PowerShellError } from '../../transport/powershell';
 import { bound } from '../logs';
 import { HELPER_SINCE, helperAtLeast } from '../windows-helper';
-import { WINGET_MIN_BUILD, wingetCommand } from '../windows-action';
+import { WINGET_MIN_BUILD, windowsFakesOnly, wingetCommand } from '../windows-action';
 import { packageCommand } from '../linux-action';
 import { wingetLine } from '../windows-patch';
 
@@ -368,7 +368,8 @@ export class FakeProvider implements Provider {
     let command: string | undefined;
     if (this.kind === 'windows') {
       if (action.kind === 'package') throw new Error('Distribution packages are for Linux targets');
-      lines.push({ name: 'Verified only against fakes', ok: true, warning: true, detail: 'Scripts and installs through the Windows helper have not yet run on a real Windows machine (docs/verification-log.md); try one machine first' });
+      const untried = windowsFakesOnly(action);
+      if (untried) lines.push({ name: 'Verified only against fakes', ok: true, warning: true, detail: untried });
       const need = HELPER_SINCE[action.kind === 'script' ? 'script' : action.kind === 'winget' ? 'winget' : 'install-zip'];
       const ok = helperAtLeast(h.helperVersion, need);
       lines.push({ name: 'Windows helper for this job', ok, detail: !h.helperVersion ? 'Not installed' : ok ? `Version ${h.helperVersion}` : `Version ${h.helperVersion} is older than ${need}`, fix: ok ? undefined : 'Targets > this target > Helper > Install (it shows the scripts first and runs as a job).' });

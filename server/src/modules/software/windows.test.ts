@@ -152,14 +152,15 @@ async function zipPackage(name: string, extra: Record<string, unknown> = {}) {
 test('a zip package: dry run plan, install, nothing to do the second time, removal', async () => {
   const { id, file } = await zipPackage('demo');
   const { dry, run, preview } = await scheduleOn(id, app01);
-  assert.match(preview.work.notes.join(' '), /only been verified against fakes/);
+  // Zip installs with a file rule ran for real on the lab (item 27); the other rules did not.
+  assert.match(preview.work.notes.join(' '), /registry value or a command has only been verified against fakes/);
   assert.equal(dry.status, 'succeeded', dry.summary ?? '');
   const plan = dry.plan as Record<string, any>;
   assert.equal(plan.action.what, `Install from demo.zip (${zip.length} bytes, SHA-256 ${file.sha256})`);
   assert.equal(plan.action.command, 'setup.exe /S');
   assert.match(plan.action.runsAs, /checksum is verified on the target before anything is extracted/);
   assert.equal(plan.state, 'C:\\Program Files\\demo\\app.exe does not exist');
-  assert.ok(plan.checks.some((c: { name: string; warning?: boolean }) => c.name === 'Verified only against fakes' && c.warning));
+  assert.equal(plan.checks.some((c: { name: string }) => c.name === 'Verified only against fakes'), false, 'a zip with a file rule ran for real');
   const first = await run();
   assert.equal(first.status, 'succeeded', first.summary ?? '');
   assert.equal(first.summary, 'Installed demo.zip; healthy');

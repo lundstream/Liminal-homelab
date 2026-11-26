@@ -585,8 +585,9 @@ missed run while the app was stopped). Put the VM back with `before-test`.
 ## Scenario E: zip and winget installs on the Windows VM
 
 What it shows: software installed as SYSTEM through the helper, by a zip package and by
-winget, a second run that does nothing, and a removal. **This whole path has only been
-tested against fakes**; this is its first real run.
+winget, a second run that does nothing, and a removal. It first ran for real on 26 November
+2026 on a lab's Windows Server 2025 (docs/verification-log.md); a detection rule by registry
+value or command has still only run against fakes.
 
 ### Prerequisites
 
@@ -640,8 +641,9 @@ Keep the SHA-256 the last line prints.
 
 **You should see:** the dry run's plan with the file name, its size and SHA-256, the
 command, "installed when C:\Program Files\ScenarioE\hello.txt exists", *Now*: "does not
-exist"; a warning line *Verified only against fakes*; *Windows helper for this job*
-with version 1.1.3.
+exist"; *Windows helper for this job* with version 1.1.3. (With a registry or command
+rule instead of the file, a warning line *Verified only against fakes* says that those rules
+have not run for real yet.)
 
 ### 3. Install, again, remove
 

@@ -91,6 +91,10 @@ Labbet och hur det återställs eller tas bort står i `docs/lab.md`, resultaten
 | 22.28 | 3451f5d | Scenario B: hälsokontrollen fallerar med flit, appen rullar tillbaka med en riktig ögonblicksbild, maskinen är frisk igen och 126 versioner spärras. Kontrollerat utifrån i Proxmox och i maskinen. 119 bilder av den levande jobbsidan sparas för ett filmklipp. |
 | 22.34 till 23.13 | 36ed5ba, ca09326, 80109c7, 2260c53, be94d0a | Scenario D: ett schemalagt skript med en hemlig parameter körs på minuten, en version som misslyckas rullas tillbaka. Fyra fel hittas och rättas (D-160, D-163, D-164, D-165), varje gång körs scenariot om från en ren ögonblicksbild. |
 | 23.17 till 23.48 | 6c5f685, 9d5a443, bba84ad, 93f07da | Scenario C på Windows Server 2025: hjälparen installeras för första gången på riktigt efter två rättningar (D-166), och den första riktiga Windows Update genom hjälparen hittar ännu ett fel (D-169). |
+| 23.53 till 01.02 (26 november) | 261ff19, c0d2a15, 7acafaf | Gamla byggrester städas bort vid uppdatering (D-171). Windows eget verktyg mot skadlig kod hänger sig en timme och stoppas för hand; appen rullar tillbaka hela Windows-maskinen, den första riktiga återställningen av Windows (D-172, D-173). |
+| 01.51 | 7735b50, def588c | Scenario C igen från en ren ögonblicksbild: "Installed 5 updates, rebooted; healthy". Scenario E: zip-paketet installeras, hoppas över och tas bort på riktigt; winget faller och rättas (D-175). |
+| 01.56 till 02.18 | 04fd952, 86f0138 | Hjälparen går att uppdatera (D-176); winget installerar, hoppar över och tar bort 7-Zip. Scenario E klart. |
+| | | Punkt 28: verifieringsloggen, etiketterna i gränssnittet, guiden och de här texterna; labbet återställs för ägarens egen demo. |
 
 ## Det som gick fel
 
@@ -298,15 +302,39 @@ också finns på `main` står det sist i punkten.
 * **Ett test som berodde på slumpen (D-174).** Ett test började falla varje gång efter en
   ändring av en text: två jobb i testet blev klara på exakt samma tidpunkt, och översikten
   valde det "senaste" efter radernas ordning i databasen. Nu avgör tiden de skapades.
+* **winget kunde inte starta som SYSTEM (D-175).** Den första riktiga installationen med winget
+  slutade med felkoden 0xC0000135, en DLL som inte hittas. Startad direkt från sin mapp, utan
+  sitt paket runt sig, hittar winget.exe inte de ramverkspaket det bygger på. Säkerhetskedjan
+  gjorde sitt: installationen rullades tillbaka med en riktig ögonblicksbild. Nu lägger
+  hjälparen de paketen först i sökvägen, och winget installerade, hoppade över och tog bort
+  7-Zip som det ska. Hjälparen blev version 1.1.3. Bara på grenen (`main` har ingen winget).
+* **Hjälparen gick inte att uppdatera (D-176).** Att installera om hjälparen lämnade dess filer
+  med tomma behörighetslistor, så att inte ens SYSTEM kunde skriva dem igen, och en låsfil i
+  samma skick fick hjälparen att avsluta utan ett ord. Installationsskriptet sätter nu
+  rättigheterna på mappen och låter allt under ärva dem, och tar bort en gammal låsfil. Finns
+  på `main`.
 
 ## Vad som fortfarande bara är provat mot låtsasvärlden
 
-Den fullständiga och ärliga listan finns sist i `docs/verification-log.md`. Det
-viktigaste: allt mot Proxmox (ögonblicksbild, återställning, backup, restore) och
-allt mot Windows har bara körts mot låtsasvärlden och stubbar. Det gäller också punkt
-16: skript och paketinstallationer på Linux har körts på riktigt mot testcontainern,
-men med en låtsad ögonblicksbild, och skript, zip och winget på Windows har bara
-körts mot låtsasvärlden. Hjälparens egna funktioner för kontrollsumma, uppackning och
-att hitta winget har körts på arbetsstationen, utan administratörsrättigheter och
-utan att något installerades. Det är därför ägaren gör det första riktiga testet
-själv, med `docs/first-real-test.md`, nu i fem scenarier.
+Den fullständiga och ärliga listan finns sist i `docs/verification-log.md`, under
+rubriken om läget efter labbet. Efter session 4 har alla fem scenarierna i
+`docs/first-real-test.md` körts på riktiga maskiner i labbet: ögonblicksbild och
+återställning genom Proxmox för både Linux och Windows, Windows Update genom hjälparen
+med omstart, schemalagda skript med hemligheter på Linux, och paket med zip och winget
+på Windows. Det som fortfarande bara är provat mot låtsasvärlden:
+
+* Proxmox: backup med vzdump och återställning från den (där ögonblicksbild inte går),
+  borttagning av gamla ögonblicksbilder efter sin tid, LXC-containrar, kluster och Proxmox
+  Backup Server.
+* Windows: PowerShell-skript genom hjälparen, att känna igen en installation med ett
+  registervärde eller ett kommando, händelseloggar i logganalysen, och Windows Server 2019
+  och 2022 (labbet körde 2025).
+* Linux: dnf (labbet körde Debian), paketinstallationer från programvarumodulen med en
+  riktig ögonblicksbild, och Ubuntu.
+* Docker har bara körts mot utvecklingsmiljöns testvärd, inte i labbet, och e-post bara
+  mot en lokal postlåda.
+* Labbet körde grenen `item-16`. `main` har samma rättelser där de gäller den, men har
+  inte själv körts i labbet.
+
+Det är därför etiketterna "Verified only against fakes" finns kvar i gränssnittet för
+just de vägarna, och bara för dem.

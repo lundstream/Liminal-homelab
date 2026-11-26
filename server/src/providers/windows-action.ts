@@ -46,14 +46,23 @@ export function helperJobFor(jobId: string, a: TargetAction, attachmentName: str
   throw new Error('Distribution packages are for Linux targets');
 }
 
-const FAKES_ONLY: CheckLine = {
-  name: 'Verified only against fakes', ok: true, warning: true,
-  detail: 'Scripts and installs through the Windows helper have not yet run on a real Windows machine (docs/verification-log.md); try one machine first',
-};
+/**
+ * What has still only run against fakes, said where the owner relies on it. Zip installs with a
+ * file rule and winget installs ran for real on the lab (Windows Server 2025, item 27); PowerShell
+ * scripts and the registry and command rules have not (docs/verification-log.md).
+ */
+export function windowsFakesOnly(a: TargetAction): string | null {
+  if (a.kind === 'script') return 'PowerShell scripts through the Windows helper have not yet run on a real Windows machine (docs/verification-log.md); try one machine first';
+  if (a.kind === 'zip' && a.detection && a.detection.kind !== 'file') {
+    return `Detection by ${a.detection.kind === 'registry' ? 'a registry value' : 'a command'} has only been verified against fakes; zip installs with a file rule ran for real (docs/verification-log.md)`;
+  }
+  return null;
+}
 
 export async function windowsInspectAction(ssh: SshSession, a: TargetAction, io: JobIO): Promise<ActionInspection> {
   const h = helperOver(ssh);
-  const lines: CheckLine[] = [FAKES_ONLY];
+  const untried = windowsFakesOnly(a);
+  const lines: CheckLine[] = untried ? [{ name: 'Verified only against fakes', ok: true, warning: true, detail: untried }] : [];
   const type = helperType(a);
   const status = await h.status();
   const need = HELPER_SINCE[type];
@@ -98,7 +107,8 @@ export async function windowsInspectAction(ssh: SshSession, a: TargetAction, io:
 
 export async function windowsRunAction(openSsh: () => Promise<SshSession>, io: JobIO, a: TargetAction, files: AttachmentSource): Promise<ActionResult> {
   if (a.kind === 'package') throw new Error('Distribution packages are for Linux targets');
-  await io.log('Through the Windows helper as SYSTEM. This path has only been verified against fakes so far.');
+  const untried = windowsFakesOnly(a);
+  await io.log(`Through the Windows helper as SYSTEM.${untried ? ` Note: ${untried}.` : ''}`);
   const attachmentName = a.kind === 'zip' ? `${io.jobId}-${a.file.name.replace(/[^A-Za-z0-9._-]/g, '_')}` : null;
   const job = helperJobFor(io.jobId, a, attachmentName);
   const r = await runHelperJob(openSsh, io, job, {

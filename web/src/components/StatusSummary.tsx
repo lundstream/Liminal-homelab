@@ -83,9 +83,10 @@ export function NotYetAvailable() {
       <h3>Built, not yet tried on a real machine</h3>
       <ul className="small muted" style={{ margin: 0, paddingLeft: 18 }}>
         <li>
-          <strong>Scheduled jobs</strong> (Schedules, and Software when that module is on): built. Linux scripts and package installs ran for real against a test
-          container; their snapshot and rollback, and everything on Windows (scripts, zip and winget installs through the helper), have only run against fakes.
-          Try one machine first (docs/first-real-test.md, scenarios D and E).
+          <strong>Scheduled jobs</strong> (Schedules, and Software when that module is on): a Linux script on a schedule, rolled back by a real snapshot, and zip
+          and winget installs on Windows Server ran for real on a lab (docs/verification-log.md). Not yet tried on a real machine: PowerShell scripts on
+          Windows, Linux package installs with a real snapshot (only a test container so far), and detection by registry value or command. Try one machine
+          first.
         </li>
       </ul>
     </section>
