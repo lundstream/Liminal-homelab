@@ -51,12 +51,12 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 25 | 26 | Scenario D on the lab | done |
 | 26 | 27 | Scenarios C and E on Windows | done |
 | 27 | 28 | Make the results count | done |
-| 28 | 29 | The website's promises on real machines (brief continuation 5) | in progress: all but the deadline test, which needs real time (D-185) |
+| 28 | 29 | The website's promises on real machines (brief continuation 5) | done |
 | 29 | 30 | Licence, and getting ready to be public | done |
 | 30 | 31 | The app takes on the product's identity | done |
 | 31 | 32 | Module: vulnerability watch | done |
 | 32 | 33 | Module: reports written with a language model | done |
-| 33 | 34 | Close the session | in progress: the gate and merge wait for the deadline test |
+| 33 | 34 | Close the session | in progress: the gate, the merge and the lab left for the owner |
 | – | 10 | Proxmox host patching | on hold, waiting for real-machine test |
 
 ## 1. Skeleton and continuity files: done
@@ -478,7 +478,7 @@ Step 0: the release gate (`node scripts/lab.mjs gate <label>`, D-178) passed on 
 merged into main (d13a733); all work since is on `next`. Every item is exercised on lab-app from the
 branch, through the API and the UI in headless Edge; screenshots in docs/competition/screens/real.
 
-- **29. The website's promises on real machines: in progress (only the deadline test is left).**
+- **29. The website's promises on real machines: done.**
   The planner made and ran jobs by itself in a window (automatic), waited for approval and ran when
   approved; a Windows job that ran past its 15-minute window now says so (D-190). A verified backup
   as the safety net: the first real restore was refused by Proxmox (SDN.Use, D-180) and left the VM
@@ -489,8 +489,10 @@ branch, through the API and the UI in headless Edge; screenshots in docs/competi
   install timeout of D-176 found and fixed (D-184). The window overrun repeated after its fix:
   "finished 20 min after its maintenance window closed". Also found: the guide's inventory-only node
   was mailed as unreachable, and later still showed "state failed" (D-179), the plan said
-  "snapshot" for a backup (D-182). The extra guests removed (D-193). The deadline test is set up
-  and runs after 22:10 (D-185).
+  "snapshot" for a backup (D-182). The extra guests removed (D-193). The deadline that has passed,
+  in real time (D-185): 21 s after it the overview said "past the patch deadline", the mail came
+  after 32 s, and in the next window the planner patched lab-linux by itself (126 updates,
+  checked from outside).
 - **30. Licence, and getting ready to be public: done.** LICENSE (AGPL v3 from gnu.org),
   `AGPL-3.0-only` everywhere, README notice, the source link in the app (AGPL section 13),
   CONTRIBUTING.md, SECURITY.md, docs/licensing.md; the history scanned with pinned gitleaks and by
@@ -516,7 +518,7 @@ branch, through the API and the UI in headless Edge; screenshots in docs/competi
 - **34. Close the session: in progress.** A second reading of `next` by a separate reviewer found nine
   defects, all fixed with tests (D-194). The Swedish process.md and verktyg.md, the entry draft,
   first-real-test.md and the screenshots README have their session 5 parts; the gate, the merge and
-  the lab left for the owner remain, after the deadline test.
+  the lab left for the owner remain.
 
 The original scope, for reference:
 Schedules: now, once at a time, daily/weekly/monthly/cron, or the next

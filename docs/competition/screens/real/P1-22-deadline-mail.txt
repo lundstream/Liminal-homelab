@@ -1,0 +1,14 @@
+From: homelab@lab.invalid
+To: owner@lab.invalid
+Date: 2026-11-26T21:10:47Z
+Subject: [Liminal] lab-linux: patch deadline missed
+
+lab-linux: patch deadline missed
+
+126 update(s) passed their deadline (26 Nov 2026, 22:10) in ring Lab nightly: openssl-provider-legacy, libzstd1, zlib1g, libssl3t64, libcap2, libsystemd0, python3-urllib3, openssl, libc6, base-files, and 116 more. The next maintenance window opens 26 Nov 2026, 22:20.
+
+Targets: https://192.168.1.220/targets
+Time: 26 Nov 2026, 22:10
+--
+Liminal Homelab: https://192.168.1.220/
+Mail settings: https://192.168.1.220/settings

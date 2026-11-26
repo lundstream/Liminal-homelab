@@ -1,0 +1,16 @@
+4 things need attention.
+
+3 targets · 0 containers · 1 due, next window Nov 26, 2026, 10:20 PM · checked 23 min ago · last patch job succeeded 11 h ago
+
+Schedule scenario D: it failed in its last run
+lab-linux: Rolled back after scenario-d exited with 3, expected 0. Last lines: hello scenario D | token: [secret] | token length 22 | Filesystem Size Used Avail Use% Mounted on | /de…; healthy again
+Open
+1 target or container past the patch deadline
+lab-linux
+Open
+1 update held back after a rollback
+KB890830 on lab-win. Newer versions are offered as usual; release a hold under the target's updates.
+Open
+1 target without a ring
+Listed and checked, but never patched automatically.
+Open

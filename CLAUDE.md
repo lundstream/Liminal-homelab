@@ -151,7 +151,9 @@ machines. Put it in a repo-root `.env` file or the environment.
   its "Safety net" line raises `safety_net_failed`. Every PowerShell script goes on stdin behind
   its length (`powershellInput`): never make the bootstrap wait for the end of its input (D-184).
   A Proxmox node without an SSH key is inventory only: not state-collected, its reachability
-  comes from discovery (D-179).
+  comes from discovery (D-179). A deadline counts from the day an update was first seen, and that
+  date survives a rollback: a missed deadline is tested in real time, never by editing the
+  database (D-185; ran on 26 November).
 - Items 32 and 33: a module that needs the internet lists it in its manifest (`network`), Settings,
   Modules shows it before switching on, and nothing is fetched until the owner confirms each address
   as an endpoint (D-188). The app has one language model, set in Settings, Language model

@@ -1844,6 +1844,10 @@ database would test a database edit, not the app. So the deadline test runs afte
 November, and items 30 and later go on in the meantime, each committed when done; item 29 is
 committed as done once the deadline test has run. The window that closes before the job can
 finish runs on lab-win (a Windows patch takes about 35 minutes) in a 15-minute window.
+It ran as planned on 26 November: the overview said "past the patch deadline" 21 s after 22:10,
+the mail "patch deadline missed" came at 22:10:47, and at 22:20:17 the planner made the job in
+the window and patched lab-linux (126 updates, checked from outside). Nothing in the database was
+touched; item 29 is done.
 
 **D-186 Item 30: the licence, and what a public reader sees.** `LICENSE` is the GNU AGPL version
 3 as published at https://www.gnu.org/licenses/agpl-3.0.txt (SHA-256 0d96a4ff...abcb0), and every

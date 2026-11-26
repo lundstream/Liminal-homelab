@@ -1,0 +1,7 @@
+lab-linux from outside (ssh as the lab admin), before the planner's window
+time: 2026-11-26T21:17:01Z
+kernel: 6.12.41+deb13-cloud-amd64
+release: Debian GNU/Linux 13 (trixie), debian_version 13.0
+upgradable: 125
+booted: 2026-11-26 10:42:50
+systemd: running

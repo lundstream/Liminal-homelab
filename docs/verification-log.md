@@ -85,6 +85,13 @@ followed jobs; root and the lab admin prepared and checked from outside.
 | The same run again after the fix, from a clean state: lab-win back at `before-test`, *Collect now*, *Helper*, *Install*, a ring with a 15-minute window (10:58 to 11:13 local) | lab-app, lab-win | the planner made the job at 10:59:52; "Installed 5 updates, rebooted; healthy; finished 20 min after its maintenance window closed", and the log: "The maintenance window closed at 10:13 UTC; the job had started in it and was finished, not stopped halfway (20 min past the window)" (`P1-15`, `P1-16`, `P1-18`) | **real** |
 | After the review's PowerShell fix (D-194: input without its length line exits 97), deployed: *Collect now* and *Helper*, *Install* on lab-win | lab-app, lab-win | collected; "Helper 1.1.3 installed and verified" (`P1-19`) | real |
 
+### 29.1 continued: a deadline that has passed
+
+| Check | Against | Result | Real or fake |
+| --- | --- | --- | --- |
+| The ring "Lab nightly": automatic, delay 0, deadline 1 d, window every day 22:20 local for 1 h, lab-linux its only member, back at `before-test`; its 126 updates first seen 25 November 21:10:15 UTC (`P1-12`, `P1-13`). Then only waiting for real time (D-185) | lab-app, lab-linux | 21 s after the deadline (21:10:36 UTC) the overview: "1 target or container past the patch deadline", lab-linux (`P1-21`); at 21:10:47 the mail "lab-linux: patch deadline missed": "126 update(s) passed their deadline (26 Nov 2026, 22:10) in ring Lab nightly: ... The next maintenance window opens 26 Nov 2026, 22:20." (`P1-22`) | **real** |
+| The window at 22:20 local | lab-app, lab-linux | at 21:20:17 UTC the planner made the job itself (trigger `policy`); "Installed 126 updates, rebooted; healthy" at 21:22:15, apt: "125 upgraded, 1 newly installed" (`P1-23`). From outside: before, kernel 6.12.41, Debian 13.0, 125 upgradable; after, kernel 6.12.118, Debian 13.8, nothing upgradable, systemd running, no failed unit (`P1-deadline-before.txt`, `P1-deadline-after.txt`). The overview: "1 up to date", the deadline line gone (`P1-24`) | **real** |
+
 ### Item 30: licence and going public
 
 | Check | Against | Result | Real or fake |

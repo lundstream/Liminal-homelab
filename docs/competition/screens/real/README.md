@@ -174,6 +174,11 @@ kan ta ögonblicksbilder), `lab-docker` (en Docker-värd) och `lab-lxc` (en cont
 | `P1-18-overrun-finished.png`, `.txt` | Planerarens jobb startade 10.59 i fönstret 10.58 till 11.13 och blev klart 11.32: "Installed 5 updates, rebooted; healthy; finished 20 min after its maintenance window closed". Loggen säger att fönstret stängde och att jobbet kördes klart i stället för att avbrytas mitt i (D-190). |
 | `P1-19-bootstrap-after-review.png`, `.txt` | Efter granskningens rättning av hur PowerShell tar emot sitt skript (D-194): hjälparen installerad igen på `lab-win` med den nya koden. |
 | `P1-20-inventory-only.png` | Efter rättningen: `pve-p1` står som "inventory only" i stället för "state failed", och de borttagna gästerna 9004 till 9006 som "Vanished". |
+| `P1-21-overview-past-deadline.png`, `.txt` | Översikten 21 sekunder efter deadline, 22.10.36: "1 target or container past the patch deadline", `lab-linux`. |
+| `P1-22-deadline-mail.png`, `.txt` | Mejlet 22.10.47: "lab-linux: patch deadline missed", med de 126 uppdateringarna, ringen och när nästa fönster öppnar. |
+| `P1-23-deadline-planner-job.png`, `.txt` | Fönstret 22.20: planeraren gjorde jobbet själv 22.20.17, och 22.22.15 stod det "Installed 126 updates, rebooted; healthy". |
+| `P1-24-overview-after-deadline-job.png`, `.txt` | Översikten efteråt: "1 up to date", och raden om deadline är borta. |
+| `P1-deadline-before.txt`, `P1-deadline-after.txt` | `lab-linux` kontrollerad utifrån före och efter: kärna 6.12.41 och Debian 13.0 med 125 paket att uppgradera, sedan kärna 6.12.118 och Debian 13.8 med inga. Tiden vid "booted" är maskinens lokala tid. |
 | `P2-0-backup-storage-setting.png` | Inställningen för backuplagring, `lab-backup`. |
 | `lab-nosnap-1-install-the-key.png`, `lab-nosnap-2-connected.png`, `.txt` | `lab-nosnap` läggs till som mål. |
 | `P2-1-preflight.png`, `.txt` | Förkontrollen: ögonblicksbild går inte, en kontrollerad backup blir skyddsnätet. |
