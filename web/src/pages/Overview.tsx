@@ -5,6 +5,7 @@ import { NextStepsCard, type OnboardingData } from '../components/NextSteps';
 import { NotYetAvailable, StatusSummary, type StatusData } from '../components/StatusSummary';
 import { ErrorNote } from '../components/ui';
 import { ActivityStrip, ModuleCards, type ActivityData, type OverviewCardView } from '../components/Activity';
+import { SelfStateCard } from '../components/SelfState';
 import type { InventoryTreeData, StateSummary } from '../types';
 import type { PageProps } from '../components/Shell';
 
@@ -33,6 +34,7 @@ export function OverviewPage(_props: PageProps) {
       {onb.data && <NextStepsCard data={onb.data} />}
       {act.data && <ActivityStrip data={act.data.activity} />}
       {cards.data && <ModuleCards cards={cards.data.cards} />}
+      <SelfStateCard />
       {inv.data && <InventoryTree data={inv.data} states={states} onChange={reload} />}
       <NotYetAvailable />
     </>

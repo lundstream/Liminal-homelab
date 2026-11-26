@@ -113,6 +113,10 @@ install -m 0700 -d backups
 
 # ---- 5. Build and start ----------------------------------------------------
 step "Building the image (a few minutes the first time)"
+# Item 38: the image says what it was built from (Settings, This app).
+LIMINAL_COMMIT="$(git rev-parse HEAD 2>/dev/null || true)"
+LIMINAL_BUILT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+export LIMINAL_COMMIT LIMINAL_BUILT_AT
 docker compose build --pull
 step "Starting the stack"
 docker compose up -d
@@ -124,6 +128,7 @@ for _ in $(seq 1 90); do
 done
 echo
 [ "${ok:-0}" = 1 ] || die "the app did not answer on https://127.0.0.1:$PORT. Look at: docker compose logs app"
+./deploy/lib/record-running.sh || echo "WARNING: could not record what runs; the app shows it as not recorded"
 
 # ---- 6. Daily backup -------------------------------------------------------
 if [ -d /run/systemd/system ]; then

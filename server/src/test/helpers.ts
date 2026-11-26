@@ -69,6 +69,8 @@ export async function createTestContext(overrides: Partial<Config> = {}, extraEx
     disableBackground: true,
     trivyPath: 'trivy',
     trivyCacheDir: path.join(dataDir, 'trivy-cache'),
+    runningStateFile: path.join(dataDir, 'running.json'),
+    build: { commit: null, builtAt: null },
     timeZone: 'UTC',
     ...overrides,
   };

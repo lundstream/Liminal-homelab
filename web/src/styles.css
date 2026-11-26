@@ -448,3 +448,4 @@ tr.focused { outline: 2px solid var(--focus); outline-offset: -2px; }
   .status-table td { display: block; padding: 0; border: 0; }
   .status-table td.status-why, .status-table td:last-child { grid-column: 1 / -1; }
 }
+.wrap-any { overflow-wrap: anywhere; }

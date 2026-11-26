@@ -3,7 +3,7 @@
 // are scanned straight from their registry by digest; nothing is pulled onto the
 // Docker hosts and no target is contacted.
 import { spawn } from 'node:child_process';
-import type { ImageScanRequest, ImageScanResult, ScannedVuln, VulnScanner } from './types';
+import type { ImageScanRequest, ImageScanResult, ScannedVuln, SelfScanResult, SelfVuln, VulnScanner } from './types';
 import { normaliseSeverity } from './types';
 
 export const PINNED_TRIVY_VERSION = '0.76.2';
@@ -96,4 +96,49 @@ export class TrivyScanner implements VulnScanner {
     if (r.code !== 0) throw new Error(`Trivy failed (exit ${r.code}): ${r.stderr.trim().split('\n').slice(-3).join(' ').slice(0, 400)}`);
     return parseTrivyReport(r.stdout);
   }
+
+  /**
+   * Item 38: the app's own file system, as its image runs: the OS packages and the npm packages
+   * under /app/node_modules (and Trivy's own Go modules). Offline: the database the image scans
+   * keep in the cache, never a download (`--skip-db-update`, `--offline-scan`); without one, Trivy
+   * says so and the scan fails with that message.
+   */
+  async scanSelf(): Promise<SelfScanResult> {
+    const args = [
+      'rootfs', '--quiet', '--format', 'json', '--scanners', 'vuln', '--no-progress', '--cache-dir', this.cacheDir,
+      '--skip-db-update', '--skip-java-db-update', '--offline-scan', '--timeout', '15m',
+      '--skip-dirs', '/proc', '--skip-dirs', '/sys', '--skip-dirs', '/dev', '--skip-dirs', '/data', '--skip-dirs', '/run', '--skip-dirs', '/tmp',
+      '/',
+    ];
+    const r = await run([...this.base, ...args], 20 * 60_000);
+    if (r.code !== 0) throw new Error(`Trivy failed (exit ${r.code}): ${r.stderr.trim().split('\n').slice(-3).join(' ').slice(0, 400)}`);
+    return { vulnerabilities: parseSelfReport(r.stdout), dbUpdatedAt: await this.dbUpdatedAt() };
+  }
+
+  /** When the cached vulnerability database was built (`trivy version --format json`). */
+  async dbUpdatedAt(): Promise<string | null> {
+    const r = await run([...this.base, 'version', '--format', 'json', '--cache-dir', this.cacheDir], 30_000);
+    try {
+      const at = (JSON.parse(r.stdout) as { VulnerabilityDB?: { UpdatedAt?: string } }).VulnerabilityDB?.UpdatedAt;
+      return at && !Number.isNaN(Date.parse(at)) ? new Date(at).toISOString() : null;
+    } catch {
+      return null;
+    }
+  }
+}
+
+/** A rootfs report, each finding with its result's type and target (item 38). */
+export function parseSelfReport(json: string): SelfVuln[] {
+  const report = JSON.parse(json) as { Results?: Array<{ Target: string; Type?: string; Vulnerabilities?: Array<Record<string, string | undefined>> }> };
+  const out: SelfVuln[] = [];
+  for (const r of report.Results ?? []) {
+    for (const v of r.Vulnerabilities ?? []) {
+      out.push({
+        vulnId: String(v.VulnerabilityID ?? ''), pkg: String(v.PkgName ?? ''), installedVersion: v.InstalledVersion ?? null,
+        fixedVersion: v.FixedVersion || null, severity: normaliseSeverity(v.Severity), title: v.Title ?? null, status: v.Status ?? null,
+        type: r.Type ?? '', target: r.Target,
+      });
+    }
+  }
+  return out;
 }

@@ -8,6 +8,7 @@ import { badRequest } from '../errors';
 import { and, desc, eq, like, lt } from 'drizzle-orm';
 import { auditLog, users } from '../../db/schema';
 import { clearLlmConfig, DEFAULT_MODELS, getLlmConfig, LlmError, llmUsage, saveLlmConfig, testLlm, type LlmKind } from '../../services/llm';
+import { scanSelf, selfState } from '../../services/self-state';
 
 /** Editable numeric settings and their allowed range. */
 const RANGES = {
@@ -99,6 +100,13 @@ export async function settingsRoutes(app: FastifyInstance, ctx: AppContext) {
 
   // Item 33: the one language model of the app (D-189). The key is sealed and never returned.
   app.get('/api/v1/settings/llm', async () => ({ llm: await getLlmConfig(ctx), defaults: DEFAULT_MODELS }));
+  // Item 38: the app's own patch state; a scan of its own image runs in the background.
+  app.get('/api/v1/self', async () => selfState(ctx));
+  app.post('/api/v1/self/scan', async (req) => {
+    void scanSelf(ctx, req.user!.id);
+    return { started: true };
+  });
+
   // Item 35b: the tokens every call used, as the provider reported them.
   app.get('/api/v1/settings/llm/usage', async () => llmUsage(ctx));
   app.put<{ Body: { kind: LlmKind; url: string; model: string; contextSize: number; maxTokens: number; key?: string | null } }>('/api/v1/settings/llm', {

@@ -23,7 +23,12 @@ services:
       homelab.liminal.self: "true"
 
   app:
-    build: .
+    build:
+      context: .
+      # Item 38: the commit and build time, set by deploy/install.sh and deploy/update.sh.
+      args:
+        LIMINAL_COMMIT: ${LIMINAL_COMMIT:-}
+        LIMINAL_BUILT_AT: ${LIMINAL_BUILT_AT:-}
     image: liminal-homelab:local
     restart: unless-stopped
     depends_on:
@@ -39,6 +44,8 @@ services:
       - app-data:/data
       - /etc/liminal/secret.key:/run/secrets/liminal.key:ro
       - /etc/liminal/tls:/etc/liminal/tls:ro
+      # Item 38: what deploy/update.sh recorded about the running containers; read only.
+      - /etc/liminal/state:/run/liminal/state:ro
     ports:
       - "${LIMINAL_HTTPS_PORT:-443}:8443"
     labels:

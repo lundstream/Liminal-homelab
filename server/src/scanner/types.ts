@@ -24,12 +24,30 @@ export interface ImageScanResult {
   vulnerabilities: ScannedVuln[];
 }
 
+/** A finding in the app's own image (item 38), with where it is: the OS or a dependency. */
+export interface SelfVuln extends ScannedVuln {
+  /** Trivy's result class and type: "debian" (the OS), "node-pkg" (npm), "gobinary" (Trivy itself). */
+  type: string;
+  target: string;
+}
+
+export interface SelfScanResult {
+  vulnerabilities: SelfVuln[];
+  /** When the vulnerability database used was built, as the scanner says; null if it cannot tell. */
+  dbUpdatedAt: string | null;
+}
+
 export interface VulnScanner {
   readonly id: string;
   /** The version that must be installed (pinned); scans refuse to run on a mismatch. */
   readonly pinnedVersion: string;
   installedVersion(): Promise<string>;
   scanImage(req: ImageScanRequest): Promise<ImageScanResult>;
+  /**
+   * Item 38: the app's own file system (its image as it runs: the OS packages and the npm
+   * dependencies), offline, with the database the image scans already keep; never downloads.
+   */
+  scanSelf?(): Promise<SelfScanResult>;
 }
 
 const ORDER: Severity[] = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'UNKNOWN'];

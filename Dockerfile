@@ -62,6 +62,12 @@ COPY deploy/windows deploy/windows
 COPY --from=build /src/server/dist server/dist
 COPY --from=build /src/web/dist web
 COPY --from=trivy /usr/local/bin/trivy /usr/local/bin/trivy
+# Item 38: what this image was built from, shown in Settings, This app (deploy/update.sh passes them).
+# Last, so a new commit changes only this layer.
+ARG LIMINAL_COMMIT=""
+ARG LIMINAL_BUILT_AT=""
+ENV LIMINAL_COMMIT=${LIMINAL_COMMIT} \
+    LIMINAL_BUILT_AT=${LIMINAL_BUILT_AT}
 USER node
 EXPOSE 8443
 VOLUME ["/data"]

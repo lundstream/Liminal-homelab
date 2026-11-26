@@ -8,6 +8,7 @@ import { JobRunner } from './jobs/engine';
 import { cleanupSafetyNets, planPolicyJobs } from './jobs/planner';
 import { detectEvents, maybeSendWeekly, sendPendingMail } from './services/notify';
 import { scheduleTick } from './services/schedules';
+import { scanSelf, selfScanDue } from './services/self-state';
 import './jobs/types';
 
 export interface Background {
@@ -42,6 +43,14 @@ export function periodicTasks(): PeriodicTask[] {
       run: async (ctx) => {
         const s = await scanImages(ctx, { maxAgeHours: await getSetting(ctx, 'scan.maxAgeHours') });
         if (s.error || s.failed) ctx.log.warn('image scan problems', { failed: s.failed, error: s.error ?? null });
+      },
+    },
+    {
+      // Item 38: the app scans its own image once a day (offline, with the image scans' database).
+      name: 'self-scan',
+      intervalMs: () => 3 * 3600_000,
+      run: async (ctx) => {
+        if (await selfScanDue(ctx)) await scanSelf(ctx, null);
       },
     },
     {
