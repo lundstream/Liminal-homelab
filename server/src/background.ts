@@ -9,6 +9,7 @@ import { cleanupSafetyNets, planPolicyJobs } from './jobs/planner';
 import { detectEvents, maybeSendWeekly, sendPendingMail } from './services/notify';
 import { scheduleTick } from './services/schedules';
 import { scanSelf, selfScanDue } from './services/self-state';
+import { readBackups } from './services/backups';
 import './jobs/types';
 
 export interface Background {
@@ -44,6 +45,12 @@ export function periodicTasks(): PeriodicTask[] {
         const s = await scanImages(ctx, { maxAgeHours: await getSetting(ctx, 'scan.maxAgeHours') });
         if (s.error || s.failed) ctx.log.warn('image scan problems', { failed: s.failed, error: s.error ?? null });
       },
+    },
+    {
+      // Item 39: the backup server's list of backups, read every hour (read only).
+      name: 'backups',
+      intervalMs: () => 60 * 60_000,
+      run: async (ctx) => readBackups(ctx),
     },
     {
       // Item 38: the app scans its own image once a day (offline, with the image scans' database).

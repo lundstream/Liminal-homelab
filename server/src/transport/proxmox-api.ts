@@ -13,6 +13,10 @@ export interface ProxmoxApiOptions {
   /** Pinned certificate fingerprint ("AB:CD:..."). Null = not trusted yet: requests stop. */
   tlsFingerprint: string | null;
   timeoutMs?: number;
+  /** Item 39: Proxmox Backup Server takes the same API with its own token header. */
+  product?: 'pve' | 'pbs';
+  /** Where the owner confirms a changed certificate ("Targets", "Settings, Backups"). */
+  confirmWhere?: string;
 }
 
 export type ProxmoxErrorStage = 'dns' | 'tcp' | 'tls' | 'auth' | 'permission' | 'api' | 'timeout';
@@ -29,7 +33,7 @@ export class ProxmoxApiError extends Error {
   }
 }
 
-function connectPinned(opts: ProxmoxApiOptions): Promise<tls.TLSSocket> {
+export function connectPinned(opts: ProxmoxApiOptions): Promise<tls.TLSSocket> {
   return new Promise((resolve, reject) => {
     const socket = tls.connect({
       host: opts.host,
@@ -56,7 +60,7 @@ function connectPinned(opts: ProxmoxApiOptions): Promise<tls.TLSSocket> {
       if (pinned) {
         if (fp.toUpperCase() !== pinned.toUpperCase()) {
           socket.destroy();
-          reject(new ProxmoxApiError('tls', `TLS certificate changed: expected ${pinned}, got ${fp}. If the certificate was renewed, confirm the new fingerprint in Targets.`, undefined, fp, true));
+          reject(new ProxmoxApiError('tls', `TLS certificate changed: expected ${pinned}, got ${fp}. If the certificate was renewed, confirm the new fingerprint in ${opts.confirmWhere ?? 'Targets'}.`, undefined, fp, true));
           return;
         }
       } else {
@@ -121,7 +125,7 @@ export class ProxmoxApi {
         path: fullPath,
         host: `${this.opts.host}:${this.opts.port}`,
         headers: {
-          Authorization: `PVEAPIToken=${this.opts.tokenId}=${this.opts.tokenSecret}`,
+          Authorization: this.opts.product === 'pbs' ? `PBSAPIToken=${this.opts.tokenId}:${this.opts.tokenSecret}` : `PVEAPIToken=${this.opts.tokenId}=${this.opts.tokenSecret}`,
           Accept: 'application/json',
           ...(method === 'POST' || method === 'PUT' ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}),
         },
