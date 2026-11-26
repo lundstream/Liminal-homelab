@@ -99,7 +99,7 @@ export function SelfStateSettings() {
       <table className="small">
         <tbody>
           <tr><td>Version</td><td className="mono">{d.version}</td></tr>
-          <tr><td>Commit</td><td className="mono">{d.commit ?? 'development build (no commit recorded)'}</td></tr>
+          <tr><td>Commit</td><td className="mono wrap-any">{d.commit ?? 'development build (no commit recorded)'}</td></tr>
           <tr><td>Image built</td><td>{d.builtAt ? formatDate(d.builtAt) : '–'}</td></tr>
         </tbody>
       </table>
@@ -136,15 +136,17 @@ export function SelfStateSettings() {
             Findings {d.scan.ok ? 'of this scan' : `of the last scan that worked, ${formatDate(d.scan.from)}`}
             {d.scan.dbUpdatedAt ? <>, with Trivy's database of {formatDate(d.scan.dbUpdatedAt)}{d.scan.dbStale ? <strong> (more than a week old)</strong> : ''}</> : ''}.
           </p>
-          <table className="small">
-            <thead><tr><th>Where</th>{SEV.map((x) => <th key={x}>{x.toLowerCase()}</th>)}</tr></thead>
-            <tbody>
-              {(Object.keys(PLACE) as Array<keyof typeof PLACE>).map((p) => (
-                <tr key={p}><td>{PLACE[p]}</td>{SEV.map((x) => <td key={x}>{d.scan!.byPlace[p][x]}</td>)}</tr>
-              ))}
-              <tr><td><strong>All</strong></td>{SEV.map((x) => <td key={x}><strong>{d.scan!.counts[x]}</strong></td>)}</tr>
-            </tbody>
-          </table>
+          <div className="table-wrap">
+            <table className="small">
+              <thead><tr><th>Where</th>{SEV.map((x) => <th key={x}>{x.toLowerCase()}</th>)}</tr></thead>
+              <tbody>
+                {(Object.keys(PLACE) as Array<keyof typeof PLACE>).map((p) => (
+                  <tr key={p}><td>{PLACE[p]}</td>{SEV.map((x) => <td key={x}>{d.scan!.byPlace[p][x]}</td>)}</tr>
+                ))}
+                <tr><td><strong>All</strong></td>{SEV.map((x) => <td key={x}><strong>{d.scan!.counts[x]}</strong></td>)}</tr>
+              </tbody>
+            </table>
+          </div>
           {findings.length > 0 && (
             <div className="table-wrap" style={{ marginTop: 12 }}>
               <table className="small">
