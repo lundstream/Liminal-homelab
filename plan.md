@@ -14,7 +14,10 @@ material; the owner runs the first real test himself) and
 branch `item-16`; main stays the demo candidate; item 10 stays on hold) and
 **docs/brief-continuation-4.md** (items 24 to 28: the first real test, scenarios A to E, run
 on a lab hypervisor the owner lent, still on `item-16`; main unchanged until the owner
-merges; docs/lab.md describes the lab). Each item leaves the
+merges; docs/lab.md describes the lab) and **docs/brief-continuation-5.md** (items 29 to 34: the
+website's promises on real machines, the licence and going public, the product's identity, the
+vulnerability watch and language-model report modules, closing; work on the branch `next`, merged
+into main only through the release gate, D-178). Each item leaves the
 app runnable and ends with a commit and push. Item numbers are stable; the table
 is in execution order. Status values: **done**, **in progress**, **not started**,
 **on hold**. "Deferred" lists anything consciously left for later.
@@ -48,6 +51,12 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 25 | 26 | Scenario D on the lab | done |
 | 26 | 27 | Scenarios C and E on Windows | done |
 | 27 | 28 | Make the results count | done |
+| 28 | 29 | The website's promises on real machines (brief continuation 5) | in progress: all but the deadline test, which needs real time (D-185) |
+| 29 | 30 | Licence, and getting ready to be public | in progress |
+| 30 | 31 | The app takes on the product's identity | not started |
+| 31 | 32 | Module: vulnerability watch | not started |
+| 32 | 33 | Module: reports written with a language model | not started |
+| 33 | 34 | Close the session | not started |
 | – | 10 | Proxmox host patching | on hold, waiting for real-machine test |
 
 ## 1. Skeleton and continuity files: done

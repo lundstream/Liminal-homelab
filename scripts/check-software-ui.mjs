@@ -79,7 +79,7 @@ try {
   await page.goto(`${UI}/`);
   await page.waitFor('document.querySelector("#u") || document.querySelector("nav")', 15_000);
   if (await page.evaluate('!!document.querySelector("#u")')) {
-    await page.fill('Username', process.env.LIMINAL_USER ?? 'fredrik');
+    await page.fill('Username', process.env.LIMINAL_USER ?? 'owner');
     await page.fill('Password', process.env.LIMINAL_PASSWORD ?? 'a long dev password 123');
     await page.click('Sign in');
     await page.waitFor('!!document.querySelector("nav")', 15_000);

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { api } from '../api';
 import { useAction } from '../hooks';
 import { BRAND } from '../brand';
+import { SourceNotice } from '../components/SourceNotice';
 
 export function LoginPage({ onDone }: { onDone: () => void }) {
   const [username, setUsername] = useState('');
@@ -31,6 +32,7 @@ export function LoginPage({ onDone }: { onDone: () => void }) {
           {busy ? 'Signing in…' : 'Sign in'}
         </button>
       </form>
+      <SourceNotice />
     </div>
   );
 }

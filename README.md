@@ -155,4 +155,23 @@ Details, moving to a new VM and testing a restore: docs/backup-restore.md.
 ## Development
 
 See CLAUDE.md for the layout, commands and conventions, plan.md for the work
-items and decisions.md for every design decision.
+items and decisions.md for every design decision. How to report a bug, propose a
+change and run the tests: CONTRIBUTING.md. A security problem: SECURITY.md, and
+report it privately.
+
+## Licence
+
+Copyright (C) 2026 PostLiminal Systems
+
+This program is free software: you can redistribute it and/or modify it under the
+terms of the GNU Affero General Public License as published by the Free Software
+Foundation, version 3.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE. See the GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License along with
+this program, in the file LICENSE. If not, see <https://www.gnu.org/licenses/>.
+
+What this means in plain words, and what is planned: docs/licensing.md.

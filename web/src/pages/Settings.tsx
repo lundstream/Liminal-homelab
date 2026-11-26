@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { api } from '../api';
 import { useAction } from '../hooks';
 import { ErrorNote, Modal } from '../components/ui';
+import { SourceNotice } from '../components/SourceNotice';
 import { useZones, type Zone } from '../zones';
 import type { PageProps } from '../components/Shell';
 import { MailSection, NotificationsSection } from '../components/MailSettings';
@@ -44,6 +45,7 @@ export function SettingsPage({ me }: PageProps) {
           <ZonesSection />
         </div>
       )}
+      <SourceNotice />
     </>
   );
 }

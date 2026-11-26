@@ -1809,3 +1809,49 @@ unseen. `computeStatus` has a warning line per such snapshot, linked to its job;
 safety-net line says why and what to do (the app retries every 15 minutes; a snapshot deleted in
 Proxmox by hand counts as deleted, D-129). Test: the fake node refuses the deletion like a locked
 VM, the line and the job API name it, and both go once the next cleanup succeeds.
+
+**D-184 PowerShell reads exactly the script's length, never waits for the end of its input.**
+D-176 left one helper install that timed out after 120 s with no cause found. On lab-win it came
+back at once: after a fresh install (11.7 s), the next installs timed out after 123 s, and their
+powershell.exe processes stayed idle afterwards (1.9 s of CPU, every thread waiting). The same
+script through the guest agent's stdin took 1.4 s. A trace written by install.ps1 showed that the
+hanging runs never reached its first line; a trace in the bootstrap itself (patched into lab-app's
+bundle for one run, rebuilt away by the next deploy) showed that they never got past
+`[Console]::In.ReadToEnd()`: for the 38 KB install script, Windows OpenSSH sometimes did not pass
+the end of the input on to PowerShell, so it waited for more. Short scripts (358 bytes) always
+arrived. Every PowerShell call depended on that end of input. The app now sends the script's
+length in characters on the first line (`powershellInput`), and the bootstrap reads exactly that
+many characters; input that ends early exits 97 with "The script arrived incomplete: N of M
+characters". Considered: uploading large scripts over SFTP and running them with `-File` (a second
+path to maintain, and SFTP into a folder the script then has to clean), and a read with a deadline
+(still fails the install, only sooner). After the fix, five installs in a row on lab-win took 9.1 to
+9.7 s each and left no process behind. Test: the real bootstrap in this workstation's Windows
+PowerShell runs a 40 KB script with stdin left open (the old bootstrap waits until it is killed),
+counts non-ASCII characters right, and refuses input that ends early. The leftover processes from
+the reproduction were stopped as root through the guest agent. Main has the same defect.
+
+**D-185 The deadline test waits for real time; the following items go on meanwhile.** Item 29.1
+asks for "a deadline that has passed". A deadline counts from the day an update was first seen,
+the shortest a ring allows is one day, and lab-linux's updates were first seen at 22:10 on 25
+November (the first seen date survives a rollback, as it should). Changing that date in the
+database would test a database edit, not the app. So the deadline test runs after 22:10 on 26
+November, and items 30 and later go on in the meantime, each committed when done; item 29 is
+committed as done once the deadline test has run. The window that closes before the job can
+finish runs on lab-win (a Windows patch takes about 35 minutes) in a 15-minute window.
+
+**D-186 Item 30: the licence, and what a public reader sees.** `LICENSE` is the GNU AGPL version
+3 as published at https://www.gnu.org/licenses/agpl-3.0.txt (SHA-256 0d96a4ff...abcb0), and every
+package.json (and the lock file's three workspace entries) says `AGPL-3.0-only`: "only", because
+the owner chose version 3 and a later version is the owner's decision. The README has the usual
+notice with "Copyright (C) 2026 PostLiminal Systems". Because the AGPL asks that users of a
+program over a network can get its source, the sign-in and setup pages and Settings show one line
+with the licence and a link to the source, from `BRAND.url` (`components/SourceNotice.tsx`).
+CONTRIBUTING.md, SECURITY.md and docs/licensing.md say what the brief asks and nothing more; the
+contributor agreement and the module exception are named as coming, not drafted. The history was
+scanned with gitleaks 8.24.3 pinned by digest, through Docker, and by hand (docs/going-public.md):
+no real secret anywhere; the low findings in the tree were fixed: the dev scripts' default user is
+`owner` (was the owner's first name), the log module's address hint is `http://ollama.lan:11434`
+(was the owner's model server), `verify-dev.mjs` reads the Ollama address from `LIMINAL_OLLAMA`,
+and the 16 screenshots from the development environment, which showed both, were removed: the
+lab's screenshots replace them, and item 31 takes the full set. The history itself was not
+rewritten (the brief forbids it); going-public.md gives the owner the optional commands.

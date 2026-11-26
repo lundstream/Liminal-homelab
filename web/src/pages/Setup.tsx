@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { api } from '../api';
 import { useAction } from '../hooks';
 import { BRAND } from '../brand';
+import { SourceNotice } from '../components/SourceNotice';
 
 export function SetupPage({ onDone }: { onDone: () => void }) {
   const [token, setToken] = useState('');
@@ -50,6 +51,7 @@ export function SetupPage({ onDone }: { onDone: () => void }) {
           {busy ? 'Creating…' : 'Create admin'}
         </button>
       </form>
+      <SourceNotice />
     </div>
   );
 }

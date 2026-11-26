@@ -46,7 +46,7 @@ interface DayData {
 
 const BASE = '/api/v1/modules/log-analysis';
 const KIND_LABEL: Record<Kind, string> = { ollama: 'Ollama (native API)', openai: 'OpenAI-compatible endpoint', anthropic: 'Anthropic API' };
-const URL_HINT: Record<Kind, string> = { ollama: 'http://192.168.1.100:11434', openai: 'http://192.168.1.100:8000/v1', anthropic: 'https://api.anthropic.com' };
+const URL_HINT: Record<Kind, string> = { ollama: 'http://ollama.lan:11434', openai: 'http://llm.lan:8000/v1', anthropic: 'https://api.anthropic.com' };
 const SEV: Record<string, string> = { high: 'bad', medium: 'warn', low: 'info' };
 const TREND: Record<string, string> = { new: 'warn', increased: 'bad', unchanged: '', stopped: 'ok' };
 const STATE: Record<string, string> = { done: 'ok', queued: 'info', failed: 'bad', expired: 'warn', skipped: '' };

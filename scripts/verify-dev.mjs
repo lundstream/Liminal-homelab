@@ -17,7 +17,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
 const BASE = process.env.LIMINAL_URL ?? 'http://127.0.0.1:3400';
-const USER = process.env.LIMINAL_USER ?? 'fredrik';
+const USER = process.env.LIMINAL_USER ?? 'owner';
 const PASSWORD = process.env.LIMINAL_PASSWORD ?? 'a long dev password 123';
 const REPO = path.resolve(import.meta.dirname, '..');
 const KEYS = path.join(REPO, '.dev', 'test-target', 'authorized_keys');
@@ -312,7 +312,7 @@ async function mail() {
  * model already there (never pulls). `logs-on` switches the module on (restart the
  * API after it); `logs` configures it and runs one machine now.
  */
-const OLLAMA = process.env.LIMINAL_OLLAMA ?? 'http://192.168.1.100:11434';
+const OLLAMA = process.env.LIMINAL_OLLAMA; // the Ollama server to use, for example http://ollama.lan:11434
 const OLLAMA_MODEL = process.env.LIMINAL_OLLAMA_MODEL ?? 'qwen2.5:14b';
 async function logsOn() {
   await login();
@@ -326,6 +326,7 @@ async function logsOff() {
 }
 async function logs() {
   await login();
+  if (!OLLAMA) throw new Error('set LIMINAL_OLLAMA to the Ollama server (http://<server>:11434)');
   const tags = await (await fetch(`${OLLAMA}/api/tags`)).json();
   if (!tags.models.some((m) => m.name === OLLAMA_MODEL)) throw new Error(`${OLLAMA_MODEL} is not on ${OLLAMA}; never pulled from here`);
   await put('/api/v1/modules/log-analysis/endpoints/llm', { url: OLLAMA, secret: null });

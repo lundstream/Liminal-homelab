@@ -16,7 +16,11 @@ candidate; the owner merges after the first real test; item 10 stays on hold; ev
 verified only against fakes is labelled so) and **docs/brief-continuation-4.md** (items 24
 to 28: the first real test, scenarios A to E, run on a lab hypervisor the owner lent; the
 exception to "no real infrastructure" and its limits are below; what the lab is: docs/lab.md;
-still on the branch `item-16`, main unchanged). What has been verified for
+still on the branch `item-16`, main unchanged) and **docs/brief-continuation-5.md** (items 29
+to 34: the website's promises on real machines, the licence and going public, the product's
+identity, the modules vulnerability watch and language-model reports, closing; `item-16` was
+merged into main after the release gate; work is on the branch `next`, and reaches main only
+through the gate: `node scripts/lab.mjs gate <label>`, then a merge commit, D-178). What has been verified for
 real and what only against fakes is in **docs/verification-log.md**; add to it
 whenever something is checked against a real service. **docs/competition/** is the
 owner's SweClockers entry material, in Swedish (no dashes as punctuation): keep it
@@ -70,7 +74,7 @@ docker-compose.dev.yml  dev Postgres only (port 5435)
 | New migration | edit `server/src/db/schema.ts`, then `npm run db:generate` |
 | Production image | `docker build -t liminal-homelab:local .` |
 | Real Linux test target | `docker build -t liminal-dev-linux-target deploy/dev/test-target` then `docker compose -f docker-compose.dev.yml --profile targets up -d` (sshd on 127.0.0.1:2222, user `liminal`). For real packages to upgrade, build with `--build-arg BASE=debian:trixie-20261005-slim` (an older dated Debian 13); `up -d --force-recreate linux-target` resets it (new host key: confirm it again) |
-| Real paths through the API | with `npm run dev` running: `node scripts/verify-dev.mjs linux` (dev Debian: dry run, real patch job), `docker` and `compose` (a good and a broken container update), `stop` (no safety net), `mail` (every mail type), `scripts` (item 16.2: script schedules on the dev Debian: success with a secret, wrong exit code, timeout), `software-on` then restart, `software` (item 16.3: install tree, again, uninstall, a failing install), `software-off`, `logs-on` then restart, `logs <machine>` (log analysis with the LAN Ollama), `log <job id>` (a job as text). `node scripts/read-mailpit.mjs <ISO time>` prints the mails since then |
+| Real paths through the API | with `npm run dev` running (`LIMINAL_USER`, `LIMINAL_PASSWORD` for the dev admin; `LIMINAL_OLLAMA=http://<server>:11434` for `logs`): `node scripts/verify-dev.mjs linux` (dev Debian: dry run, real patch job), `docker` and `compose` (a good and a broken container update), `stop` (no safety net), `mail` (every mail type), `scripts` (item 16.2: script schedules on the dev Debian: success with a secret, wrong exit code, timeout), `software-on` then restart, `software` (item 16.3: install tree, again, uninstall, a failing install), `software-off`, `logs-on` then restart, `logs <machine>` (log analysis with the LAN Ollama), `log <job id>` (a job as text). `node scripts/read-mailpit.mjs <ISO time>` prints the mails since then |
 | Real Docker test host | `docker build -t liminal-dev-docker-target deploy/dev/docker-target`, same compose profile (Docker-in-Docker + sshd on 127.0.0.1:2223). Demo containers: `docker exec liminal-homelab-dev-docker-target-1 docker run -d --name web nginx:1.27-alpine`, and `deploy/dev/docker-target/demo-compose.yaml` copied to `/opt/demo/compose.yaml`, then `docker compose up -d` there (use `MSYS_NO_PATHCONV=1` in Git Bash) |
 | Demo homelab in the UI | put `LIMINAL_DEV_FAKES=1` in a repo-root `.env`, restart `npm run dev`, add targets with addresses `fake:pve` (Proxmox), `fake:docker01`, `fake:dc01`, `fake:pbs`, `fake:web-lab` (its update breaks nginx: a patch job shows a whole rollback; D-133). After a restart, run discovery on `pve` (`node scripts/verify-dev.mjs discover pve`) so new fake guests link |
 | SSH integration test | `LIMINAL_IT_SSH=1 npm test` (needs the test target) |
@@ -84,8 +88,10 @@ docker-compose.dev.yml  dev Postgres only (port 5435)
 | Windows helper functions on this workstation (read only, no elevation) | `powershell -NoProfile -ExecutionPolicy Bypass -File deploy\dev\helper-check.ps1` (and with `pwsh`): dot-sources runner.ps1 and runs its checksum, safe extraction and winget lookup in a temp folder; installs nothing, creates no task, runs nothing as SYSTEM |
 | Shell lint | `docker run --rm -v <repo>:/mnt -w /mnt koalaman/shellcheck:v0.10.0 -x deploy/*.sh` |
 | UI check in a real browser | `scripts/lib/cdp.mjs` (headless Edge driver: `launch()`, `goto`, `fill(label, value)`, `click(text)`, `screenshot`) |
-| Screenshots of the dev UI | `node scripts/shoot.mjs <out dir> overview job:<id>[:<name>] findings rings targets logs preflight:<target name> schedules schedule:<id> scripts software schedule-new script-new package-new --theme both [--width 390]` (signs in, waits for a landmark, captures the whole page, flags horizontal scroll, fails on console errors) |
+| Screenshots of the dev UI | `node scripts/shoot.mjs <out dir> overview job:<id>[:<name>] findings rings targets logs preflight:<target name> schedules schedule:<id> scripts software schedule-new script-new package-new --theme both [--width 390]` (signs in as `LIMINAL_USER` / `LIMINAL_PASSWORD`, default user `owner`; waits for a landmark, captures the whole page, flags horizontal scroll, fails on console errors) |
 | The lab (items 24 to 28) | `node scripts/lab.mjs <command>` drives the app on `lab-app` (https://192.168.1.220) in headless Edge: `deploy` (bundle, `git pull`, `update.sh`), `test`, `preflight`, `dry`, `patch [--frames dir]`, `check-add`, `check-remove`, `collect` (the Overview's *Collect now*), `updates-shot`, `job`, `mails`, `mailshot`, `pve` (Proxmox UI, read only), `console` (a VM's screen), `d-script`, `d-schedule`, `d-wait`, `d-v2` (scenario D), `windows`, `win-trust`, `helper`, `c-watch`, `win-ps` (scenario C; `win-ps` runs PowerShell in lab-win through the guest agent, as root on the host), `software-on`, `e-zip`, `e-winget`, `e-run`, `e-remove` (scenario E), `updates`, `release-all` (the dialog's *Offer all N again*), `delete-target`, `log <job id>`; secrets in `.dev/lab/`; screenshots to docs/competition/screens/real/ (the second argument names them: never reuse a name already there). SSH to the guests: `ssh -F .dev/lab/ssh_config lab-app` (or `lab-linux`); lab-win has no SSH for the lab admin |
+| The release gate (brief continuation 5) | `node scripts/lab.mjs gate <label>`: deploys the current branch to lab-app, rolls lab-linux back to `before-test`, runs scenario B and checks it from outside; throws unless it passed; shots `gate-<label>-*`. `node scripts/lab.mjs reset <vmid> <ssh alias>` rolls a lab VM back to `before-test` |
+| Item 29 on the lab | `node scripts/lab-promises.mjs <command>`: `ring` (add or edit a ring), `member`, `policy-wait` (until the planner made a job), `approve`, `overview`, `setting` (Settings, Patching), `add-guest` (address and host key of a new guest through the guest agent), `app-user`, `docker-target`, `collect-any`, `container-update`, `backup-run` / `rollback-run` (scenario B's check on any guest, checked from inside), `helper-timing`, `follow`, `log`, `first-seen`, `at <minutes>` |
 | Adding a package in the browser (item 16) | `node scripts/check-software-ui.mjs <out dir>` (software module on): a winget and a zip package (real upload) through the form, then the schedule form; prints how long each took |
 
 First run in dev: the API prints a setup token (also in `.dev/data/setup-token`);
@@ -138,6 +144,14 @@ machines. Put it in a repo-root `.env` file or the environment.
   A detached run's output goes to the job folder, never to the journal (D-163). The Linux
   health baseline is the running *enabled* services (`ENABLED_RUNNING_SERVICES`, D-165); never
   compare against everything that happened to run.
+- Found on the lab in item 29: a backup is a safety net only if the token can restore it
+  (`HypervisorOps.restoreBlockers`: SDN.Use on the guest's bridges from Proxmox VE 8; the role
+  has `SDN.Use`); the rollback checks that before it stops a guest (D-180). A failing step with
+  the key `rollback` raises `rollback_failed`, mailed at once (D-181); a preflight that fails on
+  its "Safety net" line raises `safety_net_failed`. Every PowerShell script goes on stdin behind
+  its length (`powershellInput`): never make the bootstrap wait for the end of its input (D-184).
+  A Proxmox node without an SSH key is inventory only: not state-collected, its reachability
+  comes from discovery (D-179).
 - The owner's preflight (`POST /api/v1/targets/:id/preflight`, provider `readiness`)
   only reads: GET calls to Proxmox, scripts that list, test or print. Anything that
   would change a target belongs in a job instead (D-127, D-128). A check line that

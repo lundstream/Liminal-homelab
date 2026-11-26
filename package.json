@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "description": "Keeps a homelab patched without the owner having to watch it.",
-  "license": "UNLICENSED",
+  "license": "AGPL-3.0-only",
   "workspaces": [
     "server",
     "web"

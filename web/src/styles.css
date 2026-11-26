@@ -183,7 +183,9 @@ a.btn.small { padding: 3px 9px; font-size: 12.5px; }
 .alert.info { background: var(--info-soft); border-color: transparent; color: var(--info); }
 
 /* ---- auth pages ---- */
-.auth-wrap { min-height: 100vh; display: grid; place-items: center; padding: 16px; }
+.auth-wrap { min-height: 100vh; display: grid; place-items: center; align-content: center; gap: 12px; padding: 16px; }
+.source-notice { margin: 16px 0 0; max-width: 520px; }
+.auth-wrap .source-notice { margin: 0; text-align: center; }
 .auth-card { width: 100%; max-width: 380px; }
 .auth-card h1 { display: flex; align-items: center; gap: 8px; }
 
