@@ -70,7 +70,7 @@ test('redaction gives stable placeholders and maps back', () => {
 });
 
 test('local backends are told apart from those outside the network', () => {
-  for (const u of ['http://192.168.1.100:11434', 'http://10.0.0.5', 'http://ollama:11434', 'http://gpu.lan:8000/v1', 'http://localhost:11434', 'http://[::1]:8080']) assert.ok(isLocalAddress(u), u);
+  for (const u of ['http://192.168.1.50:11434', 'http://10.0.0.5', 'http://ollama:11434', 'http://gpu.lan:8000/v1', 'http://localhost:11434', 'http://[::1]:8080']) assert.ok(isLocalAddress(u), u);
   for (const u of ['https://api.anthropic.com', 'https://api.example.com/v1', 'http://203.0.113.4']) assert.equal(isLocalAddress(u), false, u);
 });
 

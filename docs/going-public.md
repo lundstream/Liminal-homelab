@@ -27,6 +27,14 @@ unless the owner rewrites it (optional, section 4).
 Run the scanner again just before going public (the line above), and compare the result with
 section 2: only the classes listed there should appear.
 
+Run again on 26 November at 10:52 UTC, after items 29 to 33 and the review (74 commits, `next` at
+351808f): 23 findings, the 18 of section 2 and 5 new ones of the same two harmless classes (a
+made-up NVD key in `server/src/modules/vuln-watch/module.test.ts`; public SSH host-key fingerprints
+in three lab texts in `docs/competition/screens/real/`). The searches by hand found nothing of a new
+kind: the dev login only in this file (it names the string for the optional rewrite in section 4),
+e-mail addresses only from reserved test domains and the public NVD and CISA fixtures, private
+addresses only the lab's and the ones section 2 lists.
+
 ## 2. Findings
 
 ### Secrets: none real
@@ -67,7 +75,7 @@ appears nowhere.
 | --- | --- | --- | --- | --- |
 | The development login `fredrik` as the default user of three dev scripts | `scripts/verify-dev.mjs`, `scripts/shoot.mjs`, `scripts/check-software-ui.mjs` | a9fc710, cc0ba8c (24 Nov), 7dcd9d7 (25 Nov) | low: a first name | **fixed in the tree** (item 30): the default is `owner`, set `LIMINAL_USER` for another; still in the history (section 4) |
 | The same login shown top right in 16 screenshots from the development environment, and `http://192.168.1.100:11434` in two of them | `docs/competition/screens/*.png` | 1866ab1 (24 Nov) | low | **removed from the tree** (item 30), replaced by the lab's screenshots in `screens/real/`; still in the history (section 4) |
-| The owner's model server `192.168.1.100` as the log module's address hint and a dev script's default | `web/src/modules/log-analysis/LogAnalysisPage.tsx`, `scripts/verify-dev.mjs` | 0ad0069 (21 Nov) | low: a private address, not reachable from the internet, but shown to every user of the module | **fixed in the tree**: the hint is `http://ollama.lan:11434`, the script reads `LIMINAL_OLLAMA`; the address stays in CLAUDE.md, `docs/verification-log.md` and two briefs, where it records what was used (and in the history) |
+| The owner's model server `192.168.1.100` as the log module's address hint and a dev script's default | `web/src/modules/log-analysis/LogAnalysisPage.tsx`, `scripts/verify-dev.mjs` | 0ad0069 (21 Nov) | low: a private address, not reachable from the internet, but shown to every user of the module | **fixed in the tree**: the hint is `http://ollama.lan:11434`, the script reads `LIMINAL_OLLAMA`; the address stays in CLAUDE.md, `docs/verification-log.md`, `docs/lab.md` and two briefs, where it records what was used (and in the history) |
 | The workstation's name | nowhere: it is the same word as the user name above | | | |
 | The private repository name `lundstream/SecurityDashboard` | `docs/brief-continuation-5.md` | f5b8b14 (26 Nov) | low: says the repository exists, gives no access | kept: the brief is verbatim. To drop it, edit that line before going public |
 

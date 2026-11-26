@@ -112,7 +112,7 @@ test('a saved key never follows a new address or kind (found in review)', async 
 });
 
 test('what counts as the owner\'s own network (found in review)', () => {
-  for (const u of ['http://192.168.1.100:11434', 'http://10.0.0.5', 'http://172.18.0.1:11434', 'http://ollama:11434', 'http://gpu.lan', 'http://[::1]:11434', 'http://[fd12:3456::1]', 'http://[fe80::1]', 'http://box.home.arpa']) {
+  for (const u of ['http://192.168.1.50:11434', 'http://10.0.0.5', 'http://172.18.0.1:11434', 'http://ollama:11434', 'http://gpu.lan', 'http://[::1]:11434', 'http://[fd12:3456::1]', 'http://[fe80::1]', 'http://box.home.arpa']) {
     assert.equal(isLocalAddress(u), true, u);
   }
   for (const u of ['http://[2606:4700:4700::1111]:11434', 'https://fdn-llm.example.com', 'https://fe80cloud.example.net', 'https://api.anthropic.com', 'http://8.8.8.8', 'http://172.32.0.1']) {
