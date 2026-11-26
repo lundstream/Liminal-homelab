@@ -459,9 +459,15 @@ export async function pagesShot(prefix, specs) {
     try {
       await signIn(page);
       for (const spec of specs) {
-        const [p, landmark, name] = spec.split('|');
+        // An optional fourth part: click the button of the table row that contains this text.
+        const [p, landmark, name, row] = spec.split('|');
         await open(page, p, landmark);
         await sleep(2000);
+        if (row) {
+          const ok = await page.evaluate(`(() => { const tr = [...document.querySelectorAll('tr')].find((r) => r.textContent.includes(${JSON.stringify(row)})); const b = tr && tr.querySelector('button'); if (b) b.click(); return !!b; })()`);
+          if (!ok) throw new Error(`no row with "${row}" on ${p}`);
+          await sleep(2000);
+        }
         await shot(page, `${prefix}-${name}-${scheme}`);
       }
       if (page.errors.length) say(`console errors (${scheme}): ${page.errors.join(' | ')}`);

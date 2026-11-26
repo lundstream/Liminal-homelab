@@ -204,7 +204,14 @@ export async function world(api: ModuleApi) {
       kev: added, fetchedAt: c?.fetchedAt ?? null,
     });
   }
-  return { weeks, kev: kev ? { version: kev.version, fetchedAt: kev.fetchedAt, total: Object.keys(kev.entries).length } : null };
+  // How many of the fetched weeks' CVEs the NVD's severity filter finds at all: the page states it
+  // from the data, because the NVD rates only a small part, in old weeks as in new ones (found on
+  // the lab with all twelve weeks, D-192).
+  const counted = weeks.filter((w) => w.counts && w.total !== null);
+  const rated = counted.length
+    ? { rated: counted.reduce((s, w) => s + SEVERITIES.reduce((a, k) => a + w.counts![k], 0), 0), total: counted.reduce((s, w) => s + (w.total ?? 0), 0), weeks: counted.length }
+    : null;
+  return { weeks, rated, kev: kev ? { version: kev.version, fetchedAt: kev.fetchedAt, total: Object.keys(kev.entries).length } : null };
 }
 
 export interface HereMachine { targetName: string; subject: string; pkg: string; installedVersion: string | null; fixedVersion: string | null; fix: string; firstSeenAt: string }

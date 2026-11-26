@@ -104,6 +104,8 @@ followed jobs; root and the lab admin prepared and checked from outside.
 | --- | --- | --- | --- |
 | Settings, Modules before switching on | lab-app, headless Edge | the card lists the two addresses and what is fetched from each | real browser |
 | The module page, *Confirm this address* twice, *Fetch now* | lab-app, the internet (NVD, CISA) | CISA's catalogue fetched at 09:28; NVD counts for the newest weeks and the four CVEs found on lab-docker fetched within the round, 6.5 s apart | **real: first fetch from the lab** |
+| The background rounds every 30 minutes until all twelve weeks were in (10:03: 7 weeks, 35 requests; 10:29: the last 2, 10 requests; no errors) | lab-app, the NVD | the chart complete; **found**: the page said the NVD rates most new CVEs "weeks later", but its severity filter finds a v3 rating for about 8 of every 100 CVEs of September's weeks and 17 of the current week. The page now states the share from the data (D-192) | real |
+| After D-191 was deployed: the round's ratings in the core | lab-app | `vuln_ratings`: CVE-2026-4738 CRITICAL 9.4, CVE-2026-124317 MEDIUM 6.3, CVE-2026-128241 MEDIUM 4.1, CVE-2026-134703 MEDIUM 6.3, all NVD; a report written then: "CVE-2026-4738, a critical vulnerability in OSGeo gdal, is unpatched on web on lab-docker [F26]", kept at the first attempt (`P33-6`, `P33-8`) | real |
 | Tests against recorded answers (parsing; the module end to end on a fake NVD and CISA) | recorded responses of 26 November | pass | fake (recorded) |
 
 ### Item 33: reports written with a language model

@@ -1998,3 +1998,20 @@ would then disagree with the scanner, and switching the watch off could not undo
 version stays 1 (an addition). Tests: the reports test with a finding the scanner calls medium and a
 rating of critical; the vulnerability watch's test that its round stores the NVD's ratings; the
 module host's test of the permission and the checks on what can be rated.
+
+**D-192 The chart says what the NVD's counts are, not what they will become.** D-188 assumed, from
+two recent weeks, that the NVD rates most new CVEs some weeks after publication, and the page said
+so: recent weeks are "mostly not scored yet and fill in later", the legend "Not scored by the NVD
+yet". With all twelve weeks fetched on the lab (26 November) the data says otherwise: the NVD's
+severity filter finds a CVSS v3 rating for about 8 of every 100 CVEs of the week of 7 September and
+17 of every 100 of the current week; old weeks are no more rated than new ones. The page now states
+the share from the data it shows ("in these 12 weeks: N of M, X%"), says that most of each bar is
+hatched because most CVEs have no rating there, in older weeks as in new ones, and the hatched part
+is called "No v3 rating at the NVD". It also says that the CVEs on the owner's machines are rated
+one by one from their own records (which carry the CNA's rating), so the two views are not mixed
+up. The legend reads "From the bottom:" in the bars' order, so a segment is found by its place as
+well as its colour. Considered: counting severities from the full CVE records (a week's 4,000 CVEs
+are two or three pages of 2,000 and several megabytes each, twice a day for the recent weeks: far
+past what a homelab module should fetch), and leaving the chart's colours out (the rated part is
+still the part with a known severity, which is what the owner looks for). Test: the world view
+gives the rated share of the weeks it has.

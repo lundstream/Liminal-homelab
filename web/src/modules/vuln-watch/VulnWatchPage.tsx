@@ -10,7 +10,7 @@ import { WeekChart, type WorldWeek } from './WeekChart';
 
 interface SourceState { lastOkAt: string | null; lastErrorAt: string | null; lastError: string | null }
 interface Source { name: string; url: string; purpose: string; key?: string; confirmed: { url: string; hasKey: boolean } | null; state: SourceState }
-interface World { weeks: WorldWeek[]; kev: { version: string | null; fetchedAt: string; total: number } | null }
+interface World { weeks: WorldWeek[]; rated: { rated: number; total: number; weeks: number } | null; kev: { version: string | null; fetchedAt: string; total: number } | null }
 interface Machine { targetName: string; subject: string; pkg: string; installedVersion: string | null; fixedVersion: string | null; fix: string; firstSeenAt: string }
 interface Row {
   cve: string; severity: string; severitySource: 'nvd' | 'scanner'; score: number | null; published: string | null; summary: string;
@@ -40,6 +40,8 @@ const fixes = (ms: Machine[]) => {
   return [...by].map(([text, count]) => ({ text, count }));
 };
 const FIRST = 50;
+/** A share as a whole percent, or "under 1%" so a small part never reads as none. */
+const pct = (n: number, of: number) => (of > 0 && n > 0 && n * 100 < of ? 'under 1%' : `${Math.round((n * 100) / Math.max(1, of))}%`);
 
 function Sources({ list, refreshing, onChange }: { list: Source[]; refreshing: boolean; onChange: () => void }) {
   const act = useAction();
@@ -120,8 +122,10 @@ export function VulnWatchPage(_props: ModulePageProps) {
       <div className="card pad section">
         <h2 style={{ marginTop: 0 }}>The world: new CVEs each week</h2>
         <p className="small muted">
-          From the NVD. The severity is the NVD's own CVSS v3 score; the NVD scores most new CVEs weeks after they are published, so recent weeks are mostly
-          "not scored yet" and fill in later. The totals are exact.
+          From the NVD. The totals are exact. The colours are the CVSS v3 ratings the NVD's severity filter finds, and most new CVEs have none there,
+          in older weeks as in new ones
+          {world.data?.rated ? <> (in these {world.data.rated.weeks} weeks: {world.data.rated.rated.toLocaleString('en-GB')} of {world.data.rated.total.toLocaleString('en-GB')}, {pct(world.data.rated.rated, world.data.rated.total)})</> : null},
+          so most of each bar is hatched. The CVEs on your machines, below, are rated one by one from their own records, which usually carry a rating.
         </p>
         {world.data && (fetched || world.data.kev)
           ? <WeekChart weeks={world.data.weeks} />

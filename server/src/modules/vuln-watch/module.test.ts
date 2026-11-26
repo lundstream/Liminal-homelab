@@ -161,7 +161,9 @@ test('weekly counts from the NVD, spaced for its rate limit, newest weeks first,
   let w = (await call('GET', `${MOD}/world`)).json();
   assert.equal(w.weeks.filter((x: { total: number | null }) => x.total !== null).length, 6);
   assert.deepEqual(w.weeks.at(-1).counts, { CRITICAL: 5, HIGH: 94, MEDIUM: 120, LOW: 7 });
-  assert.equal(w.weeks.at(-1).unscored, 4601 - 226, 'not scored by the NVD yet');
+  assert.equal(w.weeks.at(-1).unscored, 4601 - 226, 'no v3 rating at the NVD');
+  // The page states the rated share from the data, not a guess about later (D-192).
+  assert.deepEqual(w.rated, { rated: 6 * 226, total: 6 * 4601, weeks: 6 });
 
   calls = [];
   await fetchTask().run(ctx);

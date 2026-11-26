@@ -1,6 +1,6 @@
 // New CVEs per week by severity, drawn by the app itself as SVG (item 32). Severity is ordinal, so
-// it is one hue from light to dark (--sev-*), never the status colours; "not scored by the NVD
-// yet" is a neutral hatched segment. A legend names every segment, each bar has a tooltip with
+// it is one hue from light to dark (--sev-*), never the status colours; "no v3 rating at the
+// NVD" is a neutral hatched segment. A legend names every segment, each bar has a tooltip with
 // its numbers, and the same numbers are in a table: nothing is told by colour alone. The CVEs
 // added to CISA's catalogue are a different measure, so they get their own small chart, not a
 // second axis.
@@ -20,7 +20,7 @@ const SEGMENTS = [
   { key: 'HIGH', label: 'High', fill: 'var(--sev-high)' },
   { key: 'MEDIUM', label: 'Medium', fill: 'var(--sev-medium)' },
   { key: 'LOW', label: 'Low', fill: 'var(--sev-low)' },
-  { key: 'NONE', label: 'Not scored by the NVD yet', fill: 'url(#vw-hatch)' },
+  { key: 'NONE', label: 'No v3 rating at the NVD', fill: 'url(#vw-hatch)' },
 ] as const;
 
 const fmtWeek = (s: string) => new Date(`${s}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
@@ -46,13 +46,15 @@ export function WeekChart({ weeks }: { weeks: WorldWeek[] }) {
   const y = (v: number) => 8 + plotH - (v / max) * plotH;
   const values = (w: WorldWeek) => w.counts ? [w.counts.CRITICAL, w.counts.HIGH, w.counts.MEDIUM, w.counts.LOW, w.unscored ?? 0] : null;
   const tip = (w: WorldWeek) => w.counts
-    ? `Week of ${fmtWeek(w.start)}: ${w.total} new CVEs. Critical ${w.counts.CRITICAL}, high ${w.counts.HIGH}, medium ${w.counts.MEDIUM}, low ${w.counts.LOW}, not scored by the NVD yet ${w.unscored}.`
+    ? `Week of ${fmtWeek(w.start)}: ${w.total} new CVEs. Critical ${w.counts.CRITICAL}, high ${w.counts.HIGH}, medium ${w.counts.MEDIUM}, low ${w.counts.LOW}, no v3 rating at the NVD ${w.unscored}.`
     : `Week of ${fmtWeek(w.start)}: not fetched yet.`;
   const kevMax = Math.max(1, ...weeks.map((w) => w.kev));
 
   return (
     <div className="vw-chart">
-      <ul className="vw-legend small" aria-label="Severity">
+      {/* The order is a cue of its own, beside the colour: the legend reads in the bars' order. */}
+      <ul className="vw-legend small" aria-label="Severity, from the bottom of each bar">
+        <li className="muted">From the bottom:</li>
         {SEGMENTS.map((s) => (
           <li key={s.key}>
             <svg width="14" height="14" aria-hidden="true"><rect width="14" height="14" rx="3" fill={s.fill} stroke={s.key === 'NONE' ? 'var(--border-strong)' : 'none'} /></svg>
@@ -119,7 +121,7 @@ export function WeekChart({ weeks }: { weeks: WorldWeek[] }) {
         <summary>The same numbers as a table</summary>
         <div className="table-wrap">
           <table className="small">
-            <thead><tr><th>Week of</th><th className="right">All</th><th className="right">Critical</th><th className="right">High</th><th className="right">Medium</th><th className="right">Low</th><th className="right">Not scored yet</th><th className="right">Known exploited, added</th></tr></thead>
+            <thead><tr><th>Week of</th><th className="right">All</th><th className="right">Critical</th><th className="right">High</th><th className="right">Medium</th><th className="right">Low</th><th className="right">No v3 rating</th><th className="right">Known exploited, added</th></tr></thead>
             <tbody>
               {[...weeks].reverse().map((w) => (
                 <tr key={w.start}>
