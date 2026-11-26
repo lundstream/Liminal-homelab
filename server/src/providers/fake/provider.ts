@@ -430,7 +430,8 @@ export class FakeProvider implements Provider {
     if (!h.reachable) throw new Error('Connection refused');
     if (this.kind === 'windows') {
       if (action.kind === 'package') throw new Error('Distribution packages are for Linux targets');
-      await io.log('Through the Windows helper as SYSTEM. This path has only been verified against fakes so far.');
+      const untried = windowsFakesOnly(action);
+      await io.log(`Through the Windows helper as SYSTEM.${untried ? ` Note: ${untried}.` : ''}`);
       const need = HELPER_SINCE[action.kind === 'script' ? 'script' : action.kind === 'winget' ? 'winget' : 'install-zip'];
       if (!helperAtLeast(h.helperVersion, need)) throw new Error(`The helper on ${h.name} is ${h.helperVersion ?? 'not installed'}; this job needs ${need}`);
     }

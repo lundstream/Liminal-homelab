@@ -3,7 +3,8 @@
 // (upload, the size limit before storing, the checksum on every read, detection,
 // install, nothing to do, removal, a failing installer rolled back) and winget (the
 // executable found for SYSTEM, a missing winget and an old Windows refused before
-// anything runs). Verified only against fakes; the helper's job files are checked too.
+// anything runs). These tests run against fakes (zip with a file rule and winget also ran for
+// real on the lab, item 27); the helper's job files are checked too.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
@@ -166,7 +167,7 @@ test('a zip package: dry run plan, install, nothing to do the second time, remov
   assert.equal(first.summary, 'Installed demo.zip; healthy');
   const log = (await call('GET', `/api/v1/jobs/${first.id}`)).json().logs.map((l: { message: string }) => l.message).join('\n');
   assert.match(log, /checksum verified by the runner; extracted to a temp folder; command run as SYSTEM; cleaned up afterwards/);
-  assert.match(log, /only been verified against fakes/);
+  assert.doesNotMatch(log, /only been verified against fakes/, 'a zip with a file rule ran for real (item 27)');
   const second = await run();
   assert.equal(second.summary, 'Already installed: C:\\Program Files\\demo\\app.exe exists; nothing to do');
   const rm = await scheduleOn(id, app01, 'uninstall');

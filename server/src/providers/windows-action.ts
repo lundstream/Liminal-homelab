@@ -1,6 +1,8 @@
 // Scripts and software installs on Windows (item 16), as SYSTEM, only through the
-// helper interface (windows-helper.ts). Verified against fakes only: the preflight
-// and the job log say so. Decisions D-147, D-150.
+// helper interface (windows-helper.ts). Zip installs with a file rule and winget ran for
+// real on the lab (item 27); what has not (PowerShell scripts, registry and command
+// detection) is said in the preflight and the job log (windowsFakesOnly). Decisions D-147,
+// D-150, D-177.
 import type { SshSession } from '../transport/ssh';
 import type { ActionInspection, ActionResult, AttachmentSource, CheckLine, JobIO, TargetAction } from './types';
 import { HELPER_SINCE, helperAtLeast, helperOver, runHelperJob, type HelperJobFile, type HelperJobType } from './windows-helper';
@@ -52,7 +54,7 @@ export function helperJobFor(jobId: string, a: TargetAction, attachmentName: str
  * scripts and the registry and command rules have not (docs/verification-log.md).
  */
 export function windowsFakesOnly(a: TargetAction): string | null {
-  if (a.kind === 'script') return 'PowerShell scripts through the Windows helper have not yet run on a real Windows machine (docs/verification-log.md); try one machine first';
+  if (a.kind === 'script') return 'PowerShell scripts through the Windows helper have only been verified against fakes so far (docs/verification-log.md); try one machine first';
   if (a.kind === 'zip' && a.detection && a.detection.kind !== 'file') {
     return `Detection by ${a.detection.kind === 'registry' ? 'a registry value' : 'a command'} has only been verified against fakes; zip installs with a file rule ran for real (docs/verification-log.md)`;
   }

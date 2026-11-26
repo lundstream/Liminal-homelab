@@ -4,8 +4,9 @@
 // software installs all go through `helperOver(ssh)` and `runHelperJob`, so a later
 // change to the helper (another delivery, another layout) touches these two files.
 //
-// The helper has still only run against fakes; the job file stays transport-neutral
-// (D-077) so a relay or an HTTPS fetch could deliver the same files later.
+// The helper ran for real on the lab (items 25 to 27: install, update, Windows Update, zip,
+// winget); the job file stays transport-neutral (D-077) so a relay or an HTTPS fetch could
+// deliver the same files later.
 import type { SshSession } from '../transport/ssh';
 import { emitJson, POWERSHELL_FORM, PowerShellError, psq, runPowerShellChecked, runPowerShellJson } from '../transport/powershell';
 import type { Detection, JobIO } from './types';

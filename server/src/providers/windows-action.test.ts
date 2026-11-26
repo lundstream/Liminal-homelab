@@ -17,5 +17,5 @@ test('only what has not run for real on Windows keeps "verified only against fak
   // Not yet.
   assert.match(String(windowsFakesOnly(zip({ kind: 'registry', key: 'HKLM:\\SOFTWARE\\X' }))), /registry value has only been verified against fakes/);
   assert.match(String(windowsFakesOnly(zip({ kind: 'command', command: 'x', expectExit: 0 }))), /a command has only been verified against fakes/);
-  assert.match(String(windowsFakesOnly({ kind: 'script', language: 'powershell', name: 's', version: 1, body: '', params: [], expectedExitCodes: [0], timeoutSeconds: 60 })), /PowerShell scripts .* have not yet run on a real Windows machine/);
+  assert.match(String(windowsFakesOnly({ kind: 'script', language: 'powershell', name: 's', version: 1, body: '', params: [], expectedExitCodes: [0], timeoutSeconds: 60 })), /PowerShell scripts .* have only been verified against fakes/);
 });

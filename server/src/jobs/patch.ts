@@ -265,7 +265,8 @@ const cleanup: StepDef = {
           'These exact versions are held back and not tried again automatically; newer versions are offered normally. Release a hold in the target\'s pending updates.',
       });
     } else if (m.safetyNet) {
-      await s.io.log(`The safety net is kept for ${await getSetting(s.ctx, 'patch.snapshotRetentionHours')} hours, then deleted`);
+      const hours = await getSetting(s.ctx, 'patch.snapshotRetentionHours');
+      await s.io.log(`The safety net is kept for ${hours} hour${hours === 1 ? '' : 's'}, then deleted`);
     }
     // Refresh the state so installed updates resolve.
     const [target] = await s.ctx.db.select().from(targets).where(eq(targets.id, s.target.id));

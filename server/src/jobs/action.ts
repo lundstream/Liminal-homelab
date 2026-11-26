@@ -260,7 +260,8 @@ export function registerActionJobType(def: ActionJobDef) {
           });
         }
       } else if (m.safetyNet) {
-        await s.io.log(`The safety net is kept for ${await getSetting(s.ctx, 'patch.snapshotRetentionHours')} hours, then deleted`);
+        const hours = await getSetting(s.ctx, 'patch.snapshotRetentionHours');
+        await s.io.log(`The safety net is kept for ${hours} hour${hours === 1 ? '' : 's'}, then deleted`);
       }
       return { kind: 'done' };
     },
