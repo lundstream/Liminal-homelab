@@ -30,7 +30,7 @@ import {
   type ModuleActionDetail, type ModuleActionSource,
   type ModuleApi, type ModuleBackgroundTask, type ModuleDefinition, type ModuleFinding, type ModuleJobType,
   type ModuleManifest, type ModuleMigration, type ModulePage, type ModulePermission, type ModuleRoute,
-  type ModuleTarget, type OverviewCard, type WeeklySection,
+  type ModuleTarget, type OverviewCard, type StatusSection, type WeeklySection,
 } from './api';
 
 const ENABLED_KEY = 'modules.enabled';
@@ -56,6 +56,13 @@ interface Loaded {
   tasks: ModuleBackgroundTask[];
   weekly: Array<(from: Date, to: Date) => Promise<WeeklySection | null>>;
   cards: Array<() => Promise<OverviewCard | null>>;
+  sections: Array<() => Promise<StatusSection | null>>;
+}
+
+/** A Status page section as the web app gets it (item 40): checked, the module named. */
+export interface StatusSectionView {
+  module: string; moduleName: string; title: string; note: string | null;
+  rows: Array<{ name: string; state: 'ok' | 'warning' | 'critical' | 'unknown'; text: string; at: string | null; link: string | null }>;
 }
 
 /** An overview card as the web app gets it: the module named, the link resolved to a UI path. */
@@ -144,7 +151,7 @@ export class ModuleHost {
         continue;
       }
       if (!enabled[id] || !mayUse(id)) continue;
-      const loaded: Loaded = { def, routes: [], migrations: [], pages: [], tasks: [], weekly: [], cards: [] };
+      const loaded: Loaded = { def, routes: [], migrations: [], pages: [], tasks: [], weekly: [], cards: [], sections: [] };
       try {
         await def.register(this.apiFor(def.manifest, loaded));
         await this.migrate(def.manifest.id, loaded.migrations);
@@ -251,6 +258,44 @@ export class ModuleHost {
     return out;
   }
 
+  /**
+   * Sections from loaded modules for the Status page and its wall view (item 40). Everything is
+   * checked here before the page gets it: lengths, the states, and a link only if it is a plain http
+   * or https address without a user name or password. A failing section is left out and logged.
+   */
+  async statusSections(): Promise<StatusSectionView[]> {
+    const out: StatusSectionView[] = [];
+    const cut = (s: unknown, n: number) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+    const safeLink = (l: unknown) => {
+      try {
+        const u = new URL(String(l));
+        return (u.protocol === 'https:' || u.protocol === 'http:') && !u.username && !u.password ? u.toString() : null;
+      } catch {
+        return null;
+      }
+    };
+    for (const [id, l] of this.loaded) {
+      for (const fn of l.sections) {
+        try {
+          const s = await fn();
+          if (!s) continue;
+          out.push({
+            module: id, moduleName: l.def.manifest.name, title: cut(s.title, 80), note: s.note ? cut(s.note, 300) : null,
+            rows: (s.rows ?? []).slice(0, 50).map((r) => ({
+              name: cut(r.name, 80), text: cut(r.text, 300),
+              state: (['ok', 'warning', 'critical', 'unknown'] as const).includes(r.state) ? r.state : 'unknown',
+              at: r.at instanceof Date && !Number.isNaN(r.at.getTime()) ? r.at.toISOString() : null,
+              link: r.link ? safeLink(r.link) : null,
+            })),
+          });
+        } catch (err) {
+          this.ctx.log.warn('module status section failed', { module: id, err: errorMessage(err) });
+        }
+      }
+    }
+    return out;
+  }
+
   /** Cards from loaded modules for the overview (item 22). A failing card is left out and logged. */
   async overviewCards(): Promise<OverviewCardView[]> {
     const out: OverviewCardView[] = [];
@@ -349,6 +394,10 @@ export class ModuleHost {
       overviewCard(fn) {
         need('ui.overview');
         loaded.cards.push(fn);
+      },
+      statusSection(fn) {
+        need('ui.status');
+        loaded.sections.push(fn);
       },
       actionSource(def) {
         need('targets.act');

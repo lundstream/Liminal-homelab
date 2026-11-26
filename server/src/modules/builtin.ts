@@ -6,5 +6,6 @@ import { logAnalysis } from './log-analysis';
 import { software } from './software';
 import { vulnWatch } from './vuln-watch';
 import { reports } from './reports';
+import { outsideStatus } from './outside-status';
 
-export const BUILTIN_MODULES: ModuleDefinition[] = [logAnalysis, software, vulnWatch, reports];
+export const BUILTIN_MODULES: ModuleDefinition[] = [logAnalysis, software, vulnWatch, reports, outsideStatus];

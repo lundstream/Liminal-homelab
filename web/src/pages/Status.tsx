@@ -16,7 +16,41 @@ export interface MachineRow {
   key: string; kind: string; name: string; where: string | null; state: MachineState; label: string;
   reasons: StatusReason[]; link: string; jobId: string | null;
 }
-export interface MachineStatus { generatedAt: string; rows: MachineRow[]; counts: Record<MachineState, number> }
+/** A module's section (item 40), checked by the server: plain text, links only http or https. */
+export interface StatusSectionView { module: string; moduleName: string; title: string; note: string | null; rows: Array<{ name: string; state: 'ok' | 'warning' | 'critical' | 'unknown'; text: string; at: string | null; link: string | null }> }
+export interface MachineStatus { generatedAt: string; rows: MachineRow[]; counts: Record<MachineState, number>; sections?: StatusSectionView[] }
+const SECTION_BADGE = { ok: ['ok', 'up'], warning: ['warn', 'degraded'], critical: ['bad', 'down'], unknown: ['', 'unknown'] } as const;
+
+/** A name as a plain link that opens in a new tab, without a referrer or an opener; text when there is no link. */
+function OutLink({ href, children }: { href: string | null; children: ReactNode }) {
+  return href ? <a href={href} target="_blank" rel="noopener noreferrer">{children}</a> : <>{children}</>;
+}
+
+function Sections({ list }: { list: StatusSectionView[] }) {
+  return (
+    <>
+      {list.map((s) => (
+        <section key={`${s.module}:${s.title}`} className="section" aria-label={s.title}>
+          <div className="row between"><h2 style={{ margin: '18px 0 6px' }}>{s.title}</h2><Link to={`/m/${s.module}`} className="small">{s.moduleName}: settings</Link></div>
+          {s.note && <p className="small muted" style={{ marginTop: 0 }}>{s.note}</p>}
+          <div className="card table-wrap">
+            <table className="status-table">
+              <tbody>
+                {s.rows.map((r) => (
+                  <tr key={r.name}>
+                    <td><Badge kind={SECTION_BADGE[r.state][0]}>{SECTION_BADGE[r.state][1]}</Badge></td>
+                    <td className="status-name"><OutLink href={r.link}>{r.name}</OutLink></td>
+                    <td className="status-why">{r.text}{r.at && <span className="faint small"> · checked {formatDate(r.at)}</span>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ))}
+    </>
+  );
+}
 
 export const STATE_BADGE: Record<MachineState, string> = { down: 'bad', problem: 'bad', attention: 'warn', busy: 'info', ok: 'ok', listed: '' };
 const STATE_WORD: Record<MachineState, [string, string]> = {
@@ -60,6 +94,7 @@ export function StatusPage(_props: PageProps) {
               </tbody>
             </table>
           </div>
+          <Sections list={s.data.sections ?? []} />
         </>
       )}
     </>
@@ -147,6 +182,19 @@ export function WallPage({ extra }: { extra?: ReactNode }) {
               </ul>
             </section>
           )}
+          {(s.data.sections ?? []).map((sec) => (
+            <section key={`${sec.module}:${sec.title}`} aria-label={sec.title}>
+              <h2 className="wall-h2">{sec.title}</h2>
+              <ul className="wall-services">
+                {sec.rows.map((r) => (
+                  <li key={r.name} className={`svc-${r.state}`}>
+                    <span className="dot" aria-hidden="true" /><span className="wall-svc-name">{r.name}</span>
+                    <span className="wall-svc-text">{SECTION_BADGE[r.state][1]}{r.state !== 'ok' ? `: ${r.text}` : ''}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
           {extra}
         </>
       )}

@@ -363,6 +363,44 @@ export async function backupsTest(shotName, note) {
   } finally { await page.close(); }
 }
 
+/** Item 40: the Outside services page: Confirm this address on each service, Check now, a shot. */
+export async function outsideConfirm(shotName) {
+  const { shot } = await import('./lab.mjs');
+  const page = await browser({ width: 1360, height: 900, scheme: 'dark' });
+  try {
+    await signIn(page);
+    await open(page, '/m/outside-status', 'Add a service');
+    for (let i = 0; i < 5; i++) {
+      const n = await page.evaluate('[...document.querySelectorAll("button")].filter((b) => b.textContent.trim() === "Confirm this address").length');
+      if (!n) break;
+      await page.click('Confirm this address');
+      await sleep(1500);
+    }
+    await page.click('Check now');
+    await page.waitFor('!/not checked yet|Checking…/.test(document.querySelector("main").innerText)', 60_000);
+    await sleep(1500);
+    await shot(page, shotName);
+    saveText(shotName, await page.evaluate('document.querySelector("main")?.innerText ?? ""'));
+  } finally { await page.close(); }
+}
+
+/** Item 40: Stop checking every confirmed service (its address unconfirmed again). */
+export async function outsideUnconfirm() {
+  const page = await browser();
+  try {
+    await signIn(page);
+    await open(page, '/m/outside-status', 'Add a service');
+    await page.evaluate('window.confirm = () => true');
+    for (let i = 0; i < 10; i++) {
+      const n = await page.evaluate('[...document.querySelectorAll("button")].filter((b) => b.textContent.trim() === "Stop checking").length');
+      if (!n) break;
+      await page.click('Stop checking');
+      await sleep(1500);
+    }
+    say(`unconfirmed; confirmed left: ${await page.evaluate('[...document.querySelectorAll("button")].filter((b) => b.textContent.trim() === "Stop checking").length')}`);
+  } finally { await page.close(); }
+}
+
 const [cmd, ...rest] = process.argv.slice(2);
 const opt = (k, d) => { const i = rest.indexOf(`--${k}`); return i >= 0 ? rest[i + 1] : d; };
 const run = {
@@ -382,6 +420,8 @@ const run = {
   'backups-setup': () => backupsSetup(rest[0], rest[1], rest[2]),
   'backups-test': () => backupsTest(rest[0], opt('note', '')),
   'backups-read': () => backupsRead(rest[0]),
+  'outside-confirm': () => outsideConfirm(rest[0]),
+  'outside-unconfirm': () => outsideUnconfirm(),
 }[cmd];
 if (import.meta.url === `file://${process.argv[1].replace(/\\/g, '/').replace(/^([A-Za-z]):/, '/$1:')}` || process.argv[1]?.endsWith('lab-c6.mjs')) {
   if (!run) { console.error('unknown command'); process.exit(2); }

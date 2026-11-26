@@ -46,11 +46,13 @@ export type ModulePermission =
   /** Read what happened in a period and what waits now, as data (item 33). */
   | 'summary.read'
   /** Send a mail to the owner's recipients through the app's mail path (item 33). */
-  | 'mail.send';
+  | 'mail.send'
+  /** A section on the Status page and its wall view (item 40): plain data the core draws. */
+  | 'ui.status';
 
 export const MODULE_PERMISSIONS: ModulePermission[] = [
   'targets.read', 'targets.collectLogs', 'targets.state', 'findings.write', 'jobs.run', 'events.emit', 'mail.weekly', 'net.endpoints', 'ui.overview',
-  'targets.act', 'files.store', 'findings.read', 'findings.rate', 'llm.use', 'summary.read', 'mail.send',
+  'targets.act', 'files.store', 'findings.read', 'findings.rate', 'llm.use', 'summary.read', 'mail.send', 'ui.status',
 ];
 
 export interface ModuleManifest {
@@ -418,6 +420,18 @@ export interface OverviewCard {
 }
 
 // ---------------------------------------------------------------------------
+// Item 40: a section on the Status page and its wall view. Plain data the core draws: the web app
+// never loads module code for it. A link must be http or https; the page opens it in a new tab
+// without a referrer or an opener.
+// ---------------------------------------------------------------------------
+export interface StatusSection {
+  title: string;
+  rows: Array<{ name: string; state: 'ok' | 'warning' | 'critical' | 'unknown'; text: string; at?: Date | null; link?: string | null }>;
+  /** One line under the title. */
+  note?: string;
+}
+
+// ---------------------------------------------------------------------------
 // Item 16.3: work on targets. A module describes items with versions (software
 // packages); the core schedules them and runs them with its own job chain. The
 // module never runs anything on a target itself.
@@ -497,6 +511,8 @@ export interface ModuleApi {
   weeklySection(fn: (from: Date, to: Date) => Promise<WeeklySection | null>): void;
   /** Contributes a card to the overview; return null to show nothing. */
   overviewCard(fn: () => Promise<OverviewCard | null>): void;
+  /** A section on the Status page and the wall view (permission ui.status, item 40); null shows nothing. */
+  statusSection(fn: () => Promise<StatusSection | null>): void;
   /** Items the core can schedule and run on targets with its safety chain (permission targets.act). */
   actionSource(def: ModuleActionSource): void;
 

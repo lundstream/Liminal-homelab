@@ -449,3 +449,11 @@ tr.focused { outline: 2px solid var(--focus); outline-offset: -2px; }
   .status-table td.status-why, .status-table td:last-child { grid-column: 1 / -1; }
 }
 .wrap-any { overflow-wrap: anywhere; }
+.wall-services { list-style: none; padding: 0; margin: 0 0 28px; display: grid; gap: 8px; }
+.wall-services li { display: flex; gap: 12px; align-items: baseline; overflow-wrap: anywhere; }
+.wall-services .dot { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--border-strong); align-self: center; }
+.wall-services .svc-ok .dot { background: var(--ok); }
+.wall-services .svc-warning .dot { background: var(--warn); }
+.wall-services .svc-critical .dot { background: var(--bad); }
+.wall-svc-name { font-weight: 600; min-width: 8em; }
+.wall-svc-text { color: var(--muted); }

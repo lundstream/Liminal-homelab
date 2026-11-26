@@ -15,7 +15,7 @@ export async function stateRoutes(app: FastifyInstance, ctx: AppContext) {
   app.get('/api/v1/status', async () => ({ status: await computeStatus(ctx) }));
 
   /** The Status page (item 37): every machine and container, one state each, and why. */
-  app.get('/api/v1/status/machines', async () => machineStatus(ctx));
+  app.get('/api/v1/status/machines', async () => ({ ...(await machineStatus(ctx)), sections: await ctx.modules.statusSections() }));
 
   /** The overview's activity strip: the last days of patches, rollbacks, holds, findings, approvals (item 22). */
   app.get<{ Querystring: { days?: number } }>('/api/v1/activity', {
