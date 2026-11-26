@@ -294,6 +294,75 @@ export async function selfScan(shotName, note) {
   } finally { await page.close(); }
 }
 
+/**
+ * Item 39: Settings, Backups with lab-pbs. The token secret comes from .dev/lab and is typed into the
+ * form, never printed. The certificate the app shows is compared with what lab-pbs reports from inside
+ * before it is trusted. Then the preflight and Read the backups now; shots in the night theme.
+ */
+export async function backupsSetup(host, tokenId, prefix) {
+  const { shot } = await import('./lab.mjs');
+  const LABDIR = path.resolve(import.meta.dirname, '..', '.dev', 'lab');
+  const secret = /"value"\s*:\s*"([^"]+)"/.exec(fs.readFileSync(path.join(LABDIR, 'pbs-token-liminal.json'), 'utf8'))?.[1];
+  if (!secret) throw new Error('no token secret in .dev/lab/pbs-token-liminal.json');
+  const real = fs.readFileSync(path.join(LABDIR, 'pbs-fingerprint.txt'), 'utf8').trim().toUpperCase();
+  const page = await browser({ width: 1360, height: 900, scheme: 'dark' });
+  try {
+    await signIn(page);
+    await open(page, '/settings#backups', 'Backup server address');
+    await page.fill('Backup server address', host);
+    await page.fill('Port', '8007');
+    await page.fill('Token id', tokenId);
+    await page.fill('Token secret', secret);
+    await page.fill('A guest needs a backup newer than (days)', '7');
+    await page.click('Save');
+    await sleep(1500);
+    await page.click('Test the server');
+    await page.waitText('Certificate', 30_000);
+    await sleep(1000);
+    const text = await page.evaluate('document.querySelector("main")?.innerText ?? ""');
+    const shown = /Certificate ([0-9A-Fa-f:]{95})/.exec(text)?.[1]?.toUpperCase();
+    say(`certificate shown: ${shown}; lab-pbs from inside: ${real}`);
+    if (!shown || shown !== real) throw new Error('the certificate does not match lab-pbs: not trusting it');
+    await shot(page, `${prefix}-1-new-certificate`);
+    await page.click('Trust and continue');
+    await page.waitText('Backups readable', 30_000);
+    await sleep(1000);
+    await shot(page, `${prefix}-2-preflight`);
+    saveText(`${prefix}-2-preflight`, await page.evaluate('document.querySelector("main")?.innerText ?? ""'));
+  } finally { await page.close(); }
+  await backupsRead(`${prefix}-3-what-it-holds`);
+}
+
+/** Settings, Backups: Read the backups now, then the page (headings are uppercased by CSS: wait on body text). */
+export async function backupsRead(shotName) {
+  const { shot } = await import('./lab.mjs');
+  const page = await browser({ width: 1360, height: 900, scheme: 'dark' });
+  try {
+    await signIn(page);
+    await open(page, '/settings#backups', 'Backup server address');
+    await page.click('Read the backups now');
+    await page.waitFor('/no backup newer than|has a backup newer than/.test(document.body.innerText)', 60_000);
+    await sleep(1500);
+    await shot(page, shotName);
+    saveText(shotName, await page.evaluate('document.querySelector("main")?.innerText ?? ""'));
+  } finally { await page.close(); }
+}
+
+/** Settings, Backups: Test the server again; a shot of the result. */
+export async function backupsTest(shotName, note) {
+  const { shot } = await import('./lab.mjs');
+  const page = await browser({ width: 1360, height: 900, scheme: 'dark' });
+  try {
+    await signIn(page);
+    await open(page, '/settings#backups', 'Backup server address');
+    await page.click('Test the server');
+    await page.waitText('Token rights', 30_000);
+    await sleep(1000);
+    await shot(page, shotName);
+    saveText(shotName, `${note}\n\n${await page.evaluate('document.querySelector("main")?.innerText ?? ""')}`);
+  } finally { await page.close(); }
+}
+
 const [cmd, ...rest] = process.argv.slice(2);
 const opt = (k, d) => { const i = rest.indexOf(`--${k}`); return i >= 0 ? rest[i + 1] : d; };
 const run = {
@@ -310,6 +379,9 @@ const run = {
   'status-shots': () => statusShots(rest[0], opt('note', '')),
   'pages-check': () => pagesCheck(rest[0], rest.slice(1)),
   'self-scan': () => selfScan(rest[0], opt('note', '')),
+  'backups-setup': () => backupsSetup(rest[0], rest[1], rest[2]),
+  'backups-test': () => backupsTest(rest[0], opt('note', '')),
+  'backups-read': () => backupsRead(rest[0]),
 }[cmd];
 if (import.meta.url === `file://${process.argv[1].replace(/\\/g, '/').replace(/^([A-Za-z]):/, '/$1:')}` || process.argv[1]?.endsWith('lab-c6.mjs')) {
   if (!run) { console.error('unknown command'); process.exit(2); }

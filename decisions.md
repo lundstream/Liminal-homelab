@@ -2259,3 +2259,31 @@ created from current main" without a second branch name, a force-push or a histo
   scanned (it would need a registry fetch) nor pulled by `update.sh` (it only pulls the base images it
   builds on); keeping the database image current is `docker compose pull db` before an update, a choice
   left to the owner and named in the final report.
+
+**D-200 Item 39: backup status from Proxmox Backup Server, read only, and a lab server of its own.**
+- *Read only by construction.* The client the service gets has one method, `get`; it is built in `index.ts`
+  (`transport/pbs-api.ts`: the Proxmox API client with PBS's token header and the same certificate
+  pinning), because services may not import transports (the executor boundary test). Paths read:
+  `/version`, `/access/permissions`, `/admin/datastore`, a datastore's `namespace` and `snapshots`.
+  The token needs `Datastore.Audit` only (role DatastoreAudit); the preflight reads the token's own
+  permissions and fails *Token rights* for anything more, naming each privilege and the fix. Found on
+  the lab: Proxmox Backup Server gives a token at most what its user has, so the user needs the role
+  too; the docs say so. The PBS is not a target (it is not patched, it is read like the mail server is
+  written to), so it lives in Settings, Backups with its secret sealed and kept only for the same
+  address and token (D-194), its certificate confirmed like a node's.
+- *Matching.* A guest's backups are the groups `vm/<vmid>` or `ct/<vmid>` in every namespace of every
+  datastore the token sees; the newest gives the age and the verify state. VMIDs are unique per Proxmox
+  cluster, so two clusters backing up to one server with the same VMIDs would mix; not handled in this
+  version. Read every hour and on *Read the backups now*; a failed read keeps the last list with its time.
+- *Shown* on the overview's inventory beside each guest, as one verdict line ("N guests have no backup
+  newer than 7 days", the number of days the owner's), and on the Status page: missing or too old needs a
+  look, a failed verification needs a look, a fresh verified backup is said quietly on a healthy row.
+  Guests that are not targets count on the overview too: a VM nobody patches still wants a backup.
+- *The lab server.* The host's own Proxmox Backup Server was not touched, listed or used. A new guest,
+  `lab-pbs` (VMID 9010, tag liminal-lab, 2 GB, 16 GB on local-lvm, current Debian 13), got Proxmox
+  Backup Server 4.2.14 from Proxmox's no-subscription repository, with the host's own public archive
+  keyring copied in. A datastore `lab-store` on its disk; a user and token for the host to back up with
+  (DatastoreBackup) and one for the app (DatastoreAudit), their secrets only in `.dev/lab/`; a new
+  storage definition `lab-pbs` on the host (nothing existing changed); lab-linux backed up once
+  (`vzdump 9002 --storage lab-pbs`) and verified on the server (0 errors). About 15 minutes from
+  creating the VM to the verified backup. Everything of it is removed in item 43.

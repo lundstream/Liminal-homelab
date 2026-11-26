@@ -1,0 +1,56 @@
+Item 39, 27 November 2026, on the lab: the backup server's preflight after root on lab-pbs gave the app's token (and its user) the role DatastorePowerUser as well, on purpose. The line Token rights fails and says which privileges are too many and how to fix it. The role was removed again right after.
+
+Settings
+Mail and notifications
+Patching and schedules
+Language model
+Backups
+Modules
+This app
+Account and segmentation
+Audit log
+Backups
+
+Reads which backups a Proxmox Backup Server holds for each guest: the newest, its age, and whether the server has verified it. Read only, through an API token with the role DatastoreAudit: it can list backups, never read, change, prune or delete them, and the app sends the server nothing but read requests. Set up the token as docs/setup-proxmox.md says (Backup status); the test below checks that it has no more rights than that.
+
+Backup server address
+Port
+Token id
+Token secret
+Encrypted with the app's key and never shown again. Kept only for this address and token id.
+A guest needs a backup newer than (days)
+Guests without one are counted on the overview and named on the Status page.
+Save
+Test the server
+Read the backups now
+Remove
+
+Certificate pinned: CB:92:F2:66:5B:0E:93:05:29:A2:BA:F7:DF:A5:81:56:72:C4:F1:D6:87:8D:1A:7F:2D:CA:0B:8C:C2:49:90:34
+
+✓
+passed
+	Certificate	pinned CB:92:F2:66:5B:0E:93:05…
+✓
+passed
+	Token	liminal@pbs!status accepted by Proxmox Backup Server 4.2.14
+✕
+failed
+	Token rights	The token can do more than read the list of backups: Datastore.Backup on /datastore/lab-store, Datastore.Prune on /datastore/lab-store
+Change: As root on the backup server: proxmox-backup-manager acl update /datastore/<datastore> DatastoreAudit --auth-id 'liminal@pbs!status', and remove any other permission of the token (docs/setup-proxmox.md, "Backup status").
+
+✓
+passed
+	Datastores	lab-store
+✓
+passed
+	Backups readable	1 backup listed in lab-store
+WHAT IT HOLDS
+
+Read Nov 27, 2026, 12:42 AM. 2 guests have no backup newer than 7 days.
+
+GUEST	NEWEST BACKUP	AGE	VERIFIED	BACKUPS	DATASTORE
+9001 lab-app (not a target)	none	–	–	0	–
+9003 lab-win	none	–	–	0	–
+9002 lab-linux	Nov 27, 2026, 12:37 AM	0 d	verified	1	lab-store
+
+Liminal Homelab, copyright 2026 PostLiminal Systems. Free software under the GNU Affero General Public License, version 3: source code.

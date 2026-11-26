@@ -1,0 +1,1 @@
+Item 39, 27 November 2026, on the lab: the overview's verdict with the line for guests without a backup newer than 7 days, and each guest's newest backup in the inventory (lab-linux backed up to lab-pbs and verified; the others without).

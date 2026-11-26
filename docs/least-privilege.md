@@ -104,3 +104,9 @@ better than your main account password.
 
 An API key limited to the model you chose, with a spending limit where the
 provider supports one. A local Ollama server needs no key.
+
+## Proxmox Backup Server (optional, read only)
+
+| Credential | Rights | Why |
+| --- | --- | --- |
+| API token `liminal@pbs!status` (and its user) | role **DatastoreAudit** on `/datastore/<datastore>` | Lists the backups of each guest with their time, size and verify state. Cannot read backup data, back up, prune, delete or change anything. The app checks this in its test (Settings, Backups) and fails the line *Token rights* if the token can do more. Its secret is sealed like every other secret. Setup: docs/setup-proxmox.md, Backup status |

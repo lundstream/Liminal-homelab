@@ -80,6 +80,21 @@ The same lab host and guests (docs/lab.md). The app ran on lab-app from `next`, 
 - **Fake**: a failed scan keeping the last good findings, a stale scan, an old database, a malformed or
   foreign record: `services/self-state.test.ts`.
 
+### Item 39: backup status from Proxmox Backup Server
+
+- **Real**, against `lab-pbs` (VMID 9010, Proxmox Backup Server 4.2.14 built for the lab, D-200; the host's
+  own backup server untouched): lab-linux backed up to it by the host (`vzdump 9002 --storage lab-pbs`)
+  and verified there (0 errors). In the app, Settings, Backups: the certificate shown, compared with
+  `proxmox-backup-manager cert info` inside lab-pbs, trusted; the preflight passed with "Only
+  Datastore.Audit ... on /datastore/lab-store" (`S39-2`); with the role DatastorePowerUser added on purpose
+  the line *Token rights* failed naming Datastore.Backup and Datastore.Prune, and passed again once it was
+  removed (`S39-4`, `S39-5`); the read: lab-linux's backup of 00:37, verified; lab-app, lab-win and lab-pbs
+  without (`S39-3`, `S39-6`); the overview's line "3 guests have no backup newer than 7 days" and each
+  guest's backup in the inventory (`S39-7`); the Status page's reasons (`S39-8`). Both themes at 1360 and
+  390 px.
+- **Fake**: namespaces, a backup older than the limit, a failed verification, a server that cannot be
+  read keeping the last list, a new address dropping the secret: `services/backups.test.ts`.
+
 ## 2026-11-26, brief continuation 5: items 29 to 34 on the lab (branch next)
 
 The same lab host as items 24 to 28 (docs/lab.md), with three guests added for this item:

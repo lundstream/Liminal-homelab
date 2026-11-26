@@ -182,6 +182,10 @@ machines. Put it in a repo-root `.env` file or the environment.
   written by `deploy/lib/record-running.sh` (install.sh, update.sh call it through `bash`). Files made on
   Windows lose the executable bit: set it with `git update-index --chmod=+x`. The runtime image has no
   npm and takes Debian's updates when built (D-199).
+- Item 39: backup status (`services/backups.ts`, Settings, Backups) reads a Proxmox Backup Server through a
+  client with only `get` (`transport/pbs-api.ts`, registered in `index.ts`: services never import
+  transports). The token needs DatastoreAudit only, on its user too; the preflight fails anything more
+  (D-200). Never point it at the backup server already on the lab host.
 - A job started in its window runs to its end and says when it ran past the window (D-190).
 - Item 31, the look (docs/design.md, D-187): colours only as tokens in `web/src/styles.css` (night
   under `:root[data-theme='dark']` and the `prefers-color-scheme` block, morning under `:root`);

@@ -299,3 +299,18 @@ Nattema, 1360 pixlar, riktiga händelser på labbet natten mot 27 november. Text
 | `S38-2-this-app-after-fix.png`, `.txt` | Samma sida efter att avbilden byggts om (D-199): 52 höga, ingen med en rättning. |
 | `S38-3-this-app-final.png`, `.txt` | Den slutliga ordalydelsen: inget att installera. |
 | `S38-4-overview-card.png`, `.txt` | Kortet This app på översikten. |
+
+### Punkt 39: säkerhetskopiornas status från Proxmox Backup Server
+
+Mot `lab-pbs`, en liten Proxmox Backup Server som byggdes som labbgäst bara för detta (värdens egen backupserver rördes inte).
+
+| Fil | Vad den visar |
+| --- | --- |
+| `S39-1-new-certificate.png` | Servern visar sitt certifikat, som jämförs med serverns eget innan det godkänns. |
+| `S39-2-preflight.png`, `.txt` | Förkontrollen: token godtagen, bara Datastore.Audit, datalagret syns. |
+| `S39-3-what-it-holds.png`, `.txt` | Vad servern har: lab-linux säkerhetskopierad och verifierad, de andra utan. |
+| `S39-4-too-many-rights.png`, `.txt` | Med en roll för mycket med flit: raden Token rights fallerar och säger vilka rättigheter som är för många. |
+| `S39-5-rights-again.png`, `.txt` | Rollen borttagen: bara Datastore.Audit igen. |
+| `S39-6-what-it-holds-all.png`, `.txt` | Samma lista efter en ny inventering, med lab-pbs själv. |
+| `S39-7-overview-backups.png`, `.txt` | Översikten: raden om gäster utan säkerhetskopia nyare än 7 dagar, och varje gästs senaste kopia. |
+| `S39-8-backup-reasons-status.png`, `-wall.png` | Statussidan och väggvyn med säkerhetskopiorna som skäl. |

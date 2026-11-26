@@ -61,7 +61,7 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 35 | 36 | The screenshots the website and the entry still lack | done |
 | 36 | 37 | A status page that says why, and a wall view | done |
 | 37 | 38 | Liminal's own state, shown openly | done |
-| 38 | 39 | Backup status from Proxmox Backup Server, read only | not started |
+| 38 | 39 | Backup status from Proxmox Backup Server, read only | done |
 | 39 | 40 | External service status (module) | not started |
 | 40 | 41 | A page of admin portals | not started |
 | 41 | 42 | Notifications beyond mail: ntfy and Discord | not started |
@@ -576,7 +576,11 @@ address by the owner (the vulnerability watch's pattern, D-188).
   severity and place, stale, failed and old database said plainly; a card on the overview and Settings,
   This app. The real scan found 11 fixable high CVEs: npm left out of the image, Debian's updates taken at
   build; rescanned: none fixable (D-199).
-- **39. Backup status from Proxmox Backup Server: not started.**
+- **39. Backup status from Proxmox Backup Server: done.** Settings, Backups (a DatastoreAudit token,
+  sealed; the certificate confirmed; a preflight that fails on any right beyond Datastore.Audit); each
+  guest's newest backup, age and verify state, hourly, on the inventory, as a verdict line and a Status
+  reason; the client has only GET. Real against lab-pbs, a PBS built as a lab guest in 15 minutes: a real
+  backup of lab-linux, verified; the rights check failing and passing for real (D-200).
 - **40. External service status (module): not started.**
 - **41. Portals: not started.**
 - **42. ntfy and Discord: not started.**

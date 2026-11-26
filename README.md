@@ -18,6 +18,8 @@ your network, that model.
 - **Patching with a safety net**: Linux (apt, dnf) and Windows guests, Docker
   containers. Snapshot or backup first, health check after, rollback on failure,
   the failed version held back.
+- **Backup status** (optional): the newest backup of each guest on a Proxmox Backup Server, its age
+  and whether it was verified, read only through a token that can only list backups.
 - **Mail**: rollbacks, stopped jobs, approvals, unreachable targets and missed
   deadlines at once; a short weekly summary.
 - **Log analysis** (optional module, off by default): daily warnings and errors of
