@@ -87,7 +87,7 @@ test('a scan of its own image: by severity and place, one row per CVE and packag
   assert.equal(s.scan!.byPlace.other.LOW, 1);
   assert.deepEqual(s.scan!.findings.map((f) => f.vulnId), ['CVE-2026-0001', 'CVE-2026-0002', 'CVE-2026-0003', 'CVE-2026-0004']);
   assert.equal(s.verdict.tone, 'warn');
-  assert.match(s.verdict.headline, /^2 critical or high findings have a fix$/);
+  assert.match(s.verdict.headline, /^1 critical and 1 high findings have a fix$/);
   assert.match(s.verdict.detail, /deploy\/update\.sh/);
   assert.equal(await selfScanDue(ctx), false);
 });

@@ -162,12 +162,14 @@ export async function selfState(ctx: AppContext): Promise<SelfState> {
   let verdict: SelfState['verdict'];
   const serious = scan ? scan.counts.CRITICAL + scan.counts.HIGH : 0;
   const fixable = scan ? scan.withFix.critical + scan.withFix.high : 0;
+  /** "2 critical and 3 high", "52 high": only the severities there are. */
+  const sev = (c: number, h: number) => [c ? `${c} critical` : "", h ? `${h} high` : ""].filter(Boolean).join(" and ");
   if (!scan) verdict = { tone: 'warn', headline: 'Its own image has not been scanned yet', detail: 'The first scan runs within a few hours of a start, or now from Settings, This app.' };
   else if (!scan.ok) verdict = { tone: 'bad', headline: 'The last scan of its own image failed', detail: `${scan.error ?? ''}${scan.from ? ` The findings shown are from the scan of ${scan.from.slice(0, 10)}.` : ' No earlier scan to show.'}` };
   else if (scan.stale) verdict = { tone: 'warn', headline: `The last scan of its own image is ${days(now - Date.parse(scan.at))} days old`, detail: 'It scans itself once a day while it runs; scan now from Settings, This app.' };
   else if (scan.dbStale) verdict = { tone: 'warn', headline: `Trivy's database is ${days(now - Date.parse(scan.dbUpdatedAt!))} days old`, detail: 'CVEs published since are not known to this scan. The image scans of your Docker hosts keep the database current; this scan never downloads it.' };
-  else if (fixable) verdict = { tone: 'warn', headline: `${fixable} critical or high ${fixable === 1 ? 'finding has' : 'findings have'} a fix`, detail: 'A newer version of the app or its base image carries the fix: update the app (git pull, then deploy/update.sh, which pulls the newest base image).' };
-  else if (serious) verdict = { tone: 'warn', headline: `${serious} critical or high ${serious === 1 ? 'finding' : 'findings'}, none with a fix yet`, detail: 'Nothing to install yet: the fixes are not released. They show here when they are.' };
+  else if (fixable) verdict = { tone: 'warn', headline: `${sev(scan.withFix.critical, scan.withFix.high)} ${fixable === 1 ? 'finding has' : 'findings have'} a fix`, detail: 'A newer version of the app or its base image carries the fix: update the app (git pull, then deploy/update.sh, which pulls the newest base image).' };
+  else if (serious) verdict = { tone: 'ok', headline: `Nothing to install: ${sev(scan.counts.CRITICAL, scan.counts.HIGH)} ${serious === 1 ? 'finding has' : 'findings have'} no fix released yet`, detail: 'As for your machines, only a finding with a fix asks something of you. These show with a fix here as soon as one is released.' };
   else verdict = { tone: 'ok', headline: 'No critical or high findings in its own image', detail: `${SEVERITIES.slice(2).map((s) => `${scan!.counts[s]} ${s.toLowerCase()}`).join(', ')}.` };
 
   return { version: VERSION, commit, builtAt, running: rec, runningNote, scanning: !!running, scan, verdict };
