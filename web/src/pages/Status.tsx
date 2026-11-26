@@ -5,13 +5,13 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useApi } from '../hooks';
 import { Link } from '../router';
-import { Badge, ErrorNote, formatDate, TimeAgo } from '../components/ui';
+import { Badge, ErrorNote, formatDate } from '../components/ui';
 import { BrandMark } from '../components/BrandMark';
 import { BRAND } from '../brand';
 import type { PageProps } from '../components/Shell';
 
 export type MachineState = 'down' | 'problem' | 'busy' | 'attention' | 'ok' | 'listed';
-export interface StatusReason { state: MachineState; label: string; text: string; at: string | null; jobId: string | null }
+export interface StatusReason { state: MachineState; label: string; text: string; at: string | null; when?: string; jobId: string | null }
 export interface MachineRow {
   key: string; kind: string; name: string; where: string | null; state: MachineState; label: string;
   reasons: StatusReason[]; link: string; jobId: string | null;
@@ -48,7 +48,7 @@ export function StatusPage(_props: PageProps) {
       <ErrorNote error={s.error} />
       {s.data && (
         <>
-          <p className="small" aria-live="polite">{countsLine(s.data.counts)} · checked <TimeAgo value={s.data.generatedAt} /></p>
+          <p className="small" aria-live="polite">{countsLine(s.data.counts)} · updated {shortTime(s.data.generatedAt)}</p>
           <div className="card table-wrap">
             <table className="status-table">
               <thead>
@@ -89,7 +89,7 @@ function Reason({ r, quiet }: { r: StatusReason; quiet?: boolean }) {
   return (
     <span className={quiet ? 'muted' : ''}>
       {r.text}
-      {r.at && <span className="faint small"> · {formatDate(r.at)}</span>}
+      {r.at && <span className="faint small"> · {r.when ?? 'at'} {formatDate(r.at)}</span>}
     </span>
   );
 }
@@ -114,6 +114,7 @@ export function WallPage({ extra }: { extra?: ReactNode }) {
   const rows = s.data?.rows ?? [];
   const bad = rows.filter(notHealthy);
   const fine = rows.filter((r) => !notHealthy(r));
+  const managed = rows.filter((r) => r.state !== 'listed').length;
   return (
     <div className="wall">
       <header className="wall-head">
@@ -124,7 +125,7 @@ export function WallPage({ extra }: { extra?: ReactNode }) {
       {s.data && (
         <>
           <h1 className={`wall-verdict ${bad.length ? 'has-bad' : 'all-fine'}`}>
-            {bad.length ? `${bad.length} ${bad.length === 1 ? 'machine needs' : 'machines need'} a look` : `All ${rows.length} ${rows.length === 1 ? 'machine' : 'machines'} on plan`}
+            {bad.length ? `${bad.length} ${bad.length === 1 ? 'machine needs' : 'machines need'} a look` : `All ${managed} ${managed === 1 ? 'machine' : 'machines'} on plan`}
           </h1>
           <p className="wall-sub">{countsLine(s.data.counts)} · updated {shortTime(s.data.generatedAt)}</p>
           {bad.length > 0 && (

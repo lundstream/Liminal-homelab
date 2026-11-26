@@ -25,6 +25,8 @@ export interface StatusReason {
   /** The reason in plain words, without a time: the page shows `at` beside it. */
   text: string;
   at: string | null;
+  /** The word before the time: "since", "until", "seen"; "at" when left out. */
+  when?: string;
   jobId: string | null;
 }
 
@@ -111,18 +113,18 @@ function activeReasons(active: JobRow[], targetName: string): StatusReason[] {
     const name = title(j, targetName);
     if (j.status === 'awaiting_approval') return { state: 'attention' as const, label: 'Waiting for you', text: `${name} waits for your approval`, at: iso(j.createdAt), jobId: j.id };
     const what = j.dryRun ? 'A dry run is running' : j.type === 'patch' ? 'Being patched now' : j.type === 'container_update' ? 'Being updated now' : 'A job is running';
-    return { state: 'busy' as const, label: j.dryRun ? 'Dry run' : j.type === 'patch' ? 'Being patched' : j.type === 'container_update' ? 'Being updated' : 'Job running', text: `${what}: ${name}${j.status === 'queued' ? ' (queued)' : j.status === 'waiting' ? ' (waiting for its next step)' : ''}`, at: iso(j.startedAt ?? j.createdAt), jobId: j.id };
+    return { state: 'busy' as const, label: j.dryRun ? 'Dry run' : j.type === 'patch' ? 'Being patched' : j.type === 'container_update' ? 'Being updated' : 'Job running', text: `${what}: ${name}${j.status === 'queued' ? ' (queued)' : j.status === 'waiting' ? ' (waiting for its next step)' : ''}`, at: iso(j.startedAt ?? j.createdAt), jobId: j.id, when: j.startedAt ? 'started' : 'queued' };
   });
 }
 
 function policyReasons(p: SubjectPolicy | undefined): StatusReason[] {
   if (!p) return [];
   const e = p.evaluation;
-  const r = (state: MachineState, label: string, text: string, at: Date | null = null): StatusReason => ({ state, label, text, at: iso(at), jobId: null });
+  const r = (state: MachineState, label: string, text: string, at: Date | null = null, when?: string): StatusReason => ({ state, label, text, at: iso(at), jobId: null, ...(when ? { when } : {}) });
   switch (e.status) {
-    case 'overdue': return [r('attention', 'Past deadline', `Past its patch deadline: ${plural(e.overdue.length, 'update')} should have been installed by now`, e.deadline)];
-    case 'due': return [r('ok', 'Healthy', `${plural(e.due.length, 'update')} due; ${e.approvalRequired ? 'they wait for your approval in' : 'they run in'} the next maintenance window`, e.nextWindowStart)];
-    case 'waiting': return [r('ok', 'Healthy', `${plural(e.waiting.length, 'update')} waiting for the ring's delay`, e.nextDueAt)];
+    case 'overdue': return [r('attention', 'Past deadline', `Past its patch deadline: ${plural(e.overdue.length, 'update')} should have been installed by now`, e.deadline, 'since')];
+    case 'due': return [r('ok', 'Healthy', `${plural(e.due.length, 'update')} due; ${e.approvalRequired ? 'they wait for your approval in' : 'they run in'} the next maintenance window`, e.nextWindowStart, 'next window')];
+    case 'waiting': return [r('ok', 'Healthy', `${plural(e.waiting.length, 'update')} waiting for the ring's delay`, e.nextDueAt, 'until')];
     case 'no_ring': return [r('ok', 'Healthy', 'Not in a ring: listed and checked, never patched automatically')];
     case 'excluded': return [r('ok', 'Healthy', `Excluded from patching${p.excludeReason ? `: ${p.excludeReason}` : ''}`)];
     case 'up_to_date': return [r('ok', 'Healthy', 'Up to date')];
@@ -134,7 +136,7 @@ function heldReason(rows: Array<{ name: string; heldAt: Date | null }>): StatusR
   if (!rows.length) return [];
   const first = rows.map((h) => h.heldAt!).sort((a, b) => a.getTime() - b.getTime())[0];
   const names = rows.slice(0, 3).map((h) => h.name).join(', ') + (rows.length > 3 ? ` and ${rows.length - 3} more` : '');
-  return [{ state: 'attention', label: 'Held back', text: `${plural(rows.length, 'version')} held back after a rollback (${names}); newer versions are offered as usual`, at: iso(first), jobId: null }];
+  return [{ state: 'attention', label: 'Held back', text: `${plural(rows.length, 'version')} held back after a rollback (${names}); newer versions are offered as usual`, at: iso(first), jobId: null, when: 'since' }];
 }
 
 function decide(key: string, kind: MachineRow['kind'], name: string, where: string | null, link: string, reasons: StatusReason[]): MachineRow {
@@ -177,7 +179,7 @@ export async function machineStatus(ctx: AppContext): Promise<MachineStatus> {
   // Whether each Proxmox target's API answers (its discovery), for its own row and its guests'.
   const nodeDown = (t: (typeof all)[number]): StatusReason | null => {
     const u = unreachable.get(t.id);
-    if (t.kind === 'proxmox' && u) return { state: 'down', label: 'Unreachable', text: `Its API does not answer: ${firstLine(u.error)}`, at: iso(u.since), jobId: null };
+    if (t.kind === 'proxmox' && u) return { state: 'down', label: 'Unreachable', text: `Its API does not answer: ${firstLine(u.error)}`, at: iso(u.since), jobId: null, when: 'since' };
     return null;
   };
 
@@ -204,7 +206,7 @@ export async function machineStatus(ctx: AppContext): Promise<MachineStatus> {
     // State collection: an outage after the setting's hours; a single failure before that.
     const u = unreachable.get(t.id);
     const st = states.get(t.id);
-    if (u && t.kind !== 'proxmox') r.push({ state: 'down', label: 'Unreachable', text: `No answer to the state collection: ${firstLine(u.error)}`, at: iso(u.since), jobId: null });
+    if (u && t.kind !== 'proxmox') r.push({ state: 'down', label: 'Unreachable', text: `No answer to the state collection: ${firstLine(u.error)}`, at: iso(u.since), jobId: null, when: 'since' });
     else if (st && st.ok === false && t.kind !== 'proxmox') r.push({ state: 'attention', label: 'Collection failed', text: `The last state collection failed: ${firstLine(st.error)}`, at: iso(st.failingSince ?? st.collectedAt), jobId: null });
     if (st?.state?.os?.eol?.isEol) r.push({ state: 'attention', label: 'End of life', text: 'Past end of life: no more security updates from the vendor', at: null, jobId: null });
 
@@ -215,7 +217,7 @@ export async function machineStatus(ctx: AppContext): Promise<MachineStatus> {
       const node = byId.get(g.targetId);
       where = `${g.kind === 'lxc' ? 'Container' : 'VM'} ${String(g.data.vmid ?? '')} on ${String(g.data.node ?? node?.name ?? '')}`.trim();
       if (g.vanishedAt) r.push({ state: 'down', label: 'Gone', text: 'Gone from Proxmox: the last discovery did not find its guest', at: iso(g.vanishedAt), jobId: null });
-      else if (g.data.status && g.data.status !== 'running') r.push({ state: 'down', label: 'Stopped', text: `Stopped in Proxmox (the guest is ${String(g.data.status)})`, at: iso(g.lastSeenAt), jobId: null });
+      else if (g.data.status && g.data.status !== 'running') r.push({ state: 'down', label: 'Stopped', text: `Stopped in Proxmox (the guest is ${String(g.data.status)})`, at: iso(g.lastSeenAt), jobId: null, when: 'seen' });
       const nd = node ? nodeDown(node) : null;
       if (nd) r.push({ state: 'attention', label: 'Node unreachable', text: `Its Proxmox node ${node!.name} does not answer, so no snapshot can be taken until it does`, at: nd.at, jobId: null });
     }
@@ -248,7 +250,7 @@ export async function machineStatus(ctx: AppContext): Promise<MachineStatus> {
     const running = g.data.status === 'running';
     const nd = node ? nodeDown(node) : null;
     rows.push(decide(`guest:${g.id}`, g.kind as 'vm' | 'lxc', g.name, `${g.kind === 'lxc' ? 'Container' : 'VM'} ${String(g.data.vmid ?? '')} on ${String(g.data.node ?? node?.name ?? '')}`, '/', [
-      { state: 'listed', label: running ? 'Running' : 'Stopped', text: `${running ? 'Running' : `Stopped (${String(g.data.status ?? 'unknown')})`} in Proxmox; not added as a target, so only listed${nd ? `; its node ${node!.name} does not answer` : ''}`, at: iso(g.lastSeenAt), jobId: null },
+      { state: 'listed', label: running ? 'Running' : 'Stopped', text: `${running ? 'Running' : `Stopped (${String(g.data.status ?? 'unknown')})`} in Proxmox; not added as a target, so only listed${nd ? `; its node ${node!.name} does not answer` : ''}`, at: iso(g.lastSeenAt), jobId: null, when: 'seen' },
     ]));
   }
 

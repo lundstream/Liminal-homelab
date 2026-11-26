@@ -193,6 +193,61 @@ export async function acknowledgeAll() {
   } finally { await page.close(); }
 }
 
+/** Patch now on a target's row; returns the job id at once, without waiting for it. */
+export async function patchStart(name) {
+  const { jobIdFromUrl } = await import('./lab.mjs');
+  const page = await browser({ height: 1000 });
+  try {
+    await signIn(page);
+    await rowButton(page, name, 'Patch');
+    await page.click('Patch now');
+    const id = await jobIdFromUrl(page);
+    say(`patch job ${id} started on ${name}`);
+    return id;
+  } finally { await page.close(); }
+}
+
+/** Waits until a job's step with this key is running (or the job has ended). */
+export async function waitStep(jobId, key, timeoutMs = 600_000) {
+  await apiLogin();
+  const end = Date.now() + timeoutMs;
+  while (Date.now() < end) {
+    const j = await get(`/api/v1/jobs/${jobId}`);
+    const step = (j.steps ?? []).find((s) => s.key === key);
+    if (step?.status === 'running' || ['succeeded', 'failed', 'rolled_back', 'stopped', 'cancelled'].includes(j.job?.status ?? j.status)) return j;
+    await sleep(2000);
+  }
+  throw new Error(`step ${key} of ${jobId} never ran`);
+}
+
+/** The overview's Discover now. */
+export async function discoverNow() {
+  const page = await browser();
+  try {
+    await signIn(page);
+    await open(page, '/', 'Inventory');
+    await page.click('Discover now');
+    await sleep(6000);
+    say('discovered');
+  } finally { await page.close(); }
+}
+
+/** The Status page and the wall view, night theme at 1360 px, with a note in each text file. */
+export async function statusShots(prefix, note) {
+  for (const [p, landmark, name] of [['/status', 'Open the wall view', 'status'], ['/wall', 'machine', 'wall']]) {
+    const page = await browser({ width: 1360, height: 900, scheme: 'dark' });
+    try {
+      await signIn(page);
+      await open(page, p, landmark);
+      await sleep(2500);
+      const { shot } = await import('./lab.mjs');
+      await shot(page, `${prefix}-${name}`);
+      saveText(`${prefix}-${name}`, `${note}\n\nThe page's text:\n\n${await page.evaluate('document.querySelector("main, .wall")?.innerText ?? ""')}`);
+      if (page.errors.length) say(`console errors: ${page.errors.join(' | ')}`);
+    } finally { await page.close(); }
+  }
+}
+
 const [cmd, ...rest] = process.argv.slice(2);
 const opt = (k, d) => { const i = rest.indexOf(`--${k}`); return i >= 0 ? rest[i + 1] : d; };
 const run = {
@@ -203,6 +258,10 @@ const run = {
   'schedule-version': () => scheduleVersion(rest[0], rest[1]),
   'release-one': () => releaseOne(rest[0]),
   'acknowledge-all': () => acknowledgeAll(),
+  'patch-start': () => patchStart(rest[0]),
+  'wait-step': () => waitStep(rest[0], rest[1]),
+  'discover-now': () => discoverNow(),
+  'status-shots': () => statusShots(rest[0], opt('note', '')),
 }[cmd];
 if (import.meta.url === `file://${process.argv[1].replace(/\\/g, '/').replace(/^([A-Za-z]):/, '/$1:')}` || process.argv[1]?.endsWith('lab-c6.mjs')) {
   if (!run) { console.error('unknown command'); process.exit(2); }
