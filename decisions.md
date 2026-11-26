@@ -1871,3 +1871,54 @@ markup from a brand file into React). Considered and left: Syne for every label 
 moonlight and the morning's night blue carry links and the primary button, so failure and healthy
 keep their meaning). `scripts/contrast.mjs` checks 66 colour pairs in both themes; the lowest
 text contrast is 4.73:1. Relative times are set in the mono face like logs and code.
+
+**D-188 Item 32: the vulnerability watch, a module that needs the internet and says so.** The
+module `vuln-watch` (off by default; permissions findings.read, targets.read, net.endpoints,
+ui.overview) answers "what is happening in the world" and "what of it is unpatched here".
+- *Sources.* The NVD's CVE API 2.0 and CISA's catalogue of known exploited vulnerabilities, both
+  authoritative and both free. The owner's SecurityDashboard also used CIRCL; it is not used here,
+  because the NVD's own filters give the weekly counts by severity directly and every source is
+  one more address the owner must confirm. What was taken from SecurityDashboard (MIT, the owner's
+  own, read in a clone outside this repository, nothing copied verbatim): periods fetched one at a
+  time with a ledger of what is complete (here weeks, re-asked while the NVD still scores them, at
+  most twice a day for 30 days); the NVD's limit kept by spacing requests (6.5 s without a key, 0.7
+  s with one); the CVSS fallback chain, here newest version first (4.0, 3.1, 3.0, 2) and the NVD's
+  own "Primary" score first; the KEV catalogue as a set by CVE id, counted by the day it was added.
+  Not taken: its invented scores for CVEs without one (here such a CVE has no severity), its
+  missing filter for rejected CVEs (here they are left out and counted), unbounded fetches without
+  timeouts, hard-coded addresses, Chart.js from a CDN.
+- *What the NVD really gives.* Recorded on 26 November: of 4,601 CVEs published in the week of 9
+  November, the `cvssV3Severity` filter found 5 critical and 94 high; the v4 filter found none,
+  even for August. The filter counts only CVEs the NVD has scored itself, and it scores most of
+  them weeks later. The chart therefore shows exact totals, the NVD's severities where they exist,
+  and "not scored by the NVD yet" for the rest, and the page says why. The per-CVE lookups read the
+  CVE record, which carries the CNA's own score, so "here" has a severity for nearly everything.
+- *The internet, visible and confirmed.* The manifest gained an optional `network` list (each
+  endpoint name, the https address, what is fetched, what an optional key changes); Settings,
+  Modules shows it before the module is switched on. Nothing is fetched until the owner presses
+  *Confirm this address* on the module's page, which sets the module endpoint (D-110: requests
+  never leave it, no redirects, timeouts). The optional NVD key is the endpoint's sealed secret,
+  put into the `apiKey` header by the core; the module never sees it.
+- *Slowly, from a cache.* A background round every 30 minutes, at most 36 NVD requests without a
+  key (about four minutes): the three newest weeks, then the CVEs here, then older weeks, so
+  neither view waits an hour for the other. The catalogue once a day. A refusal or an outage (429,
+  403, 5xx, a network error) stops asking that source for the round and is recorded; the page says
+  "down since ..." and keeps showing what was fetched before.
+- *Here.* The core's findings came only to the core so far; a module may now read them with the
+  new permission `findings.read` (`api.findings.known()`: the open findings of trivy, apt, dnf and
+  wua with the machine, package, versions, severity, whether a fix exists and the pending update
+  for it; never another module's). Rows are CVEs, sorted known-exploited first, then severity, then
+  how long they have been open; each says where it is and what fixes it ("the pending update ...
+  fixes it", or for a container "a newer image is waiting; whether it fixes this shows after it is
+  scanned", or "fixed in ..., not yet in a newer image of this tag"). Security updates without CVE
+  numbers (Debian's apt, Windows KBs without CVE ids) are listed by package. The page says plainly
+  that this is not a software inventory.
+- *The chart* is SVG drawn by the app: severity is ordinal, so one hue light to dark (new tokens
+  `--sev-*`, checked with the dataviz validator in both themes), never the status colours; "not
+  scored yet" is hatched; a legend, a tooltip per bar (also on keyboard focus) and a table with the
+  same numbers. The CVEs added to CISA's catalogue are another measure, so they have their own small
+  chart instead of a second axis.
+Tests: the parsing against answers recorded from the real NVD and CISA (fixtures/), and the module
+end to end against a fake NVD and CISA serving them: nothing fetched before a source is confirmed,
+the spacing on the fake clock, the order of a round, nothing asked when fresh, the key in the header
+and never returned, the rows and their order, the overview card, a source that is down.

@@ -125,6 +125,39 @@ check free memory and free space on `local-lvm` before creating.
 The app's own `liminal_…` snapshots come and go with its jobs (kept 24 hours after success,
 7 days after trouble, then deleted by the app).
 
+### Added in item 29 (brief continuation 5, 26 November)
+
+Item 29 ran the website's promises on real machines: the planner, a backup as the safety net,
+Docker, and an LXC container. It added the following; section 5 removes it with the rest.
+
+| What | How it was made | Why |
+| --- | --- | --- |
+| Storage `lab-nosnap` | `pvesm add dir lab-nosnap --path /var/lib/lab-nosnap --content images --nodes pve-p1` (a new definition; the existing `local` and `local-lvm` were not changed) | a raw disk on a directory storage cannot be snapshotted, so the app must use a backup |
+| Storage `lab-backup` | `pvesm add dir lab-backup --path /var/lib/lab-backup --content backup --prune-backups keep-last=3 --nodes pve-p1` | the backup storage the app writes its safety-net backups to (Settings, *Backup storage for guests that cannot snapshot* = `lab-backup`), so it never writes to `local`. Proxmox keeps the last three backups of each guest; protected ones are never pruned |
+| Role `LiminalPatch` + `SDN.Use` | `pveum role modify LiminalPatch -append 1 -privs "SDN.Use"`, the line the corrected guide and the app's preflight give (D-180) | Proxmox VE 9 refused the restore without it |
+| `/var/lib/vz/template/cache/debian-13-standard_13.6-1_amd64.tar.zst` | `pveam download local debian-13-standard_13.6-1_amd64.tar.zst` (pveam checked its checksum) | the template of `lab-lxc` |
+| `/var/lib/vz/template/iso/lab-nosnap-seed.iso`, `lab-docker-seed.iso` | `make-seed.sh` with `deploy/dev/lab/lab-guest.user-data`; ejected after the first boot | NoCloud seeds |
+| `/root/liminal-lab/seed/create-lxc.sh`, `lab-guest.user-data`, `docker-host.sh` | copies of `deploy/dev/lab/` | the scripts that built them |
+
+| VMID | Name | What | CPU, RAM, disk | Address |
+| --- | --- | --- | --- | --- |
+| 9004 | `lab-nosnap` | Debian 13.0 (the image of 2025-08-14, 125 upgrades pending), its disk **raw on `lab-nosnap`**: no snapshot possible, so the app's safety net is a verified backup to `lab-backup` | 1 vCPU, 1 GB, 4 GB | 192.168.1.172 |
+| 9005 | `lab-docker` | current Debian 13 with Docker CE 29.10.1 from Docker's repository (`deploy/dev/lab/docker-host.sh`); the container `web` (nginx, `nginx:mainline-alpine` pointing at the older 1.27 image, so a good update waits) and the compose project `shop` in `/opt/shop` (service `app`, `busybox:1.37` pointing at BusyBox 1.36 with a command that only starts on 1.36, so the real 1.37 is a broken update); the app's user `liminal` in the `docker` group | 2 vCPU, 2 GB, 12 GB on `local-lvm` | 192.168.1.173 |
+| 9006 | `lab-lxc` | an unprivileged LXC container from Proxmox's Debian 13.6 template (67 upgrades pending), `sudo` installed, the app's user `liminal` | 1 core, 512 MB, 4 GB on `local-lvm` | 192.168.1.167 |
+
+`lab-nosnap` cannot have a snapshot, so its starting point is a **protected backup** made by root
+(`vzdump-qemu-9004-2026_11_26-08_10_46.vma.zst` on `lab-backup`, notes "lab-nosnap before-test");
+to go back to it: `qm stop 9004; qmrestore /var/lib/lab-backup/dump/vzdump-qemu-9004-2026_11_26-08_10_46.vma.zst 9004 --force; qm start 9004`.
+`lab-lxc` has a `before-test` snapshot (user, sudo rule and the app's key in place, 67 updates
+pending). In the app: targets `lab-nosnap`, `lab-docker` (Docker host, with *Snapshot the Docker
+host VM before each batch*) and `lab-lxc`, each added through the target form with its own key
+(`lab-docker`'s limited to the app VM with `from=`), each host key compared from inside before
+it was trusted. The lab admin reaches `lab-nosnap` and `lab-docker` as `labadmin` and `lab-lxc`
+as root, with the lab key (`.dev/lab/ssh_config`).
+
+Every `vzdump` (the app's and root's) also sends Proxmox's own notification to the node's
+default target (`mail-to-root`); that is the host's configuration, unchanged.
+
 ## 3. Reaching the lab from the workstation
 
 Everything below runs on the owner's workstation from the repository folder, with the files in
@@ -195,11 +228,17 @@ Then in the app:
 As root on the host (`ssh liminal-lab`), in this order:
 
 ```sh
-for id in 9001 9002 9003; do qm stop $id; qm destroy $id --purge --destroy-unreferenced-disks 1; done
+for id in 9001 9002 9003 9004 9005; do qm stop $id; qm destroy $id --purge --destroy-unreferenced-disks 1; done   # 9004, 9005 only if still there (item 29)
+pct stop 9006; pct destroy 9006 --purge                       # lab-lxc, only if still there (item 29)
+rm -f /var/lib/lab-backup/dump/vzdump-qemu-9004-*.protected     # the protected baseline of lab-nosnap
+pvesm remove lab-nosnap; pvesm remove lab-backup               # the two storages item 29 added (definitions only)
+rm -rf /var/lib/lab-nosnap /var/lib/lab-backup                 # their folders: only the lab's disks and backups
+rm -f /var/lib/vz/template/cache/debian-13-standard_13.6-1_amd64.tar.zst
 rm -f /var/lib/vz/import/debian-13-genericcloud-amd64-20250814-2204.qcow2 \
       /var/lib/vz/import/debian-13-genericcloud-amd64-latest.qcow2 \
       /var/lib/vz/import/old.sha512 /var/lib/vz/import/latest.sha512 \
       /var/lib/vz/template/iso/lab-app-seed.iso /var/lib/vz/template/iso/lab-linux-seed.iso \
+      /var/lib/vz/template/iso/lab-nosnap-seed.iso /var/lib/vz/template/iso/lab-docker-seed.iso \
       /var/lib/vz/template/iso/WindowsServer2025-eval-26100.32230-en-us.iso \
       /var/lib/vz/template/iso/virtio-win-0.1.302.iso
 pveum user delete liminal@pve        # removes its token too
@@ -208,7 +247,8 @@ pveum role delete LiminalPatch
 rm -rf /root/liminal-lab
 ```
 
-Nothing else on the host was changed: no packages, no storage, no network, no other guest.
+Nothing else on the host was changed: no packages, no network, no other guest; the only storage
+definitions touched are the two the lab itself added in item 29.
 
 Then revoke this workstation's root access. On the host, `/root/.ssh/authorized_keys` is a
 link to `/etc/pve/priv/authorized_keys`: edit the file it points to, and keep a second root

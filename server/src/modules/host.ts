@@ -2,7 +2,7 @@
 // entitlement function, honours the owner's enable/disable setting, and builds the
 // API a module registers through. A module that is not enabled at startup adds
 // nothing: no routes, jobs, pages, background work or weekly sections.
-import { and, eq, isNull, notInArray } from 'drizzle-orm';
+import { and, eq, inArray, isNull, notInArray } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import type { AppContext } from '../context';
 import { findings, moduleMigrations, pendingUpdates, settings, targets, targetStates } from '../db/schema';
@@ -76,6 +76,17 @@ export function validateManifest(m: ModuleManifest): string | null {
   if (m.apiVersion !== MODULE_API_VERSION) return `it needs module API version ${m.apiVersion}; this version of the app has ${MODULE_API_VERSION}`;
   if (!Array.isArray(m.permissions) || m.permissions.some((p) => !MODULE_PERMISSIONS.includes(p))) return `permissions must be from: ${MODULE_PERMISSIONS.join(', ')}`;
   if (typeof m.license !== 'string') return 'license must be a string (empty for now)';
+  if (m.network !== undefined) {
+    if (!Array.isArray(m.network)) return 'network must be a list';
+    if (m.network.length && !m.permissions.includes('net.endpoints')) return 'a module that lists network needs must ask for net.endpoints';
+    for (const n of m.network) {
+      if (!n || typeof n.name !== 'string' || !/^[a-z][a-z0-9-]{0,30}$/.test(n.name)) return 'each network need has an endpoint name (lower case letters, digits, dashes)';
+      let url: URL;
+      try { url = new URL(n.url); } catch { return `network need ${n.name}: url is not a URL`; }
+      if (url.protocol !== 'https:') return `network need ${n.name}: only https addresses`;
+      if (typeof n.purpose !== 'string' || !n.purpose.trim()) return `network need ${n.name}: say what is fetched (purpose)`;
+    }
+  }
   return null;
 }
 
@@ -407,6 +418,29 @@ export class ModuleHost {
           if (q.targetId) conds.push(eq(findings.targetId, q.targetId));
           if (q.open) conds.push(isNull(findings.resolvedAt));
           return (await ctx.db.select().from(findings).where(and(...conds))).map(toFinding);
+        },
+        async known(q = {}) {
+          need('findings.read');
+          // Only the core's own findings (item 32): never another module's.
+          const conds = [isNull(findings.resolvedAt), inArray(findings.source, ['trivy', 'apt', 'dnf', 'wua'])];
+          if (q.targetId) conds.push(eq(findings.targetId, q.targetId));
+          const rows = await ctx.db.select({ f: findings, targetName: targets.name }).from(findings)
+            .innerJoin(targets, eq(targets.id, findings.targetId)).where(and(...conds));
+          const targetIds = [...new Set(rows.map((r) => r.f.targetId))];
+          const pending = targetIds.length ? await ctx.db.select().from(pendingUpdates)
+            .where(and(inArray(pendingUpdates.targetId, targetIds), isNull(pendingUpdates.resolvedAt))) : [];
+          // A container's pending update is a newer image; a host finding's is its package (or KB).
+          const pendingFor = (f: typeof findings.$inferSelect) => {
+            const p = f.subject
+              ? pending.find((u) => u.targetId === f.targetId && u.subject === f.subject)
+              : pending.find((u) => u.targetId === f.targetId && u.subject === '' && (u.name === f.pkg || u.name === f.vulnId));
+            return p ? { name: p.name, version: p.newVersion, held: !!p.heldAt } : null;
+          };
+          return rows.map(({ f, targetName }) => ({
+            id: f.id, targetId: f.targetId, targetName, subject: f.subject, source: f.source, vulnId: f.vulnId, pkg: f.pkg,
+            installedVersion: f.installedVersion, fixedVersion: f.fixedVersion, severity: f.severity, fixAvailable: f.fixAvailable,
+            title: f.title, firstSeenAt: f.firstSeenAt, acknowledged: !!f.ackAt, pendingUpdate: pendingFor(f),
+          }));
         },
       },
 

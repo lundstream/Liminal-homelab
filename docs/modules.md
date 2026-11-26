@@ -42,6 +42,7 @@ module id. Listing a module does not switch it on.
 | `apiVersion` | The module API version it was written for. A module for another version is not loaded, and Settings says why. |
 | `permissions` | What it may do; every use is checked against this list (below). |
 | `license` | Empty. Nothing reads it to decide anything. |
+| `network` | Optional (item 32): the addresses on the internet the module needs, each with the endpoint name it uses, the address, what is fetched (`purpose`) and what an optional key changes (`key`). Settings, Modules shows them before the module is switched on; nothing is fetched until the owner confirms each address as an endpoint on the module's page. Needs `net.endpoints`; https only. |
 
 ### Permissions
 
@@ -57,6 +58,7 @@ module id. Listing a module does not switch it on.
 | `net.endpoints` | HTTP requests to endpoints the owner configured for this module, and nowhere else. |
 | `ui.overview` | One card on the overview while the module is on (`api.overviewCard`): plain data the core draws, so the web app loads no module code for it. |
 | `targets.act` | Items the core can schedule and run on targets (`api.actionSource`, item 16.3): the module says what (a package, a library script, a stored zip, a winget id); the core runs it as root or SYSTEM, only through its schedules, a dry run first, and its job chain (safety net, health check, rollback). The module never runs anything on a target itself. |
+| `findings.read` | Reading the core's open findings (item 32): image vulnerabilities and security updates, with the machine, package, versions, severity, whether a fix exists and the pending update for it (`api.findings.known()`). Read only; never another module's findings. |
 | `files.store` | Uploaded files (item 16.4): an upload route `POST /api/v1/modules/<id>/files` (body `application/octet-stream`, file name in `X-File-Name`) and `api.files.info(id)`. The core stores the file with its SHA-256 and size, refuses anything over the size limit (Settings, General) before storing it, and checks the checksum whenever it reads it; the module sees the name, size and checksum, never the bytes. |
 
 Settings, Modules shows each permission in plain words before the owner switches a
@@ -83,7 +85,7 @@ And what it can use:
 | | |
 | --- | --- |
 | `api.targets.list / collectLogs / facts` | Targets, logs through the executor, collected facts. |
-| `api.findings.report / resolveOthers / list` | Findings beside the core's; `report(..., { reopen: true })` clears an acknowledgement after a material change (audited). |
+| `api.findings.report / resolveOthers / list / known` | Findings beside the core's; `report(..., { reopen: true })` clears an acknowledgement after a material change (audited). `known()` reads the core's open findings (permission `findings.read`). |
 | `api.store.put / get / find / remove` | The module's own JSON records, in named collections. Every query is scoped to the module by the core. |
 | `api.settings.get / set` | The module's own settings. |
 | `api.files.info(id)` | A file uploaded for this module: name, size, SHA-256, whether it is a zip (permission `files.store`). |
@@ -121,11 +123,12 @@ And what it can use:
 | Module | What it does |
 | --- | --- |
 | `log-analysis` | Daily log collection and analysis by a language model (docs/log-analysis.md). Permissions: targets.read, targets.collectLogs, targets.state, findings.write, events.emit, mail.weekly, net.endpoints, ui.overview. |
-| `software` | Software installation (item 16.3 and 16.4): packages of the distribution's package manager, scripts from the library with a detection rule, zip packages and winget, each with versions that never change; installed and removed through the core's schedules and safety chain. Page "Software". Permissions: targets.act, files.store. Windows installs have been verified only against fakes so far. |
+| `software` | Software installation (item 16.3 and 16.4): packages of the distribution's package manager, scripts from the library with a detection rule, zip packages and winget, each with versions that never change; installed and removed through the core's schedules and safety chain. Page "Software". Permissions: targets.act, files.store. zip (file rule) and winget installs ran for real on the lab; PowerShell scripts and registry or command detection only against fakes. |
+| `vuln-watch` | Vulnerability watch (item 32): new CVEs per week by severity and those known to be exploited (the NVD and CISA's catalogue, fetched only from the addresses the owner confirms, slowly and from a cache), and the CVEs the app already knows on the owner's machines with severity, date, one line, the machines, what fixes them and how long they have been open. Page "Vulnerabilities", an overview card. Permissions: findings.read, targets.read, net.endpoints, ui.overview. |
 
 The module API grew by `targets.act`, `files.store`, `api.actionSource` and `api.files` in
 item 16 (decisions D-148). They are additions; nothing existing changed, so the module API
-version is still 1.
+version is still 1. Item 32 added `findings.read` (`api.findings.known`) and the manifest's optional `network` list (D-188), also additions.
 
 ## Removing a module
 

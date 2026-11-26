@@ -1,0 +1,23 @@
+{
+  "id": "vuln-watch",
+  "name": "Vulnerability watch",
+  "version": "1.0.0",
+  "type": "analysis",
+  "description": "Answers two questions: what is happening in the world (new CVEs each week by severity, and those known to be exploited), and what of it is unpatched here (the CVEs the app already knows on your machines, with severity, date and a line of description). It needs the internet from the app's VM, which the rest of the app does not; it fetches only from the addresses below, after you confirm them, slowly and from a cache.",
+  "apiVersion": 1,
+  "permissions": ["findings.read", "targets.read", "net.endpoints", "ui.overview"],
+  "license": "",
+  "network": [
+    {
+      "name": "nvd",
+      "url": "https://services.nvd.nist.gov",
+      "purpose": "The U.S. National Vulnerability Database's CVE API 2.0: how many CVEs were published each week and of which severity (five small requests a week, the last 12 weeks), and the severity, date and description of each CVE found on your machines. At most 36 requests every 30 minutes, 6.5 seconds apart.",
+      "key": "Optional NVD API key (free, from nvd.nist.gov): requests 0.7 seconds apart instead of 6.5. Stored sealed; sent only to this address."
+    },
+    {
+      "name": "kev",
+      "url": "https://www.cisa.gov",
+      "purpose": "CISA's catalogue of known exploited vulnerabilities, one JSON file of about 1.5 MB, fetched once a day."
+    }
+  ]
+}

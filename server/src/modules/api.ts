@@ -33,11 +33,13 @@ export type ModulePermission =
    */
   | 'targets.act'
   /** Accept uploaded files (zip packages, item 16.4); the core stores them with their SHA-256 and size. */
-  | 'files.store';
+  | 'files.store'
+  /** Read the findings the core already has (image vulnerabilities, security updates): CVE or advisory, package, machine, severity, fix (item 32). */
+  | 'findings.read';
 
 export const MODULE_PERMISSIONS: ModulePermission[] = [
   'targets.read', 'targets.collectLogs', 'targets.state', 'findings.write', 'jobs.run', 'events.emit', 'mail.weekly', 'net.endpoints', 'ui.overview',
-  'targets.act', 'files.store',
+  'targets.act', 'files.store', 'findings.read',
 ];
 
 export interface ModuleManifest {
@@ -53,6 +55,23 @@ export interface ModuleManifest {
   permissions: ModulePermission[];
   /** Empty for now. Nothing reads it to decide anything; see decisions D-108 (no phone-home). */
   license: string;
+  /**
+   * Addresses on the internet the module needs (item 32), shown in Settings, Modules before it is
+   * switched on. Nothing is fetched until the owner confirms each one as an endpoint (permission
+   * net.endpoints), and requests never leave a confirmed endpoint.
+   */
+  network?: ModuleNetworkNeed[];
+}
+
+export interface ModuleNetworkNeed {
+  /** The endpoint name the module uses with api.http. */
+  name: string;
+  /** The address the owner is asked to confirm (https). */
+  url: string;
+  /** What is fetched from it and how often, in one sentence. */
+  purpose: string;
+  /** If the endpoint takes an optional key: what the key changes. */
+  key?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -147,6 +166,35 @@ export interface ModuleFindings {
   /** Resolves this module's open findings on the target whose keys are not in `keep`. */
   resolveOthers(targetId: string, keep: string[]): Promise<number>;
   list(query?: { targetId?: string; open?: boolean }): Promise<ModuleFinding[]>;
+  /** The open findings of the core (image vulnerabilities, security updates), read only (permission findings.read). */
+  known(query?: { targetId?: string }): Promise<KnownFinding[]>;
+}
+
+/** One open finding of the core, as a module with findings.read sees it. */
+export interface KnownFinding {
+  id: string;
+  targetId: string;
+  targetName: string;
+  /** A container name, or "" for the target itself. */
+  subject: string;
+  /** trivy, apt, dnf or wua. */
+  source: string;
+  /** A CVE id when known; otherwise an advisory (RHSA-..., KB...) or "security-update:<package>". */
+  vulnId: string;
+  pkg: string;
+  installedVersion: string | null;
+  fixedVersion: string | null;
+  severity: FindingSeverity;
+  fixAvailable: boolean;
+  title: string | null;
+  firstSeenAt: Date;
+  acknowledged: boolean;
+  /**
+   * The pending update for it, if the core knows one: the package's update on the machine, or a
+   * newer image for the container (which may or may not fix it until it is scanned). `held`: the
+   * version was held back after a rollback.
+   */
+  pendingUpdate: { name: string; version: string | null; held: boolean } | null;
 }
 
 export interface ModuleRecord<T = Record<string, unknown>> {

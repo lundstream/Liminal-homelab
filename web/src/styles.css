@@ -34,6 +34,12 @@
   --info-soft: #e3e9f6;
   --mark: #27306a;
   --focus: #17694f;
+  /* Severity of CVEs, an ordinal one-hue ramp (item 32; checked with the dataviz validator). */
+  --sev-low: #dc9b6c;
+  --sev-medium: #c06d3e;
+  --sev-high: #9a4a22;
+  --sev-critical: #682810;
+  --sev-none: #cdbda8;
   --display: 'LH Display', 'Trebuchet MS', system-ui, sans-serif;
   --body: 'LH Text', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --mono: 'LH Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
@@ -66,6 +72,11 @@
     --info-soft: #263466;
     --mark: #c9ccda;
     --focus: #7fe3c0;
+    --sev-low: #9c4e38;
+    --sev-medium: #c8674a;
+    --sev-high: #ec8f68;
+    --sev-critical: #ffc6a8;
+    --sev-none: #3d4a82;
     --shadow: none;
     color-scheme: dark;
   }
@@ -93,6 +104,11 @@
   --info-soft: #263466;
   --mark: #c9ccda;
   --focus: #7fe3c0;
+  --sev-low: #9c4e38;
+  --sev-medium: #c8674a;
+  --sev-high: #ec8f68;
+  --sev-critical: #ffc6a8;
+  --sev-none: #3d4a82;
   --shadow: none;
   color-scheme: dark;
 }
@@ -365,3 +381,17 @@ dl.kv dd { margin: 0; }
   th, td { padding: 6px 7px; }
 }
 .is-linked td { background: var(--accent-soft); }
+
+/* ---- vulnerability watch (item 32) ---- */
+.vw-chart { margin-top: 6px; }
+.vw-svg { width: 100%; height: auto; display: block; overflow: visible; }
+.vw-svg g[tabindex]:focus { outline: none; }
+.vw-svg g[tabindex]:focus-visible rect:first-of-type { stroke: var(--focus); stroke-width: 2; }
+.vw-axis { font-family: var(--mono); font-size: 11px; fill: var(--muted); }
+.vw-legend { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 6px; padding: 0; }
+.vw-legend li { display: flex; align-items: center; gap: 6px; }
+.vw-hover { margin: 4px 0 0; }
+.vw-sources { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.vw-sources li { border-top: 1px solid var(--border); padding-top: 10px; }
+.vw-down { color: var(--warn); }
+.vw-others { margin: 4px 0 0; padding-left: 18px; }
