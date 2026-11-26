@@ -11,8 +11,9 @@ Five scenarios on disposable machines, in this order:
 - **E.** The Windows VM again: a zip package and a winget package, installed, run
   again (nothing to do), removed.
 
-D and E need the app on the `item-16` branch (scheduled jobs, item 16); A, B and C run
-on main as well as on that branch.
+All five run on `main`: the scheduled jobs of D and E (item 16) were merged into it on 26
+November 2026, after scenario B had passed on a lab with that code (the release gate,
+docs/brief-continuation-5.md). Every change reaches `main` the same way.
 
 **Before each scenario, run the preflight and a dry run.** Targets, the target's
 row, **Preflight**: it reads only and changes nothing, and every line it cannot
@@ -323,7 +324,10 @@ again and marked *held back*.
   Overview, **Offer again**.
 - Remove the check: the target's row, **Checks**, **Remove**.
 - In the VM: `sudo rm /var/tmp/before-patch` and
-  `sudo systemctl start apt-daily.timer apt-daily-upgrade.timer`.
+  `sudo systemctl start apt-daily.timer apt-daily-upgrade.timer`. Starting them runs the
+  upgrade they missed at once: unattended-upgrades then installs whatever it may install
+  within minutes, without the app (on the lab, all 125 updates in three minutes). If you
+  want to run B again, start them only when you are done.
 
 **If it fails:** if the job ended *succeeded* instead, the check passed after the
 update: something changed `/var/lib/dpkg/status` before the marker was made, or
@@ -487,16 +491,14 @@ container, with a fake snapshot.
 
 - Scenario A done: the Linux VM is a target, linked to its Proxmox VM, with your
   `before-test` snapshot. Roll it back to `before-test` first if B left it changed.
-- The app runs the `item-16` branch. On the app VM, as root:
+- The app is up to date with `main` (the menu has **Schedules**). If it is older, on the
+  app VM, as root:
 
   ```sh
   cd /opt/liminal-homelab
-  git fetch origin
-  git checkout item-16
   ./deploy/update.sh
   ```
 
-  The menu now has **Schedules**.
 - The VM's sudo rule allows `sh` (the one from scenario A allows everything).
 
 ### 1. The script
@@ -598,12 +600,11 @@ value or command has still only run against fakes.
 
 - Scenario C done: the Windows VM is a target with the helper, linked to its Proxmox
   VM, with your `before-test` snapshot.
-- The app runs the `item-16` branch (scenario D, step "Prerequisites").
-- **The helper current**: this branch ships helper 1.1.3. If scenario C ran on main,
-  or on an older build of this branch, the VM's row, **Preflight**: *Windows helper*
-  says "Version 1.0.0 installed, 1.1.3 expected" (or an older 1.1). The row, **Helper**,
-  **Install**: the job ends with version 1.1.3. If C ran on this branch, it is already
-  1.1.3.
+- The app is up to date with `main` (scenario D, step "Prerequisites").
+- **The helper current**: the app ships helper 1.1.3. If scenario C ran on an older
+  build, the VM's row, **Preflight**: *Windows helper* says "Version 1.0.0 installed,
+  1.1.3 expected" (or an older 1.1). The row, **Helper**, **Install**: the job ends with
+  version 1.1.3. If C ran on the current build, it is already 1.1.3.
 - **The Software module on**: **Settings**, **Modules**, *Software installation*, on,
   then **Restart** (the app is back within a minute). The menu now has **Software**.
 - For the winget part: winget on the VM. Windows Server 2025 has it; on 2019 and 2022
@@ -690,6 +691,23 @@ page, and on the VM the file, the empty helper folders, and Apps & features with
 copying the zip names the path it tried; keep it. A failed install with the safety net
 on rolls the VM back to `liminal_…` by itself. To put the VM back by hand:
 `before-test`.
+
+---
+
+## Beyond the five scenarios
+
+On the lab (26 November 2026) these also ran for real; the steps and results are in
+docs/verification-log.md, the pictures in docs/competition/screens/real/:
+
+- **A ring doing its job by itself**: an automatic ring made and ran a job in its window
+  with nobody clicking; a ring in approval mode made a job that waited, mailed, and ran
+  when approved. A job that runs past its window is finished and says so.
+- **A backup as the safety net** for a VM whose disk cannot snapshot: Settings, Patching and
+  schedules, *Backup storage for guests that cannot snapshot*. The token needs `SDN.Use` for the
+  restore (the role above has it); the target's Preflight says so if it is missing.
+- **Docker**: a good image update, and a broken one rolled back to the previous image with
+  its configuration, for a plain container and a compose service.
+- **An LXC container** as a Linux target: a real snapshot and rollback.
 
 ---
 

@@ -178,6 +178,8 @@ test('a failed Proxmox task reports the call, the task id, its exit status and t
   await assert.rejects(ops.createSnapshot('pve', 'qemu', 103, 'liminal_abc', 'Safety net'), (err: Error) => {
     assert.match(err.message, /^Snapshot liminal_abc failed: task UPID:pve:0001:snapshot: ended with exit status "snapshot feature is not available"/);
     assert.match(err.message, /TASK ERROR: snapshot feature is not available/);
+    // The overview and the summaries show the first line only: it is a whole sentence (found on the lab).
+    assert.equal(err.message.split('\n')[0], 'Snapshot liminal_abc failed: task UPID:pve:0001:snapshot: ended with exit status "snapshot feature is not available".');
     return true;
   });
   assert.ok(lines.some((l) => l === 'Proxmox API: POST /api2/json/nodes/pve/qemu/103/snapshot snapname=liminal_abc description=Safety net vmstate=0'), lines.join('\n'));

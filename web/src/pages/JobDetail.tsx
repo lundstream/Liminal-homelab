@@ -224,7 +224,7 @@ function SafetyNetLine({ d }: { d: JobDetail }) {
           <strong>Could not be deleted after its retention.</strong> {n.deleteError.split('\n')[0]}
           <div className="small">
             The app tries again every 15 minutes. If the cause stays (a lock, a missing privilege, a snapshot Proxmox will not
-            remove), delete it in Proxmox yourself: the VM, <em>Snapshots</em>,{' '}
+            remove), delete it in Proxmox yourself: the VM or container, <em>Snapshots</em>,{' '}
             <span className="mono">{n.kind === 'image' ? (n.hostSnapshot ?? '').split(' ')[0] : n.name}</span>, <em>Remove</em>.
             The app then counts it as deleted.
           </div>

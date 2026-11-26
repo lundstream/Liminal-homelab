@@ -161,6 +161,14 @@ machines. Put it in a repo-root `.env` file or the environment.
   sentence cites a fact; otherwise one retry, then dropped. `api.summary.period` gives modules what
   the weekly mail tells; `collectPeriod` (notify.ts) is the one place it is gathered.
 - A job started in its window runs to its end and says when it ran past the window (D-190).
+- Item 31, the look (docs/design.md, D-187): colours only as tokens in `web/src/styles.css` (night
+  under `:root[data-theme='dark']` and the `prefers-color-scheme` block, morning under `:root`);
+  after changing one, `node scripts/contrast.mjs --md` must pass (text 4.5:1) and its table goes
+  into docs/design.md. Fonts are files in `web/public/fonts/` (OFL), never fetched from the net.
+  The mark and favicon come through `brand.json` (`brand/`); never hard-code them. Words with no
+  space (task ids, volume names) need `overflow-wrap: anywhere` where they can land, or a phone
+  scrolls sideways; `node scripts/lab-promises.mjs identity-check <dir> <job ids>` checks every
+  page in both themes at 1360 and 390 px.
 - The owner's preflight (`POST /api/v1/targets/:id/preflight`, provider `readiness`)
   only reads: GET calls to Proxmox, scripts that list, test or print. Anything that
   would change a target belongs in a job instead (D-127, D-128). A check line that

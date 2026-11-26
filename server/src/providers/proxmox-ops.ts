@@ -33,7 +33,8 @@ async function task(api: ProxmoxApi, node: string, upid: string, what: string, t
   if (!r.ok) {
     const log = await api.taskLog(node, upid, 500).catch((e: Error) => `(task log unavailable: ${e.message})`);
     const tail = log.split('\n').slice(-60).join('\n');
-    throw new Error(`${what} failed: task ${upid} ended with exit status "${r.exitstatus}". Task log (last lines):\n${tail}`);
+    // The first line is whole, since the overview and summaries show only that line (found on the lab).
+    throw new Error(`${what} failed: task ${upid} ended with exit status "${r.exitstatus}".\nTask log (last lines):\n${tail}`);
   }
 }
 
