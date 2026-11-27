@@ -1,0 +1,91 @@
+{
+ "DocumentTitle": {
+  "Value": "November 2026 Security Updates"
+ },
+ "Vulnerability": [
+  {
+   "CVE": "CVE-2026-100223",
+   "Title": {
+    "Value": "Windows NTFS Elevation of Privilege Vulnerability"
+   },
+   "Remediations": [
+    {
+     "Description": {
+      "Value": "5131080"
+     },
+     "Type": 2,
+     "SubType": "Security Update"
+    },
+    {
+     "Description": {
+      "Value": "5131080"
+     },
+     "Type": 6
+    },
+    {
+     "Description": {
+      "Value": "5131291"
+     },
+     "Type": 2,
+     "SubType": "Security Update"
+    }
+   ]
+  },
+  {
+   "CVE": "CVE-2026-102200",
+   "Title": {
+    "Value": "Windows NTFS Tampering Vulnerability"
+   },
+   "Remediations": [
+    {
+     "Description": {
+      "Value": "5131080"
+     },
+     "Type": 2,
+     "SubType": "Security Update"
+    },
+    {
+     "Description": {
+      "Value": "5131080"
+     },
+     "Type": 6
+    },
+    {
+     "Description": {
+      "Value": "5131085"
+     },
+     "Type": 2,
+     "SubType": "Security Update"
+    }
+   ]
+  },
+  {
+   "CVE": "CVE-2026-102219",
+   "Title": {
+    "Value": "Windows Modern Device Management (MDM) Remote Code Execution Vulnerability"
+   },
+   "Remediations": [
+    {
+     "Description": {
+      "Value": "5131080"
+     },
+     "Type": 2,
+     "SubType": "Security Update"
+    },
+    {
+     "Description": {
+      "Value": "5131080"
+     },
+     "Type": 6
+    },
+    {
+     "Description": {
+      "Value": "5131085"
+     },
+     "Type": 2,
+     "SubType": "Security Update"
+    }
+   ]
+  }
+ ]
+}

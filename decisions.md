@@ -2434,7 +2434,7 @@ real machine or a real database.
   database's host and port, any DNS lookup of another name, UDP and child processes. The guard is
   tested with a raw socket, fetch over http and https, DNS and spawn; fetch and SSH go through the same
   `net.Socket.prototype.connect`. The backup and self-scan background tasks are left out in the demo,
-  its image scanner answers from a fixed list (the made-up ids `CVE-2026-90101` and so on), its mailer
+  its image scanner answers from a fixed list (made-up ids with the impossible year 0000, `CVE-0000-0101` and so on: real 2026 CVE numbers already reach the 90000s, found in item 47), its mailer
   refuses, and its secret key lives only in memory.
 - *The history is made by the app*: `demo/seed.ts` adds the pretend home (`providers/fake/demo-home.ts`)
   through the services the UI uses, then runs the real job engine against the fakes on a clock set back

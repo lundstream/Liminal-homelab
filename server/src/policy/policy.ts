@@ -21,6 +21,8 @@ export interface RingPolicy {
   mode: RingMode;
   window: MaintenanceWindow;
   sortOrder: number;
+  /** Item 47: updates that fix a known exploited vulnerability skip the waiting days. */
+  fastKev?: boolean;
 }
 
 export interface PendingForPolicy {
@@ -28,6 +30,8 @@ export interface PendingForPolicy {
   name: string;
   security: boolean;
   firstSeenAt: Date;
+  /** Item 47: it fixes a CVE in CISA's catalogue of known exploited vulnerabilities. */
+  kev?: boolean;
 }
 
 export type PolicyStatus =
@@ -106,7 +110,9 @@ export function nextWindowStart(w: MaintenanceWindow, after: Date): Date {
 }
 
 export function dueAt(u: PendingForPolicy, ring: RingPolicy): Date {
-  return new Date(u.firstSeenAt.getTime() + ring.delayDays * DAY);
+  // Item 47 (D-209): with the ring's setting on, a known exploited fix goes in the next window; the
+  // deadline, the window, the safety net and an approval the ring asks for all stay.
+  return new Date(u.firstSeenAt.getTime() + (ring.fastKev && u.kev ? 0 : ring.delayDays) * DAY);
 }
 
 export function deadlineOf(u: PendingForPolicy, ring: RingPolicy): Date {

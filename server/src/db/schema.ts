@@ -158,6 +158,8 @@ export const rings = pgTable('rings', {
   mode: text().$type<'automatic' | 'approve'>().notNull(),
   window: jsonb().$type<{ days: number[]; start: string; durationMinutes: number }>().notNull(),
   sortOrder: integer().notNull().default(50),
+  /** Item 47: updates that fix a known exploited vulnerability skip the waiting days (off by default). */
+  fastKev: boolean().notNull().default(false),
   zoneId: uuid().references(() => zones.id, { onDelete: 'restrict' }),
   createdAt: tz().notNull().defaultNow(),
   updatedAt: tz().notNull().defaultNow(),
@@ -226,7 +228,7 @@ export const pendingUpdates = pgTable('pending_updates', {
   currentVersion: text(),
   security: boolean().notNull().default(false),
   severity: text(),
-  data: jsonb().$type<{ advisories?: string[]; cves?: string[]; title?: string | null }>().notNull().default({}),
+  data: jsonb().$type<{ advisories?: string[]; cves?: string[]; title?: string | null; source?: { name: string; version: string | null; currentVersion: string | null } | null }>().notNull().default({}),
   firstSeenAt: tz().notNull(),
   lastSeenAt: tz().notNull(),
   resolvedAt: tz(),
@@ -279,6 +281,25 @@ export const findings = pgTable('findings', {
  * severity stays on the finding; `findings.known()` gives both, so a module that writes about a
  * CVE says what the vulnerability watch's page says.
  */
+/**
+ * Item 47 (D-209): what a pending update fixes, as an official source says (Debian's security
+ * tracker, Ubuntu's notices, Microsoft's update guide), and which of those CVEs are in CISA's catalogue
+ * of known exploited vulnerabilities. Written by a module with `updates.annotate`; a row says only what
+ * is known, from where and when, never that a machine is free of vulnerabilities.
+ */
+export const updateFixes = pgTable('update_fixes', {
+  pendingUpdateId: uuid().primaryKey().references((): AnyPgColumn => pendingUpdates.id, { onDelete: 'cascade' }),
+  cves: jsonb().$type<string[]>().notNull().default([]),
+  /** The subset of `cves` in CISA's catalogue of known exploited vulnerabilities. */
+  kev: jsonb().$type<string[]>().notNull().default([]),
+  /** The source that said so ("Debian security tracker"). */
+  source: text().notNull(),
+  /** When that source's data was fetched. */
+  fetchedAt: tz().notNull(),
+  moduleId: text().notNull(),
+  updatedAt: tz().notNull(),
+}, (t) => [index('update_fixes_kev_idx').on(t.pendingUpdateId).where(sql`jsonb_array_length(${t.kev}) > 0`)]);
+
 export const vulnRatings = pgTable('vuln_ratings', {
   vulnId: text().primaryKey(),
   severity: text().$type<Severity>().notNull(),

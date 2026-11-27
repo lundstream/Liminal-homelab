@@ -7,6 +7,7 @@ import {
   CVE_ID, SEVERITIES, SEVERITY_RANK, countPath, cvePath, lastWeeks, parseCount, parseCve, parseKev, KEV_PATH,
   type CveInfo, type KevEntry, type Severity, type Week,
 } from './sources';
+import { refreshFixes, type FixesResult } from './fixes';
 
 export const WEEKS = 12;
 const HOUR = 3_600_000;
@@ -18,7 +19,7 @@ export const RUN_BUDGET = { withoutKey: 36, withKey: 300 };
 /** A CVE's severity and text are fetched again after this long. */
 const CVE_MAX_AGE = 7 * DAY;
 
-export type SourceName = 'nvd' | 'kev';
+export type SourceName = 'nvd' | 'kev' | 'debian' | 'ubuntu' | 'msrc';
 export interface SourceState { lastOkAt: string | null; lastErrorAt: string | null; lastError: string | null; nextAllowedAt: number }
 export interface WeekCounts { start: string; end: string; total: number; counts: Record<Severity, number>; fetchedAt: string }
 export interface CachedCve extends CveInfo { fetchedAt: string; unknown?: boolean }
@@ -71,7 +72,7 @@ async function fetchFrom(d: Deps, name: SourceName, path: string): Promise<strin
   return res.text;
 }
 
-export interface RefreshResult { kev: 'fetched' | 'fresh' | 'not confirmed' | 'down'; weeks: number; cves: number; requests: number; errors: string[] }
+export interface RefreshResult { kev: 'fetched' | 'fresh' | 'not confirmed' | 'down'; weeks: number; cves: number; requests: number; errors: string[]; fixes?: FixesResult }
 
 let running: Promise<RefreshResult> | null = null;
 
@@ -105,6 +106,27 @@ async function doRefresh(d: Deps): Promise<RefreshResult> {
         await saveSource(api, 'kev', { lastErrorAt: iso(api.now()), lastError: (err as Error).message });
       }
     }
+  }
+
+  // Item 47: what the pending updates fix, from the confirmed fix sources (each on its own schedule).
+  try {
+    r.fixes = await refreshFixes({
+      api,
+      spaced: async (name) => {
+        const st = await sourceState(api, name);
+        const wait = st.nextAllowedAt - api.now().getTime();
+        if (wait > 0) await d.sleep(wait);
+        await saveSource(api, name, { nextAllowedAt: api.now().getTime() + 1_500 });
+      },
+      kev: async () => {
+        const c = (await api.store.get<KevCatalog>('kev', 'catalog'))?.data;
+        return c ? new Set(Object.keys(c.entries)) : null;
+      },
+    });
+    r.errors.push(...r.fixes.errors);
+  } catch (err) {
+    r.errors.push(`fixes: ${(err as Error).message}`);
+    api.log.warn('vulnerability watch: the fixes of pending updates failed', { error: (err as Error).message });
   }
 
   const nvd = await api.http.endpoint('nvd');

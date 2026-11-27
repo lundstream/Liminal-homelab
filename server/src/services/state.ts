@@ -38,7 +38,7 @@ export async function syncPendingUpdates(ctx: AppContext, targetId: string, upda
       const k = key(subject, u.name, version);
       if (seen.has(k)) continue;
       seen.add(k);
-      const data = { advisories: u.advisories ?? [], cves: u.cves ?? [], title: u.title ?? null };
+      const data = { advisories: u.advisories ?? [], cves: u.cves ?? [], title: u.title ?? null, source: u.source ?? null };
       const existing = openByKey.get(k);
       if (existing) {
         await tx.update(pendingUpdates).set({ lastSeenAt: now, security: u.security, severity: u.severity ?? null, currentVersion: u.currentVersion ?? null, data })

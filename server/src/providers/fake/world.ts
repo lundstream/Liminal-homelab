@@ -36,7 +36,7 @@ export interface FakeHost {
   missingPrivileges: string[];
   containers: FakeContainer[];
   /** State the fake reports (item 4). */
-  os: { id: string; version: string; name: string; build?: string };
+  os: { id: string; version: string; name: string; build?: string; codename?: string };
   updates: PendingUpdate[];
   rebootRequired: boolean;
   uptimeSeconds: number;

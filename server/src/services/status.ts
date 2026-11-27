@@ -10,6 +10,7 @@ import { unreachableTargets } from './notify';
 import { mailReady } from './mail';
 import { scheduleAttention } from './schedules';
 import { backupAttention } from './backups';
+import { kevWaiting, someCves } from './update-fixes';
 
 export interface AttentionItem {
   key: string;
@@ -234,6 +235,17 @@ export async function computeStatus(ctx: AppContext): Promise<Status> {
 
   // Item 39: guests without a backup newer than the owner's limit, and a backup server that cannot be read.
   for (const b of await backupAttention(ctx)) items.push({ ...b, severity: 'warning', link: '/settings#backups' });
+
+  // Item 47: machines where a pending update fixes a known exploited vulnerability (CISA), as a
+  // source the owner confirmed says; with that source and when it was fetched.
+  const kev = await kevWaiting(ctx);
+  if (kev.length) {
+    items.push({
+      key: 'kev_waiting', severity: 'warning', link: '/findings',
+      title: `${plural(kev.length, 'machine has', 'machines have')} a known exploited vulnerability waiting`,
+      detail: `${names(kev.map((m) => `${m.targetName} (${someCves(m.kev, 2)})`))}: a pending update fixes it. Source: ${[...new Set(kev.flatMap((m) => m.sources))].join(', ')}; CISA's catalogue.`,
+    });
+  }
 
   const states = await ctx.db.select({ targetId: targetStates.targetId, state: targetStates.state, collectedAt: targetStates.collectedAt }).from(targetStates);
   const eol = states.filter((s) => s.state?.os?.eol?.isEol).map((s) => hostName.get(s.targetId) ?? '').filter(Boolean);

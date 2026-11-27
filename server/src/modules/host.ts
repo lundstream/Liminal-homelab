@@ -5,7 +5,8 @@
 import { and, eq, inArray, isNull, notInArray } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import type { AppContext } from '../context';
-import { findings, moduleMigrations, pendingUpdates, settings, targets, targetStates, vulnRatings } from '../db/schema';
+import { findings, moduleMigrations, pendingUpdates, settings, targets, targetStates, updateFixes, vulnRatings } from '../db/schema';
+import { selectJson } from '../lib/json-select';
 import { createJob, emitEvent, registerJobType, type StepDef } from '../jobs/engine';
 import { executorFor, getTargetRow, type TargetRow } from '../services/targets';
 import type { PeriodicTask } from '../services/scheduler';
@@ -603,6 +604,81 @@ export class ModuleHost {
             out[k] = v;
           });
           return { status: res.status, headers: out, text };
+        },
+        async jsonValues(name, req) {
+          need('net.endpoints');
+          const ep = await readEndpoint(ctx, id, name);
+          if (!ep) throw new Error(`The endpoint "${name}" is not set up`);
+          if (req.path && !req.path.startsWith('/')) throw new Error('A request path must start with /');
+          const base = new URL(ep.url);
+          const url = new URL(`${base.pathname.replace(/\/+$/, '')}${req.path ?? ''}`, base);
+          if (url.origin !== base.origin) throw new Error(`Requests for "${name}" must stay on ${base.origin}`);
+          let res: Response;
+          try {
+            res = await fetch(url, {
+              method: 'GET', headers: { ...(req.headers ?? {}) }, redirect: 'manual',
+              signal: AbortSignal.timeout(req.timeoutMs ?? 5 * 60_000),
+            });
+          } catch (err) {
+            throw new Error(redactSecrets(`GET ${url.origin}${url.pathname} failed: ${errorMessage(err)}${(err as { cause?: Error }).cause ? ` (${(err as { cause: Error }).cause.message})` : ''}`));
+          }
+          const headers: Record<string, string> = {};
+          res.headers.forEach((v, k) => {
+            headers[k] = v;
+          });
+          const values: Array<{ path: Array<string | number>; value: unknown }> = [];
+          // Only a 200 is read; a redirect, a 304 or an error answer is reported by its status alone.
+          if (res.status !== 200 || !res.body) {
+            await res.body?.cancel().catch(() => undefined);
+            return { status: res.status, headers, values, bytes: 0 };
+          }
+          const r = await selectJson(res.body, req.select, (path, value) => values.push({ path, value }), req.maxBytes ?? 128 * 1024 * 1024, req.maxDepth);
+          return { status: res.status, headers, values, bytes: r.bytes };
+        },
+      },
+
+      updates: {
+        async pending() {
+          need('updates.read');
+          const rows = await ctx.db.select().from(targets).where(inArray(targets.kind, ['linux', 'windows']));
+          const states = rows.length ? await ctx.db.select().from(targetStates).where(inArray(targetStates.targetId, rows.map((r) => r.id))) : [];
+          const open = rows.length ? await ctx.db.select().from(pendingUpdates)
+            .where(and(inArray(pendingUpdates.targetId, rows.map((r) => r.id)), isNull(pendingUpdates.resolvedAt), eq(pendingUpdates.subject, ''))) : [];
+          return rows.map((t) => {
+            const st = states.find((s) => s.targetId === t.id)?.state ?? null;
+            return {
+              targetId: t.id, targetName: t.name, kind: t.kind as 'linux' | 'windows',
+              os: st?.os ? { id: st.os.id ?? '', codename: st.os.codename ?? null, version: st.os.version ?? '' } : null,
+              packageManager: st?.packageManager ?? null,
+              collectedAt: st?.collectedAt ?? null,
+              updates: open.filter((u) => u.targetId === t.id).map((u) => ({
+                id: u.id, name: u.name, currentVersion: u.currentVersion, newVersion: u.newVersion, security: u.security,
+                heldAt: u.heldAt?.toISOString() ?? null, source: u.data.source ?? null, cves: u.data.cves ?? [], title: u.data.title ?? null,
+              })),
+            };
+          });
+        },
+        async annotate(list) {
+          need('updates.annotate');
+          const CVE = /^CVE-\d{4}-\d{4,}$/;
+          let n = 0;
+          for (const f of list.slice(0, 20_000)) {
+            const cves = [...new Set(f.cves.filter((c) => CVE.test(c)))].slice(0, 5000);
+            const kev = [...new Set(f.kev.filter((c) => cves.includes(c)))];
+            const fetchedAt = new Date(f.fetchedAt);
+            if (Number.isNaN(fetchedAt.getTime())) throw new Error('fetchedAt must be a time');
+            const source = String(f.source).slice(0, 80);
+            const [pu] = await ctx.db.select({ id: pendingUpdates.id }).from(pendingUpdates).where(eq(pendingUpdates.id, f.pendingUpdateId));
+            if (!pu) continue;
+            if (!cves.length) {
+              await ctx.db.delete(updateFixes).where(and(eq(updateFixes.pendingUpdateId, f.pendingUpdateId), eq(updateFixes.moduleId, id)));
+              continue;
+            }
+            const row = { pendingUpdateId: f.pendingUpdateId, cves, kev, source, fetchedAt, moduleId: id, updatedAt: ctx.clock.now() };
+            await ctx.db.insert(updateFixes).values(row).onConflictDoUpdate({ target: updateFixes.pendingUpdateId, set: row });
+            n++;
+          }
+          return n;
         },
       },
 

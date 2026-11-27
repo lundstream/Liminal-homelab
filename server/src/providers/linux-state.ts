@@ -21,7 +21,12 @@ echo "##pve"; pveversion 2>/dev/null
 if command -v apt-get >/dev/null 2>&1; then
   echo "##pm"; echo apt
   ${refresh ? 'echo "##refresh"; out=$($SUDO env DEBIAN_FRONTEND=noninteractive apt-get update -qq 2>&1); rc=$?; echo "$out" | tail -n 20; echo "rc=$rc"' : ''}
-  echo "##sim"; LC_ALL=C apt-get -s -o Debug::NoLocking=1 dist-upgrade 2>&1
+  sim=$(LC_ALL=C apt-get -s -o Debug::NoLocking=1 dist-upgrade 2>&1)
+  echo "##sim"; echo "$sim"
+  # Item 47: the source package of each update, installed and candidate (read only).
+  names=$(echo "$sim" | awk '/^Inst /{print $2}')
+  echo "##installed-src"; [ -n "$names" ] && dpkg-query -W -f='\${Package}\\t\${Version}\\t\${source:Package}\\t\${source:Version}\\n' $names 2>/dev/null
+  echo "##candidate-src"; [ -n "$names" ] && LC_ALL=C apt-cache show --no-all-versions $names 2>/dev/null | grep -E '^(Package|Version|Source):'
   echo "##candidates"; LC_ALL=C apt-cache policy pve-manager 2>/dev/null | sed -n 's/^ *\\(Installed\\|Candidate\\): /\\1=/p'
 elif command -v dnf >/dev/null 2>&1; then
   echo "##pm"; echo dnf
@@ -78,6 +83,52 @@ export function parseAptSimulation(text: string): PendingUpdate[] {
     });
   }
   return updates;
+}
+
+/**
+ * Item 47: the source package of each update. `installed` is dpkg-query's
+ * "package\tversion\tsource\tsource version" lines; `candidate` the Package, Version and Source lines
+ * of `apt-cache show --no-all-versions` (Source is "name" or "name (version)", or absent when it is the
+ * package itself). The kernel's signed wrappers are tracked under their source, `linux`.
+ */
+export function parseAptSources(installed: string, candidate: string): Map<string, { name: string; version: string | null; currentVersion: string | null }> {
+  const out = new Map<string, { name: string; version: string | null; currentVersion: string | null }>();
+  const strip = (p: string) => p.replace(/:[a-z0-9-]+$/, '');
+  const norm = (src: string) => (/^linux-signed(-[a-z0-9]+)?$/.test(src) ? 'linux' : src);
+  // The signed kernel's own version is not the kernel's: Debian tracks `linux` by the binary's version.
+  const signed = (src: string) => /^linux-signed(-[a-z0-9]+)?$/.test(src);
+  const inst = new Map<string, { src: string; srcVersion: string; version: string }>();
+  for (const line of installed.split('\n')) {
+    const [pkg, ver, src, srcVersion] = line.split('\t');
+    if (pkg && src) inst.set(strip(pkg), { src, srcVersion: signed(src) ? (ver ?? '').trim() : (srcVersion ?? '').trim(), version: (ver ?? '').trim() });
+  }
+  let pkg = '';
+  let version = '';
+  let source: string | null = null;
+  const flush = () => {
+    if (!pkg) return;
+    const m = source ? /^(\S+)(?: \(([^)]+)\))?$/.exec(source.trim()) : null;
+    const name = norm(m?.[1] ?? pkg);
+    const i = inst.get(pkg);
+    out.set(pkg, { name, version: (m && signed(m[1]) ? version : m?.[2] ?? version) || null, currentVersion: i && norm(i.src) === name ? i.srcVersion || null : null });
+  };
+  for (const line of candidate.split('\n')) {
+    const m = /^(Package|Version|Source): (.*)$/.exec(line.trim());
+    if (!m) continue;
+    if (m[1] === 'Package') {
+      flush();
+      pkg = strip(m[2].trim());
+      version = '';
+      source = null;
+    } else if (m[1] === 'Version') version = m[2].trim();
+    else source = m[2];
+  }
+  flush();
+  // Installed packages apt-cache did not describe keep what dpkg knows.
+  for (const [p, i] of inst) {
+    if (!out.has(p)) out.set(p, { name: norm(i.src), version: null, currentVersion: i.srcVersion || null });
+  }
+  return out;
 }
 
 /** Packages that a dist-upgrade would remove (used to protect the running kernel). */
@@ -146,6 +197,13 @@ export function buildLinuxState(raw: string, now: Date): { state: TargetState; e
   if (pm === 'apt') {
     updates = parseAptSimulation(s.sim ?? '');
     removals = parseAptRemovals(s.sim ?? '');
+    if (s['installed-src'] !== undefined || s['candidate-src'] !== undefined) {
+      const src = parseAptSources(s['installed-src'] ?? '', s['candidate-src'] ?? '');
+      for (const u of updates) {
+        const x = src.get(u.name.replace(/:[a-z0-9-]+$/, ''));
+        if (x) u.source = { name: x.name, version: x.version ?? u.newVersion ?? null, currentVersion: x.currentVersion };
+      }
+    }
     if (/^E: /m.test(s.sim ?? '')) warnings.push(`apt reported an error: ${(s.sim ?? '').split('\n').find((l) => l.startsWith('E: '))}`);
   } else if (pm === 'dnf') {
     const sim = s.sim ?? '';

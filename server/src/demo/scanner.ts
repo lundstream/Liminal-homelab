@@ -8,17 +8,17 @@ const v = (vulnId: string, pkg: string, installedVersion: string, fixedVersion: 
   vulnId, pkg, installedVersion, fixedVersion, severity, title, status: fixedVersion ? 'fixed' : 'affected',
 });
 
-/** Pretend findings by image repository. The ids are made up for the demo. */
+/** Pretend findings by image repository. The ids are made up, with the impossible year 0000, so none is a real CVE. */
 const BY_REPO: Record<string, ScannedVuln[]> = {
   'docker.io/library/nginx': [
-    v('CVE-2026-90101', 'libexpat1', '2.7.1-2', '2.7.1-2+deb13u1', 'HIGH', 'expat: demo finding, a crafted document exhausts memory'),
-    v('CVE-2026-90102', 'libxml2', '2.12.7+dfsg-3', null, 'MEDIUM', 'libxml2: demo finding, no fix published yet'),
+    v('CVE-0000-0101', 'libexpat1', '2.7.1-2', '2.7.1-2+deb13u1', 'HIGH', 'expat: demo finding, a crafted document exhausts memory'),
+    v('CVE-0000-0102', 'libxml2', '2.12.7+dfsg-3', null, 'MEDIUM', 'libxml2: demo finding, no fix published yet'),
   ],
   'ghcr.io/home-assistant/home-assistant': [
-    v('CVE-2026-90201', 'aiohttp', '3.12.13', '3.12.15', 'MEDIUM', 'aiohttp: demo finding, request smuggling in the parser'),
+    v('CVE-0000-0201', 'aiohttp', '3.12.13', '3.12.15', 'MEDIUM', 'aiohttp: demo finding, request smuggling in the parser'),
   ],
   'docker.io/eclipse-mosquitto': [
-    v('CVE-2026-90301', 'mosquitto', '2.0.20', '2.0.22', 'HIGH', 'mosquitto: demo finding, a broker crash on a malformed packet'),
+    v('CVE-0000-0301', 'mosquitto', '2.0.20', '2.0.22', 'HIGH', 'mosquitto: demo finding, a broker crash on a malformed packet'),
   ],
 };
 

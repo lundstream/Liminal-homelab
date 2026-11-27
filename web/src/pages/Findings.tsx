@@ -46,6 +46,55 @@ export function SevBadge({ s }: { s: Severity }) {
   return <Badge kind={SEV_KIND[s]}>{s.toLowerCase()}</Badge>;
 }
 
+interface MachineFixes {
+  targetId: string;
+  targetName: string;
+  updates: Array<{ pendingUpdateId: string; name: string; newVersion: string; held: boolean; cves: string[]; kev: string[]; source: string; fetchedAt: string }>;
+  cves: number;
+  kev: string[];
+  sources: string[];
+  fetchedAt: string;
+}
+
+/**
+ * Item 47: the CVEs the waiting updates fix, by machine, known exploited first, with the source and
+ * when it was fetched. Shown only when a source (the vulnerability watch) has said something.
+ */
+function PendingFixes({ targetLink }: { targetLink: (id: string) => string }) {
+  const d = useApi<{ machines: MachineFixes[] }>('/api/v1/update-fixes');
+  const list = d.data?.machines ?? [];
+  if (!list.length) return null;
+  return (
+    <div className="card section">
+      <div style={{ padding: '10px 14px' }}>
+        <h2 style={{ margin: 0 }}>Fixed by pending updates</h2>
+        <p className="small muted" style={{ margin: '4px 0 0' }}>
+          The CVEs that updates waiting on your machines fix, as {[...new Set(list.flatMap((m) => m.sources))].join(' and ')} say; known exploited means listed in CISA&apos;s catalogue.
+          This is what is known, not a promise that anything else is safe.
+        </p>
+      </div>
+      <div className="table-wrap">
+        <table className="small">
+          <thead><tr><th>Machine</th><th>Known exploited</th><th>Updates that fix CVEs</th><th>Source, fetched</th></tr></thead>
+          <tbody>
+            {list.map((m) => (
+              <tr key={m.targetId}>
+                <td><Link to={targetLink(m.targetId)}>{m.targetName}</Link></td>
+                <td className="wrap-anywhere">{m.kev.length ? <Badge kind="bad">{m.kev.join(', ')}</Badge> : <span className="faint">none known</span>}</td>
+                <td className="wrap-anywhere">
+                  {m.updates.filter((u) => u.kev.length).map((u) => <div key={u.pendingUpdateId}><strong>{u.name}</strong> {u.newVersion}{u.held ? ' (held back)' : ''}: fixes {u.cves.length} CVE{u.cves.length === 1 ? '' : 's'}</div>)}
+                  <div className="faint">{m.updates.length} update{m.updates.length === 1 ? '' : 's'} fix {m.cves} known CVE{m.cves === 1 ? '' : 's'} in all</div>
+                </td>
+                <td className="small">{m.sources.join(', ')}<div className="faint">{formatDate(m.fetchedAt)}</div></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 export function FindingsPage(_props: PageProps) {
   // Links from the overview's activity strip (item 22): ?group=<target>|<subject>, ?finding=<id>, ?view=resolved.
   const { query } = useLocation();
@@ -112,6 +161,7 @@ export function FindingsPage(_props: PageProps) {
           </span>
         </div>
       )}
+      {view === 'open' && <PendingFixes targetLink={(id) => `/targets?focus=${id}`} />}
       <div className="tabs">
         {(['open', 'acknowledged', 'resolved'] as View[]).map((v) => (
           <button key={v} className={view === v ? 'active' : ''} onClick={() => setView(v)}>{v[0].toUpperCase() + v.slice(1)}</button>

@@ -14,6 +14,8 @@ interface Ring {
   delayDays: number;
   deadlineDays: number;
   mode: 'automatic' | 'approve';
+  /** Item 47: updates that fix a known exploited vulnerability skip the waiting days. */
+  fastKev: boolean;
   window: { days: number[]; start: string; durationMinutes: number };
   sortOrder: number;
   zoneId: string | null;
@@ -123,7 +125,7 @@ export function RingsPage(_props: PageProps) {
                 <td className="nowrap">{r.delayDays === 0 ? 'on release' : `${r.delayDays} d`}</td>
                 <td className="nowrap">{r.deadlineDays} d</td>
                 <td className="nowrap">{windowText(r.window)}</td>
-                <td>{r.mode === 'automatic' ? <Badge kind="accent">automatic</Badge> : <Badge kind="warn">approve</Badge>}</td>
+                <td>{r.mode === 'automatic' ? <Badge kind="accent">automatic</Badge> : <Badge kind="warn">approve</Badge>}{r.fastKev && <div className="small faint">known exploited: no delay</div>}</td>
                 {zones.multi && <td>{r.zoneId ? zones.name(r.zoneId) : 'any zone'}</td>}
                 <td className="nowrap">{r.targets} target{r.targets === 1 ? '' : 's'}, {r.containers} container{r.containers === 1 ? '' : 's'}</td>
                 <td className="right"><button className="small" onClick={() => setEditing(r)}>Edit</button></td>
@@ -213,6 +215,7 @@ function RingForm({ ring, onClose, onSaved }: { ring: Ring | null; onClose: () =
   const [delayDays, setDelay] = useState(String(ring?.delayDays ?? 3));
   const [deadlineDays, setDeadline] = useState(String(ring?.deadlineDays ?? 10));
   const [mode, setMode] = useState<'automatic' | 'approve'>(ring?.mode ?? 'automatic');
+  const [fastKev, setFastKev] = useState(ring?.fastKev ?? false);
   const [days, setDays] = useState<number[]>(ring?.window.days ?? []);
   const [start, setStart] = useState(ring?.window.start ?? '03:00');
   const [hours, setHours] = useState(String((ring?.window.durationMinutes ?? 180) / 60));
@@ -223,7 +226,7 @@ function RingForm({ ring, onClose, onSaved }: { ring: Ring | null; onClose: () =
   const toggleDay = (d: number) => setDays((x) => (x.includes(d) ? x.filter((y) => y !== d) : [...x, d].sort()));
   const save = async () => {
     const body = {
-      name, description, delayDays: Number(delayDays), deadlineDays: Number(deadlineDays), mode,
+      name, description, delayDays: Number(delayDays), deadlineDays: Number(deadlineDays), mode, fastKev,
       window: { days, start, durationMinutes: Math.round(Number(hours) * 60) },
       ...(zones.multi ? { zoneId: zoneId || null } : {}),
     };
@@ -254,6 +257,17 @@ function RingForm({ ring, onClose, onSaved }: { ring: Ring | null; onClose: () =
         <div className="row">
           <label className="check"><input type="radio" checked={mode === 'automatic'} onChange={() => setMode('automatic')} /> Automatic: patch in the window</label>
           <label className="check"><input type="radio" checked={mode === 'approve'} onChange={() => setMode('approve')} /> Approve: ask first, then patch in the window</label>
+        </div>
+      </div>
+      <div className="field">
+        <label className="check">
+          <input type="checkbox" checked={fastKev} onChange={(e) => setFastKev(e.target.checked)} />{' '}
+          Known exploited first: an update that fixes a vulnerability in CISA&apos;s catalogue of known exploited ones skips the delay and goes in the next window
+        </label>
+        <div className="small faint">
+          Still with the safety net, the health check and the rollback, and still waiting for approval if this ring asks for it. Which updates fix
+          such a vulnerability comes from the vulnerability watch module, once its sources are confirmed. On Linux a job installs every pending update
+          of the machine, so the others come along.
         </div>
       </div>
       <div className="field">

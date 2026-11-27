@@ -18,6 +18,7 @@ const ringBody = {
     delayDays: { type: 'integer' },
     deadlineDays: { type: 'integer' },
     mode: { type: 'string', enum: ['automatic', 'approve'] },
+    fastKev: { type: 'boolean' },
     window: {
       type: 'object', required: ['days', 'start', 'durationMinutes'], additionalProperties: false,
       properties: {

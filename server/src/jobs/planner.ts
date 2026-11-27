@@ -71,7 +71,8 @@ export async function planPolicyJobs(ctx: AppContext): Promise<PlannedJob[]> {
         target,
         dryRun,
         trigger: 'policy',
-        params: { ring: ring.name, updates: s.evaluation.due.map((u) => u.name) },
+        // Item 47: the due updates that came early because they fix a known exploited vulnerability.
+        params: { ring: ring.name, updates: s.evaluation.due.map((u) => u.name), ...(ring.fastKev ? { knownExploited: s.evaluation.due.filter((u) => u.kev).map((u) => u.name) } : {}) },
         createdBy: null,
         awaitingApproval: approval,
         notAfter: approval ? null : windowEnd,

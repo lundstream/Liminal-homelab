@@ -1,11 +1,11 @@
 {
   "id": "vuln-watch",
   "name": "Vulnerability watch",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "analysis",
-  "description": "Answers two questions: what is happening in the world (new CVEs each week by severity, and those known to be exploited), and what of it is unpatched here (the CVEs the app already knows on your machines, with severity, date and a line of description). It needs the internet from the app's VM, which the rest of the app does not; it fetches only from the addresses below, after you confirm them, slowly and from a cache.",
+  "description": "Answers three questions: what is happening in the world (new CVEs each week by severity, and those known to be exploited), what of it is unpatched here (the CVEs the app already knows on your machines, with severity, date and a line of description), and which CVEs each pending update fixes, marking those known to be exploited. It needs the internet from the app's VM, which the rest of the app does not; it fetches only from the addresses below, each after you confirm it, slowly and from a cache.",
   "apiVersion": 1,
-  "permissions": ["findings.read", "findings.rate", "targets.read", "net.endpoints", "ui.overview"],
+  "permissions": ["findings.read", "findings.rate", "targets.read", "net.endpoints", "ui.overview", "updates.read", "updates.annotate"],
   "license": "",
   "network": [
     {
@@ -17,7 +17,22 @@
     {
       "name": "kev",
       "url": "https://www.cisa.gov",
-      "purpose": "CISA's catalogue of known exploited vulnerabilities, one JSON file of about 1.5 MB, fetched once a day."
+      "purpose": "CISA's catalogue of known exploited vulnerabilities, one JSON file of about 1.5 MB, fetched once a day. It marks the CVEs that are known to be exploited."
+    },
+    {
+      "name": "debian",
+      "url": "https://security-tracker.debian.org",
+      "purpose": "For Debian machines: the Debian security tracker's data (one JSON document of about 90 MB, linked from the tracker's home page as all its information in JSON), at most once a day and only when it changed. It is read as it arrives; only the source packages pending on your machines are kept, with the version that fixed each CVE."
+    },
+    {
+      "name": "ubuntu",
+      "url": "https://ubuntu.com",
+      "purpose": "For Ubuntu machines: Ubuntu's security notices for your releases (the documented Ubuntu Security API, 20 notices a request), once a day and only the notices that are new since the last time; the first time up to a year back."
+    },
+    {
+      "name": "msrc",
+      "url": "https://api.msrc.microsoft.com",
+      "purpose": "For Windows machines: Microsoft's Security Update Guide (the CVRF API, no key needed): the list of monthly documents, and the newest four (about 20 MB each), each again only when Microsoft changes it, to see which CVEs each KB update fixes."
     }
   ]
 }

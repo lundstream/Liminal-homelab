@@ -2,9 +2,9 @@
 // containers, exclusions with a reason, and the policy evaluation of every
 // subject. Assigning a ring is what makes a subject eligible for automatic
 // patching; a subject without a ring is never patched automatically.
-import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { AppContext } from '../context';
-import { inventoryItems, pendingUpdates, rings, targets } from '../db/schema';
+import { inventoryItems, pendingUpdates, rings, targets, updateFixes } from '../db/schema';
 import { DEFAULT_RINGS, evaluate, validateWindow, type PolicyEvaluation, type RingPolicy } from '../policy/policy';
 import { getState, setState } from './settings';
 import { audit } from '../lib/audit';
@@ -25,7 +25,7 @@ export async function seedDefaultRings(ctx: Pick<AppContext, 'db' | 'clock'>) {
 }
 
 export function toPolicy(r: RingRow): RingPolicy {
-  return { id: r.id, name: r.name, delayDays: r.delayDays, deadlineDays: r.deadlineDays, mode: r.mode, window: r.window, sortOrder: r.sortOrder };
+  return { id: r.id, name: r.name, delayDays: r.delayDays, deadlineDays: r.deadlineDays, mode: r.mode, window: r.window, sortOrder: r.sortOrder, fastKev: r.fastKev };
 }
 
 export async function listRings(ctx: AppContext) {
@@ -48,6 +48,8 @@ export interface RingInput {
   window: { days: number[]; start: string; durationMinutes: number };
   sortOrder?: number;
   zoneId?: string | null;
+  /** Item 47: updates that fix a known exploited vulnerability skip the waiting days. */
+  fastKev?: boolean;
 }
 
 function validateRing(input: Partial<RingInput>) {
@@ -68,7 +70,7 @@ export async function createRing(ctx: AppContext, userId: string, input: RingInp
   try {
     const [row] = await ctx.db.insert(rings).values({
       name: input.name.trim(), description: input.description ?? '', delayDays: input.delayDays, deadlineDays: input.deadlineDays,
-      mode: input.mode, window: input.window, sortOrder: input.sortOrder ?? 50, zoneId: input.zoneId ?? null, updatedBy: userId,
+      mode: input.mode, window: input.window, sortOrder: input.sortOrder ?? 50, zoneId: input.zoneId ?? null, fastKev: input.fastKev ?? false, updatedBy: userId,
     }).returning();
     await audit(ctx, { userId, action: 'ring.create', subjectType: 'ring', subjectId: row.id, details: { name: row.name } });
     return row;
@@ -83,7 +85,7 @@ export async function updateRing(ctx: AppContext, userId: string, id: string, pa
   if (!row) throw notFound('Ring not found');
   validateRing({ ...patch, delayDays: patch.delayDays ?? row.delayDays, deadlineDays: patch.deadlineDays ?? row.deadlineDays });
   const set: Partial<typeof rings.$inferInsert> = { updatedAt: ctx.clock.now(), updatedBy: userId };
-  for (const k of ['name', 'description', 'delayDays', 'deadlineDays', 'mode', 'window', 'sortOrder', 'zoneId'] as const) {
+  for (const k of ['name', 'description', 'delayDays', 'deadlineDays', 'mode', 'window', 'sortOrder', 'zoneId', 'fastKev'] as const) {
     if (patch[k] !== undefined) (set as Record<string, unknown>)[k] = k === 'name' ? patch.name!.trim() : patch[k];
   }
   const [updated] = await ctx.db.update(rings).set(set).where(eq(rings.id, id)).returning();
@@ -175,9 +177,12 @@ export async function evaluateAll(ctx: AppContext): Promise<SubjectPolicy[]> {
   const containers = await ctx.db.select().from(inventoryItems).where(and(eq(inventoryItems.kind, 'container'), isNull(inventoryItems.vanishedAt)));
   const out: SubjectPolicy[] = [];
 
+  // Item 47: the pending updates that fix a known exploited vulnerability (as a module reported).
+  const kevIds = new Set((await ctx.db.select({ id: updateFixes.pendingUpdateId }).from(updateFixes)
+    .where(sql`jsonb_array_length(${updateFixes.kev}) > 0`)).map((r) => r.id));
   // Held versions (item 18b) are reported but never count as due.
   const split = (rows: typeof open) => ({
-    updates: rows.filter((u) => !u.heldAt).map((u) => ({ id: u.id, name: u.name, security: u.security, firstSeenAt: u.firstSeenAt })),
+    updates: rows.filter((u) => !u.heldAt).map((u) => ({ id: u.id, name: u.name, security: u.security, firstSeenAt: u.firstSeenAt, kev: kevIds.has(u.id) })),
     held: rows.filter((u) => u.heldAt).map((u) => ({ id: u.id, name: u.name, security: u.security, firstSeenAt: u.firstSeenAt })),
   });
   for (const t of allTargets) {

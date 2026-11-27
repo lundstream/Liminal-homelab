@@ -145,7 +145,7 @@ export class FakeProvider implements Provider {
     const state: TargetState = {
       collectedAt: now.toISOString(),
       reachable: true,
-      os: { name: h.os.name, version: h.os.version, id: h.os.id, build: h.os.build ?? null, kernel: null, eol: lifecycleFor(eolId, eolVersion, now) },
+      os: { name: h.os.name, version: h.os.version, id: h.os.id, codename: h.os.codename ?? (h.os.id === 'debian' && h.os.version === '13' ? 'trixie' : null), build: h.os.build ?? null, kernel: null, eol: lifecycleFor(eolId, eolVersion, now) },
       packageManager: this.kind === 'windows' ? 'wua' : 'apt',
       pendingUpdates: h.updates.map((u) => ({ ...u })),
       rebootRequired: h.rebootRequired,

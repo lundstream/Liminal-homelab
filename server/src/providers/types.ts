@@ -119,6 +119,11 @@ export interface PendingUpdate {
   advisories?: string[];
   cves?: string[];
   title?: string | null;
+  /**
+   * Item 47: the source package and its versions (apt), so a security tracker keyed by source
+   * (Debian's) can say which CVEs this update fixes. `currentVersion` is the installed one's.
+   */
+  source?: { name: string; version: string | null; currentVersion: string | null } | null;
 }
 
 export interface OsInfo {

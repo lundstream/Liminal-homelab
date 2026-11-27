@@ -48,11 +48,16 @@ export type ModulePermission =
   /** Send a mail to the owner's recipients through the app's mail path (item 33). */
   | 'mail.send'
   /** A section on the Status page and its wall view (item 40): plain data the core draws. */
-  | 'ui.status';
+  | 'ui.status'
+  /** Item 47: read the pending updates of Linux and Windows machines, with their OS release and source packages. */
+  | 'updates.read'
+  /** Item 47: say which CVEs a pending update fixes, from which source and when, and which are known exploited (D-209). */
+  | 'updates.annotate';
 
 export const MODULE_PERMISSIONS: ModulePermission[] = [
   'targets.read', 'targets.collectLogs', 'targets.state', 'findings.write', 'jobs.run', 'events.emit', 'mail.weekly', 'net.endpoints', 'ui.overview',
   'targets.act', 'files.store', 'findings.read', 'findings.rate', 'llm.use', 'summary.read', 'mail.send', 'ui.status',
+  'updates.read', 'updates.annotate',
 ];
 
 export interface ModuleManifest {
@@ -305,6 +310,63 @@ export interface ModuleHttpResponse {
 export interface ModuleHttp {
   endpoint(name: string): Promise<ModuleEndpoint | null>;
   request(endpoint: string, req: ModuleHttpRequest): Promise<ModuleHttpResponse>;
+  /**
+   * Item 47: a large JSON answer read as it arrives, keeping only the values whose path `select`
+   * accepts (paths no deeper than `maxDepth`); nothing else is held. Same endpoint rules as `request`.
+   * A 304 (with an If-Modified-Since header the module sent) has no values.
+   */
+  jsonValues(endpoint: string, req: ModuleHttpRequest & {
+    select: (path: Array<string | number>) => boolean;
+    maxDepth: number;
+    /** At most this many bytes are read (default 128 MB). */
+    maxBytes?: number;
+  }): Promise<{ status: number; headers: Record<string, string>; values: Array<{ path: Array<string | number>; value: unknown }>; bytes: number }>;
+}
+
+/** Item 47: a machine's pending updates, as `updates.pending()` gives them. */
+export interface ModuleMachineUpdates {
+  targetId: string;
+  targetName: string;
+  kind: 'linux' | 'windows';
+  /** From the last state collection: "debian", "ubuntu", "windows"; the release's codename and version. */
+  os: { id: string; codename: string | null; version: string } | null;
+  packageManager: string | null;
+  collectedAt: string | null;
+  updates: Array<{
+    id: string;
+    name: string;
+    currentVersion: string | null;
+    newVersion: string;
+    security: boolean;
+    heldAt: string | null;
+    /** apt: the source package and its versions (candidate and installed). */
+    source: { name: string; version: string | null; currentVersion: string | null } | null;
+    /** What the machine itself reported (Windows Update's own CVE list, a KB title). */
+    cves: string[];
+    title: string | null;
+  }>;
+}
+
+export interface ModuleUpdateFix {
+  pendingUpdateId: string;
+  /** CVE ids only. */
+  cves: string[];
+  /** The subset of `cves` in CISA's catalogue of known exploited vulnerabilities. */
+  kev: string[];
+  /** Who says so, short ("Debian security tracker"). */
+  source: string;
+  /** When that source's data was fetched (ISO time). */
+  fetchedAt: string;
+}
+
+export interface ModuleUpdates {
+  /** Open pending updates of every Linux and Windows target (permission updates.read). */
+  pending(): Promise<ModuleMachineUpdates[]>;
+  /**
+   * What each pending update fixes (permission updates.annotate). Replaces this module's earlier
+   * statements for the same updates; an update whose list is empty is removed.
+   */
+  annotate(list: ModuleUpdateFix[]): Promise<number>;
 }
 
 export interface ModuleEvent {
@@ -520,6 +582,8 @@ export interface ModuleApi {
   /** Files uploaded for this module (permission files.store). */
   readonly files: ModuleFiles;
   readonly findings: ModuleFindings;
+  /** Item 47: pending updates and what they fix (permissions updates.read, updates.annotate). */
+  readonly updates: ModuleUpdates;
   readonly store: ModuleStore;
   readonly settings: ModuleSettings;
   readonly http: ModuleHttp;
