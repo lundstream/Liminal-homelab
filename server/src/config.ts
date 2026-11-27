@@ -17,6 +17,12 @@ export interface Config {
   tls: { cert: string; key: string } | null;
   /** Allow `fake:` target addresses to route to fake providers. Never in production. */
   devFakes: boolean;
+  /**
+   * Item 44: the demo, a pretend home on the fake providers with no outside connection. Only the
+   * environment variable LIMINAL_DEMO=1 turns it on, when the process starts: no setting in the
+   * database or the UI can, and it refuses a database that holds a real installation (D-206).
+   */
+  demo: boolean;
   /** Disable background loops (scheduler, job runner). Used by tests and CLI tools. */
   disableBackground: boolean;
   trivyPath: string;
@@ -61,7 +67,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     dataDir: get('LIMINAL_DATA_DIR') ?? (isProd ? '/data' : path.join(devDir, 'data')),
     webDir: get('LIMINAL_WEB_DIR') ?? (isProd ? '/app/web' : null),
     tls: tlsCert && tlsKey && fs.existsSync(tlsCert) && fs.existsSync(tlsKey) ? { cert: tlsCert, key: tlsKey } : null,
-    devFakes: !isProd && get('LIMINAL_DEV_FAKES') === '1',
+    // The demo has fakes of its own (always, with no real provider); dev fakes stay off beside it.
+    devFakes: !isProd && get('LIMINAL_DEV_FAKES') === '1' && env.LIMINAL_DEMO !== '1',
+    // Only the process environment: never the dev .env file, a setting or the database.
+    demo: env.LIMINAL_DEMO === '1',
     disableBackground: get('LIMINAL_DISABLE_BACKGROUND') === '1',
     trivyPath: get('LIMINAL_TRIVY_PATH') ?? 'trivy',
     trivyCacheDir: get('LIMINAL_TRIVY_CACHE') ?? (isProd ? '/data/trivy-cache' : path.join(devDir, 'trivy-cache')),
@@ -82,6 +91,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
  * generated on first use; in production a missing key is fatal.
  */
 export function loadSecretKey(cfg: Config): Buffer {
+  // Item 44: the demo makes its pretend credentials again at every start, so a key that lives as
+  // long as the process is enough; it never reads or writes a key file (D-206).
+  if (cfg.demo) return crypto.randomBytes(32);
   if (!fs.existsSync(cfg.secretKeyFile)) {
     if (cfg.env === 'production') {
       throw new Error(`Secret key file not found at ${cfg.secretKeyFile}. Run deploy/install.sh or see README.`);

@@ -19,6 +19,39 @@ How to repeat it: `scripts/verify-dev.mjs` drives the running dev API over HTTP
 (`linux`, `docker`, `compose`, `stop`, `mail`, `logs-on`, `logs`, `log <job id>`),
 and `scripts/read-mailpit.mjs <since>` prints the mails mailpit received.
 
+## 2026-11-27 and 28, brief continuation 7: items 44 to 51 (branch next)
+
+### Item 44: the demo
+
+The demo is the app against the fake providers by design, so "real" here means the real image, the
+real browser and Docker on the owner's workstation; no lab machine is involved.
+
+- **Real, on the workstation**: `docker compose -f docker-compose.demo.yml build --no-cache` from
+  PowerShell: 22 s with the base images present; `up -d` until `/api/v1/auth/state` answered: 6.6 s and
+  6.2 s (database included); the app listens on 127.0.0.1:8080 only (`Get-NetTCPConnection`). The
+  first start **failed**: the guard refused the DNS lookup Fastify makes of its listen address
+  `0.0.0.0` (fixed: IP literals and localhost ask no DNS server; a test listens through the guard). From
+  Git Bash with a `/c/...` path Compose 5 refused the build ("additional privileges requested"); from
+  PowerShell or `cd "C:/..."` it builds (docs/demo.md says so).
+- **Real browser** (headless Edge, `scripts/demo-check.mjs`): the sign-in page names the account and
+  fills it in; *Patch now* on web-lab clicked on the Targets page: "Rolled back: web-lab is back in its
+  earlier state and healthy" after 20 s (26 s with the page's polling). Every page (overview, status, jobs,
+  schedules, findings, rings, targets, portals, settings, the wall view, a rolled-back job, the sign-in
+  page) in both themes at 1360 and 390 px: the demo label on each, no console errors, no sideways scroll.
+  Found there: the overview asked the visitor to set up mail and promised a scan of the app's own image
+  that the demo never runs; both now fit the demo.
+- **The images**: the default target still has Trivy, no `LIMINAL_DEMO` and runs as `node`; the demo
+  image has no Trivy and `LIMINAL_DEMO=1`.
+- **Tests** (`server/src/demo/demo.test.ts`, against the test database): only the environment turns it on;
+  a database with a real user is refused and left as it was, and a normal start refuses the demo's; the
+  story (three good patches, a container update, git01 rolled back with its versions held, dc01 approved
+  and done and a new approval waiting, app01 past its deadline); Patch now through the HTTP API rolls
+  web-lab back and patches docker01; 14 kinds of change refused with the demo's words (targets, editing an
+  address, credentials, trust, mail, the model, channels, backups, modules and their addresses, restart,
+  password, general settings), and the service itself refuses a real address; the guard refuses a raw
+  socket, fetch over http and https, DNS and child processes (named imports too) while the database
+  still connects.
+
 ## 2026-11-26 and 27, brief continuation 6: items 35 to 43 on the lab (branch next)
 
 The same lab host and guests (docs/lab.md). The app ran on lab-app from `next`, deployed with

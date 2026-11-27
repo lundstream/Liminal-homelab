@@ -49,6 +49,8 @@ export interface FakeHost {
   healthFailsAfterApply: boolean;
   rebootAfterApply: boolean;
   staysDownAfterReboot: boolean;
+  /** The service a broken update stops (shown by the health check); nginx.service by default. */
+  brokenService?: string;
   /** True while the host is "broken" by an update (health fails). */
   broken: boolean;
   /** Another package operation holds the lock (item 20). */

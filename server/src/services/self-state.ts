@@ -168,7 +168,9 @@ export async function selfState(ctx: AppContext): Promise<SelfState> {
   const fixable = scan ? scan.withFix.critical + scan.withFix.high : 0;
   /** "2 critical and 3 high", "52 high": only the severities there are. */
   const sev = (c: number, h: number) => [c ? `${c} critical` : "", h ? `${h} high` : ""].filter(Boolean).join(" and ");
-  if (!scan) verdict = { tone: 'warn', headline: 'Its own image has not been scanned yet', detail: 'The first scan runs within a few hours of a start, or now from Settings, This app.' };
+  // Item 44: the demo starts no program, so it has no scan of its own image, and says so (D-206).
+  if (!scan && ctx.cfg.demo) verdict = { tone: 'ok', headline: 'Not in the demo: the scan of its own image', detail: 'An installed app scans its own image once a day with the bundled Trivy. The demo starts no program, so it has no such scan.' };
+  else if (!scan) verdict = { tone: 'warn', headline: 'Its own image has not been scanned yet', detail: 'The first scan runs within a few hours of a start, or now from Settings, This app.' };
   else if (!scan.ok) verdict = { tone: 'bad', headline: 'The last scan of its own image failed', detail: `${scan.error ?? ''}${scan.from ? ` The findings shown are from the scan of ${scan.from.slice(0, 10)}.` : ' No earlier scan to show.'}` };
   else if (scan.stale) verdict = { tone: 'warn', headline: `The last scan of its own image is ${days(now - Date.parse(scan.at))} days old`, detail: 'It scans itself once a day while it runs; scan now from Settings, This app.' };
   else if (scan.dbStale) verdict = { tone: 'warn', headline: `Trivy's database is ${days(now - Date.parse(scan.dbUpdatedAt!))} days old`, detail: 'CVEs published since are not known to this scan. The image scans of your Docker hosts keep the database current; this scan never downloads it.' };

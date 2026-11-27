@@ -66,7 +66,7 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 40 | 41 | A page of admin portals | done |
 | 41 | 42 | Notifications beyond mail: ntfy and Discord | done |
 | 42 | 43 | Close: review, gate, merge, docs, lab left ready | done |
-| 43 | 44 | A demo anyone can start with one command (brief continuation 7) | not started |
+| 43 | 44 | A demo anyone can start with one command (brief continuation 7) | done |
 | 44 | 45 | The repository as a stranger meets it: README.md and README.sv.md | not started |
 | 45 | 46 | The install guide, tried as a stranger on a fresh lab guest | not started |
 | 46 | 47 | Which known vulnerabilities are waiting on my machines | not started |
@@ -613,11 +613,15 @@ have been shown to work. Work on `next` (fast-forwarded to main 076b2ba), reachi
 gate in item 51. Every internet fetch follows the vulnerability watch's pattern (D-188) and uses only
 official, documented, keyless sources checked by their documentation and one real fetch.
 
-- **44. A demo anyone can start with one command: not started.** The real app against a built-in pretend
-  home built on the test fakes, one documented command, no configuration, no outside connection; a history
-  that tells the story (good patches, a rollback, a held update, a missed deadline, a pending approval);
-  Dry run and Patch now work, one machine fails its check and rolls back; a fixed demo label on every page;
-  no real connections can be added; not switchable from the UI; a fixed demo account; localhost by default.
+- **44. A demo anyone can start with one command: done.** `docker compose -f docker-compose.demo.yml up
+  --build`, http://localhost:8080, `demo` / `demo` (docs/demo.md, D-206). The Dockerfile's stage `demo` (no
+  Trivy, `LIMINAL_DEMO=1` built in), Postgres in memory; the pretend home on the test fakes; its history
+  played at every start by the real job engine on a clock set back 20 days (three good patches, a container
+  update, git01 rolled back and held, dc01 approved, a new approval waiting, app01 past its deadline);
+  web-lab fails its check and rolls back in about 20 s when a visitor presses *Patch now*. No real provider in
+  the process, a guard under every library (only the database), an allow-list of actions, env only, a real
+  database refused, localhost only, a fixed label on every page. Measured: built in 22 s without cache, ready
+  6 to 7 s after `up`; every page in both themes at 1360 and 390 px in headless Edge.
 - **45. README.md and README.sv.md for a stranger: not started.** Two sentences, a short moving picture of
   a real rollback from the lab's captures, the demo command, the real install, undo by kind of machine,
   real versus fakes, modules, the security model, the licence, contributing, written by an AI model under a

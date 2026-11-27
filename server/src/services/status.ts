@@ -239,7 +239,8 @@ export async function computeStatus(ctx: AppContext): Promise<Status> {
     });
   }
 
-  if (all.length && !(await mailReady(ctx))) {
+  // Item 44: the demo sends no mail and its mail settings are switched off, so it does not ask for them.
+  if (all.length && !ctx.cfg.demo && !(await mailReady(ctx))) {
     items.push({
       key: 'mail', severity: 'warning', link: '/settings',
       title: 'Mail is not set up',

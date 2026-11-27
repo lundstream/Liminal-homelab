@@ -8,6 +8,7 @@ import { Link } from '../router';
 import { Badge, ErrorNote, formatDate } from '../components/ui';
 import { BrandMark } from '../components/BrandMark';
 import { BRAND } from '../brand';
+import { DemoBanner } from '../components/DemoBanner';
 import type { PageProps } from '../components/Shell';
 
 export type MachineState = 'down' | 'problem' | 'busy' | 'attention' | 'ok' | 'listed';
@@ -152,6 +153,7 @@ export function WallPage({ extra }: { extra?: ReactNode }) {
   const managed = rows.filter((r) => r.state !== 'listed').length;
   return (
     <div className="wall">
+      <DemoBanner />
       <header className="wall-head">
         <span className="wall-brand"><BrandMark />{BRAND.shortName}</span>
         <span className="wall-clock" aria-label="Time">{now.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</span>

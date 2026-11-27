@@ -19,6 +19,7 @@ import { ScheduleDetailPage, SchedulesPage } from '../pages/Schedules';
 import { ZonesProvider } from '../zones';
 import { ModulePage } from '../pages/ModulePage';
 import { useModules } from '../modules/useModules';
+import { DemoBanner, demoInfo } from './DemoBanner';
 
 export interface PageProps {
   me: Me;
@@ -91,6 +92,8 @@ export function Shell({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) 
 
   return (
     <ZonesProvider>
+      <div className={demoInfo() ? 'demo-top' : undefined}>
+      <DemoBanner />
       <header className="topbar">
         <Link to="/" className="brand">
           <BrandMark />
@@ -114,6 +117,7 @@ export function Shell({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) 
           </button>
         </span>
       </header>
+      </div>
       <main>
         {page ? <page.def.component me={me} params={page.params} /> : <Placeholder title="Page not found" />}
       </main>

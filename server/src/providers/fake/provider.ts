@@ -339,7 +339,7 @@ export class FakeProvider implements Provider {
     if (!h.reachable) return { ok: false, checks: [{ name: 'Reachable', ok: false, detail: 'Connection refused' }] };
     const lines: CheckLine[] = [
       { name: 'Reachable', ok: true, detail: 'fake' },
-      { name: 'Services', ok: !h.broken, detail: h.broken ? 'Not running any more: nginx.service' : 'all services that ran before still run' },
+      { name: 'Services', ok: !h.broken, detail: h.broken ? `Not running any more: ${h.brokenService ?? 'nginx.service'}` : 'all services that ran before still run' },
     ];
     for (const c of checks) lines.push({ name: `${c.kind} check`, ok: !h.broken, detail: h.broken ? 'failed' : 'ok' });
     return { ok: lines.every((l) => l.ok), checks: lines };

@@ -2409,3 +2409,48 @@ lab-app's last. KB890830 on lab-win is no longer held: it was offered again for 
 36, and holding it again would be an owner's choice; docs/lab.md says what happens if it hangs again. The
 docs written after the merge (this record, the lab's state, the token count) are docs-only commits on
 `next`, merged the same way.
+
+**D-206 Item 44: the demo, a pretend home that cannot reach anything real.** A stranger should see the
+app work in five minutes without owning a Proxmox host, and the demo must never become a way to touch a
+real machine or a real database.
+- *One command*: `docker compose -f docker-compose.demo.yml up --build`, then http://localhost:8080/ and
+  `demo` / `demo`. The compose file builds the Dockerfile's new stage `demo` (the runtime without Trivy,
+  with `LIMINAL_DEMO=1` built in) and a Postgres whose data lives in `tmpfs`. The default target of the
+  Dockerfile is still the app, unchanged in what it contains (the runtime split into a stage of its own,
+  Trivy added on top). No prebuilt image is published: that would need a registry and a visibility the
+  owner decides; building from the source takes minutes the first time (docs/demo.md has the measured time).
+- *Only the environment turns it on*: `LIMINAL_DEMO=1` read from the process environment at start, never
+  from the dev `.env`, a setting or the database; a test checks that no setting names it. It refuses a
+  database that holds a user, target or credential it did not make (`prepareDemoDatabase`), and a normal
+  start refuses a database the demo made (`refuseDemoDatabase`, by its marker row `state:demo.database`, which only records who made the database and turns nothing on). Its database is
+  emptied and the story played again at every start, so a demo never mixes with a real installation.
+- *Nothing real can be reached*, three ways: the provider registry's new mode `demo` builds no real
+  provider at all, and the targets service refuses any address that is not `fake:`; an allow-list of
+  routes (`demo/policy.ts`: jobs, approvals, preflight, collection, rings, holds, checks, scripts,
+  schedules, portals) answers every other change with "Switched off in the demo", so targets,
+  credentials, trust, mail, channels, the language model, the backup server, module switches and
+  addresses, restart and password change are refused, and anything added later is refused until someone
+  lists it; and a guard under every library (`demo/guard.ts`) refuses any socket except to the
+  database's host and port, any DNS lookup of another name, UDP and child processes. The guard is
+  tested with a raw socket, fetch over http and https, DNS and spawn; fetch and SSH go through the same
+  `net.Socket.prototype.connect`. The backup and self-scan background tasks are left out in the demo,
+  its image scanner answers from a fixed list (the made-up ids `CVE-2026-90101` and so on), its mailer
+  refuses, and its secret key lives only in memory.
+- *The history is made by the app*: `demo/seed.ts` adds the pretend home (`providers/fake/demo-home.ts`)
+  through the services the UI uses, then runs the real job engine against the fakes on a clock set back
+  up to 20 days: dry runs, three good patches, a container update, git01's failed health check and
+  rollback with its versions held, dc01 approved and patched, then a new update the real planner puts
+  in front of the owner for approval, and app01 past its deadline after joining its ring late. Nothing is
+  inserted into the job tables by hand. The rings' windows are set hours away from the start, except the
+  approval ring's, which is open, so a visit is not interrupted by a planner run.
+- *Watchable*: a visitor's job runs on the real clock, but the demo's runner keeps a tenth of every wait
+  (`RunnerOptions.waitScale`) and looks for work each second, and each package takes 1.5 s; web-lab fails
+  its check and rolls back in about a minute. Both are said in docs/demo.md.
+- *Labelled*: `/api/v1/auth/state` carries `demo` (the account) only in the demo; the UI shows a fixed,
+  unclosable label above the menu on every page, on the sign-in page (which names the account and can
+  fill it in) and on the wall view, and the browser title starts with "Demo".
+- *Localhost by default*: the compose file publishes on `127.0.0.1:8080`; `LIMINAL_DEMO_BIND` and
+  `LIMINAL_DEMO_PORT` change it. The demo serves http, so its cookie is not `Secure` (it follows TLS, as
+  before).
+- The boundary test now treats `demo/` as a second composition root: it may import the fake world and the
+  registry, never a real provider or a transport.

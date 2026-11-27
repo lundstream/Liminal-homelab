@@ -1,5 +1,6 @@
 # syntax=docker/dockerfile:1
 # Liminal Homelab application image: the API, the bundled UI and a pinned Trivy.
+# The last stage is the app; the stage `demo` is the demo of item 44 (docker-compose.demo.yml).
 
 ARG NODE_IMAGE=node:22-trixie-slim
 
@@ -44,12 +45,11 @@ RUN set -eu; \
     tar -xzf /tmp/trivy.tgz -C /usr/local/bin trivy; \
     /usr/local/bin/trivy --version
 
-# ---- runtime ---------------------------------------------------------------
-FROM ${NODE_IMAGE}
+# ---- runtime, without Trivy -------------------------------------------------
+FROM ${NODE_IMAGE} AS runtime
 ENV NODE_ENV=production \
     LIMINAL_WEB_DIR=/app/web \
-    LIMINAL_MIGRATIONS_DIR=/app/server/drizzle \
-    LIMINAL_TRIVY_PATH=/usr/local/bin/trivy
+    LIMINAL_MIGRATIONS_DIR=/app/server/drizzle
 # Item 38 (D-199): the app's own scan found high CVEs with fixes in two places it can leave behind.
 # Debian's security updates newer than the base image are taken at build time (libzstd1 then), and
 # the npm, npx and corepack the Node image bundles are removed: the app never runs them, and their
@@ -68,6 +68,26 @@ COPY server/drizzle server/drizzle
 COPY deploy/windows deploy/windows
 COPY --from=build /src/server/dist server/dist
 COPY --from=build /src/web/dist web
+EXPOSE 8443
+VOLUME ["/data"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
+  CMD node -e "const p=process.env.LIMINAL_TLS_CERT?require('https'):require('http');p.get({host:'127.0.0.1',port:8443,path:'/api/v1/health',rejectUnauthorized:false},r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["node", "server/dist/index.js"]
+
+# ---- the demo (item 44, D-206): a pretend home, no Trivy, never a normal installation -------
+# LIMINAL_DEMO is part of this image: it starts nothing but the demo, whatever its database.
+FROM runtime AS demo
+ENV LIMINAL_DEMO=1
+ARG LIMINAL_COMMIT=""
+ARG LIMINAL_BUILT_AT=""
+ENV LIMINAL_COMMIT=${LIMINAL_COMMIT} \
+    LIMINAL_BUILT_AT=${LIMINAL_BUILT_AT}
+USER node
+
+# ---- the app (the default target) ------------------------------------------
+FROM runtime
+ENV LIMINAL_TRIVY_PATH=/usr/local/bin/trivy
 COPY --from=trivy /usr/local/bin/trivy /usr/local/bin/trivy
 # Item 38: what this image was built from, shown in Settings, This app (deploy/update.sh passes them).
 # Last, so a new commit changes only this layer.
@@ -76,9 +96,3 @@ ARG LIMINAL_BUILT_AT=""
 ENV LIMINAL_COMMIT=${LIMINAL_COMMIT} \
     LIMINAL_BUILT_AT=${LIMINAL_BUILT_AT}
 USER node
-EXPOSE 8443
-VOLUME ["/data"]
-HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
-  CMD node -e "const p=process.env.LIMINAL_TLS_CERT?require('https'):require('http');p.get({host:'127.0.0.1',port:8443,path:'/api/v1/health',rejectUnauthorized:false},r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"
-ENTRYPOINT ["/usr/bin/tini", "--"]
-CMD ["node", "server/dist/index.js"]

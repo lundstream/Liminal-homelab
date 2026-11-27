@@ -1,0 +1,41 @@
+# The demo (item 44, docs/demo.md): the real app against a pretend home, so you can look around
+# without a Proxmox host. No configuration and no outside connection: the app refuses every
+# connection except to its own database, and it answers only on this computer.
+#
+#   docker compose -f docker-compose.demo.yml up --build
+#
+# Then open http://localhost:8080/ and sign in as demo / demo. Stop it with Ctrl+C, and remove it
+# with `docker compose -f docker-compose.demo.yml down`. Every start begins the same story again;
+# the database lives in memory and is gone when the demo stops.
+name: liminal-demo
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: demo
+      POSTGRES_PASSWORD: demo
+      POSTGRES_DB: demo
+    # In memory only: nothing of the demo stays on the disk.
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U demo -d demo"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+
+  app:
+    build:
+      context: .
+      target: demo
+    image: liminal-homelab:demo
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      LIMINAL_DEMO: "1"
+      DATABASE_URL: postgres://demo:demo@db:5432/demo
+      TZ: ${TZ:-UTC}
+    ports:
+      # This computer only. Set LIMINAL_DEMO_BIND=0.0.0.0 to show it to others on your network.
+      - "${LIMINAL_DEMO_BIND:-127.0.0.1}:${LIMINAL_DEMO_PORT:-8080}:8443"

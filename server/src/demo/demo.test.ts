@@ -1,0 +1,252 @@
+// Item 44 (D-206): the demo. What only the environment turns on, the database it refuses, the story
+// it tells, what a visitor may and may not do, and that it reaches nothing outside itself.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import net from 'node:net';
+import dns from 'node:dns';
+import childProcess from 'node:child_process';
+import { spawn } from 'node:child_process';
+import { eq } from 'drizzle-orm';
+import pg from 'pg';
+import type { FastifyInstance } from 'fastify';
+import { createTestContext, TEST_DATABASE_URL, type TestContext } from '../test/helpers';
+import { loadConfig } from '../config';
+import { buildApp } from '../http/app';
+import { createProviderRegistry, type ProviderRegistry } from '../providers/registry';
+import { seedDemoHome, demoPacing } from '../providers/fake/demo-home';
+import { createExecutorRegistry } from '../executors/registry';
+import { CoreExecutor } from '../executors/core';
+import { events, jobs, pendingUpdates, targets, users } from '../db/schema';
+import { getState } from '../services/settings';
+import { computeStatus } from '../services/status';
+import { selfState } from '../services/self-state';
+import { JobRunner, TERMINAL } from '../jobs/engine';
+import { PATCH } from '../jobs/patch';
+import type { AppContext } from '../context';
+import { DEMO_PASSWORD, DEMO_USER, prepareDemoDatabase, refuseDemoDatabase, seedDemo } from './seed';
+import { DEMO_ACTION_REFUSED, demoAllowList, demoAllows } from './policy';
+import { DEMO_REFUSED, databaseEndpoint, installNetworkGuard } from './guard';
+import { DemoScanner } from './scanner';
+import { DEFAULTS as SETTING_DEFAULTS } from '../services/settings';
+
+let ctx: TestContext;
+let live: AppContext & { clock: TestContext['clock'] };
+let registry: ProviderRegistry;
+let app: FastifyInstance;
+let cookie = '';
+// What the database checks said before the demo made its story (the tests share one database).
+const early: { fresh?: string; real?: Error; notMarked?: boolean; usersLeft?: number } = {};
+
+before(async () => {
+  ctx = await createTestContext({ demo: true, devFakes: false });
+  early.fresh = await prepareDemoDatabase(ctx.db);
+  const [owner] = await ctx.db.insert(users).values({ username: 'owner', passwordHash: 'x' }).returning();
+  early.real = await prepareDemoDatabase(ctx.db).then(() => undefined, (e: Error) => e);
+  early.usersLeft = (await ctx.db.select().from(users)).length;
+  early.notMarked = await refuseDemoDatabase(ctx.db).then(() => true, () => false);
+  await ctx.db.delete(users).where(eq(users.id, owner.id));
+  registry = createProviderRegistry({ fakes: 'demo' });
+  seedDemoHome(registry.world!);
+  await seedDemo(ctx, registry, ctx.clock.now());
+  demoPacing(registry.world!, 0);
+  live = { ...ctx, executors: createExecutorRegistry(ctx.db, [new CoreExecutor(ctx, registry)]), scanner: new DemoScanner() } as typeof live;
+  app = await buildApp(live, { logger: false });
+  const res = await app.inject({ method: 'POST', url: '/api/v1/auth/login', headers: { 'x-liminal': '1' }, payload: { username: DEMO_USER, password: DEMO_PASSWORD } });
+  assert.equal(res.statusCode, 200, res.body);
+  cookie = String(res.headers['set-cookie']).split(';')[0];
+});
+after(async () => {
+  await app.close();
+  await ctx.close();
+});
+
+const call = (method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, payload?: unknown) =>
+  app.inject({ method, url, headers: { cookie, 'x-liminal': '1' }, payload: payload as object });
+const target = async (name: string) => (await live.db.select().from(targets).where(eq(targets.name, name)))[0];
+
+test('only the process environment turns the demo on; no setting can', () => {
+  assert.equal(loadConfig({ NODE_ENV: 'production', LIMINAL_DEMO: '1' }).demo, true);
+  assert.equal(loadConfig({ NODE_ENV: 'production' }).demo, false);
+  assert.equal(loadConfig({ NODE_ENV: 'production', LIMINAL_DEMO: 'true' }).demo, false, 'only the exact value 1');
+  const devBoth = loadConfig({ NODE_ENV: 'development', LIMINAL_DEMO: '1', LIMINAL_DEV_FAKES: '1' });
+  assert.equal(devBoth.devFakes, false, 'the demo has fakes of its own, never by address beside real providers');
+  // No setting in the database names the demo: the UI has nothing to switch.
+  assert.deepEqual(Object.keys(SETTING_DEFAULTS).filter((k) => /demo/i.test(k)), []);
+});
+
+test('the demo refuses a database that holds a real installation, and a normal start refuses the demo\'s', async () => {
+  assert.equal(early.fresh, 'fresh', 'an empty database is fine');
+  assert.match(String(early.real?.message), /holds a real installation/);
+  assert.equal(early.usersLeft, 1, 'nothing was removed');
+  assert.equal(early.notMarked, true, 'a normal start accepts a database the demo never made');
+  // This test's database was made by the demo: a normal start refuses it.
+  assert.ok(await getState(ctx, 'demo.database'));
+  await assert.rejects(refuseDemoDatabase(ctx.db), /made by the demo/);
+});
+
+test('the history tells the story: good patches, a rollback, held versions, an approval, a missed deadline', async () => {
+  const all = await live.db.select().from(jobs);
+  const of = async (name: string) => {
+    const id = (await target(name)).id;
+    return all.filter((j) => j.targetId === id).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+  };
+  const real = (js: typeof all) => js.filter((j) => !j.dryRun);
+  assert.deepEqual(real(await of('files01')).map((j) => j.status), ['succeeded']);
+  assert.deepEqual(real(await of('docker01')).map((j) => j.status), ['succeeded']);
+  assert.deepEqual(real(await of('dns01')).map((j) => j.status), ['succeeded']);
+  const git = real(await of('git01'));
+  assert.deepEqual(git.map((j) => j.status), ['rolled_back']);
+  assert.match(String(git[0].summary), /failed health check; healthy again/);
+  const held = await live.db.select().from(pendingUpdates).where(eq(pendingUpdates.targetId, (await target('git01')).id));
+  assert.ok(held.length > 0 && held.every((u) => u.heldAt), 'the rolled-back versions are held back');
+  const containers = real(await of('docker01 containers'));
+  assert.deepEqual(containers.map((j) => `${j.subject} ${j.status}`), ['nginx-proxy succeeded']);
+  const dc = (await of('dc01')).filter((j) => !j.dryRun).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+  assert.deepEqual(dc.map((j) => j.status), ['succeeded', 'awaiting_approval'], 'one approved and done, one waiting now');
+  // The history is in the past, by the story's clock.
+  const files = real(await of('files01'))[0];
+  assert.ok(ctx.clock.now().getTime() - files.createdAt.getTime() > 15 * 86400_000);
+  assert.ok(all.every((j) => j.createdAt.getTime() <= ctx.clock.now().getTime()));
+  // The overview names what the story left for the owner.
+  const status = JSON.stringify(await computeStatus(live));
+  assert.match(status, /approval/i);
+  assert.match(status, /deadline/i);
+  assert.match(status, /rolled back/i);
+  assert.ok((await live.db.select().from(events).where(eq(events.type, 'rollback_performed'))).length >= 1);
+  // Nothing it cannot do is asked of the visitor: no mail to set up, no scan of its own image promised.
+  assert.doesNotMatch(status, /Mail is not set up/);
+  const self = await selfState(live);
+  assert.match(self.verdict.headline, /Not in the demo/);
+});
+
+test('a visitor\'s Patch now on web-lab fails its check and rolls back; docker01 patches cleanly', async () => {
+  const runner = new JobRunner(live, { pollScale: 0, waitScale: 0.1 });
+  const run = async (name: string) => {
+    const res = await call('POST', '/api/v1/jobs', { type: PATCH, targetIds: [(await target(name)).id], dryRun: false });
+    assert.equal(res.statusCode, 200, res.body);
+    const id = res.json().jobs[0].jobId as string;
+    for (let i = 0; i < 80; i++) {
+      await runner.drain();
+      const [j] = await live.db.select().from(jobs).where(eq(jobs.id, id));
+      if (TERMINAL.includes(j.status)) return j;
+      live.clock.advance(7_000);
+    }
+    throw new Error('did not finish');
+  };
+  const lab = await run('web-lab');
+  assert.equal(lab.status, 'rolled_back', lab.summary ?? '');
+  const ok = await run('docker01');
+  assert.equal(ok.status, 'succeeded', ok.summary ?? '');
+});
+
+test('the demo cannot be pointed at a real machine: connections, mail, models, channels and backups are refused', async () => {
+  const refused: Array<[Parameters<typeof call>[0], string, unknown]> = [
+    ['POST', '/api/v1/targets', { name: 'real', kind: 'linux', address: '192.168.1.20', port: 22, newKey: { username: 'liminal' } }],
+    ['PATCH', `/api/v1/targets/${(await target('web-lab')).id}`, { address: '192.168.1.20' }],
+    ['POST', '/api/v1/credentials', { name: 'k', kind: 'ssh_key', username: 'root', generate: true }],
+    ['POST', '/api/v1/trust', { kind: 'ssh', host: '192.168.1.20', port: 22, fingerprint: 'SHA256:x' }],
+    ['PUT', '/api/v1/settings/mail', { host: 'smtp.example.com' }],
+    ['POST', '/api/v1/settings/mail/test', {}],
+    ['PUT', '/api/v1/settings/llm', { kind: 'ollama', url: 'http://192.168.1.100:11434', model: 'x', contextSize: 4096, maxTokens: 500 }],
+    ['POST', '/api/v1/channels', { kind: 'ntfy', url: 'https://ntfy.sh/x' }],
+    ['PUT', '/api/v1/backups', { host: '192.168.1.11' }],
+    ['PUT', '/api/v1/modules/vuln-watch/enabled', { enabled: true }],
+    ['PUT', '/api/v1/modules/vuln-watch/endpoints/nvd', { url: 'https://services.nvd.nist.gov/' }],
+    ['POST', '/api/v1/system/restart', {}],
+    ['POST', '/api/v1/auth/password', { currentPassword: DEMO_PASSWORD, newPassword: 'a much longer password' }],
+    ['PUT', '/api/v1/settings/general', {}],
+  ];
+  for (const [method, url, body] of refused) {
+    const res = await call(method, url, body);
+    assert.equal(res.statusCode, 403, `${method} ${url}: ${res.body}`);
+    assert.equal(res.json().error, DEMO_ACTION_REFUSED);
+  }
+  // The service refuses a real address too, whatever calls it.
+  const { createTarget } = await import('../services/targets');
+  const [u] = await live.db.select().from(users);
+  await assert.rejects(createTarget(live, u.id, { name: 'x', kind: 'linux', address: '10.0.0.9', newKey: { username: 'liminal' } }), /cannot be pointed at a real machine/);
+  // Looking around and the allowed actions work.
+  assert.equal((await call('GET', '/api/v1/settings/general')).statusCode, 200);
+  assert.equal((await call('POST', `/api/v1/targets/${(await target('files01')).id}/preflight`)).statusCode, 200);
+});
+
+test('every route on the allow-list exists, and the sign-in page names the demo account', async () => {
+  for (const entry of demoAllowList()) {
+    const [method, url] = entry.split(' ');
+    // Module routes exist only while their module is loaded; the rest are core routes.
+    if (url.startsWith('/api/v1/modules/')) continue;
+    assert.ok(app.hasRoute({ method: method as 'POST', url }), `${entry} is not a route`);
+  }
+  assert.equal(demoAllows('GET', '/api/v1/targets'), true);
+  assert.equal(demoAllows('POST', '/api/v1/targets'), false);
+  assert.equal(demoAllows('POST', undefined), false);
+  const state = (await app.inject({ method: 'GET', url: '/api/v1/auth/state' })).json();
+  assert.deepEqual(state.demo, { username: DEMO_USER, password: DEMO_PASSWORD });
+});
+
+test('outside a demo, nothing changes: no demo label, the routes are not filtered', async () => {
+  const normal = { ...live, cfg: { ...live.cfg, demo: false } };
+  const a = await buildApp(normal, { logger: false });
+  try {
+    const state = (await a.inject({ method: 'GET', url: '/api/v1/auth/state' })).json();
+    assert.equal(state.demo, null);
+    // The same session's request is not filtered: a bad body gets the route's own answer, not the demo's.
+    const res = await a.inject({ method: 'PUT', url: '/api/v1/settings/mail', headers: { cookie, 'x-liminal': '1' }, payload: {} });
+    assert.notEqual(res.json().error, DEMO_ACTION_REFUSED);
+  } finally {
+    await a.close();
+  }
+});
+
+test('the network guard lets only the database through: sockets, fetch, DNS and programs are refused', async () => {
+  const restore = installNetworkGuard([databaseEndpoint(TEST_DATABASE_URL)]);
+  try {
+    const sock = await new Promise<Error>((resolve) => {
+      const s = net.connect(9, '127.0.0.1');
+      s.on('error', resolve);
+      s.on('connect', () => resolve(new Error('connected')));
+    });
+    assert.match(sock.message, new RegExp(DEMO_REFUSED));
+    // fetch (port 9 is on fetch's own list of blocked ports, so another one), over http and https.
+    for (const url of ['http://127.0.0.1:9999/', 'https://example.com/']) {
+      await assert.rejects(fetch(url), (e: Error & { cause?: Error }) => new RegExp(DEMO_REFUSED).test(String(e.cause?.message)), url);
+    }
+    const lookup = await new Promise<Error | null>((resolve) => dns.lookup('example.com', (e) => resolve(e)));
+    assert.match(String(lookup?.message), /DNS lookup of example.com/);
+    await assert.rejects(dns.promises.lookup('example.com'), /DNS lookup of example.com/);
+    assert.throws(() => childProcess.spawn('trivy', ['--version']), /starting a program/);
+    assert.throws(() => spawn('ssh', ['host']), /starting a program/, 'named imports see the guard too');
+    // The app still listens on all addresses (found when the demo first started: 0.0.0.0 goes through lookup).
+    const srv = net.createServer();
+    await new Promise<void>((resolve, reject) => { srv.once('error', reject); srv.listen(0, '0.0.0.0', () => resolve()); });
+    await new Promise((r) => srv.close(r));
+    await dns.promises.lookup('127.0.0.1');
+    // A new connection to the database still opens through it.
+    const client = new pg.Client({ connectionString: TEST_DATABASE_URL });
+    await client.connect();
+    assert.equal((await client.query('select 1 as one')).rows[0].one, 1);
+    await client.end();
+  } finally {
+    restore();
+  }
+  // Removed, everything works as before (tests only; the demo never removes it).
+  const back = await new Promise<string>((resolve) => {
+    const s = net.connect(9, '127.0.0.1');
+    s.on('error', (e: NodeJS.ErrnoException) => resolve(String(e.code)));
+    s.on('connect', () => { s.destroy(); resolve('connected'); });
+  });
+  assert.notEqual(back, 'EDEMO');
+});
+
+// Last: it empties this file's database.
+test('a reset empties the demo\'s database before a new story', async () => {
+  assert.ok((await ctx.db.select().from(jobs)).length > 5);
+  assert.equal(await prepareDemoDatabase(ctx.db), 'reset');
+  assert.equal((await ctx.db.select().from(jobs)).length, 0);
+  assert.equal((await ctx.db.select().from(users)).length, 0);
+  // And the next story is the same story.
+  const reg = createProviderRegistry({ fakes: 'demo' });
+  seedDemoHome(reg.world!);
+  await seedDemo(ctx, reg, ctx.clock.now());
+  assert.ok((await ctx.db.select().from(jobs)).length > 5);
+});

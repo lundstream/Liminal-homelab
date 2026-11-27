@@ -180,6 +180,8 @@ export interface RunnerOptions {
   leaseMs?: number;
   /** Real milliseconds between in-step polls; tests make this 0. */
   pollScale?: number;
+  /** Item 44: how much of a step's asked-for wait to keep (the demo keeps a tenth, D-206). */
+  waitScale?: number;
 }
 
 export class JobRunner {
@@ -190,11 +192,13 @@ export class JobRunner {
   private readonly maxConcurrent: number;
   private readonly leaseMs: number;
   readonly pollScale: number;
+  readonly waitScale: number;
 
   constructor(private readonly ctx: AppContext, opts: RunnerOptions = {}) {
     this.maxConcurrent = opts.maxConcurrent ?? 2;
     this.leaseMs = opts.leaseMs ?? 5 * 60_000;
     this.pollScale = opts.pollScale ?? 1;
+    this.waitScale = opts.waitScale ?? 1;
   }
 
   start(intervalMs = 5000) {
@@ -417,7 +421,7 @@ export class JobRunner {
     await io.saveMemo();
     const out = outcome ?? { kind: 'done' as const };
     if (out.kind === 'wait') {
-      const runAfter = new Date(this.ctx.clock.now().getTime() + out.ms);
+      const runAfter = new Date(this.ctx.clock.now().getTime() + Math.round(out.ms * this.waitScale));
       await this.ctx.db.update(jobs).set({ status: 'waiting', runAfter, leaseOwner: null, leaseUntil: null }).where(eq(jobs.id, job.id));
       if (attempt === 1 || attempt % 10 === 0) await jobLog(this.ctx, job.id, row.seq, `Waiting: ${out.reason}`);
       return false;

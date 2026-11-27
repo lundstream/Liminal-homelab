@@ -1,5 +1,21 @@
 # Liminal Homelab
 
+## Try the demo
+
+The real app against a pretend home, with nothing to configure and no outside connection. Needs Docker:
+
+```sh
+git clone https://github.com/lundstream/Liminal-homelab
+cd Liminal-homelab
+docker compose -f docker-compose.demo.yml up --build
+```
+
+Open <http://localhost:8080/> and sign in as `demo`, password `demo`. Press *Patch now* on
+`web-lab` and watch its update fail the health check and roll back. Every page says it is the demo;
+it cannot be pointed at a real machine. What is in it and what it refuses: docs/demo.md.
+
+## What it is
+
 Keeps a homelab patched without you watching it. Liminal connects out to your
 Proxmox node, Linux and Windows guests and Docker hosts over SSH and the Proxmox
 API, takes a snapshot or verified backup before every change, checks health

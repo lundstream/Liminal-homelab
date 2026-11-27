@@ -18,6 +18,9 @@ export interface Background {
   runner: JobRunner;
 }
 
+/** Periodic tasks the demo leaves out: they would reach outside it or start a program. */
+export const DEMO_SKIPS = new Set(['backups', 'self-scan']);
+
 /** The periodic tasks. Each work item that adds one registers it here. */
 export function periodicTasks(): PeriodicTask[] {
   return [
@@ -113,10 +116,14 @@ export function periodicTasks(): PeriodicTask[] {
 
 /** Starts the long-running loops: the scheduler and the job runner. */
 export async function startBackground(ctx: AppContext): Promise<Background> {
-  const runner = new JobRunner(ctx, { maxConcurrent: await getSetting(ctx, 'jobs.maxConcurrent') });
-  runner.start();
-  // Modules add their background work only when they are loaded (item 15).
-  const scheduler = createScheduler(ctx, [...periodicTasks(), ...ctx.modules.tasks()]);
+  // Item 44: the demo keeps a tenth of every wait and looks for work each second, so a visitor
+  // watches a rollback in about a minute instead of several (D-206).
+  const runner = new JobRunner(ctx, { maxConcurrent: await getSetting(ctx, 'jobs.maxConcurrent'), waitScale: ctx.cfg.demo ? 0.1 : 1 });
+  runner.start(ctx.cfg.demo ? 1000 : 5000);
+  // Modules add their background work only when they are loaded (item 15). The demo has no
+  // backup server and no scan of its own image (it starts no program).
+  const tasks = periodicTasks().filter((t) => !ctx.cfg.demo || !DEMO_SKIPS.has(t.name));
+  const scheduler = createScheduler(ctx, [...tasks, ...ctx.modules.tasks()]);
   ctx.log.info('background services started');
   return {
     runner,

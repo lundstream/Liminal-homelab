@@ -13,6 +13,7 @@ import { errorMessage } from '../lib/log';
 import { audit } from '../lib/audit';
 import { auditLog } from '../db/schema';
 import { and, eq, gt, or, sql } from 'drizzle-orm';
+import { DEMO_ACTION_REFUSED, demoAllows } from '../demo/policy';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -56,6 +57,10 @@ export async function buildApp(ctx: AppContext, opts: { logger?: boolean } = {})
     }
     if (!PUBLIC_API.has(url) && !req.user) {
       return reply.code(401).send({ error: 'Not signed in' });
+    }
+    // Item 44 (D-206): the demo lets through only what stays inside its pretend home.
+    if (ctx.cfg.demo && !demoAllows(req.method, req.routeOptions.url)) {
+      return reply.code(403).send({ error: DEMO_ACTION_REFUSED });
     }
     if (MUTATING.has(req.method)) req.auditMark = await latestAuditId(ctx);
   });
