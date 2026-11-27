@@ -1,0 +1,122 @@
+Liminal Homelab: job log
+Job:      96903f58-64b2-4a0c-ac1b-ddb87631d843
+Type:     Software package (software.package)
+Target:   lab-win (windows, 192.168.1.189)
+Zone:     00000000-0000-4000-8000-000000000001, executor core
+Trigger:  schedule
+Status:   succeeded
+Created:  2026-11-27T03:26:45.909Z
+Started:  2026-11-27T03:26:50.904Z
+Finished: 2026-11-27T03:27:36.569Z
+Summary:  Installed scenario-w-command.zip (the detection command exited 0 (installed when 0)); healthy
+
+Plan:
+{
+  "apply": "Install from scenario-w-command.zip (420 bytes, SHA-256 70361db81f9dfa140d40860587c313bcd1bba2a6531f5a0ac2189fa7475b49fe)",
+  "state": "the helper runs the detection command first, as SYSTEM",
+  "action": {
+    "what": "Install from scenario-w-command.zip (420 bytes, SHA-256 70361db81f9dfa140d40860587c313bcd1bba2a6531f5a0ac2189fa7475b49fe)",
+    "runsAs": "SYSTEM, through the Windows helper; the checksum is verified on the target before anything is extracted",
+    "command": "install.cmd",
+    "timeout": "1800 s",
+    "detection": "installed when \"if (Test-Path 'C:\\ProgramData\\ScenarioW2\\ok.txt') { exit 0 } else { exit 1 }\" exits with 0 (run only in a real run, never in a dry run)",
+    "expectedExitCodes": [
+      0,
+      3010
+    ]
+  },
+  "checks": [
+    {
+      "ok": true,
+      "name": "Reachable",
+      "detail": "SSH and PowerShell work"
+    },
+    {
+      "ok": true,
+      "name": "Free space on C:",
+      "detail": "46.8 GB free, 5 GB needed"
+    },
+    {
+      "ok": true,
+      "name": "Windows helper",
+      "detail": "Version 1.1.3"
+    },
+    {
+      "ok": true,
+      "name": "No reboot pending",
+      "detail": "none",
+      "warning": false
+    },
+    {
+      "ok": true,
+      "name": "Safety net",
+      "detail": "Snapshot of qemu 9003 on pve-p1 is possible"
+    },
+    {
+      "ok": true,
+      "name": "Verified only against fakes",
+      "detail": "Detection by a command has only been verified against fakes; zip installs with a file rule ran for real (docs/verification-log.md)",
+      "warning": true
+    },
+    {
+      "ok": true,
+      "name": "Windows helper for this job",
+      "detail": "Version 1.1.3 runs install-zip jobs"
+    }
+  ],
+  "health": [
+    "reachable",
+    "services that ran before still run (enabled ones on Linux; on Windows automatic ones that start with the machine)"
+  ],
+  "target": "lab-win",
+  "onFailure": "Roll back to the safety net, start the guest, check again, notify the owner",
+  "safetyNet": "Proxmox snapshot of qemu 9003 on pve-p1 without RAM state; if the storage cannot snapshot, a verified backup instead; kept 24 h after success",
+  "nothingToDo": null
+}
+
+Steps:
+  1. Preflight: succeeded, 2026-11-27T03:26:50.919Z to 2026-11-27T03:26:57.613Z
+  2. Safety net: succeeded, 2026-11-27T03:26:57.614Z to 2026-11-27T03:27:03.717Z
+  3. Install Scenario W command: succeeded, 2026-11-27T03:27:03.719Z to 2026-11-27T03:27:35.561Z
+  4. Health check: succeeded, 2026-11-27T03:27:35.565Z to 2026-11-27T03:27:36.554Z
+  5. Roll back: skipped
+  6. Health check after rollback: skipped
+  7. Clean up: succeeded, 2026-11-27T03:27:36.561Z to 2026-11-27T03:27:36.568Z
+
+Log:
+2026-11-27T03:26:50.923Z INFO  [step 1 Preflight] Preflight (zone Default, executor core)
+2026-11-27T03:26:55.484Z INFO  [step 1 Preflight] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9003/feature feature=snapshot
+2026-11-27T03:26:55.506Z INFO  [step 1 Preflight] Proxmox API: HTTP 200
+2026-11-27T03:26:57.593Z INFO  [step 1 Preflight] ok: Reachable: SSH and PowerShell work
+2026-11-27T03:26:57.605Z INFO  [step 1 Preflight] ok: Free space on C:: 46.8 GB free, 5 GB needed
+2026-11-27T03:26:57.607Z INFO  [step 1 Preflight] ok: Windows helper: Version 1.1.3
+2026-11-27T03:26:57.608Z INFO  [step 1 Preflight] ok: No reboot pending: none
+2026-11-27T03:26:57.609Z INFO  [step 1 Preflight] ok: Safety net: Snapshot of qemu 9003 on pve-p1 is possible
+2026-11-27T03:26:57.609Z INFO  [step 1 Preflight] warning: Verified only against fakes: Detection by a command has only been verified against fakes; zip installs with a file rule ran for real (docs/verification-log.md)
+2026-11-27T03:26:57.610Z INFO  [step 1 Preflight] ok: Windows helper for this job: Version 1.1.3 runs install-zip jobs
+2026-11-27T03:26:57.617Z INFO  [step 2 Safety net] Safety net (zone Default, executor core)
+2026-11-27T03:26:57.619Z INFO  [step 2 Safety net] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9003/feature feature=snapshot
+2026-11-27T03:26:57.629Z INFO  [step 2 Safety net] Proxmox API: HTTP 200
+2026-11-27T03:26:57.630Z INFO  [step 2 Safety net] Creating snapshot liminal_96903f5864b2 of qemu 9003 on pve-p1 (without RAM state)
+2026-11-27T03:26:57.631Z INFO  [step 2 Safety net] Proxmox API: POST /api2/json/nodes/pve-p1/qemu/9003/snapshot snapname=liminal_96903f5864b2 description=Safety net for job 96903f58-64b2-4a0c-ac1b-ddb87631d843. Deleted automatically after its retention period. vmstate=0
+2026-11-27T03:26:57.652Z INFO  [step 2 Safety net] Proxmox API: HTTP 200
+2026-11-27T03:27:03.683Z INFO  [step 2 Safety net] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9003/snapshot
+2026-11-27T03:27:03.710Z INFO  [step 2 Safety net] Proxmox API: HTTP 200
+2026-11-27T03:27:03.712Z INFO  [step 2 Safety net] Snapshot liminal_96903f5864b2 verified
+2026-11-27T03:27:03.723Z INFO  [step 3 Install Scenario W command] Install Scenario W command (zone Default, executor core)
+2026-11-27T03:27:03.728Z INFO  [step 3 Install Scenario W command] Through the Windows helper as SYSTEM. Note: Detection by a command has only been verified against fakes; zip installs with a file rule ran for real (docs/verification-log.md).
+2026-11-27T03:27:03.872Z INFO  [step 3 Install Scenario W command] Copying 96903f58-64b2-4a0c-ac1b-ddb87631d843-scenario-w-command.zip to the helper's inbox over SFTP
+2026-11-27T03:27:05.526Z INFO  [step 3 Install Scenario W command] Handed to the Windows helper (job 96903f58-64b2-4a0c-ac1b-ddb87631d843-action, type install-zip)
+2026-11-27T03:27:09.495Z INFO  [step 3 Install Scenario W command] 2026-11-27T03:27:05.6075422Z [info] Job install-zip started by helper 1.1.3
+    2026-11-27T03:27:05.6964090Z [info] Attachment 96903f58-64b2-4a0c-ac1b-ddb87631d843-scenario-w-command.zip verified (SHA-256 70361db81f9dfa140d40860587c313bcd1bba2a6531f5a0ac2189fa7475b49fe)
+    2026-11-27T03:27:07.8080519Z [info] Before: the detection command exited 1 (not installed when 0)
+    2026-11-27T03:27:07.8491556Z [info] Extracted 2 file(s) from 96903f58-64b2-4a0c-ac1b-ddb87631d843-scenario-w-command.zip to C:\ProgramData\LiminalHelper\running\96903f58-64b2-4a0c-ac1b-ddb87631d843-action.work
+    2026-11-27T03:27:07.8775465Z [info] Running as SYSTEM in C:\ProgramData\LiminalHelper\running\96903f58-64b2-4a0c-ac1b-ddb87631d843-action.work: install.cmd
+2026-11-27T03:27:31.695Z INFO  [step 3 Install Scenario W command] 2026-11-27T03:27:11.9270353Z [info] After: the detection command exited 0 (installed when 0)
+    2026-11-27T03:27:11.9409487Z [info] Job finished: succeeded (install command exited 0)
+2026-11-27T03:27:35.569Z INFO  [step 4 Health check] Health check (zone Default, executor core)
+2026-11-27T03:27:36.540Z INFO  [step 4 Health check] ok: Reachable: SSH and PowerShell work
+2026-11-27T03:27:36.552Z INFO  [step 4 Health check] ok: Services: 39 automatic services that ran before still run
+2026-11-27T03:27:36.564Z INFO  [step 7 Clean up] Clean up (zone Default, executor core)
+2026-11-27T03:27:36.566Z INFO  [step 7 Clean up] The safety net is kept for 24 hours, then deleted
+2026-11-27T03:27:36.571Z INFO  [job] Job succeeded: Installed scenario-w-command.zip (the detection command exited 0 (installed when 0)); healthy

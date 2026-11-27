@@ -63,7 +63,7 @@ function ScriptRow({ s, latest, open, onToggle, onNewVersion, onArchive }: { s: 
     <>
       <tr style={{ cursor: 'pointer' }} onClick={onToggle} aria-expanded={open}>
         <td style={{ fontWeight: 550 }}>{s.name} {s.archived && <Badge>archived</Badge>}<div className="small muted" style={{ fontWeight: 400 }}>{s.description}</div></td>
-        <td className="small">{s.language === 'sh' ? 'Linux' : 'Windows'}{s.language === 'powershell' && <> <Badge kind="warn" title="Scripts through the Windows helper have only been verified against fakes so far">fakes only</Badge></>}</td>
+        <td className="small">{s.language === 'sh' ? 'Linux' : 'Windows'}</td>
         <td className="small nowrap">v{latest?.version} <span className="muted">{latest ? formatDate(latest.createdAt) : ''}</span></td>
         <td className="small">{latest?.params.map((p) => `${p.name}${p.secret ? ' (secret)' : ''}`).join(', ') || <span className="faint">none</span>}</td>
         <td className="right nowrap" onClick={(e) => e.stopPropagation()}>
@@ -161,7 +161,7 @@ function ScriptEditor({ script, onClose, onSaved }: { script: Script | null; onC
         </div>
       )}
       {!script && <div className="field"><label>Description</label><input value={description} onChange={(e) => setDescription(e.target.value)} /></div>}
-      {language === 'powershell' && <div className="alert warn small">PowerShell scripts run as SYSTEM through the Windows helper. That path has only been verified against fakes so far: try it on one machine first.</div>}
+      {language === 'powershell' && <div className="alert info small">PowerShell scripts run as SYSTEM through the Windows helper; the parameters arrive as named parameters (a <code>param()</code> block), from a file deleted before the script starts.</div>}
       <div className="field">
         <label>Script</label>
         <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={12} className="mono" spellCheck={false} style={{ width: '100%', fontSize: 12.5 }} />

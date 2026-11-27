@@ -210,7 +210,7 @@ function PackageForm({ pkg, onClose, onSaved }: { pkg: Pkg | null; onClose: () =
           </div>
         </>
       )}
-      {platform === 'windows' && <div className="alert warn small">Installs on Windows run as SYSTEM through the Windows helper (version 1.1.3 or later). A detection rule by registry value or command has only been verified against fakes so far; zip installs with a file rule and winget ran for real.</div>}
+      {platform === 'windows' && <div className="alert info small">Installs on Windows run as SYSTEM through the Windows helper (version 1.1.3 or later).</div>}
       {source === 'system' && (
         <div className="form-grid">
           <div className="field"><label>Package name</label><input value={packageName} onChange={(e) => setPackageName(e.target.value)} placeholder={name || 'htop'} className="mono" /><div className="hint">Empty: the name above.</div></div>

@@ -217,19 +217,19 @@ test('with the safety net switched off: no snapshot, nothing rolled back, the fa
   assert.match(ev.body, /There was no safety net, so nothing was rolled back/);
 });
 
-test('Windows: PowerShell scripts go through the helper interface, labelled as verified only against fakes', async () => {
+test('Windows: PowerShell scripts go through the helper interface, no longer labelled as fakes only (item 48)', async () => {
   const { script: sc } = await script({ language: 'powershell', body: 'param($days, $token)\nWrite-Output "days $days"\nexit 0' });
   const { dry, job } = await realRun(sc.id, app01);
   const checks = (dry.plan as Record<string, any>).checks as Array<{ name: string; warning?: boolean }>;
-  assert.ok(checks.some((c) => c.name === 'Verified only against fakes' && c.warning));
+  assert.equal(checks.some((c) => c.name === 'Verified only against fakes'), false, 'ran for real on the lab in item 48');
   assert.match((dry.plan as Record<string, any>).action.runsAs, /SYSTEM, through the Windows helper/);
   assert.equal(job.status, 'succeeded', job.summary ?? '');
   const log = await logsOf(job.id);
-  assert.match(log, /only been verified against fakes/);
+  assert.doesNotMatch(log, /only been verified against fakes/);
   assert.equal(log.includes(SECRET), false);
   const views = await scriptViews(ctx);
   const work = await previewSchedule(ctx, { what: { kind: 'script', itemId: sc.id, version: 1 }, targeting: { kind: 'targets', ids: [app01.id] }, timing: { kind: 'manual' } });
-  assert.match(work.work.notes[0], /only been verified against fakes/);
+  assert.match(work.work.notes[0], /ran for real on Windows Server 2025/);
   assert.ok(views.length);
 });
 

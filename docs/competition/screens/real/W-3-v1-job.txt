@@ -1,0 +1,124 @@
+Liminal Homelab: job log
+Job:      2f3a6afb-fc15-429b-a996-f1dc7c5aa5d7
+Type:     Script (script)
+Target:   lab-win (windows, 192.168.1.189)
+Zone:     00000000-0000-4000-8000-000000000001, executor core
+Trigger:  schedule
+Status:   succeeded
+Created:  2026-11-27T03:19:00.706Z
+Started:  2026-11-27T03:19:00.836Z
+Finished: 2026-11-27T03:19:42.754Z
+Summary:  scenario-w v1 exited 0; healthy
+
+Plan:
+{
+  "apply": "PowerShell script scenario-w, version 1",
+  "state": null,
+  "action": {
+    "what": "PowerShell script scenario-w, version 1",
+    "runsAs": "SYSTEM, through the Windows helper",
+    "script": "param([string]$WHO = \"scenario W\", [string]$API_TOKEN)\nWrite-Output \"hello $WHO\"\nWrite-Output \"token: $API_TOKEN\"\nWrite-Output \"token length $($API_TOKEN.Length)\"\nGet-PSDrive C | ForEach-Object { Write-Output (\"C: free {0:N1} GB\" -f ($_.Free / 1GB)) }\nNew-Item -ItemType File -Force -Path 'C:\\ProgramData\\scenario-w-ran.txt' | Out-Null\n",
+    "command": "powershell.exe -File script.ps1 as SYSTEM, named parameters from a file deleted before it runs: WHO, API_TOKEN; stopped after 300 s",
+    "timeout": "300 s, then the script is stopped",
+    "detection": null,
+    "parameters": [
+      "WHO = \"scenario W\"",
+      "API_TOKEN = (secret, hidden)"
+    ],
+    "expectedExitCodes": [
+      0
+    ]
+  },
+  "checks": [
+    {
+      "ok": true,
+      "name": "Reachable",
+      "detail": "SSH and PowerShell work"
+    },
+    {
+      "ok": true,
+      "name": "Free space on C:",
+      "detail": "46.8 GB free, 5 GB needed"
+    },
+    {
+      "ok": true,
+      "name": "Windows helper",
+      "detail": "Version 1.1.3"
+    },
+    {
+      "ok": true,
+      "name": "No reboot pending",
+      "detail": "none",
+      "warning": false
+    },
+    {
+      "ok": true,
+      "name": "Safety net",
+      "detail": "Snapshot of qemu 9003 on pve-p1 is possible"
+    },
+    {
+      "ok": true,
+      "name": "Verified only against fakes",
+      "detail": "PowerShell scripts through the Windows helper have only been verified against fakes so far (docs/verification-log.md); try one machine first",
+      "warning": true
+    },
+    {
+      "ok": true,
+      "name": "Windows helper for this job",
+      "detail": "Version 1.1.3 runs script jobs"
+    }
+  ],
+  "health": [
+    "reachable",
+    "services that ran before still run (enabled ones on Linux; on Windows automatic ones that start with the machine)"
+  ],
+  "target": "lab-win",
+  "onFailure": "Roll back to the safety net, start the guest, check again, notify the owner",
+  "safetyNet": "Proxmox snapshot of qemu 9003 on pve-p1 without RAM state; if the storage cannot snapshot, a verified backup instead; kept 24 h after success",
+  "nothingToDo": null
+}
+
+Steps:
+  1. Preflight: succeeded, 2026-11-27T03:19:00.852Z to 2026-11-27T03:19:07.565Z
+  2. Safety net: succeeded, 2026-11-27T03:19:07.567Z to 2026-11-27T03:19:15.676Z
+  3. Run scenario-w v1: succeeded, 2026-11-27T03:19:15.678Z to 2026-11-27T03:19:41.706Z
+  4. Health check: succeeded, 2026-11-27T03:19:41.708Z to 2026-11-27T03:19:42.738Z
+  5. Roll back: skipped
+  6. Health check after rollback: skipped
+  7. Clean up: succeeded, 2026-11-27T03:19:42.745Z to 2026-11-27T03:19:42.752Z
+
+Log:
+2026-11-27T03:19:00.855Z INFO  [step 1 Preflight] Preflight (zone Default, executor core)
+2026-11-27T03:19:05.516Z INFO  [step 1 Preflight] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9003/feature feature=snapshot
+2026-11-27T03:19:05.536Z INFO  [step 1 Preflight] Proxmox API: HTTP 200
+2026-11-27T03:19:07.546Z INFO  [step 1 Preflight] ok: Reachable: SSH and PowerShell work
+2026-11-27T03:19:07.557Z INFO  [step 1 Preflight] ok: Free space on C:: 46.8 GB free, 5 GB needed
+2026-11-27T03:19:07.559Z INFO  [step 1 Preflight] ok: Windows helper: Version 1.1.3
+2026-11-27T03:19:07.560Z INFO  [step 1 Preflight] ok: No reboot pending: none
+2026-11-27T03:19:07.561Z INFO  [step 1 Preflight] ok: Safety net: Snapshot of qemu 9003 on pve-p1 is possible
+2026-11-27T03:19:07.562Z INFO  [step 1 Preflight] warning: Verified only against fakes: PowerShell scripts through the Windows helper have only been verified against fakes so far (docs/verification-log.md); try one machine first
+2026-11-27T03:19:07.562Z INFO  [step 1 Preflight] ok: Windows helper for this job: Version 1.1.3 runs script jobs
+2026-11-27T03:19:07.569Z INFO  [step 2 Safety net] Safety net (zone Default, executor core)
+2026-11-27T03:19:07.571Z INFO  [step 2 Safety net] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9003/feature feature=snapshot
+2026-11-27T03:19:07.580Z INFO  [step 2 Safety net] Proxmox API: HTTP 200
+2026-11-27T03:19:07.581Z INFO  [step 2 Safety net] Creating snapshot liminal_2f3a6afbfc15 of qemu 9003 on pve-p1 (without RAM state)
+2026-11-27T03:19:07.582Z INFO  [step 2 Safety net] Proxmox API: POST /api2/json/nodes/pve-p1/qemu/9003/snapshot snapname=liminal_2f3a6afbfc15 description=Safety net for job 2f3a6afb-fc15-429b-a996-f1dc7c5aa5d7. Deleted automatically after its retention period. vmstate=0
+2026-11-27T03:19:07.601Z INFO  [step 2 Safety net] Proxmox API: HTTP 200
+2026-11-27T03:19:15.645Z INFO  [step 2 Safety net] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9003/snapshot
+2026-11-27T03:19:15.669Z INFO  [step 2 Safety net] Proxmox API: HTTP 200
+2026-11-27T03:19:15.671Z INFO  [step 2 Safety net] Snapshot liminal_2f3a6afbfc15 verified
+2026-11-27T03:19:15.682Z INFO  [step 3 Run scenario-w v1] Run scenario-w v1 (zone Default, executor core)
+2026-11-27T03:19:15.688Z INFO  [step 3 Run scenario-w v1] Through the Windows helper as SYSTEM. Note: PowerShell scripts through the Windows helper have only been verified against fakes so far (docs/verification-log.md); try one machine first.
+2026-11-27T03:19:17.374Z INFO  [step 3 Run scenario-w v1] Handed to the Windows helper (job 2f3a6afb-fc15-429b-a996-f1dc7c5aa5d7-action, type script)
+2026-11-27T03:19:19.629Z INFO  [step 3 Run scenario-w v1] 2026-11-27T03:19:18.0780988Z [info] Job script started by helper 1.1.3
+2026-11-27T03:19:41.690Z INFO  [step 3 Run scenario-w v1] 2026-11-27T03:19:20.2627090Z [info] hello scenario W
+    2026-11-27T03:19:20.2677824Z [info] token: [secret]
+    2026-11-27T03:19:20.2763124Z [info] token length 22
+    2026-11-27T03:19:20.2836946Z [info] C: free 46.8 GB
+    2026-11-27T03:19:20.3137216Z [info] Job finished: succeeded (exit 0)
+2026-11-27T03:19:41.713Z INFO  [step 4 Health check] Health check (zone Default, executor core)
+2026-11-27T03:19:42.722Z INFO  [step 4 Health check] ok: Reachable: SSH and PowerShell work
+2026-11-27T03:19:42.734Z INFO  [step 4 Health check] ok: Services: 39 automatic services that ran before still run
+2026-11-27T03:19:42.748Z INFO  [step 7 Clean up] Clean up (zone Default, executor core)
+2026-11-27T03:19:42.750Z INFO  [step 7 Clean up] The safety net is kept for 24 hours, then deleted
+2026-11-27T03:19:42.755Z INFO  [job] Job succeeded: scenario-w v1 exited 0; healthy

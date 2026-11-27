@@ -1,0 +1,38 @@
+Liminal Homelab: job log
+Job:      573fa475-d643-40ec-a967-1d48ceeda1f2
+Type:     Windows helper install (windows_helper)
+Target:   lab-win (windows, 192.168.1.189)
+Zone:     00000000-0000-4000-8000-000000000001, executor core
+Trigger:  manual
+Status:   succeeded
+Created:  2026-11-27T03:12:30.511Z
+Started:  2026-11-27T03:12:30.724Z
+Finished: 2026-11-27T03:12:42.241Z
+Summary:  Helper 1.1.3 installed and verified
+
+Plan:
+{
+  "before": {
+    "bundled": "1.1.3",
+    "version": null,
+    "installed": false
+  },
+  "bundled": "1.1.3"
+}
+
+Steps:
+  1. Check the installed helper: succeeded, 2026-11-27T03:12:30.740Z to 2026-11-27T03:12:36.425Z
+  2. Install the helper: succeeded, 2026-11-27T03:12:36.428Z to 2026-11-27T03:12:38.345Z
+  3. Verify the helper: succeeded, 2026-11-27T03:12:38.348Z to 2026-11-27T03:12:42.239Z
+
+Log:
+2026-11-27T03:12:30.744Z INFO  [step 1 Check the installed helper] Check the installed helper (zone Default, executor core)
+2026-11-27T03:12:36.420Z INFO  [step 1 Check the installed helper] Before: not installed; this version of the app bundles 1.1.3
+2026-11-27T03:12:36.432Z INFO  [step 2 Install the helper] Install the helper (zone Default, executor core)
+2026-11-27T03:12:36.584Z INFO  [step 2 Install the helper] Running PowerShell "Windows helper: install": install.ps1 for helper 1.1.3 (runner.ps1 embedded as base64), sent as powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand <UTF-8 stdin bootstrap>, script on stdin
+2026-11-27T03:12:38.341Z INFO  [step 2 Install the helper] install.ps1 output:
+    helper=1.1.3
+2026-11-27T03:12:38.343Z INFO  [step 2 Install the helper] Installed helper version 1.1.3
+2026-11-27T03:12:38.351Z INFO  [step 3 Verify the helper] Verify the helper (zone Default, executor core)
+2026-11-27T03:12:42.226Z INFO  [step 3 Verify the helper] Verified: helper 1.1.3 and its scheduled task are present
+2026-11-27T03:12:42.243Z INFO  [job] Job succeeded: Helper 1.1.3 installed and verified

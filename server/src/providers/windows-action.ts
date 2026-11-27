@@ -1,7 +1,7 @@
 // Scripts and software installs on Windows (item 16), as SYSTEM, only through the
 // helper interface (windows-helper.ts). Zip installs with a file rule and winget ran for
-// real on the lab (item 27); what has not (PowerShell scripts, registry and command
-// detection) is said in the preflight and the job log (windowsFakesOnly). Decisions D-147,
+// real on the lab (item 27), PowerShell scripts and registry and command detection too (item 48);
+// a path that has run only against fakes is said in the preflight and the job log (windowsFakesOnly). Decisions D-147,
 // D-150, D-177.
 import type { SshSession } from '../transport/ssh';
 import type { ActionInspection, ActionResult, AttachmentSource, CheckLine, JobIO, TargetAction } from './types';
@@ -51,13 +51,11 @@ export function helperJobFor(jobId: string, a: TargetAction, attachmentName: str
 /**
  * What has still only run against fakes, said where the owner relies on it. Zip installs with a
  * file rule and winget installs ran for real on the lab (Windows Server 2025, item 27); PowerShell
- * scripts and the registry and command rules have not (docs/verification-log.md).
+ * scripts (on a schedule, with a secret, a failing version rolled back by a snapshot) and the
+ * registry and command rules did in item 48 (docs/verification-log.md), so nothing on Windows is
+ * labelled any more. Kept for the next path that has only run against fakes.
  */
-export function windowsFakesOnly(a: TargetAction): string | null {
-  if (a.kind === 'script') return 'PowerShell scripts through the Windows helper have only been verified against fakes so far (docs/verification-log.md); try one machine first';
-  if (a.kind === 'zip' && a.detection && a.detection.kind !== 'file') {
-    return `Detection by ${a.detection.kind === 'registry' ? 'a registry value' : 'a command'} has only been verified against fakes; zip installs with a file rule ran for real (docs/verification-log.md)`;
-  }
+export function windowsFakesOnly(_a: TargetAction): string | null {
   return null;
 }
 

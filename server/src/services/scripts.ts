@@ -188,7 +188,7 @@ export function describeScript(script: ScriptRow, v: ScriptVersionRow): WorkDesc
     summary: `${lang(script.language)} script, ${lines} line${lines === 1 ? '' : 's'}, run as ${script.language === 'sh' ? 'root' : 'SYSTEM'}; exit ${v.expectedExitCodes.join(' or ')} expected; stopped after ${v.timeoutSeconds} s`,
     ops: ['run'],
     notes: script.language === 'powershell'
-      ? ['PowerShell scripts run as SYSTEM through the Windows helper. That path has only been verified against fakes so far (docs/verification-log.md): try it on one machine first.']
+      ? ['PowerShell scripts run as SYSTEM through the Windows helper (ran for real on Windows Server 2025, with a secret and a failing version rolled back; docs/verification-log.md).']
       : [],
   };
 }

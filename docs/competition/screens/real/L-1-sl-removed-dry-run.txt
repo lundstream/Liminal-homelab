@@ -1,0 +1,84 @@
+Liminal Homelab: job log
+Job:      120c0d75-4b50-4ee1-8a4c-bff0af994aec
+Type:     Software package (software.package), dry run
+Target:   lab-linux (linux, 192.168.1.219)
+Zone:     00000000-0000-4000-8000-000000000001, executor core
+Trigger:  schedule
+Status:   succeeded
+Created:  2026-11-27T03:31:58.289Z
+Started:  2026-11-27T03:32:00.955Z
+Finished: 2026-11-27T03:32:01.708Z
+Summary:  Dry run: preflight passed; the plan is ready
+
+Plan:
+{
+  "apply": "Remove the package sl",
+  "state": "sl 5.02-1+b1 is installed",
+  "action": {
+    "what": "Remove the package sl",
+    "runsAs": "root (sudo), detached",
+    "command": "export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a && apt-get remove -y -q sl",
+    "timeout": "1800 s"
+  },
+  "checks": [
+    {
+      "ok": true,
+      "name": "Reachable",
+      "detail": "SSH works"
+    },
+    {
+      "ok": true,
+      "name": "Free space on /",
+      "detail": "18174 MB free, 1024 MB needed"
+    },
+    {
+      "ok": true,
+      "name": "Package manager",
+      "detail": "apt"
+    },
+    {
+      "ok": true,
+      "name": "Root access",
+      "detail": "root or passwordless sudo"
+    },
+    {
+      "ok": true,
+      "name": "No package operation running",
+      "detail": "idle"
+    },
+    {
+      "ok": true,
+      "name": "Safety net",
+      "detail": "Snapshot of qemu 9002 on pve-p1 is possible"
+    }
+  ],
+  "health": [
+    "reachable",
+    "services that ran before still run (enabled ones on Linux; on Windows automatic ones that start with the machine)"
+  ],
+  "target": "lab-linux",
+  "onFailure": "Roll back to the safety net, start the guest, check again, notify the owner",
+  "safetyNet": "Proxmox snapshot of qemu 9002 on pve-p1 without RAM state; if the storage cannot snapshot, a verified backup instead; kept 24 h after success",
+  "nothingToDo": null
+}
+
+Steps:
+  1. Preflight: succeeded, 2026-11-27T03:32:00.968Z to 2026-11-27T03:32:01.697Z
+  2. Safety net: skipped
+  3. Remove sl: skipped
+  4. Health check: skipped
+  5. Roll back: skipped
+  6. Health check after rollback: skipped
+  7. Clean up: skipped
+
+Log:
+2026-11-27T03:32:00.971Z INFO  [step 1 Preflight] Preflight (zone Default, executor core)
+2026-11-27T03:32:01.394Z INFO  [step 1 Preflight] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9002/feature feature=snapshot
+2026-11-27T03:32:01.424Z INFO  [step 1 Preflight] Proxmox API: HTTP 200
+2026-11-27T03:32:01.676Z INFO  [step 1 Preflight] ok: Reachable: SSH works
+2026-11-27T03:32:01.687Z INFO  [step 1 Preflight] ok: Free space on /: 18174 MB free, 1024 MB needed
+2026-11-27T03:32:01.689Z INFO  [step 1 Preflight] ok: Package manager: apt
+2026-11-27T03:32:01.690Z INFO  [step 1 Preflight] ok: Root access: root or passwordless sudo
+2026-11-27T03:32:01.691Z INFO  [step 1 Preflight] ok: No package operation running: idle
+2026-11-27T03:32:01.692Z INFO  [step 1 Preflight] ok: Safety net: Snapshot of qemu 9002 on pve-p1 is possible
+2026-11-27T03:32:01.710Z INFO  [job] Job succeeded: Dry run: preflight passed; the plan is ready

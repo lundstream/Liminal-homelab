@@ -797,7 +797,7 @@ function registerModuleActionSource(ctx: AppContext, moduleId: string, def: Modu
     async describe(_c, what) {
       const d = await detail(what.itemId, what.version);
       const notes = [...(d.notes ?? [])];
-      if (d.platform === 'windows') notes.push('Installs on Windows run as SYSTEM through the Windows helper (1.1.3 or later). Zip installs with a file rule and winget ran for real on Windows Server 2025; detection by a registry value or a command has only been verified against fakes (docs/verification-log.md).');
+      if (d.platform === 'windows') notes.push('Installs on Windows run as SYSTEM through the Windows helper (1.1.3 or later). Zip installs with each detection rule (a file, a registry value, a command) and winget ran for real on Windows Server 2025 (docs/verification-log.md).');
       return { label: `${def.title} ${d.name}, version ${what.version}`, name: d.name, version: what.version, platforms: [d.platform], params: [], summary: d.summary, ops: d.ops, notes };
     },
     async forTarget(_c, what) {
