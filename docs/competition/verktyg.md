@@ -159,3 +159,33 @@ portalerna är vanliga React-sidor.
 | binwiederhier/ntfy v2.11.0 | En ntfy-server inne i `lab-app`, bara under provet i punkt 42; borttagen efteråt. |
 | `scripts/lab-c6.mjs` | Driver punkt 35 till 42 i labbet genom appens gränssnitt i headless Edge: skärmbilderna, statussidan, skanningen, backupservern, modulen, portalerna och kanalerna. |
 | Portainers API (stack 64) | Webbplatsens nya bilder rullades ut som förra gången: "Pull and redeploy" på den enda stacken, inget annat på den värden. |
+
+## Session 7: demon, README, sårbarheter i väntande uppdateringar, inventering och certifikat
+
+Session 7 lade inte till något bibliotek. Demon är samma app med en miljövariabel, en spärr för
+nätet och en påhittad hemmamiljö; den stora JSON-filen från Debian läses med en egen strömmande
+läsare (`server/src/lib/json-select.ts`), Debians versionsjämförelse är skriven i modulen, och
+certifikaten läses med Nodes inbyggda `tls` och `X509Certificate`. Två av punkterna (49 och 50)
+byggdes av en andra Claude Opus 5.5 som underagent i samma session, var och en på en egen gren i en
+egen arbetskatalog med egna databaser och portar, och slogs sedan ihop med `next`.
+
+| Datakälla | Hur | Vad den används till |
+| --- | --- | --- |
+| Debians säkerhetstracker (`security-tracker.debian.org`, all information som JSON) | Bara om ägaren slår på sårbarhetsbevakningen och bekräftar adressen. Ett dokument på ungefär 90 megabyte, högst en gång om dagen och bara när det ändrats; det läses medan det kommer och bara källpaketen som väntar på maskinerna sparas. | Vilka CVE varje väntande uppdatering på Debian rättar. |
+| Ubuntus säkerhetsmeddelanden (`ubuntu.com`, Ubuntu Security API) | Samma bekräftelse; 20 meddelanden per anrop, en gång om dagen, bara de nya. | Samma sak för Ubuntu. Bara provat mot inspelade svar: ingen Ubuntugäst fanns i labbet när modulen kördes. |
+| Microsofts Security Update Guide (`api.msrc.microsoft.com`, CVRF API, utan nyckel) | Samma bekräftelse; listan över månadsdokument och de fyra senaste, ungefär 20 megabyte vardera, bara när Microsoft ändrar dem. | Vilka CVE varje KB-uppdatering för Windows rättar. |
+
+| Verktyg eller program | Vad det användes till |
+| --- | --- |
+| postgres:18-alpine på tmpfs | Demons databas i `docker-compose.demo.yml`: allt försvinner när demon stängs. |
+| Pillow 12.3.0 (Python, på arbetsstationen) | `scripts/frames-to-gif.py` gör den rörliga bilden i README av jobbsidan, fångad varannan sekund under en riktig återställning. Inget beroende för appen. |
+| `scripts/demo-check.mjs` och `scripts/check-links.mjs` | Varje sida i demon i båda temana vid 1360 och 390 pixlar, och varje länk i README-filerna och guiderna. |
+| `scripts/lab-c7.mjs` | Driver punkt 48 i labbet genom appens gränssnitt: PowerShellskriptet med hemligheten, paketen, scenario B på de nya gästerna och kontrollen av att hemligheten inte finns kvar på Windowsmaskinen. |
+| Ubuntu 24.04, molnavbilden från 14 augusti 2026 (`cloud-images.ubuntu.com`) | Gästen `lab-ubuntu` i labbet, kontrollerad mot kontrollsumman bredvid; senare också Docker från Ubuntus paket `docker.io` (29.1.3). Borttagen efteråt. |
+| AlmaLinux 9.8, GenericCloud från 10 augusti 2026 (`vault.almalinux.org`) | Gästen `lab-dnf` i labbet, kontrollerad på samma sätt. Borttagen efteråt. |
+| Proxmox Backup Server från Proxmox paketförråd (pbs-no-subscription) | Servern `lab-pbs` i labbet igen, nu också som lagring för skyddsnätet och för en riktig återställning. Borttagen efteråt. |
+| OpenSSL `s_server` inne i `lab-app` | Ett certifikat som gick ut om tio dagar, för provet av certifikatbevakningen. Borttaget efteråt. |
+| Debian 13 i en ny gäst `lab-fresh` | Installationsguiden provad som en främling, två gånger. Borttagen efteråt. |
+| `debian:bookworm` och `debian:trixie` (Docker, på arbetsstationen) | Installationstestet (`deploy/dev/install-test/run.sh`) på Debian 12 för första gången och på Debian 13 igen: installation, en tredje körning, säkerhetskopia, återläsning och uppdatering. |
+| gitleaks 8.24.3 (samma avbild, låst med digest) | Genomsökning av historiken på alla grenar vid avslutet, och en kontroll av att inget värde ur labbets hemliga filer finns i någon version av någon fil. |
+| En separat Claude Opus 5.5 som underagent | Granskningen i punkt 51, utan att se resonemanget bakom koden. |

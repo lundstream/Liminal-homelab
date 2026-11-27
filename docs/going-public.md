@@ -35,6 +35,20 @@ kind: the dev login only in this file (it names the string for the optional rewr
 e-mail addresses only from reserved test domains and the public NVD and CISA fixtures, private
 addresses only the lab's and the ones section 2 lists.
 
+Run again on 27 November at 05:31 UTC, at the close of brief continuation 7 (items 44 to 51), over
+every branch: `main` (7a23a32), `next`, `item-16` and the local `item-49` and `item-50`, 121 commits
+scanned: 49 findings, all of the classes in section 2: public SSH host-key fingerprints in the lab's
+texts (34, new ones from the guests of items 46 and 48), the made-up secrets of scenarios D and W
+(`scripts/lab.mjs`, `scripts/lab-c7.mjs`, `decisions.md`, the verification log), test values
+(`tok-SECRET-1234`, the made-up NVD key, `pbs-secret-0f1e2d3c` in `server/src/services/backups.test.ts`),
+the stub OpenSSH key header and the three test TLS keys. The check of the lab's secret files in
+`.dev/lab/` (the passwords, the Proxmox token secret, the app's secret key on lab-app, the lab admin's
+private key) found none of their values in any version of any file or in any commit message; what
+matched were names that are not secret (the app's address, the token id, two user names). The backup
+server tokens of items 39 and 48 were deleted with their server and could not be checked that way:
+the lab's setup script wrote them only into `.dev/lab/` and handed the storage's one to the host on
+standard input, never on a command line, and the app shows only that a secret is set.
+
 ## 2. Findings
 
 ### Secrets: none real
@@ -44,6 +58,8 @@ addresses only the lab's and the ones section 2 lists.
 | SSH host-key fingerprints (`SHA256:...`), "generic-api-key" | `docs/competition/screens/real/*.txt`, the lab's connection-test transcripts | 2fc7329 (25 Nov) and later | no: a host key's fingerprint is shown to every SSH client and grants nothing |
 | `scenario-d-secret-4711` | `scripts/lab.mjs`, `decisions.md`, `docs/verification-log.md` | 3451f5d (25 Nov) | no: the made-up secret of scenario D, which the test proved never leaks |
 | `tok-SECRET-1234` | `server/src/services/schedules.test.ts` | 38166e8 (25 Nov) | no: a test value |
+| `scenario-w-secret-8123` | `scripts/lab-c7.mjs` | d78e217 (27 Nov) | no: the made-up secret of item 48's PowerShell scenario, which the run proved never stays on the VM |
+| `pbs-secret-0f1e2d3c` | `server/src/services/backups.test.ts` | 1b95769 (26 Nov) | no: a test value for the backup server's token |
 | An OpenSSH private-key header | `server/src/jobs/diagnostics.test.ts` | a51cb4e (20 Nov) | no: a three-line stub without key material, testing the redaction |
 | Three private keys of test certificates (`long.key`, `expiring.key`, `expired.key`) | `server/src/test/tls/` | item 50 (27 Nov) | no: test material made by `make-fixtures.sh` for the certificate watch's tests against local TLS servers; they protect nothing and sign nothing outside the tests |
 

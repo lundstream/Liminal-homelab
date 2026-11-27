@@ -487,8 +487,9 @@ Proxmox, the VM, **Snapshots**, `before-test`, **Rollback**, **Start**.
 
 What it shows: a script from the library runs on a schedule as root inside the safety
 chain, a secret parameter never shows up anywhere, and a version that fails is rolled
-back by a real Proxmox snapshot. Until now scripts ran for real only against a test
-container, with a fake snapshot.
+back by a real Proxmox snapshot. It first ran for real on 25 November 2026 on a lab's
+Debian 13 VM, and the same with a PowerShell script on Windows Server 2025 on 27 November
+(docs/verification-log.md).
 
 ### Prerequisites
 
@@ -596,8 +597,8 @@ missed run while the app was stopped). Put the VM back with `before-test`.
 
 What it shows: software installed as SYSTEM through the helper, by a zip package and by
 winget, a second run that does nothing, and a removal. It first ran for real on 26 November
-2026 on a lab's Windows Server 2025 (docs/verification-log.md); a detection rule by registry
-value or command has still only run against fakes.
+2026 on a lab's Windows Server 2025 (docs/verification-log.md); detection rules by registry
+value and by command ran there for real on 27 November.
 
 ### Prerequisites
 
@@ -650,9 +651,9 @@ Keep the SHA-256 the last line prints.
 
 **You should see:** the dry run's plan with the file name, its size and SHA-256, the
 command, "installed when C:\Program Files\ScenarioE\hello.txt exists", *Now*: "does not
-exist"; *Windows helper for this job* with version 1.1.3. (With a registry or command
-rule instead of the file, a warning line *Verified only against fakes* says that those rules
-have not run for real yet.)
+exist"; *Windows helper for this job* with version 1.1.3. (A registry rule instead of the
+file shows its rule and current answer the same way, for example "value Version does not
+exist"; a command rule is shown, but the command runs only in a real run, never in a dry run.)
 
 ### 3. Install, again, remove
 

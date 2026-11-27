@@ -73,7 +73,7 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 47 | 48 | Turn "only against fakes" into "real", where the lab allows it | done |
 | 48 | 49 | What is installed where: a read-only software inventory | done |
 | 49 | 50 | Certificates that are about to expire | done |
-| 50 | 51 | Close: review, gate, merge, docs, tokens, lab left ready, final report | not started |
+| 50 | 51 | Close: review, gate, merge, docs, tokens, lab left ready, final report | done |
 | – | 10 | Proxmox host patching | on hold, waiting for real-machine test |
 
 ## 1. Skeleton and continuity files: done
@@ -670,8 +670,16 @@ official, documented, keyless sources checked by their documentation and one rea
   by a second agent and merged (a6d2c32). Real on the lab: a 10-day certificate made on lab-app, "9 days left",
   the overview line, the Status section and the mail; pve-p1's and the app's own read beside it; the test
   server saw a handshake and nothing else (D-210).
-- **51. Close: not started.** Review by a separate agent, the gate, merge, gitleaks, the Swedish texts, the
-  token count, the lab left for scenario B, the final report.
+- **51. Close: done.** A separate reviewer agent found two medium, one low to medium and four low defects
+  (the demo's schedule form, the inventory's timing, names like `constructor` in the CVE fixes, the demo's
+  database order and guard, the JSON reader's limits, three README claims); all fixed with tests (D-213).
+  The install test passed on Debian 12 for the first time and on 13 again, after its own stale check was
+  fixed. The gate passed on `next` (df2f6f6, `gate c7-close`); `next` merged into `main` (7a23a32) and
+  pushed; gitleaks over every branch: 49 findings, all of known harmless classes, and no value from the lab's
+  secret files in any version. The Swedish texts, the verification log, docs/lab.md, first-real-test.md and
+  going-public.md updated; the token count run; the lab left for scenario B with fresh `before-test`
+  snapshots; the agents' worktrees, branches and databases removed; leftover headless browsers stopped and
+  `scripts/lib/cdp.mjs` made to stop its browser when a script fails.
 
 ### 9. Notifications and the weekly report: done
 - Mail settings under Settings: SMTP host, port, security (TLS, STARTTLS, none),
