@@ -315,7 +315,10 @@ update rolled back".
 **Capture:** the finished job page (the failed health check, the rollback and the
 check after it, one under the other); the mail; Proxmox's Tasks list with the
 rollback; then on the Overview the target's update count: the update is pending
-again and marked *held back*.
+again and marked *held back*. The **Status** page (since 27 November) also
+says why, on the VM's row: *Rolled back by Patch: <name> after the health check failed:
+Command test /var/lib/dpkg/status -ot /var/tmp/before-patch: exit 1, expected 0; healthy
+again*, with a link to the job; its **Open the wall view** shows the same in large type.
 
 ### 4. Afterwards
 

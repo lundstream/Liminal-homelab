@@ -65,7 +65,7 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 39 | 40 | External service status (module) | done |
 | 40 | 41 | A page of admin portals | done |
 | 41 | 42 | Notifications beyond mail: ntfy and Discord | done |
-| 42 | 43 | Close: review, gate, merge, docs, lab left ready | not started |
+| 42 | 43 | Close: review, gate, merge, docs, lab left ready | done |
 | – | 10 | Proxmox host patching | on hold, waiting for real-machine test |
 
 ## 1. Skeleton and continuity files: done
@@ -593,7 +593,10 @@ address by the owner (the vulnerability watch's pattern, D-188).
   webhooks, whether or not mail is set up; the address sealed, shown only by its origin, never in an error
   or log; retries per channel. Real only with an ntfy server inside lab-app (removed after); Discord only
   against fakes (D-203).
-- **43. Close: not started.**
+- **43. Close: done.** A separate reviewer found seven defects, all fixed with tests (D-204); the gate
+  passed on `next` (c2e3f1c) and `next` was merged into main (a00965e); gitleaks over all branches: only
+  the known harmless classes; the Swedish texts, the lab docs and the token count updated; the lab left for
+  the owner with lab-pbs removed and a fresh `before-test` on all three VMs (D-205).
 
 ### 9. Notifications and the weekly report: done
 - Mail settings under Settings: SMTP host, port, security (TLS, STARTTLS, none),

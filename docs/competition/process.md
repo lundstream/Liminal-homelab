@@ -154,6 +154,9 @@ grenen `next`, och varje punkt kördes på riktigt i labbet där det gick.
 | 00.52 till 00.55 | 7e2bf51, 0dd3f87 | Punkt 40: modulen för tjänster utanför hemmet. GitHub och Cloudflare har dokumenterade statusflöden utan konto; Microsoft 365, Steam och Battle.net har det inte och är inte med. I labbet var Cloudflare just då delvis störd. |
 | 00.58 till 01.00 | 92ca7a6, d41616b | Punkt 41: sidan Portals med länkar till hemmets administrationssidor. |
 | 01.05 till 01.09 | 1c52a4d, 9f5944e | Punkt 42: ntfy och Discord bredvid e-posten. En ntfy-server startades i labbet för provet och togs bort efteråt; en riktig återställning kom fram med samma ord som mejlet. |
+| 01.12 till 01.29 | c2e3f1c | Punkt 43: en separat granskare läste allt som sessionen lagt till, utan att se resonemanget bakom, och hittade två medelallvarliga och fem mindre fel. Alla rättades, vart och ett med ett test (D-204). |
+| 01.26 till 01.33 | 5ca2cb6, a00965e | Grinden kördes på `next` med rättningarna och gick igenom: återställd och frisk, kontrollerat utifrån. `next` slogs ihop med `main` med en merge-commit. Historiken genomsöktes med gitleaks: inget hemligt, och inget värde ur labbets hemliga filer i någon commit. |
+| 01.35 till 01.44 | | Labbet lämnades redo för ägarens inspelning av scenario B: `main` på `lab-app`, `lab-pbs` med allt som hörde till den borttaget, inga ringar med medlemmar, modulerna som hämtar från internet avstängda, och färska ögonblicksbilder `before-test` på alla tre maskinerna. |
 
 ## Det som gick fel
 
@@ -486,6 +489,15 @@ en rättning och ett test som hade fångat det, och körningen gjordes om från 
 * **Två sidor passade inte en telefon.** Statussidans fyra kolumner blev trånga och sidan om appens
   eget tillstånd gick att skrolla i sidled vid 390 pixlar; båda rättades och kontrollerades igen i
   båda temana.
+* **Granskaren hittade sju fel till (D-204).** Det allvarligaste: Proxmox Backup Server anger för
+  varje rättighet om den förs vidare nedåt, inte om den finns, så en roll utan vidareföring kom
+  igenom förkontrollen som "bara Datastore.Audit". Det andra: en säkerhetskopia matchades bara på
+  VMID, så två noder med samma VMID kunde få en annan gästs kopia. Nu sägs det rakt ut när kopiorna
+  inte går att skilja åt. De fem mindre: en felskriven adress till backupservern kunde få sidan
+  Portals att krascha, en tom hemlighet behöll den gamla nyckeln för en ny adress, ett databasfel
+  under appens skanning av sig själv kunde avsluta processen, svar från internet lästes helt innan
+  de kortades, och en dag med många händelser kunde tränga undan nya aviseringar till ntfy och
+  Discord.
 
 ## Vad som fortfarande bara är provat mot låtsasvärlden
 

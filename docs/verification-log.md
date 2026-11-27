@@ -128,6 +128,17 @@ The same lab host and guests (docs/lab.md). The app ran on lab-app from `next`, 
 - **Fake only**: Discord (no message was sent to Discord or to a public ntfy server); retries and giving
   up, a redirect, the address kept out of errors and logs, mentions off: `services/channels.test.ts`.
 
+### Item 43: closing
+
+- **Review**: seven findings, all fixed with tests (D-204); the backup preflight rechecked against the real
+  lab-pbs after the fix: "Only Datastore.Audit" (`S39-9`).
+- **Real**: the release gate on `next` (c2e3f1c) passed, checked from outside (`gate-next-c6-*`); merged
+  into main (a00965e). Gitleaks over all branches: 30 findings of the known harmless classes; no lab
+  secret value in any commit.
+- **The lab left** (docs/lab.md section 4): main on lab-app; lab-pbs and everything of it removed; no ring
+  members; outside modules off with nothing confirmed; lab-linux 126 pending, none held; lab-win 5 pending,
+  none held; fresh `before-test` on all three.
+
 ## 2026-11-26, brief continuation 5: items 29 to 34 on the lab (branch next)
 
 The same lab host as items 24 to 28 (docs/lab.md), with three guests added for this item:
