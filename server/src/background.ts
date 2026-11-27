@@ -11,6 +11,7 @@ import { scheduleTick } from './services/schedules';
 import { scanSelf, selfScanDue } from './services/self-state';
 import { readBackups } from './services/backups';
 import { deliverChannels } from './services/channels';
+import { CHECK_INTERVAL_HOURS, checkCertificates } from './services/certificates';
 import './jobs/types';
 
 export interface Background {
@@ -19,7 +20,7 @@ export interface Background {
 }
 
 /** Periodic tasks the demo leaves out: they would reach outside it or start a program. */
-export const DEMO_SKIPS = new Set(['backups', 'self-scan']);
+export const DEMO_SKIPS = new Set(['backups', 'self-scan', 'certificates']);
 
 /** The periodic tasks. Each work item that adds one registers it here. */
 export function periodicTasks(): PeriodicTask[] {
@@ -55,6 +56,13 @@ export function periodicTasks(): PeriodicTask[] {
       name: 'backups',
       intervalMs: () => 60 * 60_000,
       run: async (ctx) => readBackups(ctx),
+    },
+    {
+      // Item 50: the certificates of the endpoints the app knows and the owner's addresses: a TLS
+      // handshake each, nothing else sent; the app's own certificate from its file.
+      name: 'certificates',
+      intervalMs: () => CHECK_INTERVAL_HOURS * 3600_000,
+      run: async (ctx) => checkCertificates(ctx),
     },
     {
       // Item 38: the app scans its own image once a day (offline, with the image scans' database).
@@ -121,7 +129,7 @@ export async function startBackground(ctx: AppContext): Promise<Background> {
   const runner = new JobRunner(ctx, { maxConcurrent: await getSetting(ctx, 'jobs.maxConcurrent'), waitScale: ctx.cfg.demo ? 0.1 : 1 });
   runner.start(ctx.cfg.demo ? 1000 : 5000);
   // Modules add their background work only when they are loaded (item 15). The demo has no
-  // backup server and no scan of its own image (it starts no program).
+  // backup server, no scan of its own image (it starts no program) and reads no certificate.
   const tasks = periodicTasks().filter((t) => !ctx.cfg.demo || !DEMO_SKIPS.has(t.name));
   const scheduler = createScheduler(ctx, [...tasks, ...ctx.modules.tasks()]);
   ctx.log.info('background services started');

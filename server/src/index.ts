@@ -19,6 +19,8 @@ import { migrateLlmFromLogModule } from './services/llm';
 import { BUILTIN_MODULES } from './modules/builtin';
 import { setBackupClientFactory } from './services/backups';
 import { pbsClient } from './transport/pbs-api';
+import { setCertificateReader } from './services/certificates';
+import { readPeerCertificate } from './transport/tls-cert';
 import { databaseEndpoint, installNetworkGuard } from './demo/guard';
 import { DEMO_PASSWORD, DEMO_USER, demoMailer, prepareDemoDatabase, refuseDemoDatabase, seedDemo } from './demo/seed';
 import { DemoScanner } from './demo/scanner';
@@ -64,6 +66,8 @@ async function main() {
   const executors = createExecutorRegistry(db, [new CoreExecutor(base, providers)]);
   // Item 39: the backup server's client (read only), built here like the core executor. The demo has none.
   setBackupClientFactory(cfg.demo ? () => { throw new Error('The demo has no backup server'); } : (o) => pbsClient(o));
+  // Item 50: the certificate reader (a TLS handshake that reads the certificate and sends nothing else). The demo has none.
+  setCertificateReader(cfg.demo ? () => Promise.reject(new Error('The demo reads no certificates')) : (o) => readPeerCertificate(o));
   // The module host needs the finished context, so it is set right after.
   const ctx: AppContext = {
     ...base, executors,

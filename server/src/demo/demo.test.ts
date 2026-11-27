@@ -28,6 +28,7 @@ import { DEMO_ACTION_REFUSED, demoAllowList, demoAllows } from './policy';
 import { DEMO_REFUSED, databaseEndpoint, installNetworkGuard } from './guard';
 import { DemoScanner } from './scanner';
 import { DEFAULTS as SETTING_DEFAULTS } from '../services/settings';
+import { certificateEndpoints } from '../services/certificates';
 
 let ctx: TestContext;
 let live: AppContext & { clock: TestContext['clock'] };
@@ -150,6 +151,10 @@ test('the demo cannot be pointed at a real machine: connections, mail, models, c
     ['PUT', '/api/v1/settings/llm', { kind: 'ollama', url: 'http://192.168.1.100:11434', model: 'x', contextSize: 4096, maxTokens: 500 }],
     ['POST', '/api/v1/channels', { kind: 'ntfy', url: 'https://ntfy.sh/x' }],
     ['PUT', '/api/v1/backups', { host: '192.168.1.11' }],
+    // Item 50: an address added by hand would be connected to; Check now and the days too.
+    ['POST', '/api/v1/certificates/manual', { host: '192.168.1.20', port: 443 }],
+    ['POST', '/api/v1/certificates/check', {}],
+    ['PUT', '/api/v1/certificates/settings', { warnDays: 30 }],
     ['PUT', '/api/v1/modules/vuln-watch/enabled', { enabled: true }],
     ['PUT', '/api/v1/modules/vuln-watch/endpoints/nvd', { url: 'https://services.nvd.nist.gov/' }],
     ['POST', '/api/v1/system/restart', {}],
@@ -165,6 +170,9 @@ test('the demo cannot be pointed at a real machine: connections, mail, models, c
   const { createTarget } = await import('../services/targets');
   const [u] = await live.db.select().from(users);
   await assert.rejects(createTarget(live, u.id, { name: 'x', kind: 'linux', address: '10.0.0.9', newKey: { username: 'liminal' } }), /cannot be pointed at a real machine/);
+  // Item 50: the pretend home has no certificate to read: its node is fake:, no backup server, no TLS.
+  assert.deepEqual(await certificateEndpoints(live), []);
+  assert.deepEqual((await call('GET', '/api/v1/certificates')).json().certificates, []);
   // Looking around and the allowed actions work.
   assert.equal((await call('GET', '/api/v1/settings/general')).statusCode, 200);
   assert.equal((await call('POST', `/api/v1/targets/${(await target('files01')).id}/preflight`)).statusCode, 200);

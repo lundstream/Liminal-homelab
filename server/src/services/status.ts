@@ -11,6 +11,7 @@ import { mailReady } from './mail';
 import { scheduleAttention } from './schedules';
 import { backupAttention } from './backups';
 import { kevWaiting, someCves } from './update-fixes';
+import { certificateAttention } from './certificates';
 
 export interface AttentionItem {
   key: string;
@@ -235,6 +236,8 @@ export async function computeStatus(ctx: AppContext): Promise<Status> {
 
   // Item 39: guests without a backup newer than the owner's limit, and a backup server that cannot be read.
   for (const b of await backupAttention(ctx)) items.push({ ...b, severity: 'warning', link: '/settings#backups' });
+  // Item 50: certificates that expired, have fewer days left than the owner's number, or cannot be read.
+  for (const c of await certificateAttention(ctx)) items.push({ ...c, link: '/settings#certificates' });
 
   // Item 47: machines where a pending update fixes a known exploited vulnerability (CISA), as a
   // source the owner confirmed says; with that source and when it was fetched.

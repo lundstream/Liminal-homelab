@@ -30,6 +30,8 @@ export const DEFAULTS = {
   'notify.immediateJobFailures': false,
   /** Item 16.4: the largest file (zip package) the app accepts, in MB; refused before anything is stored. */
   'files.maxUploadMb': 200,
+  /** Item 50: a certificate with fewer days left than this is a warning (1 to 365). */
+  'certificates.warnDays': 21,
 } as const satisfies Record<string, unknown>;
 
 export type SettingKey = keyof typeof DEFAULTS;

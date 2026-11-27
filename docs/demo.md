@@ -53,8 +53,9 @@ overview.
 - **It cannot be pointed at a real machine.** There is no real provider in the process: every
   target is a fake one. Adding or editing a target, a credential or a trusted identity is switched
   off, and so is everything that would reach outside: mail, ntfy and Discord, a language model, a
-  backup server, module addresses, a restart, a new password. Such a button answers "Switched off in
-  the demo".
+  backup server, module addresses, a certificate address, a restart, a new password. Such a button
+  answers "Switched off in the demo". The certificate watch reads nothing in the demo: its pretend
+  node has no certificate, and its background check is left out.
 - **It makes no outside connection.** At start the app installs a guard under every library:
   a socket to anything but its own database, a DNS lookup of any other name, a UDP socket or a new
   program is refused. Building the image does download (the base images, the npm packages); the
