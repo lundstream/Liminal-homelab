@@ -66,12 +66,18 @@ export async function computeStatus(ctx: AppContext): Promise<Status> {
   const later = (j: (typeof recent)[number]) => recent.some((o) => o.targetId === j.targetId && o.subject === j.subject && o.type === j.type
     && o.status === 'succeeded' && !o.dryRun && o.id !== j.id && o.finishedAt! >= j.finishedAt!);
   const who = (j: (typeof recent)[number]) => `${j.subject ? `${j.subject} on ` : ''}${j.targetName ?? 'a removed target'}`;
+  // Each machine once, with how often (found on the lab in item 45: "lab-linux, lab-linux, lab-linux").
+  const each = (list: Array<(typeof recent)[number]>) => {
+    const n = new Map<string, number>();
+    for (const j of list) n.set(who(j), (n.get(who(j)) ?? 0) + 1);
+    return [...n].map(([name, c]) => (c > 1 ? `${name} (${c} times)` : name));
+  };
   const rolledBack = recent.filter((j) => j.status === 'rolled_back' && !later(j));
   if (rolledBack.length) {
     items.push({
       key: 'rolled_back', severity: 'critical', link: rolledBack.length === 1 ? `/jobs/${rolledBack[0].id}` : '/jobs',
       title: `${plural(rolledBack.length, 'update')} rolled back this week`,
-      detail: `${names(rolledBack.map(who))}. The safety net was restored; the versions that failed are held back.`,
+      detail: `${names(each(rolledBack))}. The safety net was restored; the versions that failed are held back.`,
     });
   }
   const failed = recent.filter((j) => (j.status === 'failed' || j.status === 'stopped') && !later(j));

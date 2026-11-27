@@ -1,8 +1,24 @@
 # Liminal Homelab
 
+[Svenska](README.sv.md)
+
+Liminal Homelab keeps the machines in your homelab patched without you watching: Proxmox VMs and
+LXC containers, Linux and Windows guests, Docker containers. Before every change it takes a
+snapshot or a verified backup, checks the machine afterwards, and if the check fails it rolls the
+machine back by itself and holds back the update that broke it.
+
+![A real rollback on a lab Proxmox node: 126 updates installed, the health check fails, the VM is rolled back to its snapshot and checked again](docs/competition/screens/real/B7-rollback-night.gif)
+
+*Recorded on a real Proxmox VE 9 node (the lab, [docs/lab.md](docs/lab.md)): a Debian 13 VM gets 126
+updates and a reboot, a health check that fails on purpose, and the app rolls the VM back to the
+snapshot it took first and checks it again. Sped up: one frame for every 4 seconds of a 4 minute job.*
+
+![The Status page on the same lab: one state per machine and why, problems first](docs/competition/screens/real/R45-status-dark.png)
+
 ## Try the demo
 
-The real app against a pretend home, with nothing to configure and no outside connection. Needs Docker:
+The real app against a pretend home, with nothing to configure and no outside connection. You need
+Docker:
 
 ```sh
 git clone https://github.com/lundstream/Liminal-homelab
@@ -10,60 +26,16 @@ cd Liminal-homelab
 docker compose -f docker-compose.demo.yml up --build
 ```
 
-Open <http://localhost:8080/> and sign in as `demo`, password `demo`. Press *Patch now* on
-`web-lab` and watch its update fail the health check and roll back. Every page says it is the demo;
-it cannot be pointed at a real machine. What is in it and what it refuses: docs/demo.md.
+Open <http://localhost:8080/> and sign in as `demo`, password `demo`. On *Targets*, press *Patch*
+on `web-lab`, then *Patch now*, and watch its update fail the health check and roll back. Every page
+says it is the demo; it cannot be pointed at a real machine and answers only on your own computer.
+What is in it and what it refuses: [docs/demo.md](docs/demo.md).
 
-## What it is
+## Install it for real
 
-Keeps a homelab patched without you watching it. Liminal connects out to your
-Proxmox node, Linux and Windows guests and Docker hosts over SSH and the Proxmox
-API, takes a snapshot or verified backup before every change, checks health
-afterwards and rolls back by itself when something breaks. Nothing is installed
-on the machines it manages (Windows gets one small helper, see below), nothing
-on them connects back to it, and nothing leaves your network except what you
-configure: your mail server and, if you use log analysis with a model outside
-your network, that model.
-
-- **Inventory**: Proxmox nodes, VMs, LXC containers, Docker containers, matched
-  to the machines you add.
-- **State and findings**: pending updates, reboots, end-of-life systems, image
-  vulnerabilities (Trivy, bundled), security updates.
-- **Rings and policy**: delay, deadline, maintenance window, automatic or
-  approval, per ring. Every target starts with a dry run.
-- **Patching with a safety net**: Linux (apt, dnf) and Windows guests, Docker
-  containers. Snapshot or backup first, health check after, rollback on failure,
-  the failed version held back.
-- **Backup status** (optional): the newest backup of each guest on a Proxmox Backup Server, its age
-  and whether it was verified, read only through a token that can only list backups.
-- **Mail**: rollbacks, stopped jobs, approvals, unreachable targets and missed
-  deadlines at once; a short weekly summary. The same events can also go to ntfy or a Discord
-  webhook (Settings, Mail and notifications, *Other channels*; docs/troubleshooting.md).
-- **Log analysis** (optional module, off by default): daily warnings and errors of
-  chosen machines, reduced to patterns and read by a language model you choose
-  (Ollama, an OpenAI-compatible endpoint, or Anthropic); findings and mail.
-
-- **Scheduled jobs**: scripts from a versioned library and, with the Software module,
-  installs (apt or dnf, a zip package or winget on Windows), on a schedule, inside the same
-  safety chain.
-
-Not in this version: patching the Proxmox nodes themselves. Node updates are shown, not
-applied. What has run on real machines and what only against fakes:
-docs/verification-log.md.
-
-## Requirements
-
-- A dedicated Debian 12 or 13 VM: 2 vCPU, 2 GB RAM, 20 GB disk. Dedicated,
-  because it holds the keys to everything else (see docs/trust-model.md).
-- Network access from that VM to: the Proxmox API (8006) and SSH (22) of your
-  targets, your SMTP server, and, while installing and updating, the internet
-  (Debian and Docker package mirrors, Docker Hub, npm, GitHub for Trivy).
-- A browser on your LAN. Liminal is for the LAN only: do not publish it to the
-  internet.
-
-## Install on a fresh Debian VM
-
-As root (or with sudo) on the VM:
+You need a Proxmox VE node and a dedicated Debian 12 or 13 VM for the app (2 vCPU, 2 GB RAM, 20 GB
+disk). Dedicated, because it holds the keys to everything else ([docs/trust-model.md](docs/trust-model.md)).
+It is for your LAN only: do not publish it to the internet. As root on that VM:
 
 ```sh
 apt-get update && apt-get install -y git
@@ -72,130 +44,98 @@ cd /opt/liminal-homelab
 ./deploy/install.sh
 ```
 
-`deploy/install.sh` installs Docker from Docker's apt repository, creates the
-secret key, a self-signed TLS certificate and the `.env` file, builds and starts
-the stack, installs a daily database backup, and prints:
+The script installs Docker from Docker's repository, makes the secret key, a self-signed certificate
+and the settings, starts the app and prints its address, the certificate's fingerprint and a setup
+token. Then:
 
-```
-  Open:              https://192.168.1.50/
-  TLS fingerprint:   AB:CD:...
-  Setup token:       k3J...
-```
+1. Copy `/etc/liminal/secret.key` somewhere safe, off the VM: every credential is encrypted with it.
+2. Open the address, compare the browser's certificate fingerprint with the one printed, enter the
+   setup token and create your account.
+3. Add your Proxmox node with its own API token ([docs/setup-proxmox.md](docs/setup-proxmox.md)),
+   then the guests ([docs/setup-linux.md](docs/setup-linux.md), [docs/setup-windows.md](docs/setup-windows.md))
+   and Docker hosts ([docs/setup-docker.md](docs/setup-docker.md)). Each gets its own SSH key; the app
+   shows the public half to install and tests the connection.
+4. Run a *Preflight* and a *Dry run* on one machine and read the plan. Put machines in a *Ring*
+   (when, how long to wait, approve or not); without a ring nothing is patched by itself.
 
-1. **Copy `/etc/liminal/secret.key` somewhere safe, off the VM.** Every
-   credential is encrypted with it; without it a database backup cannot be
-   used.
-2. Open the address. The browser warns about the self-signed certificate:
-   compare the fingerprint it shows with the one printed, then continue.
-   (To use your own certificate, put `cert.pem` and `key.pem` in
-   `/etc/liminal/tls/` and run `docker compose restart app`.)
-3. Enter the setup token and create the admin account (a long password; the
-   sign-in is rate limited). Lost the token? `docker compose exec app node
-   server/dist/cli.js setup-token`.
-4. Follow *Next steps* on the overview. In short:
-   - **Settings, Mail**: SMTP server, sender, recipients; *Send a test mail*.
-   - **Targets**: add the Proxmox node first (docs/setup-proxmox.md), then the
-     guests (docs/setup-linux.md, docs/setup-windows.md) and Docker hosts
-     (docs/setup-docker.md). Each gets its own SSH key; the app shows the public
-     half to install, then tests the connection.
-   - **Rings**: put targets and containers in a ring. Without a ring nothing is
-     patched automatically.
-   - Run a **dry run** on one machine and read its plan.
+For a careful first run with a rollback you cause on purpose, follow
+[docs/first-real-test.md](docs/first-real-test.md). Updating the app, backups, and where everything is:
+[docs/install.md](docs/install.md).
 
-For a careful first run against real machines, follow docs/first-real-test.md.
+## What undo means, by kind of machine
 
-The install script is safe to run again: it keeps the key, certificate and
-`.env` that exist and only starts what is missing.
+| Machine | Safety net before a change | When the check fails afterwards |
+| --- | --- | --- |
+| Proxmox VM or LXC container on storage that can snapshot (LVM-thin, ZFS, Ceph, qcow2) | a Proxmox snapshot without RAM state | rolled back to the snapshot, started, checked again |
+| Proxmox VM on storage that cannot snapshot (LVM-thick, raw files) | a backup with vzdump, checked to exist on the backup storage | the backup is restored, the VM started and checked again |
+| Windows VM on Proxmox | a snapshot, as for any VM; Windows Update runs through a small helper task on the VM | rolled back to the snapshot |
+| Docker container | the previous image and the container's configuration are kept | the previous image and configuration are put back |
+| A machine that is not a Proxmox guest | none | a patch job stops before changing anything |
+| The Proxmox node itself | | not in this version: its updates are shown, not applied |
 
-## Every day
+The version that failed is held back, so the next run does not try it again; newer versions are offered
+as usual. Snapshots are deleted 24 hours after a good job and kept 7 days after a rollback.
 
-The overview says, in one line, whether everything is on plan or how many things
-need attention, each with a link to where it is fixed. Mail tells you about the
-same things when they happen. **Status** lists every machine and container with one state each
-and why (docs/status.md); its wall view is made for a screen on the wall. A job page shows every
-step and log line; *Copy log
-as text* puts the whole job on the clipboard (secrets removed) for a forum post or
-an issue.
+## What has run on real machines, and what only against fakes
 
-## Update
+Real, on a lab Proxmox VE 9.2 node with Debian 13 and Windows Server 2025 VMs: snapshots, rollbacks
+and the app deleting its own snapshots; a verified backup as the safety net and its restore; an LXC
+container rolled back; apt with a reboot and a failing health check rolled back; Windows Update through
+the helper with a reboot, and a rollback after a failed install; Docker container updates, a broken
+one rolled back; the planner's windows, approvals and missed deadlines; a scheduled Linux script that
+failed and was rolled back; zip and winget installs on Windows; backup status from a Proxmox Backup
+Server; ntfy; reports written by a local language model; mail into a mail catcher.
 
-```sh
-cd /opt/liminal-homelab
-git pull
-./deploy/update.sh
-```
+Only against fakes so far: clusters and migration, dnf (Fedora, RHEL family), Ubuntu, PowerShell
+scripts on Windows, detection by registry value or command, Windows Server 2019 and 2022, a domain
+with several domain controllers, mail through a public provider, Discord, hosted language models,
+a node whose API is down. Every check, with dates and screenshots:
+[docs/verification-log.md](docs/verification-log.md). The app labels what is built but untried on its
+own overview.
 
-`update.sh` backs up the database, rebuilds the image, restarts the stack (the
-app migrates its database when it starts) and waits until it answers, printing
-the old and new version. To go back, check out the previous version
-(`git checkout <tag or commit>`), run `update.sh` again, and if the database must
-go back too, restore the backup it made (below). It also records what runs (the image ids and
-digests of the containers), and Settings, This app shows it beside the scan of the app's own image
-(docs/status.md).
+## Modules
 
-## Backup and restore
+Optional features, each switched on in *Settings, Modules* and off by default
+([docs/modules.md](docs/modules.md)):
 
-A systemd timer backs up the database every night at 03:30 to
-`/opt/liminal-homelab/backups/` and keeps 14. By hand:
-
-```sh
-/opt/liminal-homelab/deploy/backup.sh
-/opt/liminal-homelab/deploy/restore.sh backups/liminal-20261120-033000.dump --yes
-```
-
-What to keep off the VM: the backups, `/etc/liminal/secret.key`, and `.env`.
-Details, moving to a new VM and testing a restore: docs/backup-restore.md.
-
-## Where things are
-
-| What | Where |
+| Module | What it does |
 | --- | --- |
-| App, compose file, `.env` | `/opt/liminal-homelab` |
-| Secret key (encrypts credentials) | `/etc/liminal/secret.key` |
-| TLS certificate | `/etc/liminal/tls/cert.pem`, `key.pem` |
-| Database backups | `/opt/liminal-homelab/backups` |
-| Logs | `docker compose logs app` (in `/opt/liminal-homelab`) |
-| Audit log | Settings, Audit log |
-| Admin command line | `docker compose exec app node server/dist/cli.js` (`reset-password <user>`, `setup-token`) |
+| Software installation | apt or dnf packages, library scripts, zip packages and winget installs, versioned, on a schedule, inside the same safety chain |
+| Vulnerability watch | new CVEs each week and those known to be exploited (the NVD and CISA), next to the CVEs found on your machines |
+| Reports | a daily or weekly report written by a language model you choose, checked sentence by sentence against the facts it may use |
+| Log analysis | warnings and errors of chosen machines, read by a language model |
+| Outside services | whether GitHub and Cloudflare are up, from their public status feeds |
 
-## Documentation
+A module that needs the internet says which addresses before it is switched on, and fetches nothing
+until you confirm each one.
 
-| | |
-| --- | --- |
-| docs/setup-proxmox.md | Proxmox user, role and API token; adding the node |
-| docs/setup-linux.md | Linux guests: user, SSH key, sudo |
-| docs/setup-windows.md | Windows Server: OpenSSH, the key, the helper |
-| docs/setup-docker.md | Docker hosts: socket access, compose projects |
-| docs/least-privilege.md | What each credential needs and why |
-| docs/first-real-test.md | A careful first run on real machines, and rolling back by hand |
-| docs/troubleshooting.md | Connection tests, safety nets, mail, sign-in, the app itself |
-| docs/status.md | The Status page, the wall view, the app's own patch state, outside services, Portals |
-| docs/backup-restore.md | Backups, restore, moving to a new VM |
-| docs/trust-model.md | Zones, executors, what a compromise would expose |
-| docs/modules.md | Optional features: the manifest, what a module may do, the rules |
-| docs/log-analysis.md | The log analysis module: backends, what is collected and sent, privacy, findings |
-| docs/rebrand.md | Changing the product name |
+## Security model
 
-## Development
-
-See CLAUDE.md for the layout, commands and conventions, plan.md for the work
-items and decisions.md for every design decision. How to report a bug, propose a
-change and run the tests: CONTRIBUTING.md. A security problem: SECURITY.md, and
-report it privately.
+The app connects out; nothing on your machines connects to it. Each machine gets its own SSH key, the
+Proxmox token gets a role with only the privileges a snapshot, a backup and a rollback need, Windows
+gets a local administrator and one helper task, and the backup server's token may only read. Every
+credential is sealed with a key that lives outside the database, the app is meant
+for one dedicated VM on your LAN, and every action is audited with who did it. Zones keep credentials
+apart if you want that. What a compromise of the app would expose, and why:
+[docs/trust-model.md](docs/trust-model.md). Found a security problem? Please report it privately:
+[SECURITY.md](SECURITY.md).
 
 ## Licence
 
-Copyright (C) 2026 PostLiminal Systems
+GNU Affero General Public License version 3 ([LICENSE](LICENSE)). Free to use at home and at work.
+Paid extras may come later as optional modules for things mostly companies need; the core stays free
+and open source. In plain words: [docs/licensing.md](docs/licensing.md).
 
-This program is free software: you can redistribute it and/or modify it under the
-terms of the GNU Affero General Public License as published by the Free Software
-Foundation, version 3.
+## Contributing
 
-This program is distributed in the hope that it will be useful, but WITHOUT ANY
-WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
-PARTICULAR PURPOSE. See the GNU Affero General Public License for more details.
+Bug reports and ideas are welcome as GitHub issues. How to run the tests and propose a change:
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
-You should have received a copy of the GNU Affero General Public License along with
-this program, in the file LICENSE. If not, see <https://www.gnu.org/licenses/>.
+## How it was made
 
-What this means in plain words, and what is planned: docs/licensing.md.
+The whole app, its tests and its documentation were written by an AI model (Claude, in Claude Code)
+under a person's direction: the owner wrote the briefs and made the calls, the model wrote the code
+and ran the tests on a lab the owner lent it. The briefs are in [docs/](docs/) (`brief.md`,
+`brief-amendment.md`, `brief-continuation-1.md` to `brief-continuation-7.md`), every design decision
+with its reason in [decisions.md](decisions.md), and the story of how it was built, what went wrong and
+how it was found, in Swedish, in [docs/competition/process.md](docs/competition/process.md).

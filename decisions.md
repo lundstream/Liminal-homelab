@@ -2454,3 +2454,36 @@ real machine or a real database.
   before).
 - The boundary test now treats `demo/` as a second composition root: it may import the fake world and the
   registry, never a real provider or a transport.
+
+**D-207 Item 45: the README for a stranger, and what it shows.** A visitor decides in a minute, so the
+README says what the app is in two sentences, shows a real rollback, gives the demo command, the real
+install in four steps, what undo means per kind of machine, what is real and what only faked, the
+modules, the security model, the licence, contributing and how it was made; everything else moved.
+- *The moving picture is new and real*: the B-frames of item 25 are real but in the old look and the
+  morning theme, and the brief wants the new look in the night theme. So scenario B ran again through the
+  gate on `next` (ed3ef76) with frames in the night theme (`node scripts/lab.mjs gate c7-frames --frames
+  <dir> --scheme dark`, a new option of the lab script): it passed, checked from outside. 121 frames, one
+  every 2 s; `scripts/frames-to-gif.py` (Pillow on the workstation, a tool, not a dependency) keeps every
+  second one, the top 760 px, 860 px wide, one palette: 61 frames, 1.7 MB,
+  `docs/competition/screens/real/B7-rollback-night.gif`. The frames themselves (20 MB) are not committed;
+  the gate's own shots are. The Status page shot (`R45-status-dark.png`) is from the same lab right after.
+- *Moved, not lost*: the old README's requirements, install details, every day, update, backup, where
+  things are, the documentation table and development are now docs/install.md, linked from the README;
+  the docs table also lists demo.md and verification-log.md.
+- *Only true sentences*: "the preflight fails anything with more rights than needed" held only for the
+  backup server's token (D-200), so the README says that; "Proxmox VE 8 or 9" became "the guides cover 8
+  and 9; it ran for real on 9.2"; apt is real, dnf is listed under fakes until item 48 says otherwise.
+- *README.sv.md* is the same content in Swedish without dashes as punctuation; the guides it links stay in
+  English and it says so.
+- *Followed*: `scripts/check-links.mjs` (new) follows every link and picture in both files, docs/install.md
+  and docs/demo.md: every relative path exists, the demo address answered. The demo commands were run as a
+  stranger would, from a fresh clone of the repository from GitHub (branch `next`, since main does not have
+  the demo yet), with `LIMINAL_DEMO_PORT=8090`: built, answered on 127.0.0.1:8090 only, and *Patch* on
+  web-lab and on docker01 in headless Edge did what the README says. The install commands are followed in
+  item 46 on a fresh lab guest.
+- *Found on the way*: the overview listed a machine once per rollback ("lab-linux, lab-linux, lab-linux,
+  lab-linux"); it now says "lab-linux (4 times)", with a test. And the test tooling's headless Edge was never
+  fully closed: about 150 browsers (1 144 processes) from this and the last session still served their
+  debugging ports, and a run that picked one of those random ports drove an old lab page, which showed as
+  console errors from the lab's address. `scripts/lib/cdp.mjs` now closes the browser over CDP, kills the
+  process tree, and never uses a port that answers; the leftovers were stopped by process id.

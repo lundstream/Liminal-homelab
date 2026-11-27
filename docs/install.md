@@ -1,0 +1,137 @@
+# Installing, updating and running Liminal Homelab
+
+The README has the short version. This is the whole of it: what you need, the install step by
+step, what to do first, updating, backups and where everything is. To try the app without a Proxmox
+host first, use the demo ([demo.md](demo.md)).
+
+## Requirements
+
+- A Proxmox VE node whose guests you want patched (the guides cover versions 8 and 9; it has run for
+  real on 9.2).
+- A dedicated Debian 12 or 13 VM for the app: 2 vCPU, 2 GB RAM, 20 GB disk. Dedicated, because it
+  holds the keys to everything else ([trust-model.md](trust-model.md)).
+- Network access from that VM to: the Proxmox API (8006) and SSH (22) of your targets, your SMTP
+  server, and, while installing and updating, the internet (Debian and Docker package mirrors, Docker
+  Hub, npm, GitHub for Trivy).
+- A browser on your LAN. Liminal is for the LAN only: do not publish it to the internet.
+
+## Install on a fresh Debian VM
+
+As root on the VM (or prefix each command with `sudo`):
+
+```sh
+apt-get update && apt-get install -y git
+git clone https://github.com/lundstream/Liminal-homelab /opt/liminal-homelab
+cd /opt/liminal-homelab
+./deploy/install.sh
+```
+
+`deploy/install.sh` installs Docker from Docker's apt repository, creates the secret key, a
+self-signed TLS certificate and the `.env` file, builds and starts the stack, installs a daily
+database backup, and prints:
+
+```
+  Open:              https://192.168.1.50/
+  TLS fingerprint:   AB:CD:...
+  Setup token:       k3J...
+```
+
+1. **Copy `/etc/liminal/secret.key` somewhere safe, off the VM.** Every credential is encrypted with
+   it; without it a database backup cannot be used.
+2. Open the address. The browser warns about the self-signed certificate: compare the fingerprint it
+   shows with the one printed, then continue. (To use your own certificate, put `cert.pem` and
+   `key.pem` in `/etc/liminal/tls/` and run `docker compose restart app` in `/opt/liminal-homelab`.)
+3. Enter the setup token and create the admin account (a long password; the sign-in is rate limited).
+   Lost the token? `docker compose exec app node server/dist/cli.js setup-token` in
+   `/opt/liminal-homelab`.
+4. Follow *Next steps* on the overview. In short:
+   - **Settings, Mail and notifications**: SMTP server, sender, recipients; *Send a test mail*. Or
+     an ntfy topic or a Discord webhook under *Other channels*.
+   - **Targets**: add the Proxmox node first ([setup-proxmox.md](setup-proxmox.md)), then the guests
+     ([setup-linux.md](setup-linux.md), [setup-windows.md](setup-windows.md)) and Docker hosts
+     ([setup-docker.md](setup-docker.md)). Each gets its own SSH key; the app shows the public half to
+     install, then tests the connection.
+   - **Rings**: put targets and containers in a ring. Without a ring nothing is patched automatically.
+   - Run a **preflight** and a **dry run** on one machine and read its plan.
+
+For a careful first run against real machines, with a rollback you cause on purpose, follow
+[first-real-test.md](first-real-test.md).
+
+The install script is safe to run again: it keeps the key, certificate and `.env` that exist and only
+starts what is missing.
+
+## Every day
+
+The overview says, in one line, whether everything is on plan or how many things need attention,
+each with a link to where it is fixed. Mail (and ntfy or Discord, if set) tells you about the same
+things when they happen. **Status** lists every machine and container with one state each and why
+([status.md](status.md)); its wall view is made for a screen on the wall. A job page shows every step
+and log line; *Copy log as text* puts the whole job on the clipboard (secrets removed) for a forum
+post or an issue.
+
+## Update
+
+```sh
+cd /opt/liminal-homelab
+git pull
+./deploy/update.sh
+```
+
+`update.sh` backs up the database, rebuilds the image, restarts the stack (the app migrates its
+database when it starts) and waits until it answers, printing the old and new version. To go back,
+check out the previous version (`git checkout <tag or commit>`), run `update.sh` again, and if the
+database must go back too, restore the backup it made (below). It also records what runs (the image
+ids and digests of the containers), and Settings, This app shows it beside the scan of the app's own
+image ([status.md](status.md)).
+
+## Backup and restore
+
+A systemd timer backs up the database every night at 03:30 to `/opt/liminal-homelab/backups/` and
+keeps 14. By hand:
+
+```sh
+/opt/liminal-homelab/deploy/backup.sh
+/opt/liminal-homelab/deploy/restore.sh backups/liminal-20261120-033000.dump --yes
+```
+
+What to keep off the VM: the backups, `/etc/liminal/secret.key`, and `.env`. Details, moving to a new
+VM and testing a restore: [backup-restore.md](backup-restore.md).
+
+## Where things are
+
+| What | Where |
+| --- | --- |
+| App, compose file, `.env` | `/opt/liminal-homelab` |
+| Secret key (encrypts credentials) | `/etc/liminal/secret.key` |
+| TLS certificate | `/etc/liminal/tls/cert.pem`, `key.pem` |
+| Database backups | `/opt/liminal-homelab/backups` |
+| Logs | `docker compose logs app` (in `/opt/liminal-homelab`) |
+| Audit log | Settings, Audit log |
+| Admin command line | `docker compose exec app node server/dist/cli.js` (`reset-password <user>`, `setup-token`) |
+
+## Documentation
+
+| | |
+| --- | --- |
+| [setup-proxmox.md](setup-proxmox.md) | Proxmox user, role and API token; adding the node |
+| [setup-linux.md](setup-linux.md) | Linux guests: user, SSH key, sudo |
+| [setup-windows.md](setup-windows.md) | Windows Server: OpenSSH, the key, the helper |
+| [setup-docker.md](setup-docker.md) | Docker hosts: socket access, compose projects |
+| [least-privilege.md](least-privilege.md) | What each credential needs and why |
+| [first-real-test.md](first-real-test.md) | A careful first run on real machines, and rolling back by hand |
+| [troubleshooting.md](troubleshooting.md) | Connection tests, safety nets, mail, sign-in, the app itself |
+| [status.md](status.md) | The Status page, the wall view, the app's own patch state, outside services, Portals |
+| [backup-restore.md](backup-restore.md) | Backups, restore, moving to a new VM |
+| [trust-model.md](trust-model.md) | Zones, executors, what a compromise would expose |
+| [modules.md](modules.md) | Optional features: the manifest, what a module may do, the rules |
+| [log-analysis.md](log-analysis.md) | The log analysis module: backends, what is collected and sent, privacy, findings |
+| [demo.md](demo.md) | The demo: what is in it and what it refuses |
+| [verification-log.md](verification-log.md) | What ran on real machines and what only against fakes |
+| [rebrand.md](rebrand.md) | Changing the product name |
+
+## Development
+
+See [CLAUDE.md](../CLAUDE.md) for the layout, commands and conventions, [plan.md](../plan.md) for the
+work items and [decisions.md](../decisions.md) for every design decision. How to report a bug, propose a
+change and run the tests: [CONTRIBUTING.md](../CONTRIBUTING.md). A security problem:
+[SECURITY.md](../SECURITY.md), reported privately.

@@ -382,8 +382,8 @@ export async function dry(name, shotName) {
   } finally { await page.close(); }
 }
 
-export async function patch(name, shotName, framesDir) {
-  const page = await browser({ height: 1000 });
+export async function patch(name, shotName, framesDir, scheme = 'light') {
+  const page = await browser({ height: 1000, scheme });
   try {
     await signIn(page);
     await rowButton(page, name, 'Patch');
@@ -1196,6 +1196,7 @@ const B_CHECK = 'test /var/lib/dpkg/status -ot /var/tmp/before-patch';
  * lab-linux back at before-test, scenario B exactly as the guide says, and the result checked
  * from outside as in item 25. Throws unless the job ended rolled back and healthy.
  */
+const gateFrames = { dir: undefined, scheme: 'light' };
 async function gate(label) {
   if (!label) throw new Error('usage: gate <label> (names the screenshots gate-<label>-*)');
   const started = Math.floor(Date.now() / 1000);
@@ -1214,7 +1215,8 @@ async function gate(label) {
   await preflight('lab-linux', `gate-${label}-1-preflight`);
   const dryJob = await dry('lab-linux', `gate-${label}-2-dry-run`);
   if (dryJob.status !== 'succeeded') throw new Error(`the dry run ended ${dryJob.status}: ${dryJob.summary}`);
-  const job = await patch('lab-linux', `gate-${label}-3-rolled-back`);
+  // Item 45: --frames <dir> [--scheme dark] also captures the live job page every 2 s.
+  const job = await patch('lab-linux', `gate-${label}-3-rolled-back`, gateFrames.dir, gateFrames.scheme);
   const lines = [`Release gate "${label}", branch ${currentBranch()} (${execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: REPO, encoding: 'utf8' }).trim()}), ${new Date().toISOString()}`,
     `Job ${job.id}: ${job.status}: ${job.summary}`];
   // From outside, as root and as the lab admin.
@@ -1243,7 +1245,7 @@ async function gate(label) {
 const [cmd, ...rest] = process.argv.slice(2);
 const flag = (n) => { const i = rest.indexOf(`--${n}`); if (i < 0) return undefined; const v = rest[i + 1]; rest.splice(i, 2); return v; };
 const commands = {
-  cert, setup, mail, proxmox, deploy, gate: () => gate(rest[0]),
+  cert, setup, mail, proxmox, deploy, gate: () => { const d = flag('frames'); gateFrames.dir = d && path.resolve(d); gateFrames.scheme = flag('scheme') ?? 'light'; return gate(rest[0]); },
   reset: () => resetGuest(rest[0], rest[1], rest[2]),
   'd-script': dScript, 'd-schedule': () => dSchedule(rest[0]), 'd-reschedule': () => dReschedule(rest[0]), 'd-wait': dWait, 'd-v2': dV2,
   'win-ssh': winSsh, windows: () => windows(rest[0], rest[1]), 'win-trust': () => winTrust(rest[0]), helper: () => helper(rest[0], rest[1]),
@@ -1255,7 +1257,7 @@ const commands = {
   test: () => testRow(rest[0], rest[1]),
   preflight: () => preflight(rest[0], rest[1]),
   dry: () => dry(rest[0], rest[1]),
-  patch: () => { const f = flag('frames'); return patch(rest[0], rest[1], f && path.resolve(f)); },
+  patch: () => { const f = flag('frames'); const s = flag('scheme') ?? 'light'; return patch(rest[0], rest[1], f && path.resolve(f), s); },
   'check-add': () => checkAdd(rest[0], rest[1], rest.slice(2).join(' ')),
   'check-remove': () => checkRemove(rest[0]),
   collect: () => collect(rest[0], rest[1]),

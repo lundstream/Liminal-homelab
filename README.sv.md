@@ -1,0 +1,148 @@
+# Liminal Homelab
+
+[English](README.md)
+
+Liminal Homelab håller maskinerna i ditt hemmalabb uppdaterade utan att du behöver vakta dem:
+virtuella maskiner och LXC-containrar i Proxmox, Linux- och Windowsgäster, Dockercontainrar. Före
+varje ändring tar appen en ögonblicksbild eller en kontrollerad säkerhetskopia, kontrollerar maskinen
+efteråt, och om kontrollen misslyckas rullar den själv tillbaka maskinen och håller inne
+uppdateringen som förstörde den.
+
+![En riktig återställning på en Proxmoxnod i labbet: 126 uppdateringar installeras, hälsokontrollen fallerar, den virtuella maskinen rullas tillbaka till sin ögonblicksbild och kontrolleras igen](docs/competition/screens/real/B7-rollback-night.gif)
+
+*Inspelat på en riktig Proxmox VE 9-nod (labbet, [docs/lab.md](docs/lab.md)): en virtuell maskin med
+Debian 13 får 126 uppdateringar och en omstart, en hälsokontroll som fallerar med flit, och appen
+rullar tillbaka maskinen till ögonblicksbilden den tog först och kontrollerar den igen. Uppsnabbat: en
+bild för var fjärde sekund av ett jobb på fyra minuter.*
+
+![Statussidan i samma labb: ett läge per maskin och varför, problemen först](docs/competition/screens/real/R45-status-dark.png)
+
+## Prova demon
+
+Den riktiga appen mot ett låtsashem, utan något att ställa in och utan någon anslutning utåt. Du
+behöver Docker:
+
+```sh
+git clone https://github.com/lundstream/Liminal-homelab
+cd Liminal-homelab
+docker compose -f docker-compose.demo.yml up --build
+```
+
+Öppna <http://localhost:8080/> och logga in som `demo` med lösenordet `demo`. Tryck på *Patch* vid
+`web-lab` under *Targets*, sedan *Patch now*, och se uppdateringen fallera hälsokontrollen och rullas
+tillbaka. Varje sida säger att det är demon; den kan inte riktas mot en riktig maskin och svarar bara
+på din egen dator. Vad som finns i den och vad den vägrar: [docs/demo.md](docs/demo.md) (på engelska).
+
+## Installera på riktigt
+
+Du behöver en Proxmox VE-nod och en egen virtuell maskin med Debian 12 eller 13 för appen (2 vCPU,
+2 GB RAM, 20 GB disk). En egen maskin, eftersom den har nycklarna till allt annat
+([docs/trust-model.md](docs/trust-model.md)). Appen är bara för ditt lokala nät: publicera den inte
+mot internet. Som root på den maskinen:
+
+```sh
+apt-get update && apt-get install -y git
+git clone https://github.com/lundstream/Liminal-homelab /opt/liminal-homelab
+cd /opt/liminal-homelab
+./deploy/install.sh
+```
+
+Skriptet installerar Docker från Dockers eget förråd, skapar den hemliga nyckeln, ett självsignerat
+certifikat och inställningarna, startar appen och skriver ut dess adress, certifikatets fingeravtryck
+och en engångskod för första inloggningen. Sedan:
+
+1. Kopiera `/etc/liminal/secret.key` till en säker plats utanför maskinen: varje inloggningsuppgift
+   krypteras med den.
+2. Öppna adressen, jämför webbläsarens fingeravtryck för certifikatet med det utskrivna, ange koden
+   och skapa ditt konto.
+3. Lägg till din Proxmoxnod med en egen API-token ([docs/setup-proxmox.md](docs/setup-proxmox.md)),
+   sedan gästerna ([docs/setup-linux.md](docs/setup-linux.md), [docs/setup-windows.md](docs/setup-windows.md))
+   och Dockervärdarna ([docs/setup-docker.md](docs/setup-docker.md)). Var och en får en egen SSH-nyckel;
+   appen visar den publika delen som du lägger in, och testar anslutningen.
+4. Kör *Preflight* och *Dry run* på en maskin och läs planen. Lägg maskinerna i en *Ring* (när, hur
+   länge den väntar, godkännande eller inte); utan ring uppdateras ingenting av sig självt.
+
+För en försiktig första körning med en återställning som du själv framkallar, följ
+[docs/first-real-test.md](docs/first-real-test.md). Att uppdatera appen, säkerhetskopior och var allt
+finns: [docs/install.md](docs/install.md). Guiderna är på engelska.
+
+## Vad ångra betyder, per sorts maskin
+
+| Maskin | Skyddsnät före en ändring | När kontrollen fallerar efteråt |
+| --- | --- | --- |
+| Virtuell maskin eller LXC-container i Proxmox, på lagring som klarar ögonblicksbilder (LVM-thin, ZFS, Ceph, qcow2) | en ögonblicksbild i Proxmox utan minnesinnehåll | återställs till ögonblicksbilden, startas och kontrolleras igen |
+| Virtuell maskin i Proxmox på lagring som inte klarar ögonblicksbilder (LVM-thick, råa filer) | en säkerhetskopia med vzdump, kontrollerad att den finns på lagringen | säkerhetskopian läses tillbaka, maskinen startas och kontrolleras igen |
+| Windowsmaskin i Proxmox | en ögonblicksbild, som för alla virtuella maskiner; Windows Update körs genom en liten hjälpuppgift på maskinen | återställs till ögonblicksbilden |
+| Dockercontainer | den förra avbildningen och containerns inställningar sparas | den förra avbildningen och inställningarna läggs tillbaka |
+| En maskin som inte är en gäst i Proxmox | inget | ett uppdateringsjobb stannar innan det ändrar något |
+| Själva Proxmoxnoden | | inte i den här versionen: dess uppdateringar visas men installeras inte |
+
+Versionen som fallerade hålls inne, så nästa körning försöker inte med den igen; nyare versioner
+erbjuds som vanligt. Ögonblicksbilder tas bort 24 timmar efter ett lyckat jobb och sparas 7 dagar efter
+en återställning.
+
+## Vad som har körts på riktiga maskiner, och vad som bara har provats mot attrapper
+
+På riktigt, på en Proxmox VE 9.2-nod i ett labb med virtuella maskiner med Debian 13 och Windows Server
+2025: ögonblicksbilder, återställningar och att appen tar bort sina egna ögonblicksbilder; en
+kontrollerad säkerhetskopia som skyddsnät och återläsning av den; en LXC-container som rullats
+tillbaka; apt med omstart och en fallerande hälsokontroll som rullats tillbaka; Windows Update genom
+hjälpuppgiften med omstart, och en återställning efter en misslyckad installation; uppdateringar av
+Dockercontainrar, där en trasig rullades tillbaka; schemaläggarens fönster, godkännanden och missade
+tidsgränser; ett schemalagt Linuxskript som fallerade och rullades tillbaka; zip- och wingetinstallationer
+på Windows; status för säkerhetskopior från en Proxmox Backup Server; ntfy; rapporter skrivna av en lokal
+språkmodell; e-post till en uppsamlande e-postserver i labbet.
+
+Hittills bara mot attrapper: kluster och migrering, dnf (Fedora, RHEL-familjen), Ubuntu,
+PowerShellskript på Windows, upptäckt av installerade program genom registervärde eller kommando,
+Windows Server 2019 och 2022, en domän med flera domänkontrollanter, e-post genom en publik leverantör,
+Discord, språkmodeller i molnet, en nod vars API inte svarar. Varje kontroll, med datum och
+skärmbilder: [docs/verification-log.md](docs/verification-log.md). Appen märker själv på sin översikt
+det som är byggt men inte provat.
+
+## Moduler
+
+Valfria funktioner, var och en påslagen under *Settings, Modules* och avstängd från början
+([docs/modules.md](docs/modules.md)):
+
+| Modul | Vad den gör |
+| --- | --- |
+| Software installation | paket med apt eller dnf, skript ur biblioteket, zippaket och wingetinstallationer, versionerade, på schema, i samma skyddskedja |
+| Vulnerability watch | nya CVE:er varje vecka och de som är kända att utnyttjas (NVD och CISA), bredvid de CVE:er som finns på dina maskiner |
+| Reports | en daglig eller veckovis rapport skriven av en språkmodell du väljer, kontrollerad mening för mening mot de fakta den får använda |
+| Log analysis | varningar och fel från valda maskiner, lästa av en språkmodell |
+| Outside services | om GitHub och Cloudflare fungerar, från deras publika statusflöden |
+
+En modul som behöver internet säger vilka adresser innan den slås på, och hämtar ingenting förrän du
+har bekräftat varje adress.
+
+## Säkerhetsmodell
+
+Appen ansluter utåt; ingenting på dina maskiner ansluter till den. Varje maskin får en egen SSH-nyckel,
+Proxmoxtoken får en roll med bara de rättigheter som en ögonblicksbild, en säkerhetskopia och en
+återställning kräver, Windows får en lokal administratör och en hjälpuppgift, och säkerhetskopieserverns
+token får bara läsa. Varje inloggningsuppgift förseglas med en nyckel som ligger utanför databasen,
+appen är tänkt för en egen virtuell maskin i ditt lokala nät, och varje handling loggas med vem som
+gjorde den. Zoner håller isär inloggningsuppgifter om du vill det. Vad ett intrång i appen skulle
+avslöja, och varför: [docs/trust-model.md](docs/trust-model.md). Har du hittat ett säkerhetsproblem?
+Rapportera det i förtroende: [SECURITY.md](SECURITY.md).
+
+## Licens
+
+GNU Affero General Public License version 3 ([LICENSE](LICENSE)). Fri att använda hemma och på jobbet.
+Betalda tillägg kan komma senare som valfria moduler för sådant som mest företag behöver; kärnan förblir
+fri och öppen källkod. Med enkla ord: [docs/licensing.md](docs/licensing.md).
+
+## Bidra
+
+Felrapporter och idéer är välkomna som ärenden på GitHub. Hur du kör testerna och föreslår en ändring:
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Hur den gjordes
+
+Hela appen, dess tester och dokumentation skrevs av en AI-modell (Claude, i Claude Code) under en
+människas ledning: ägaren skrev uppdragen och fattade besluten, modellen skrev koden och körde testerna
+i ett labb som ägaren lånade ut. Uppdragen finns i [docs/](docs/) (`brief.md`, `brief-amendment.md`,
+`brief-continuation-1.md` till `brief-continuation-7.md`), varje designbeslut med sitt skäl i
+[decisions.md](decisions.md), och berättelsen om hur den byggdes, vad som gick fel och hur det
+upptäcktes, på svenska, i [docs/competition/process.md](docs/competition/process.md).

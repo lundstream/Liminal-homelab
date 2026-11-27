@@ -52,6 +52,25 @@ real browser and Docker on the owner's workstation; no lab machine is involved.
   socket, fetch over http and https, DNS and child processes (named imports too) while the database
   still connects.
 
+### Item 45: the README
+
+- **Real**: scenario B again through the gate on `next` (ed3ef76, `gate c7-frames`, the item 44 Dockerfile
+  deployed to lab-app with the README's update): **passed**: "Rolled back after a failed health check;
+  healthy again"; Proxmox tasks `qmsnapshot`, `qmrollback`, `qmstart` by `liminal@pve` OK; from outside kernel
+  6.12.41, libc6 2.41-12, 125 upgradable, marker check 0; 126 held, then offered again. The job page captured
+  every 2 s in the night theme (121 frames), made into `B7-rollback-night.gif`; the Status page right after
+  (`R45-*`).
+- **Real, as a stranger**: the README's demo commands from a fresh clone from GitHub (branch `next`) with
+  `LIMINAL_DEMO_PORT=8090`, from PowerShell: built and answered on 127.0.0.1:8090 only; *Patch* on web-lab
+  (rolled back in 26 s) and on docker01 (2 updates, healthy, 6 s) in headless Edge at `http://localhost:8090`.
+  Every link in README.md, README.sv.md, docs/install.md and docs/demo.md followed (`scripts/check-links.mjs`).
+- **Found**: the overview's rollback line named lab-linux four times (now "lab-linux (4 times)", tested); the
+  first browser run against the clone showed console errors from the lab's address, because the test
+  tooling had left about 150 headless Edge browsers serving their debugging ports and the run had picked one
+  of those ports. Fixed in `scripts/lib/cdp.mjs`; the leftovers stopped by process id. Earlier browser
+  checks in this log were not affected in their results that we know of: their landmarks and texts were the
+  expected pages, but a console error from another page could have been counted against them.
+
 ## 2026-11-26 and 27, brief continuation 6: items 35 to 43 on the lab (branch next)
 
 The same lab host and guests (docs/lab.md). The app ran on lab-app from `next`, deployed with

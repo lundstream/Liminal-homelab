@@ -2,7 +2,7 @@
 // Launches headless Edge (or BROWSER) with a throwaway profile, then drives the
 // page: navigate, fill React-controlled fields, click by text, screenshot, and
 // collect console errors and exceptions.
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -24,7 +24,14 @@ export async function launch({ width = 1280, height = 900, colorScheme = 'light'
   const exe = CANDIDATES.find((p) => fs.existsSync(p));
   if (!exe) throw new Error('No Edge or Chrome found; set BROWSER');
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'liminal-cdp-'));
-  const port = 9300 + Math.floor(Math.random() * 500);
+  // A port nothing answers on: another browser on it would be driven instead of ours.
+  let port = 0;
+  for (let i = 0; i < 40 && !port; i++) {
+    const p = 9300 + Math.floor(Math.random() * 500);
+    const busy = await fetch(`http://127.0.0.1:${p}/json/version`, { signal: AbortSignal.timeout(500) }).then(() => true, () => false);
+    if (!busy) port = p;
+  }
+  if (!port) throw new Error('No free debugging port between 9300 and 9800');
   const proc = spawn(exe, [
     '--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`,
     '--no-first-run', '--no-default-browser-check', '--disable-gpu', `--window-size=${width},${height}`, ...args, 'about:blank',
@@ -148,7 +155,19 @@ export async function launch({ width = 1280, height = 900, colorScheme = 'light'
     },
     async close() {
       try { ws.close(); } catch { /* ignore */ }
-      proc.kill();
+      // The whole browser, not only the process started: killing that one left Edge's other
+      // processes serving the debugging port, and a later run on the same port drove an old
+      // browser's pages (found in item 45; about 150 were left from earlier runs).
+      try {
+        const v = await (await fetch(`http://127.0.0.1:${port}/json/version`, { signal: AbortSignal.timeout(2000) })).json();
+        const bws = new WebSocket(v.webSocketDebuggerUrl);
+        await new Promise((res, rej) => { bws.onopen = res; bws.onerror = rej; setTimeout(rej, 2000); });
+        bws.send(JSON.stringify({ id: 1, method: 'Browser.close' }));
+        await sleep(500);
+        try { bws.close(); } catch { /* ignore */ }
+      } catch { /* already gone */ }
+      if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(proc.pid), '/T', '/F'], { stdio: 'ignore' });
+      else proc.kill();
       await sleep(300);
       try { fs.rmSync(profile, { recursive: true, force: true }); } catch { /* locked; leave it */ }
     },

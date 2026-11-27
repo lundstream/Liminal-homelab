@@ -67,7 +67,7 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 41 | 42 | Notifications beyond mail: ntfy and Discord | done |
 | 42 | 43 | Close: review, gate, merge, docs, lab left ready | done |
 | 43 | 44 | A demo anyone can start with one command (brief continuation 7) | done |
-| 44 | 45 | The repository as a stranger meets it: README.md and README.sv.md | not started |
+| 44 | 45 | The repository as a stranger meets it: README.md and README.sv.md | done |
 | 45 | 46 | The install guide, tried as a stranger on a fresh lab guest | not started |
 | 46 | 47 | Which known vulnerabilities are waiting on my machines | not started |
 | 47 | 48 | Turn "only against fakes" into "real", where the lab allows it | not started |
@@ -622,10 +622,14 @@ official, documented, keyless sources checked by their documentation and one rea
   the process, a guard under every library (only the database), an allow-list of actions, env only, a real
   database refused, localhost only, a fixed label on every page. Measured: built in 22 s without cache, ready
   6 to 7 s after `up`; every page in both themes at 1360 and 390 px in headless Edge.
-- **45. README.md and README.sv.md for a stranger: not started.** Two sentences, a short moving picture of
-  a real rollback from the lab's captures, the demo command, the real install, undo by kind of machine,
-  real versus fakes, modules, the security model, the licence, contributing, written by an AI model under a
-  person's direction. Every link and command followed.
+- **45. README.md and README.sv.md for a stranger: done.** Two sentences, a moving picture of a real
+  rollback (scenario B run again through the gate on `next` with frames in the night theme: passed, 61
+  frames, 1.7 MB), a real Status page, the demo command, the install in four steps, undo by kind of machine,
+  real versus fakes, modules, security, licence, contributing, made by an AI model under a person's
+  direction (D-207). The rest of the old README is docs/install.md. Every link followed
+  (`scripts/check-links.mjs`); the demo commands followed from a fresh clone from GitHub on port 8090. Found:
+  the overview named a machine once per rollback (fixed, a test), and about 150 headless browsers left by the
+  test tooling, one of which a run drove by mistake (cdp.mjs fixed).
 - **46. The install guide, tried as a stranger: not started.** A fresh lab guest `lab-fresh`, only the
   README and its guide, timed; fix every gap and repeat from a clean guest until no correction is needed;
   `lab-fresh` removed afterwards.

@@ -128,6 +128,14 @@ test('a rollback needs attention until a later job of the same kind succeeds', a
   assert.ok(s.items.some((i) => i.key === 'held'), 'the version is held');
   assert.equal(s.items[0].severity, 'critical', 'critical items come first');
 
+  // A second rollback of the same machine names it once, with how often (found on the lab, item 45).
+  h.updates = [{ name: 'libfoo', currentVersion: '1.0', newVersion: '2.1', security: false, severity: null }];
+  await collectAllStates(ctx);
+  const again = await createJob(ctx, { type: PATCH, target: docker01, dryRun: false, trigger: 'manual', createdBy: userId, nodeKey: 'pve:pve' });
+  assert.equal((await runToEnd(again.id)).status, 'rolled_back');
+  s = await computeStatus(ctx);
+  assert.match(s.items.find((i) => i.key === 'rolled_back')!.detail, /^docker01 \(2 times\)\. /);
+
   h.healthFailsAfterApply = false;
   h.updates = [{ name: 'libfoo', currentVersion: '1.0', newVersion: '3.0', security: false, severity: null }];
   await collectAllStates(ctx);

@@ -98,7 +98,7 @@ async function patch(targetName, outDir) {
     await page.goto(`${BASE}/targets`);
     await page.waitText(targetName, 20_000);
     const ok = await page.evaluate(`(() => {
-      const row = [...document.querySelectorAll('tr')].find((r) => r.querySelector('td')?.textContent.trim().startsWith(${JSON.stringify(targetName)}));
+      const row = [...document.querySelectorAll('tr')].find((r) => r.querySelector('td')?.textContent.trim().startsWith(${JSON.stringify(targetName)}) && [...r.querySelectorAll('button')].some((x) => x.textContent.trim() === 'Patch'));
       const b = row && [...row.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Patch');
       if (!b) return false;
       b.click();

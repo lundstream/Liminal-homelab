@@ -66,7 +66,7 @@ overview.
   make), and a normal start refuses the demo's database.
 - **It answers only on this computer** (127.0.0.1). To show it to others on your network:
   `LIMINAL_DEMO_BIND=0.0.0.0 docker compose -f docker-compose.demo.yml up --build`. Another port:
-  `LIMINAL_DEMO_PORT=8090`.
+  `LIMINAL_DEMO_PORT=8090` (in PowerShell set them with `$env:NAME = "value"` first).
 
 ## How it is made
 
@@ -97,6 +97,7 @@ workstation the demo image takes 412 MB and the Postgres image 434 MB on disk.
   Compose 5 refuses the build when Git Bash entered the folder with a path like `/c/...`. Run the same
   command from PowerShell, or `cd "C:/path/to/Liminal-homelab"` first (found while writing this guide).
 - **Port 8080 is taken**: `LIMINAL_DEMO_PORT=8090 docker compose -f docker-compose.demo.yml up --build`,
-  then <http://localhost:8090/>.
+  then <http://localhost:8090/> (in PowerShell: `$env:LIMINAL_DEMO_PORT = "8090"` first, then the command
+  without the prefix). Tried from a fresh clone: it answered on 8090 only.
 - **"The demo never uses a real database"**: the app was given a database that holds a real
   installation. The compose file gives the demo its own; do not point `DATABASE_URL` elsewhere.
