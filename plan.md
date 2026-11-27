@@ -79,8 +79,8 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 53 | 54 | The plan, shown in time: the next 14 days, and last night | done |
 | 54 | 55 | Signing in: a second factor, sessions, a sign-in log, a delay after failures | done |
 | 55 | 56 | Liminal updates itself with the safety net it gives others | done |
-| 56 | 57 | The demo, safe enough to put on the internet (prepared, deployed nowhere) | done (the reviewer's attack in item 58) |
-| 57 | 58 | Close: review, gate, merge, docs, tokens, lab left ready, final report | not started |
+| 56 | 57 | The demo, safe enough to put on the internet (prepared, deployed nowhere) | done (attacked again by the reviewer of item 58) |
+| 57 | 58 | Close: review, gate, merge, docs, tokens, lab left ready, final report | done (main ba358ff, D-219) |
 | – | 10 | Proxmox host patching | on hold, waiting for real-machine test |
 
 ## 1. Skeleton and continuity files: done
@@ -728,8 +728,14 @@ pretend home and, where the lab allows, a real run recorded in docs/verification
   `docker-compose.public-demo.yml` and docs/public-demo.md, an edge in Node in front of an internal network, read-only
   containers as users without privileges, limits, a reset timer, a narrowed allow-list, rate limits, the banner. Its
   attack found that an escaped address skipped the session check on every installation (fixed, 3b69032).
-- **58. Close: not started.** Review by a separate agent, gate, merge, gitleaks, Swedish texts, tokens, the lab left
-  in its normal state, the final report as one guide.
+- **58. Close: done.** A separate reviewer found one high, four medium and three low problems and claims that were not
+  true; each fixed with a test or corrected (D-219, de397a5): codes and passwords count before they are checked, a known
+  address is not delayed by the name's count, the public demo runs jobs now only, the self-update runs alone (exclusive
+  job types), new code asks for the second factor, its setup asks for the password, the updater reads only a plain file
+  of at most 4 KiB, the captions corrected and the films rendered again. 545 tests, 528 passed, 17 skipped. The gate
+  c8-close passed on de397a5; `next` merged into main (ba358ff); gitleaks over all branches: 56 findings, all harmless
+  classes, no lab secret in the history. Swedish texts (process.md, verktyg.md), the stills retaken, the lab left in its
+  normal state with fresh `before-test` snapshots.
 
 ### 9. Notifications and the weekly report: done
 - Mail settings under Settings: SMTP host, port, security (TLS, STARTTLS, none),

@@ -213,3 +213,4 @@ gren i en egen arbetskatalog med egna databaser och portar.
 | `scripts/lib/replace-exact.mjs` | Ändringar i texter som byter exakt de rader som räknats upp, och vägrar om antalet träffar inte stämmer. |
 | Två underagenter (Claude Opus 5.5) | Byggde punkt 55 och punkt 57 på egna grenar. |
 | En separat Claude Opus 5.5 som granskare | Granskningen i punkt 58, utan att se resonemanget bakom koden, och en till som prövade påståendena i README och i filmernas bildtexter mot bevisen. |
+| ccusage (senaste versionen via npx, på arbetsstationen) | Kunde köras i session 8 och gav samma antal token som `scripts/token-usage.ps1` för sessionerna 7 och 8, och deras listpris. |

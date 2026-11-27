@@ -21,7 +21,7 @@ siffra, en maskin eller en CVE som appen inte gav den.
 
 Hela appen är skriven av Claude Opus 5.5 i Claude Code. Jag skrev uppdragen och
 bestämde omfattningen; AI:n skrev koden, testerna och dokumentationen, körde testerna
-och skrev ner varje designbeslut med motivering, 213 stycken *(rättat 27 nov: var 193, sedan 205)*. Uppdragen ligger
+och skrev ner varje designbeslut med motivering, 219 stycken *(rättat 27 nov: var 193, sedan 205, sedan 213)*. Uppdragen ligger
 ordagrant i repot, liksom historiken, misstagen och tokenförbrukningen. Koden blir
 öppen under GNU AGPL v3.
 
