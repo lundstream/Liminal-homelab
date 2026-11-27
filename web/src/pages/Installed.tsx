@@ -350,7 +350,7 @@ function MachineList({ m, onClose }: { m: Machine; onClose: () => void }) {
               <tr key={`${p.name}|${p.arch}|${p.version}`}>
                 <td><NameLink name={p.name} />{p.source && <div className="faint">source {p.source}</div>}</td>
                 <td className="mono wrap-anywhere">{p.version}</td>
-                <td className="wrap-anywhere">{windows ? (p.publisher ?? '') : p.arch}{windows && p.arch ? <span className="faint"> ({p.arch})</span> : null}</td>
+                {windows ? <td className="wrap-anywhere">{p.publisher ?? ''}{p.arch ? <span className="faint"> ({p.arch})</span> : null}</td> : <td style={{ whiteSpace: 'nowrap' }}>{p.arch}</td>}
                 <td>{windows ? (p.installedOn ?? '') : p.pending ? <PendingLine p={p.pending} /> : <span className="faint">none</span>}</td>
               </tr>
             ))}
@@ -387,9 +387,10 @@ function PackageDetail({ name, onClose }: { name: string; onClose: () => void })
               <tbody>
                 {g.entries.map((e) => (
                   <tr key={`${e.targetId}|${e.arch}|${e.version}`}>
-                    <td><Link to={`/targets?focus=${e.targetId}`}>{e.targetName}</Link></td>
+                    {/* Found on the lab at 390 px: a narrow Arch column broke "amd64" and the source package mid-word. */}
+                    <td><Link to={`/targets?focus=${e.targetId}`}>{e.targetName}</Link>{e.source && <div className="faint wrap-anywhere">source {e.source}</div>}</td>
                     <td className="mono wrap-anywhere">{e.version}</td>
-                    <td className="wrap-anywhere">{e.kind === 'windows' ? `${e.publisher ?? ''} (${e.arch})` : e.arch}{e.source && <div className="faint">source {e.source}</div>}</td>
+                    {e.kind === 'windows' ? <td className="wrap-anywhere">{`${e.publisher ?? ''} (${e.arch})`}</td> : <td style={{ whiteSpace: 'nowrap' }}>{e.arch}</td>}
                     <td>
                       {e.pending ? <PendingLine p={e.pending} /> : <span className="faint">{e.kind === 'windows' ? 'Windows updates are KB numbers, not programs' : 'none'}</span>}
                       {e.pending?.fixes && e.pending.fixes.cves.length > 0 && (
