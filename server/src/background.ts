@@ -10,6 +10,7 @@ import { detectEvents, maybeSendWeekly, sendPendingMail } from './services/notif
 import { scheduleTick } from './services/schedules';
 import { scanSelf, selfScanDue } from './services/self-state';
 import { readBackups } from './services/backups';
+import { deliverChannels } from './services/channels';
 import './jobs/types';
 
 export interface Background {
@@ -83,6 +84,9 @@ export function periodicTasks(): PeriodicTask[] {
       run: async (ctx) => {
         const s = await sendPendingMail(ctx);
         if (s.sent) ctx.log.info('notification mail sent', { events: s.sent });
+        // Item 42: the same events to ntfy and Discord, whether or not mail is set up.
+        const ch = await deliverChannels(ctx);
+        if (ch.sent) ctx.log.info('notifications sent to channels', { events: ch.sent });
         const weekly = await maybeSendWeekly(ctx);
         if (weekly) ctx.log.info('weekly mail sent', { fine: weekly.fine });
       },

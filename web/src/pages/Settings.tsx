@@ -11,6 +11,7 @@ import { LlmSettings } from '../components/LlmSettings';
 import { AuditLog } from '../components/AuditLog';
 import { ModuleSettings } from '../components/ModuleSettings';
 import { SelfStateSettings } from '../components/SelfState';
+import { ChannelSettings } from '../components/ChannelSettings';
 import { BackupSettings } from '../components/BackupSettings';
 
 type SettingsTab = 'notifications' | 'patching' | 'llm' | 'backups' | 'modules' | 'self' | 'account' | 'audit';
@@ -37,6 +38,7 @@ export function SettingsPage({ me }: PageProps) {
         <div className="grid2">
           <MailSection />
           <NotificationsSection />
+          <ChannelSettings />
         </div>
       )}
       {tab === 'patching' && <GeneralSettings />}

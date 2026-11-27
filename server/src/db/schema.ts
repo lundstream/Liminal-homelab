@@ -447,6 +447,8 @@ export const events = pgTable('events', {
   lastMailAttemptAt: tz(),
   /** Item 15: a module asked for this event to be mailed at once. */
   mailNow: boolean().notNull().default(false),
+  /** Item 42: delivery to each notification channel (ntfy, Discord), by channel id. */
+  channels: jsonb().$type<Record<string, { status: 'sent' | 'failed'; attempts: number; at: string; error: string | null } | { status: 'retry'; attempts: number; at: string; error: string | null }>>().notNull().default({}),
 }, (t) => [index('events_pending_idx').on(t.createdAt).where(sql`${t.notifiedAt} is null`)]);
 
 // ---------------------------------------------------------------------------
