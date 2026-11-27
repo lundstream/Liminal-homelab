@@ -105,7 +105,11 @@ export async function scanSelf(ctx: AppContext, userId: string | null): Promise<
       ctx.log.warn('own image scan failed', { err: errorMessage(err) });
     }
     if (userId) await audit(ctx, { userId, action: 'self.scan', subjectType: 'settings', subjectId: null, details: {} });
-  })().finally(() => { running = null; });
+  })()
+    // Never rejects: it runs in the background, and an unhandled rejection would end the process with
+    // every job in it (found in review: a database error here escaped).
+    .catch((err: unknown) => { ctx.log.warn('own image scan could not be recorded', { err: errorMessage(err) }); })
+    .finally(() => { running = null; });
   return running;
 }
 

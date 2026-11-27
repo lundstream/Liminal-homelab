@@ -466,6 +466,35 @@ export async function channelsRemove() {
   } finally { await page.close(); }
 }
 
+/**
+ * Item 43: the app tidied for the owner through its UI: the backup server removed (lab-pbs goes),
+ * its portal link removed, the portals off the wall view.
+ */
+export async function closeTidy() {
+  const page = await browser({ height: 1000 });
+  try {
+    await signIn(page);
+    await page.evaluate('window.confirm = () => true');
+    await open(page, '/settings#backups', 'Backup server address');
+    if (await page.evaluate('[...document.querySelectorAll("button")].some((b) => b.textContent.trim() === "Remove")')) {
+      await page.evaluate('window.confirm = () => true');
+      await page.click('Remove');
+      await sleep(1500);
+      say('backup server removed from Settings, Backups');
+    }
+    await open(page, '/portals', 'Add a link');
+    await page.evaluate('window.confirm = () => true');
+    const removed = await page.evaluate(`(() => { const li = [...document.querySelectorAll('.portal-list li')].find((l) => l.textContent.includes('Proxmox Backup Server') && l.querySelector('button.danger')); if (!li) return false; li.querySelector('button.danger').click(); return true; })()`);
+    await sleep(1500);
+    if (removed) say('the backup server portal removed');
+    if (await page.evaluate('document.querySelector(\'input[type="checkbox"]\')?.checked === true')) {
+      await page.evaluate('document.querySelector(\'input[type="checkbox"]\').click()');
+      await sleep(1500);
+      say('portals off the wall view');
+    }
+  } finally { await page.close(); }
+}
+
 const [cmd, ...rest] = process.argv.slice(2);
 const opt = (k, d) => { const i = rest.indexOf(`--${k}`); return i >= 0 ? rest[i + 1] : d; };
 const run = {
@@ -490,6 +519,7 @@ const run = {
   'portals-demo': () => portalsDemo(rest[0]),
   'channel-ntfy': () => channelNtfy(rest[0], rest[1]),
   'channels-remove': () => channelsRemove(),
+  'close-tidy': () => closeTidy(),
 }[cmd];
 if (import.meta.url === `file://${process.argv[1].replace(/\\/g, '/').replace(/^([A-Za-z]):/, '/$1:')}` || process.argv[1]?.endsWith('lab-c6.mjs')) {
   if (!run) { console.error('unknown command'); process.exit(2); }

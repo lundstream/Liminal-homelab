@@ -39,12 +39,13 @@ const shortDigest = (d: unknown) => (typeof d === 'string' ? d.replace('sha256:'
 const StatesCtx = createContext<Map<string, StateSummary>>(new Map());
 
 /** Item 39: each guest's newest backup on the backup server, by inventory item id (only when one is set). */
-export interface GuestBackupView { last: string | null; ageDays: number | null; verified: 'ok' | 'failed' | null; lacking: boolean }
+export interface GuestBackupView { last: string | null; ageDays: number | null; verified: 'ok' | 'failed' | null; lacking: boolean; unclear: string | null }
 const BackupsCtx = createContext<Map<string, GuestBackupView> | null>(null);
 function BackupMeta({ itemId }: { itemId: string }) {
   const map = useContext(BackupsCtx);
   const b = map?.get(itemId);
   if (!map || !b) return null;
+  if (b.unclear) return <span title={b.unclear}><Badge kind="warn">backup unclear</Badge></span>;
   if (!b.last) return <Badge kind="warn">no backup</Badge>;
   const age = b.ageDays! < 1 ? 'today' : `${Math.floor(b.ageDays!)} d ago`;
   return <span className="meta">{b.lacking ? <Badge kind="warn">backup {age}</Badge> : `backup ${age}`}{b.verified === 'ok' ? ' · verified' : b.verified === 'failed' ? ' · verify FAILED' : ' · not verified'}</span>;

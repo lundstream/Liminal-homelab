@@ -8,7 +8,7 @@ import { Badge, CheckList, ErrorNote, formatDate } from './ui';
 import type { CheckLine } from './ui';
 
 interface Config { host: string; port: number; tokenId: string; maxAgeDays: number; hasSecret: boolean; fingerprint: string | null }
-interface Guest { itemId: string; name: string; vmid: number; type: string; targetId: string | null; last: string | null; ageDays: number | null; verified: 'ok' | 'failed' | null; store: string | null; count: number; lacking: boolean }
+interface Guest { itemId: string; name: string; vmid: number; type: string; targetId: string | null; last: string | null; ageDays: number | null; verified: 'ok' | 'failed' | null; store: string | null; count: number; lacking: boolean; unclear: string | null }
 interface Overview { config: Config | null; readAt: string | null; ok: boolean; error: string | null; groupsAt: string | null; guests: Guest[]; groups: Array<{ type: string; id: string }> }
 
 export function BackupSettings() {
@@ -113,7 +113,7 @@ export function BackupSettings() {
                   <tbody>
                     {o.data.guests.map((g) => (
                       <tr key={g.itemId}>
-                        <td><span className="mono faint">{g.vmid}</span> {g.name}{!g.targetId && <span className="faint"> (not a target)</span>}</td>
+                        <td><span className="mono faint">{g.vmid}</span> {g.name}{!g.targetId && <span className="faint"> (not a target)</span>}{g.unclear && <div className="small"><Badge kind="warn">cannot be told apart</Badge> {g.unclear}</div>}</td>
                         <td>{g.last ? formatDate(g.last) : <Badge kind="warn">none</Badge>}</td>
                         <td>{g.ageDays === null ? '–' : g.lacking ? <Badge kind="warn">{Math.floor(g.ageDays)} d</Badge> : `${Math.floor(g.ageDays)} d`}</td>
                         <td>{g.verified === 'ok' ? <Badge kind="ok">verified</Badge> : g.verified === 'failed' ? <Badge kind="bad">failed</Badge> : g.last ? 'not yet' : '–'}</td>

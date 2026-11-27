@@ -24,6 +24,8 @@ const FP = 'AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67
 const calls: Array<{ path: string; params?: Record<string, unknown>; secret: string }> = [];
 let perms: Record<string, Record<string, number>> = { '/datastore/store1': { 'Datastore.Audit': 1 } };
 let failRead = false;
+/** More backups in the namespace "lab" (a second node sharing the server). */
+let extraLab: unknown[] = [];
 const day = 86400;
 let now = 0;
 const snaps = () => [
@@ -55,7 +57,7 @@ before(async () => {
         '/access/permissions': perms,
         '/admin/datastore': [{ store: 'store1' }],
         '/admin/datastore/store1/namespace': [{ ns: '' }, { ns: 'lab' }],
-        '/admin/datastore/store1/snapshots': params?.ns === 'lab' ? [{ 'backup-type': 'ct', 'backup-id': '104', 'backup-time': now - day, verification: { state: 'failed' } }] : snaps(),
+        '/admin/datastore/store1/snapshots': params?.ns === 'lab' ? [{ 'backup-type': 'ct', 'backup-id': '104', 'backup-time': now - day, verification: { state: 'failed' } }, ...extraLab] : snaps(),
       };
       if (!(path in answers)) throw Object.assign(new Error(`unexpected path ${path}`), { stage: 'api' });
       return answers[path] as T;
@@ -110,11 +112,23 @@ test('a token with more rights than it needs fails the preflight, saying which a
   const t = (await call('POST', '/api/v1/backups/test')).json();
   const line = t.checks.find((c: { name: string }) => c.name === 'Token rights');
   assert.equal(line.ok, false);
-  assert.match(line.detail, /Datastore\.Prune on \/datastore\/store1, Sys\.Modify on \//);
-  assert.doesNotMatch(line.detail, /Datastore\.Modify/, 'a privilege set to 0 is not a right');
+  assert.match(line.detail, /Datastore\.Prune on \/datastore\/store1, Datastore\.Modify on \/datastore\/store1, Sys\.Modify on \//);
   assert.match(line.fix, /DatastoreAudit --auth-id 'liminal@pbs!status'/);
   perms = { '/datastore/store1': { 'Datastore.Audit': 1 } };
   assert.deepEqual(extraPrivileges(perms), []);
+});
+
+test('the value of a privilege is its propagate flag: false is still granted (found in review)', async () => {
+  // DatastorePowerUser on the datastore without "propagate": still the right to prune and write.
+  perms = { '/datastore': { 'Datastore.Audit': 1 }, '/datastore/store1': { 'Datastore.Audit': 1, 'Datastore.Prune': 0, 'Datastore.Backup': 0 } };
+  let line = (await call('POST', '/api/v1/backups/test')).json().checks.find((c: { name: string }) => c.name === 'Token rights');
+  assert.equal(line.ok, false);
+  assert.match(line.detail, /Datastore\.Prune on \/datastore\/store1, Datastore\.Backup on \/datastore\/store1/);
+  // DatastoreAudit granted on the datastore without propagation is enough.
+  perms = { '/datastore/store1': { 'Datastore.Audit': 0 } };
+  line = (await call('POST', '/api/v1/backups/test')).json().checks.find((c: { name: string }) => c.name === 'Token rights');
+  assert.equal(line.ok, true, line.detail);
+  perms = { '/datastore/store1': { 'Datastore.Audit': 1 } };
 });
 
 test('each guest with its newest backup, age and verification; namespaces read too', async () => {
@@ -149,6 +163,31 @@ test('each guest with its newest backup, age and verification; namespaces read t
   const dc01 = rows.find((r) => r.name === 'dc01')!;
   assert.equal(dc01.state, 'attention');
   assert.ok(dc01.reasons.some((r) => r.label === 'Backup too old' && /Last backup 10 days old, older than the 7 days you set; verified/.test(r.text)));
+});
+
+test('the same VMID in two namespaces: the app says it cannot tell, never "healthy" (found in review)', async () => {
+  extraLab = [{ 'backup-type': 'vm', 'backup-id': '101', 'backup-time': now - day, verification: { state: 'ok' } }];
+  await readBackups(ctx);
+  const g = (await backupOverview(ctx)).guests.find((x) => x.vmid === 101)!;
+  assert.match(g.unclear ?? '', /vm\/101 has backups in the namespaces lab and the root namespace/);
+  assert.equal(g.lacking, false, 'neither lacking nor fine: unclear');
+  assert.ok((await backupAttention(ctx)).some((i) => i.key === 'backups_unclear' && /1 guest whose backups cannot be told apart/.test(i.title)));
+  const docker01 = (await machineStatus(ctx)).rows.find((r) => r.name === 'docker01')!;
+  assert.equal(docker01.state, 'attention');
+  assert.ok(docker01.reasons.some((r) => r.label === 'Backup unclear' && /matches backups by VMID only/.test(r.text)));
+  extraLab = [];
+  await readBackups(ctx);
+  assert.equal((await backupOverview(ctx)).guests.find((x) => x.vmid === 101)!.unclear, null);
+});
+
+test('a host no URL can hold is refused; an empty secret removes the old one for a new address (found in review)', async () => {
+  assert.equal((await call('PUT', '/api/v1/backups', { host: '192.168.1.300', port: 8007, tokenId: 'liminal@pbs!status', maxAgeDays: 7 })).statusCode, 400);
+  await call('PUT', '/api/v1/backups', { host: 'pbs.lan', port: 8007, tokenId: 'liminal@pbs!status', maxAgeDays: 7, secret: 'pbs-secret-0f1e2d3c' });
+  const r = await call('PUT', '/api/v1/backups', { host: 'evil.lan', port: 8007, tokenId: 'liminal@pbs!status', maxAgeDays: 7, secret: '' });
+  assert.equal(r.statusCode, 200);
+  assert.equal(r.json().config.hasSecret, false, 'the old secret never follows a new address');
+  await call('PUT', '/api/v1/backups', { host: 'pbs.lan', port: 8007, tokenId: 'liminal@pbs!status', maxAgeDays: 7, secret: 'pbs-secret-0f1e2d3c' });
+  await readBackups(ctx);
 });
 
 test('a server that cannot be read says so and keeps what was read before', async () => {

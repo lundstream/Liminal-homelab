@@ -2361,3 +2361,32 @@ created from current main" without a second branch name, a force-push or a histo
   and published to ntfy with the same title and text, the scenario's secret in neither. Then the channel
   removed in the app, scenario D back on v1 (passed), the ntfy container and image removed. Nothing was
   sent to a public ntfy server or to Discord; Discord only against fakes.
+
+**D-204 Item 43: a second reading of this session's work, and what it changed.** A separate reviewer
+read everything `next` added since 54ac553 (security and correctness; fetching from the internet, stored
+secrets, addresses the owner typed), with the rules and none of the author's reasoning, and reported two
+medium and five low findings. Each was checked against the code first; each fix has a test that fails
+without it.
+- *The backup token's extra rights could pass unseen (medium).* Proxmox Backup Server's
+  `/access/permissions` gives each privilege's *propagate* flag, not whether it is granted: a role given
+  without propagation comes back as `false`. The preflight read `false` as "not granted" (and the test
+  said so), so DatastorePowerUser without propagation passed as "only Datastore.Audit", and a
+  non-propagated DatastoreAudit failed. Now a privilege that is present is granted.
+- *Backups matched by VMID alone could belong to another guest (medium).* Two standalone nodes with the
+  same VMID, or several nodes in namespaces of one server, made one guest look backed up by another's
+  backups. Now a guest whose type and VMID another guest also has, or whose backups are in more than one
+  namespace, is *Backup unclear*: neither fine nor lacking, a line on the overview, a reason on the
+  Status page. Matching by namespace per node is left for a later version.
+- *A mistyped backup host broke the Portals page (low)*: `192.168.1.300` passed the address check and
+  made the suggestion throw. The check now asks the URL parser too, and the suggestion is guarded.
+- *An empty secret kept the old token for a new address (low)*, through the API only: now anything but
+  "left out" removes it unless it is a new secret.
+- *A database error during a self-scan could end the process (low)*: `scanSelf` now never rejects, and
+  the route catches as well.
+- *A module endpoint's answer was read whole before the limit (low)*: `readCapped` reads at most 8 MB and
+  cancels the stream.
+- *A busy day could starve the channels (low)*: they read the oldest 500 events of the day before
+  filtering; now only the events that may go out at once, newest first.
+Nothing was found in the fetching rules of the outside-services module, the channels' secrets and
+errors, the language-model counts, the rendering of addresses, the routes' authorization, the Status
+page, the deploy scripts or the token script.

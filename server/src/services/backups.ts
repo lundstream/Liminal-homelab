@@ -66,6 +66,12 @@ export async function getBackupConfig(ctx: Pick<AppContext, 'db'>): Promise<Back
 
 export function validateBackupConfig(c: Partial<BackupConfig>): string | null {
   if (typeof c.host !== 'string' || !/^[A-Za-z0-9.-]{1,253}$/.test(c.host.trim()) && !/^\[[0-9a-fA-F:]+\]$/.test(c.host.trim())) return 'The address is a host name or an IP address, without https:// or a port';
+  // Also a host a URL can hold: "192.168.1.300" would break every link and request (found in review).
+  try {
+    if (!new URL(`https://${c.host.trim()}/`).hostname) return 'The address is not a valid host name or IP address';
+  } catch {
+    return 'The address is not a valid host name or IP address';
+  }
   if (!Number.isInteger(c.port) || c.port! < 1 || c.port! > 65535) return 'The port is a number from 1 to 65535 (8007 by default)';
   if (typeof c.tokenId !== 'string' || !/^[A-Za-z0-9._-]+@[A-Za-z0-9._-]+![A-Za-z0-9._-]+$/.test(c.tokenId)) return 'The token id looks like user@pbs!name';
   if (!Number.isInteger(c.maxAgeDays) || c.maxAgeDays! < 1 || c.maxAgeDays! > 365) return 'The age is a number of days from 1 to 365';
@@ -81,7 +87,8 @@ export async function saveBackupConfig(ctx: AppContext, userId: string, input: B
   const same = !!prev && prev.host === c.host && prev.port === c.port && prev.tokenId === c.tokenId;
   await writeRow(ctx, CONFIG_KEY, c, userId);
   if (input.secret) await writeRow(ctx, SECRET_KEY, { sealed: ctx.box.seal(input.secret, SEAL) }, userId);
-  else if (input.secret === null || (input.secret === undefined && !same)) await ctx.db.delete(settings).where(eq(settings.key, SECRET_KEY));
+  // An empty secret is no secret: it removes the old one, never keeps it for a new address (found in review).
+  else if (input.secret !== undefined || !same) await ctx.db.delete(settings).where(eq(settings.key, SECRET_KEY));
   if (!same) await ctx.db.delete(settings).where(eq(settings.key, STATUS_KEY));
   await audit(ctx, { userId, action: 'backups.config', subjectType: 'settings', subjectId: null, details: { host: c.host, port: c.port, tokenId: c.tokenId, maxAgeDays: c.maxAgeDays, secretChanged: input.secret !== undefined || !same } });
   return (await getBackupConfig(ctx))!;
@@ -105,7 +112,8 @@ const msg = (err: unknown) => redactSecrets(errorMessage(err)).slice(0, 400);
 export function extraPrivileges(perms: Record<string, Record<string, unknown>>): string[] {
   const out: string[] = [];
   for (const [p, privs] of Object.entries(perms ?? {})) {
-    for (const [name, v] of Object.entries(privs ?? {})) if (v && v !== 0 && name !== NEEDED_PRIVILEGE) out.push(`${name} on ${p}`);
+    // The value is the propagate flag, not whether it is granted: present means granted (found in review).
+    for (const name of Object.keys(privs ?? {})) if (name !== NEEDED_PRIVILEGE) out.push(`${name} on ${p}`);
   }
   return out;
 }
@@ -137,7 +145,7 @@ export async function testBackupServer(ctx: AppContext): Promise<{ ok: boolean; 
   try {
     const perms = await api.get<Record<string, Record<string, unknown>>>('/access/permissions');
     const extra = extraPrivileges(perms);
-    const audits = Object.entries(perms ?? {}).filter(([, p]) => p?.[NEEDED_PRIVILEGE]).map(([path]) => path);
+    const audits = Object.entries(perms ?? {}).filter(([, p]) => !!p && NEEDED_PRIVILEGE in p).map(([path]) => path);
     if (extra.length) checks.push({ name: 'Token rights', ok: false, detail: `The token can do more than read the list of backups: ${extra.slice(0, 6).join(', ')}${extra.length > 6 ? ` and ${extra.length - 6} more` : ''}`, fix: fixRole });
     else if (!audits.length) checks.push({ name: 'Token rights', ok: false, detail: 'The token has no right to list backups', fix: fixRole });
     else checks.push({ name: 'Token rights', ok: true, detail: `Only ${NEEDED_PRIVILEGE} (list backups, never read or change them), on ${audits.join(', ')}` });
@@ -201,6 +209,13 @@ export interface GuestBackup {
   last: string | null; ageDays: number | null; verified: 'ok' | 'failed' | null; store: string | null; count: number;
   /** No backup, or the newest older than the owner's limit. */
   lacking: boolean;
+  /**
+   * Why the backups cannot be told to be this guest's, if they cannot: another guest the app knows has
+   * the same type and VMID (two nodes), or they are in more than one namespace (several
+   * nodes sharing one server). Matching is by type and VMID only (found in review): then the app says so
+   * rather than call the guest backed up or not.
+   */
+  unclear: string | null;
 }
 export interface BackupOverview {
   config: BackupConfigView | null;
@@ -218,16 +233,23 @@ export async function backupOverview(ctx: AppContext): Promise<BackupOverview> {
     const now = ctx.clock.now().getTime();
     const items = await ctx.db.select().from(inventoryItems).where(isNull(inventoryItems.vanishedAt));
     const byGuest = new Map((await ctx.db.select({ id: targets.id, guestItemId: targets.guestItemId }).from(targets)).filter((t) => t.guestItemId).map((t) => [t.guestItemId!, t.id]));
-    for (const g of items.filter((i) => (i.kind === 'vm' || i.kind === 'lxc') && !i.data.template && Number.isInteger(Number(i.data.vmid)))) {
+    const guestItems = items.filter((i) => (i.kind === 'vm' || i.kind === 'lxc') && !i.data.template && Number.isInteger(Number(i.data.vmid)));
+    const sameKey = new Map<string, number>();
+    for (const g of guestItems) { const k = `${g.kind === 'lxc' ? 'ct' : 'vm'}/${Number(g.data.vmid)}`; sameKey.set(k, (sameKey.get(k) ?? 0) + 1); }
+    for (const g of guestItems) {
       const type = g.kind === 'lxc' ? 'ct' : 'vm';
       const vmid = Number(g.data.vmid);
       const mine = st.groups.filter((x) => x.type === type && x.id === String(vmid)).sort((a, b) => (a.last < b.last ? 1 : -1));
       const newest = mine[0];
       const ageDays = newest ? (now - Date.parse(newest.last)) / DAY : null;
+      // Namespaces, not datastores: a second datastore of the same backups (a mirror) is normal.
+      const places = [...new Set(mine.map((x) => x.ns || 'the root namespace'))].sort();
+      const unclear = (sameKey.get(`${type}/${vmid}`) ?? 0) > 1 ? `another guest the app knows is also ${type}/${vmid}`
+        : places.length > 1 ? `${type}/${vmid} has backups in the namespaces ${places.join(' and ')}` : null;
       guests.push({
         itemId: g.id, name: g.name, vmid, type, targetId: byGuest.get(g.id) ?? null,
         last: newest?.last ?? null, ageDays, verified: newest?.verified ?? null, store: newest?.store ?? null,
-        count: mine.reduce((n, x) => n + x.count, 0), lacking: !newest || (ageDays ?? 0) > config.maxAgeDays,
+        count: mine.reduce((n, x) => n + x.count, 0), lacking: !unclear && (!newest || (ageDays ?? 0) > config.maxAgeDays), unclear,
       });
     }
     guests.sort((a, b) => Number(b.lacking) - Number(a.lacking) || a.vmid - b.vmid);
@@ -244,7 +266,9 @@ addStatusReasons(async (ctx) => {
   if (!o.config || !o.groupsAt) return out;
   for (const g of o.guests) {
     if (!g.targetId) continue;
-    const r: StatusReason = !g.last
+    const r: StatusReason = g.unclear
+      ? { state: 'attention', label: 'Backup unclear', text: `Its backups cannot be told apart: ${g.unclear}; this version matches backups by VMID only`, at: o.groupsAt, jobId: null, when: 'read' }
+      : !g.last
       ? { state: 'attention', label: 'No backup', text: `No backup on the backup server (${o.config.host})`, at: o.groupsAt, jobId: null, when: 'read' }
       : g.lacking
         ? { state: 'attention', label: 'Backup too old', text: `Last backup ${ago(g.ageDays!)} old, older than the ${o.config.maxAgeDays} days you set${g.verified === 'ok' ? '; verified' : g.verified === 'failed' ? '; its verification FAILED' : '; not verified'}`, at: g.last, jobId: null, when: 'at' }
@@ -262,6 +286,8 @@ export async function backupAttention(ctx: AppContext): Promise<Array<{ key: str
   if (!o.config) return [];
   const items: Array<{ key: string; title: string; detail: string }> = [];
   if (!o.ok && o.readAt) items.push({ key: 'backups_unreadable', title: 'The backup server cannot be read', detail: `${o.error ?? ''}${o.groupsAt ? ` The backups shown were read ${o.groupsAt.slice(0, 16).replace('T', ' ')} UTC.` : ''}` });
+  const unclear = o.guests.filter((g) => g.unclear);
+  if (unclear.length) items.push({ key: 'backups_unclear', title: `${unclear.length} ${unclear.length === 1 ? 'guest' : 'guests'} whose backups cannot be told apart`, detail: `${unclear.slice(0, 3).map((g) => `${g.name} (${g.unclear})`).join(', ')}. Backups are matched by VMID only.` });
   const lacking = o.guests.filter((g) => g.lacking);
   if (lacking.length) {
     items.push({

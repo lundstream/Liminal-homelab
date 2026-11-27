@@ -66,7 +66,11 @@ export async function suggestions(ctx: AppContext, list: Portal[]): Promise<Arra
     } catch { /* an address that makes no link (a fake: one in development) */ }
   }
   const b = await getBackupConfig(ctx);
-  if (b) out.push({ group: 'Backups', name: 'Proxmox Backup Server', url: checkPortalUrl(`https://${b.host}:${b.port}/`), note: '', source: 'Settings, Backups' });
+  if (b) {
+    try {
+      out.push({ group: 'Backups', name: 'Proxmox Backup Server', url: checkPortalUrl(`https://${b.host}:${b.port}/`), note: '', source: 'Settings, Backups' });
+    } catch { /* a host no link can hold must not break the page (found in review) */ }
+  }
   const base = (await getMailConfig(ctx)).baseUrl;
   if (base) {
     try {

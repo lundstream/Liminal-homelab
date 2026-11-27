@@ -138,6 +138,23 @@ den gren som ska in, kontrollerat utifrån.
 | 22.10 till 22.22 | 208ccc3 | Deadlineprovet i riktig tid: 21 sekunder efter deadline sa översikten att den passerat, mejlet kom efter 32 sekunder, och i nästa fönster uppdaterade planeraren `lab-linux` själv. Punkt 29 klar. |
 | 22.29 till 22.50 | e035be4, grindens protokoll, sammanslagningen | Punkt 34: grindens sista steg rättat (D-195), labbet städat genom gränssnittet, grinden kördes på `next` och gick igenom (återställd och frisk, kontrollerat utifrån), och `next` slogs ihop med `main` med en merge-commit. Därefter `main` i labbet och färska ögonblicksbilder `before-test` på alla tre maskinerna. |
 
+### Session 6: 26 november 2026 kl. 23.15 till 27 november: tokens, status, säkerhetskopior och kanaler
+
+Ägaren var borta hela dagen; det här var den sista stora sessionen före tävlingens slut. Uppdraget
+(`docs/brief-continuation-6.md`) sa att färdigt och verifierat går före ambitiöst. Allt byggdes på
+grenen `next`, och varje punkt kördes på riktigt i labbet där det gick.
+
+| Tid | Commit | Vad som hände |
+| --- | --- | --- |
+| 23.15 till 23.37 | e76064f, 3c56666 | Punkt 35: skriptet som räknar Claude Codes token visar underagenterna med hela namnet och sin huvudsession och räknar dem genom den; per session stämmer det med ccusage på token när, och ägarens siffra från kl. 21.20, 1 546 875 777, kom ut exakt. Appen sparar nu varje anrop till språkmodellen med leverantörens egna tokenantal. De tidigare lokala anropen hämtades ur Ollamas egen logg och parades ihop med appens poster, 35 av 35. |
+| 23.40 till 23.50 | 5050138 | Punkt 36: fem skärmbilder i labbet, nattema: identitetsdialogen vid en första anslutning, en förkontroll där allt är godkänt, översikten i lugnt läge efter en riktig patchning, en färdig återställning och planeraren. Två av dem ersatte bilderna på webbplatsen, som byggdes och rullades ut med Portainer. |
+| 23.57 till 00.18 | e5ca1ae till ec442e0 | Punkt 37: statussidan och väggvyn. I labbet syntes fyra skäl på riktigt: en maskin som patchas, en gäst avstängd i Proxmox, en hälsokontroll som fortfarande fallerar efter en återställning och en återställning efter en misslyckad kontroll. |
+| 00.24 till 00.32 | c751921 till cc2e906 | Punkt 38: appens eget tillstånd. Den första skanningen av appens egen avbild hittade 11 höga sårbarheter med en rättning; avbilden byggdes om, och nästa skanning hittade ingen som går att rätta. |
+| 00.34 till 00.45 | 1b95769, 431372d | Punkt 39: en egen Proxmox Backup Server byggdes som gäst i labbet på femton minuter, `lab-linux` säkerhetskopierades dit och verifierades, och appen läste statusen med en token som bara får lista. Värdens egen backupserver rördes inte. |
+| 00.52 till 00.55 | 7e2bf51, 0dd3f87 | Punkt 40: modulen för tjänster utanför hemmet. GitHub och Cloudflare har dokumenterade statusflöden utan konto; Microsoft 365, Steam och Battle.net har det inte och är inte med. I labbet var Cloudflare just då delvis störd. |
+| 00.58 till 01.00 | 92ca7a6, d41616b | Punkt 41: sidan Portals med länkar till hemmets administrationssidor. |
+| 01.05 till 01.09 | 1c52a4d, 9f5944e | Punkt 42: ntfy och Discord bredvid e-posten. En ntfy-server startades i labbet för provet och togs bort efteråt; en riktig återställning kom fram med samma ord som mejlet. |
+
 ## Det som gick fel
 
 Riktiga problem, hur de upptäcktes och hur de löstes. Inget här är påhittat; varje
@@ -438,6 +455,38 @@ en rättning och ett test som hade fångat det, och körningen gjordes om från 
   utan appen, och maskinen hade inte varit redo för ägarens inspelning av scenario B. Det hittades
   när skriptet lästes igen före grinden. Nu tar grinden bara bort markören.
 
+### Under den sista stora sessionen (punkt 35 till 43, session 6)
+
+* **Tokenskriptet skilde inte underagenterna åt (D-196).** Två olika underagenter hette båda
+  `agent-af` i tabellen, och en underagent räknades bara om dess egen logg nämnde repot. Hittat
+  när ägaren läste tabellen. Nu syns hela namnet och huvudsessionen, och summan stämmer fortfarande
+  med ccusage på token när.
+* **Ett påstående i tokenfilen var fel (D-196).** Utkastet sa att Ollamas `prompt_eval_count` bara
+  räknar den del av prompten som beräknas på nytt. Den riktiga körningen i labbet visade att Ollama
+  rapporterar hela prompten (1 744) medan dess egen logg sa att 207 beräknades. Texten rättades innan
+  den checkades in som klar.
+* **En hälsokontroll som aldrig kunde bli godkänd (D-198).** Labbets hjälpskript fogade ihop alla
+  argument efter utgångskoden till kommandot, så ett bildnamn hamnade i kontrollen och `test`
+  avslutade med 2 före och efter uppdateringen. Appen gjorde rätt: den återställde, kontrollerade igen
+  tre gånger och sa att maskinen fortfarande inte var frisk. Den körningen fick bli det riktiga
+  exemplet på en kontroll som fallerar; därefter kördes scenario B som guiden säger.
+* **Ett skript utan rätt att köras (D-199).** Skriptet som skriver ner vad som körs checkades in från
+  Windows utan körbit, så `update.sh` kunde inte starta det. Syntes som en varning i första
+  utrullningen; nu anropas det genom `bash` och har biten.
+* **Appens egen avbild hade sårbarheter som gick att rätta (D-199).** Den första skanningen hittade
+  11 höga med en rättning: tio i den npm som Node-avbilden har med sig men appen aldrig kör, och en i
+  libzstd1 där Debian hade en nyare version än basavbilden. Avbilden lämnar nu npm utanför och tar
+  Debians säkerhetsuppdateringar när den byggs; nästa skanning hittade ingen som går att rätta.
+* **Backupserverns token såg inte datalagret (D-200).** Proxmox Backup Server ger en token högst det
+  dess användare har, så användaren behövde samma roll. Guiden säger det nu.
+* **En kanal skrev över en annans kvitto, och ett svar kunde eka en hemlighet (D-203).** Hittat av
+  testerna för ntfy och Discord: när två kanaler levererade samma händelse försvann den förstas
+  anteckning och nästa varv skickade igen, och en servers felsvar kunde innehålla en annan kanals
+  ämne. Leveranserna slås nu ihop i databasen och alla kanalers adresser tas bort ur varje fel.
+* **Två sidor passade inte en telefon.** Statussidans fyra kolumner blev trånga och sidan om appens
+  eget tillstånd gick att skrolla i sidled vid 390 pixlar; båda rättades och kontrollerades igen i
+  båda temana.
+
 ## Vad som fortfarande bara är provat mot låtsasvärlden
 
 Den fullständiga och ärliga listan finns i `docs/verification-log.md`. Efter session 4 hade alla
@@ -448,10 +497,16 @@ en bra och en trasig uppdatering av både en vanlig container och en tjänst i e
 en LXC-container med ögonblicksbild och återställning; en borttagning av en ögonblicksbild som
 misslyckas och syns på översikten, och som lyckas när låset är borta; sårbarhetsbevakningens
 hämtningar från NVD och CISA; och rapporter som en riktig språkmodell skrev, en kastad och en
-behållen. Det som fortfarande bara är provat mot låtsasvärlden:
+behållen. Session 6 lade till, på riktigt: statussidan med fyra olika skäl; appens skanning av sin
+egen avbild; säkerhetskopiornas status lästa från en riktig Proxmox Backup Server, med en riktig
+säkerhetskopia och verifiering; statusflödena från GitHub och Cloudflare; och ntfy som kanal för
+en riktig händelse. Det som fortfarande bara är provat mot låtsasvärlden:
 
-* Proxmox: kluster och Proxmox Backup Server som lagring för backup (labbet använde en vanlig
-  katalog på värden).
+* Proxmox: kluster, och Proxmox Backup Server som lagring för appens skyddsnät (servern i labbet
+  lästes bara av statussidan; skyddsnätets backup gick till en vanlig katalog på värden).
+* Discord som kanal: bara mot låtsade svar i testerna; inget skickades till Discord.
+* En statussida från Statuspage som ägaren lägger till själv: bara mot en låtsasserver; GitHub och
+  Cloudflare hämtades på riktigt.
 * Windows: PowerShell-skript genom hjälparen, att känna igen en installation med ett
   registervärde eller ett kommando, händelseloggar i logganalysen, och Windows Server 2019
   och 2022 (labbet körde 2025).

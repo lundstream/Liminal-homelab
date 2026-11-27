@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { createTestContext, type TestContext } from '../test/helpers';
-import { users } from '../db/schema';
+import { settings, users } from '../db/schema';
 import { buildApp } from '../http/app';
 import { ensureSetupToken } from '../auth/sessions';
 import { saveBackupConfig } from './backups';
@@ -66,6 +66,15 @@ test('the owner adds, edits, groups and removes links; nothing is fetched', asyn
   } finally {
     globalThis.fetch = realFetch;
   }
+});
+
+test('a stored backup host no URL can hold does not break the page (found in review)', async () => {
+  await ctx.db.insert(settings).values({ key: 'backups.config', value: { host: '192.168.1.300', port: 8007, tokenId: 'liminal@pbs!status', maxAgeDays: 7 } })
+    .onConflictDoUpdate({ target: settings.key, set: { value: { host: '192.168.1.300', port: 8007, tokenId: 'liminal@pbs!status', maxAgeDays: 7 } } });
+  const r = await call('GET', '/api/v1/portals');
+  assert.equal(r.statusCode, 200);
+  assert.ok(!r.json().suggestions.some((s: { group: string }) => s.group === 'Backups'));
+  await ctx.db.delete(settings).where(eq(settings.key, 'backups.config'));
 });
 
 test('suggestions come only from what the app knows, and leave out what is listed', async () => {

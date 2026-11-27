@@ -103,7 +103,8 @@ export async function settingsRoutes(app: FastifyInstance, ctx: AppContext) {
   // Item 38: the app's own patch state; a scan of its own image runs in the background.
   app.get('/api/v1/self', async () => selfState(ctx));
   app.post('/api/v1/self/scan', async (req) => {
-    void scanSelf(ctx, req.user!.id);
+    // Caught: an error here must never become an unhandled rejection that ends the process (found in review).
+    void scanSelf(ctx, req.user!.id).catch((err: Error) => ctx.log.warn('own image scan could not run', { err: err.message }));
     return { started: true };
   });
 

@@ -95,3 +95,7 @@ privilege other than `Datastore.Audit` (DatastoreBackup, DatastorePowerUser, Adm
 the line *Token rights*, naming each one. Backups are read every hour, and on **Read the backups now**.
 Guests are matched by their type and VMID (`vm/9002`, `ct/105`), in every namespace of every datastore
 the token can see.
+When the same type and VMID belongs to two guests the app knows (two standalone nodes), or its
+backups are in more than one namespace (several nodes sharing one server), the app cannot tell whose
+they are: it says *Backup unclear* for that guest instead of calling it backed up or not. A guest's
+backups in two datastores of the same namespace (a mirror) are fine.

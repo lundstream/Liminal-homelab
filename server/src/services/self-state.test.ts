@@ -141,6 +141,17 @@ test('the API: read behind the sign-in; Scan now is audited', async () => {
   assert.ok(rows.some((x) => x.userId === owner.id));
 });
 
+test('a database error during a scan is logged, never an unhandled rejection (found in review)', async () => {
+  const select = ctx.db.select.bind(ctx.db);
+  (ctx.db as { select: unknown }).select = () => { throw new Error('the database is gone'); };
+  try {
+    await assert.doesNotReject(scanSelf(ctx, null));
+  } finally {
+    (ctx.db as { select: unknown }).select = select;
+  }
+  assert.ok(ctx.log.lines.some((l) => /own image scan could not be recorded/.test(l)));
+});
+
 test('Trivy\'s rootfs report: each finding with its result\'s type', () => {
   const out = parseSelfReport(JSON.stringify({
     Results: [

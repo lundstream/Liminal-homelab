@@ -37,6 +37,29 @@ const ENABLED_KEY = 'modules.enabled';
 const ID = /^[a-z][a-z0-9-]{1,30}$/;
 const MAX_RESPONSE = 8 * 1024 * 1024;
 
+/**
+ * A response body, read only up to `max` bytes: the rest is never read into memory, and the
+ * connection is cancelled (found in review: a module's endpoint could stream without end).
+ */
+export async function readCapped(res: Response, max: number): Promise<string> {
+  if (!res.body) return '';
+  const reader = res.body.getReader();
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    const room = max - size;
+    parts.push(value.byteLength > room ? value.subarray(0, room) : value);
+    size += Math.min(value.byteLength, room);
+    if (size >= max) {
+      await reader.cancel().catch(() => undefined);
+      break;
+    }
+  }
+  return Buffer.concat(parts).toString('utf8');
+}
+
 export interface ModuleInfo {
   manifest: ModuleManifest;
   /** The owner's setting. */
@@ -574,7 +597,7 @@ export class ModuleHost {
             // No header (and so no key) is part of a fetch error message, but redact anyway.
             throw new Error(redactSecrets(`${req.method ?? 'GET'} ${url.origin}${url.pathname} failed: ${errorMessage(err)}${(err as { cause?: Error }).cause ? ` (${(err as { cause: Error }).cause.message})` : ''}`));
           }
-          const text = (await res.text()).slice(0, MAX_RESPONSE);
+          const text = await readCapped(res, MAX_RESPONSE);
           const out: Record<string, string> = {};
           res.headers.forEach((v, k) => {
             out[k] = v;

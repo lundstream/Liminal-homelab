@@ -4,7 +4,7 @@
 // it. Each event remembers its delivery to each channel, so a failure is retried and then given up,
 // as mail is. A channel only gets events raised after it was added.
 import crypto from 'node:crypto';
-import { asc, eq, gte, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, or, sql } from 'drizzle-orm';
 import type { AppContext } from '../context';
 import { events, jobs, settings } from '../db/schema';
 import { audit } from '../lib/audit';
@@ -14,7 +14,7 @@ import { openJobSecrets, redactValues } from '../jobs/secrets';
 import { BRAND } from '../brand';
 import { isLocalAddress } from './llm';
 import { mailBaseUrl } from './mail';
-import { composeEventMail, immediateLabel } from './notify';
+import { composeEventMail, FAILURES, IMMEDIATE, immediateLabel } from './notify';
 
 export type ChannelKind = 'ntfy' | 'discord';
 interface StoredChannel { id: string; kind: ChannelKind; name: string; enabled: boolean; createdAt: string; url: string; token: string | null; hint: string }
@@ -173,8 +173,13 @@ export async function deliverChannels(ctx: AppContext): Promise<{ sent: number; 
   if (!channels.length) return out;
   const now = ctx.clock.now();
   const labelOf = await immediateLabel(ctx);
-  const recent = (await ctx.db.select().from(events).where(gte(events.createdAt, new Date(now.getTime() - DAY))).orderBy(asc(events.createdAt)).limit(500))
-    .filter((e) => labelOf(e));
+  // Only the events that may go out at once, newest first: older ones that were sent never crowd out a
+  // new rollback (found in review: the oldest 500 of a busy day were read before filtering).
+  const since = new Date(Math.max(now.getTime() - DAY, Math.min(...channels.map((c) => Date.parse(c.createdAt)))));
+  const kinds = [...Object.keys(IMMEDIATE), ...Object.keys(FAILURES)];
+  const recent = (await ctx.db.select().from(events)
+    .where(and(gte(events.createdAt, since), or(inArray(events.type, kinds), eq(events.mailNow, true))))
+    .orderBy(desc(events.createdAt)).limit(500)).reverse().filter((e) => labelOf(e));
   if (!recent.length) return out;
   const base = await mailBaseUrl(ctx);
   const jobIds = [...new Set(recent.map((e) => e.jobId).filter((x): x is string => !!x))];

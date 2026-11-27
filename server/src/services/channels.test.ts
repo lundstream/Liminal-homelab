@@ -129,3 +129,19 @@ test('a channel switched off gets nothing; removed, it is gone', async () => {
   assert.deepEqual((await call('GET', '/api/v1/channels')).json().channels, []);
   void users;
 });
+test('a busy day never crowds out a new event (found in review)', async () => {
+  const ch = (await call('POST', '/api/v1/channels', { kind: 'ntfy', name: 'Busy', url: 'https://ntfy.example.org/busy-topic' })).json().channel;
+  ctx.clock.advance(60_000);
+  // 550 events of the day, all delivered already, and many that are never sent at once.
+  const at = ctx.clock.now();
+  const done = { [ch.id]: { status: 'sent' as const, attempts: 1, at: at.toISOString(), error: null } };
+  await ctx.db.insert(events).values(Array.from({ length: 550 }, (_, i) => ({ type: 'rollback_performed', severity: 'critical' as const, title: `old ${i}`, body: 'x', createdAt: new Date(at.getTime() + i), channels: done })));
+  await ctx.db.insert(events).values(Array.from({ length: 300 }, (_, i) => ({ type: 'job_succeeded', severity: 'info' as const, title: `fine ${i}`, body: 'x', createdAt: new Date(at.getTime() + 600 + i) })));
+  ctx.clock.advance(60_000);
+  await emitEvent(ctx, { type: 'rollback_performed', severity: 'critical', title: 'the new rollback', body: 'x' });
+  sent.length = 0;
+  const r = await deliverChannels(ctx);
+  assert.equal(r.sent, 1);
+  assert.equal(sent[0].body.title, 'the new rollback');
+  await call('DELETE', `/api/v1/channels/${ch.id}`);
+});
