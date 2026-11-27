@@ -3132,3 +3132,58 @@ were not true or not shown. Each was fixed with a test that fails on the code be
 - *Left for the owner*: the reviewer's own public demo containers on 127.0.0.1:8081 and its image, which the permission
   system refused to let it remove (the final report has the two commands).
 
+## Brief continuation 9 (items 59 to 62)
+
+**D-220 Item 59a: a job runs in the window of the ring it was planned in; the claim was true, and worse.** The outside
+review (ChatGPT, reading main 4d22fac without running it) said a container job approved "for the next window" used the
+Docker host's ring, and ran at once when the host had none. True, and in every case: a Docker host can never have a ring
+of its own (`setTargetRing` refuses it since item 18, its containers have rings), so `approveJob` found no ring for every
+container job and queued it with no start time and no end. A container in a ring with a Sunday window, approved on a
+Wednesday, ran on Wednesday. The same lookup had two more holes: a machine taken out of its ring (or whose ring was
+deleted) after the planner made its job ran at once when approved "for the next window", and so did the job of a window
+schedule; the API's "Patch in the next maintenance window" on a machine in no ring made a job that ran at once (the
+button is disabled then, but a page loaded earlier or a direct call got through).
+- The ring a job is planned in is stored on the job (`params.windowRingId`): the planner for machines and containers,
+  a window schedule for each machine, and "Patch in the next window". `plannedRingId` reads it; jobs made before it was
+  stored, and jobs made without a window (a schedule at a set time), fall back to what the planner uses: the container's
+  own ring, otherwise the machine's.
+- "Approve for next window" uses that ring's next window. When there is none (the ring was deleted, or the machine is in
+  no ring and the job was planned without one), it is refused with what to do (approve to run now, or cancel), instead
+  of running now. "Patch in the next window" on a machine in no ring is refused before any job is made.
+- The runner's claim itself never starts a job that has not started after its window closed (`not_after`), so the
+  order of the expiry and the claim in a tick no longer matters.
+- Using the ring's current window (not a copy taken when planned): an owner who edits a ring's window means it. A
+  stored copy would only matter for a deleted ring, and refusing is clearer there.
+- Tests that failed on main 4d22fac: `jobs/window-ring.test.ts` (the Sunday container approved on a Wednesday, a machine
+  taken out of its ring, a deleted ring, the API on a machine in no ring, the claim after the window; 5 of 6 failed, the
+  sixth states that a host has no ring) and one in `services/schedules.test.ts` (a window schedule's job).
+
+**D-222 Item 59c: every change of a job's or step's state is conditional on the state it expects; the claim was true.**
+The review said a cancel could overwrite a job the runner had just claimed and skip the steps it was working on. True:
+`cancelJob` read the status, checked it, then wrote `cancelled` and skipped every pending step without a condition. A
+test that holds the cancel's write until the runner has claimed the job, taken its snapshot and installed the updates
+(it then waits for the reboot) shows the old code cancelling that job: its health check and rollback were skipped, the
+machine was left changed and unchecked, and its snapshot would have been deleted when its retention ran out (24 hours by
+default) as after a success. The same
+pattern was in `approveJob` (an approval read before a cancel and written after it put a cancelled job back in the
+queue, with its steps already skipped) and in the runner, whose step and job writes were not conditional on still
+holding the job.
+- `cancelJob` is one conditional statement (queued or waiting for approval, never started) and skips the steps in the
+  same transaction only when it won. A cancel that loses says so: the job has started and runs its chain to the end, with
+  its health check and, if that fails, the rollback to its safety net; its page says how it ended. So a cancel can never
+  stop a job between its snapshot and its check: such a job ends succeeded, rolled back, or failed with its safety net
+  kept for a week, as every job does.
+- `approveJob` writes only while the job still waits for approval.
+- Every runner write to a job it drives (memo, plan, waiting, its end) and to a step (skipped, running, its end) holds only
+  while the job is running under this runner's lease, and a step changes state only from the state it was read in. When
+  a write finds neither, another writer has the job (a second runner after a lost lease) and this runner stops driving
+  it: it writes no step end, no failure, no event. The end of a job and the skipping of its last steps are one
+  transaction. The claim's update also checks the status again, beside `FOR UPDATE SKIP LOCKED`.
+- The expiry of a job whose window closed before it started skips its steps in the same transaction (it left them
+  pending before).
+- Looked for elsewhere: the other read, check, write paths in the services are not state changes of jobs or steps; two
+  "Patch now" at the same moment can make two jobs for one machine, but the claim never starts two on one machine.
+- Tests that failed on main 4d22fac: `jobs/transitions.test.ts`, 8 of 9 (the ninth, a cancel that comes first wins, is
+  the correct behaviour on both). The races are made on purpose: one writer's read goes through, its write waits at a
+  gate while the other writer runs, then the gate opens.
+

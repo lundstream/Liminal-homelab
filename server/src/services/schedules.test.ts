@@ -11,7 +11,8 @@ import { addFakeTarget, seedUser } from '../test/fixtures';
 import { seedDemoWorld } from '../providers/fake/world';
 import { events, jobs, rings, scheduleRuns, schedules, targets } from '../db/schema';
 import { discoverAll } from './inventory';
-import { setTargetExclusion, setTargetRing } from './rings';
+import { createRing, setTargetExclusion, setTargetRing } from './rings';
+import { approveJob, WINDOW_RING } from '../jobs/planner';
 import { getTargetRow, updateTarget, type TargetRow } from './targets';
 import { createJob, JobRunner, registerJobType } from '../jobs/engine';
 import { registerWorkKind, WorkError } from '../jobs/work';
@@ -408,6 +409,29 @@ test('window schedules run each machine in its ring window, once', async () => {
   const after = await reload(s.id);
   assert.equal(after.nextRunAt, null);
   assert.equal((await scheduleView(ctx, after)).finished, true);
+  await setTargetRing(ctx, userId, docker01.id, null);
+});
+
+test('item 59a: a window schedule\'s job keeps its ring; approved after the machine left the ring, it waits for that window', async () => {
+  const sundays = await createRing(ctx, userId, { name: 'Scripts on Sundays', delayDays: 0, deadlineDays: 30, mode: 'automatic', window: { days: [0], start: '02:00', durationMinutes: 120 } });
+  await setTargetRing(ctx, userId, docker01.id, sundays.id);
+  const s = await save({ timing: { kind: 'window' }, targeting: { kind: 'ring', ringId: sundays.id } });
+  await runner.drain();
+  // A machine that joins the ring after the schedule was saved waits for approval in the window.
+  await setTargetRing(ctx, userId, lab.id, sundays.id);
+  ctx.clock.set(new Date(2026, 10, 22, 2, 15)); // a Sunday, in the window
+  assert.equal(await scheduleTick(ctx), 1);
+  const [waiting] = (await jobsOf(s.id)).filter((j) => j.targetId === lab.id);
+  assert.equal(waiting.status, 'awaiting_approval');
+  assert.equal(waiting.params[WINDOW_RING], sundays.id);
+  // The owner takes the machine out of the ring, then approves it for the next window on a Wednesday.
+  await setTargetRing(ctx, userId, lab.id, null);
+  ctx.clock.set(new Date(2026, 10, 25, 10, 0));
+  await approveJob(ctx, userId, waiting.id, false);
+  const approved = (await ctx.db.select().from(jobs).where(eq(jobs.id, waiting.id)))[0];
+  assert.deepEqual(approved.runAfter, new Date(2026, 10, 29, 2, 0), 'the next Sunday window, not now');
+  await runner.drain();
+  assert.equal((await ctx.db.select().from(jobs).where(eq(jobs.id, waiting.id)))[0].startedAt, null, 'nothing ran on Wednesday');
   await setTargetRing(ctx, userId, docker01.id, null);
 });
 

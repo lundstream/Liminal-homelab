@@ -81,6 +81,10 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 55 | 56 | Liminal updates itself with the safety net it gives others | done |
 | 56 | 57 | The demo, safe enough to put on the internet (prepared, deployed nowhere) | done (attacked again by the reviewer of item 58) |
 | 57 | 58 | Close: review, gate, merge, docs, tokens, lab left ready, final report | done (main ba358ff, D-219) |
+| 58 | 59 | Three reported defects, each proven before it is fixed (brief continuation 9) | in progress |
+| 59 | 60 | The interface: health apart from the last job, short reasons, night contrast, wider updates dialog, the plan, certificates | not started |
+| 60 | 61 | What the texts say: what is held back after a rollback, what a container rollback restores, the entry text, the reviews | not started |
+| 61 | 62 | Close: review, gate, merge, stills, docs, tokens, lab left ready, final report | not started |
 | – | 10 | Proxmox host patching | on hold, waiting for real-machine test |
 
 ## 1. Skeleton and continuity files: done
@@ -736,6 +740,24 @@ pretend home and, where the lab allows, a real run recorded in docs/verification
   c8-close passed on de397a5; `next` merged into main (ba358ff); gitleaks over all branches: 56 findings, all harmless
   classes, no lab secret in the history. Swedish texts (process.md, verktyg.md), the stills retaken, the lab left in its
   normal state with fresh `before-test` snapshots.
+
+### 59 to 62. Fixes from two outside reviews (brief continuation 9)
+The last session before the entry is handed in on 30 November: no new features. An outside reviewer (ChatGPT, reading
+main 4d22fac without running it) reported three defects and small interface improvements; each claim is checked with a
+test before anything changes, and only what is true is fixed. Work on `next` (fast-forwarded to main 4d22fac), reaching
+main only through the gate in item 62. Stability first: what is not clearly safe is left and said.
+
+- **59. Three reported defects: in progress.** a. A container job approved "for the next window" used the host's ring
+  (true: a Docker host never has one, so every such job ran at once; D-220). b. A restore that fails while loading
+  leaves no database and the app stopped (true; D-221). c. A cancel can overwrite a job the runner has just claimed
+  (true; D-222).
+- **60. The interface: not started.** Health now apart from the last job's result, short reasons with the full text a
+  click away, a little more contrast in the night theme, the updates dialog wider, idle days of the plan on one line,
+  the certificates' technical detail folded away.
+- **61. What the texts say: not started.** After a rollback the versions of the failed run are held, not one known bad
+  package; a container rollback restores the image and its configuration, not the data in volumes; the entry text; the
+  two outside reviews in process.md and verktyg.md.
+- **62. Close: not started.**
 
 ### 9. Notifications and the weekly report: done
 - Mail settings under Settings: SMTP host, port, security (TLS, STARTTLS, none),

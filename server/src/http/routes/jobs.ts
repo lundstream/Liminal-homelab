@@ -8,7 +8,7 @@ import { CONTAINER_UPDATE } from '../../jobs/container';
 import { WINDOWS_HELPER } from '../../jobs/helper';
 import { redactSecrets } from '../../lib/redact';
 import { BRAND } from '../../brand';
-import { approveJob, hasActiveJob, needsFirstDryRun, nodeKeyFor } from '../../jobs/planner';
+import { approveJob, hasActiveJob, needsFirstDryRun, nodeKeyFor, WINDOW_RING } from '../../jobs/planner';
 import { nextWindowStart } from '../../policy/policy';
 import { getTargetRow } from '../../services/targets';
 import { audit } from '../../lib/audit';
@@ -102,6 +102,14 @@ export async function jobRoutes(app: FastifyInstance, ctx: AppContext) {
       return { jobs: created };
     }
     const groupId = req.body.targetIds.length > 1 ? crypto.randomUUID() : null;
+    if (req.body.when === 'window') {
+      // Every machine is checked before the first job is made, so a refusal leaves none behind.
+      for (const id of req.body.targetIds) {
+        const t = await getTargetRow(ctx, id);
+        const [r] = t.ringId ? await ctx.db.select({ id: rings.id }).from(rings).where(eq(rings.id, t.ringId)) : [];
+        if (!r) throw badRequest(`${t.name} is in no ring, so it has no maintenance window: patch it now, or put it in a ring first`);
+      }
+    }
     for (const id of req.body.targetIds) {
       const target = await getTargetRow(ctx, id);
       if (target.kind !== 'linux' && target.kind !== 'windows') throw badRequest(`${target.name}: patch jobs are for Linux and Windows guests`);
@@ -110,16 +118,18 @@ export async function jobRoutes(app: FastifyInstance, ctx: AppContext) {
       const dryRun = req.body.dryRun ?? (await needsFirstDryRun(ctx, id, PATCH));
       let runAfter: Date | null = null;
       let notAfter: Date | null = null;
-      if (req.body.when === 'window' && target.ringId) {
-        const [ring] = await ctx.db.select().from(rings).where(eq(rings.id, target.ringId));
-        if (ring) {
-          runAfter = nextWindowStart(ring.window, ctx.clock.now());
-          notAfter = new Date(runAfter.getTime() + ring.window.durationMinutes * 60_000);
-        }
+      let params: Record<string, unknown> = {};
+      if (req.body.when === 'window') {
+        // Item 59a (D-220): "in the next window" never becomes "now" because the machine has no window.
+        const [ring] = target.ringId ? await ctx.db.select().from(rings).where(eq(rings.id, target.ringId)) : [];
+        if (!ring) throw badRequest(`${target.name} is in no ring, so it has no maintenance window: patch it now, or put it in a ring first`);
+        runAfter = nextWindowStart(ring.window, ctx.clock.now());
+        notAfter = new Date(runAfter.getTime() + ring.window.durationMinutes * 60_000);
+        params = { [WINDOW_RING]: ring.id };
       }
       const job = await createJob(ctx, {
         type: PATCH, target, dryRun, trigger: 'manual', createdBy: req.user!.id, groupId,
-        runAfter, notAfter, nodeKey: await nodeKeyFor(ctx, target), params: {},
+        runAfter, notAfter, nodeKey: await nodeKeyFor(ctx, target), params,
       });
       await audit(ctx, { userId: req.user!.id, action: 'job.create', subjectType: 'job', subjectId: job.id, zoneId: job.zoneId, executor: job.executor, details: { type: PATCH, target: target.name, dryRun } });
       created.push({ jobId: job.id, targetId: id, dryRun });
