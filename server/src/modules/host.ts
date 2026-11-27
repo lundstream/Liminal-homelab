@@ -663,7 +663,7 @@ export class ModuleHost {
           const CVE = /^CVE-\d{4}-\d{4,}$/;
           let n = 0;
           for (const f of list.slice(0, 20_000)) {
-            const cves = [...new Set(f.cves.filter((c) => CVE.test(c)))].slice(0, 5000);
+            const cves = [...new Set(f.cves.filter((c) => CVE.test(c)))].slice(0, 50_000);
             const kev = [...new Set(f.kev.filter((c) => cves.includes(c)))];
             const fetchedAt = new Date(f.fetchedAt);
             if (Number.isNaN(fetchedAt.getTime())) throw new Error('fetchedAt must be a time');

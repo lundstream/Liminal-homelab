@@ -12,7 +12,7 @@ import type { FastifyInstance } from 'fastify';
 import { createTestContext, type TestContext } from '../test/helpers';
 import { addFakeTarget } from '../test/fixtures';
 import { seedDemoWorld } from '../providers/fake/world';
-import { events, findings, moduleRecords, settings, users } from '../db/schema';
+import { events, findings, moduleRecords, pendingUpdates, settings, updateFixes, users } from '../db/schema';
 import { buildApp } from '../http/app';
 import { ensureSetupToken } from '../auth/sessions';
 import { jobType } from '../jobs/engine';
@@ -22,7 +22,7 @@ import { MODULE_API_VERSION, ModulePermissionError, ModuleRequestError, type Mod
 
 const manifest = (over: Partial<ModuleManifest> = {}): ModuleManifest => ({
   id: 'sample', name: 'Sample', version: '1.0.0', type: 'analysis', description: 'A test module',
-  apiVersion: MODULE_API_VERSION, permissions: ['targets.read', 'findings.write', 'findings.read', 'findings.rate', 'events.emit', 'mail.weekly', 'net.endpoints', 'jobs.run', 'targets.state', 'ui.overview'], license: '',
+  apiVersion: MODULE_API_VERSION, permissions: ['targets.read', 'findings.write', 'findings.read', 'findings.rate', 'events.emit', 'mail.weekly', 'net.endpoints', 'jobs.run', 'targets.state', 'ui.overview', 'updates.read', 'updates.annotate'], license: '',
   ...over,
 });
 
@@ -265,4 +265,23 @@ test('module jobs run through the engine with the module target view', async () 
   assert.equal(j.status, 'succeeded');
   const logs = await ctx.db.select().from(jobLogs).where(eq(jobLogs.jobId, jobId));
   assert.ok(logs.some((l) => l.message === 'echo for docker01'));
+});
+
+test('item 47: what a pending update fixes is kept whole, CVE ids only, and only with the permission', async () => {
+  const now = new Date();
+  const [u] = await ctx.db.insert(pendingUpdates).values({ targetId, name: 'linux-image-cloud-amd64', newVersion: '6.12.118-1', currentVersion: '6.12.41-1', security: true, firstSeenAt: now, lastSeenAt: now }).returning();
+  // A kernel update on the lab fixed 7577 CVEs by Debian's tracker; a cap of 5000 cut it short once.
+  const many = Array.from({ length: 8000 }, (_, i) => `CVE-2026-${String(100000 + i)}`);
+  const n = await sampleApi.updates.annotate([{ pendingUpdateId: u.id, cves: [...many, 'TEMP-0001-A', 'not a cve'], kev: ['CVE-2026-100007', 'CVE-1999-0001'], source: 'Debian security tracker', fetchedAt: now.toISOString() }]);
+  assert.equal(n, 1);
+  const [row] = await ctx.db.select().from(updateFixes).where(eq(updateFixes.pendingUpdateId, u.id));
+  assert.equal(row.cves.length, 8000);
+  assert.deepEqual(row.kev, ['CVE-2026-100007'], 'only CVEs the update fixes can be marked known exploited');
+  const pending = (await sampleApi.updates.pending()).find((m) => m.targetId === targetId)!;
+  assert.ok(pending.updates.some((x) => x.id === u.id));
+  // An empty list takes the statement back.
+  await sampleApi.updates.annotate([{ pendingUpdateId: u.id, cves: [], kev: [], source: 'Debian security tracker', fetchedAt: now.toISOString() }]);
+  assert.equal((await ctx.db.select().from(updateFixes).where(eq(updateFixes.pendingUpdateId, u.id))).length, 0);
+  await assert.rejects(otherApi.updates.annotate([]), ModulePermissionError);
+  await assert.rejects(otherApi.updates.pending(), ModulePermissionError);
 });
