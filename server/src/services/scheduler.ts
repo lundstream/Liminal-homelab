@@ -1,6 +1,7 @@
 // Periodic background tasks (rediscovery, state collection, ...). Run times are
 // persisted so a restart does not re-run everything at once, and an overdue task
 // runs soon after start.
+import { beat } from '../lib/heartbeat';
 import type { AppContext } from '../context';
 import { errorMessage } from '../lib/log';
 import { getState, setState } from './settings';
@@ -61,6 +62,8 @@ export function createScheduler(ctx: AppContext, tasks: PeriodicTask[], opts: { 
       const last = st?.lastRunAt ? new Date(st.lastRunAt).getTime() : 0;
       if (ctx.clock.now().getTime() - last >= (await task.intervalMs(ctx))) void start(task);
     }
+    // Item 56: a round of the background work went through (the health route reads it).
+    beat(new Date());
   };
 
   if (opts.tickMs !== 0) {

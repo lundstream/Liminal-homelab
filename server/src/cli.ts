@@ -4,13 +4,20 @@
 //   reset-password <username>   set a new random password and end all sessions
 //   disable-2fa <username>      turn the second factor off (lost device) and end all sessions (item 55)
 //   setup-token                 print the first-run setup token (only before setup)
+//   self-rollback ...           item 56: run by deploy/self-update.sh from the previous image (docs/self-update.md)
 import { loadConfig } from './config';
 import { createDb, closeDb, runMigrations } from './db';
 import { ensureSetupToken, userCount } from './auth/sessions';
 import { disableSecondFactorFromConsole, resetPassword } from './auth/console';
+import { selfRollback } from './self-rollback';
 
 async function main() {
   const [cmd, ...args] = process.argv.slice(2);
+  // Item 56: before anything else, and without migrations: a newer version may have migrated the database.
+  if (cmd === 'self-rollback') {
+    process.exitCode = await selfRollback(args);
+    return;
+  }
   const cfg = loadConfig();
   const db = createDb(cfg.databaseUrl, { max: 1 });
   try {

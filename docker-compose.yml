@@ -46,6 +46,8 @@ services:
       - /etc/liminal/tls:/etc/liminal/tls:ro
       # Item 38: what deploy/update.sh recorded about the running containers; read only.
       - /etc/liminal/state:/run/liminal/state:ro
+      # Item 56: requests to update itself go in (inbox), the updater's answers come out (outbox); docs/self-update.md.
+      - /etc/liminal/self-update:/run/liminal/self-update
     ports:
       - "${LIMINAL_HTTPS_PORT:-443}:8443"
     labels:

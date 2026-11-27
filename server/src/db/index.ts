@@ -33,6 +33,13 @@ export async function runMigrations(db: Db): Promise<void> {
   await migrate(db, { migrationsFolder: findMigrationsFolder() });
 }
 
+/** Item 56: how many migrations this version ships, and how many the database has applied. */
+export async function migrationState(db: Db): Promise<{ expected: number; applied: number }> {
+  const journal = JSON.parse(fs.readFileSync(path.join(findMigrationsFolder(), 'meta', '_journal.json'), 'utf8')) as { entries: unknown[] };
+  const r = await db.$client.query('select count(*)::int as n from drizzle.__drizzle_migrations').catch(() => ({ rows: [{ n: 0 }] }));
+  return { expected: journal.entries.length, applied: Number(r.rows[0]?.n ?? 0) };
+}
+
 export async function closeDb(db: Db): Promise<void> {
   await db.$client.end();
 }

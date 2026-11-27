@@ -15,6 +15,7 @@ import { auditLog } from '../db/schema';
 import { and, eq, gt, or, sql } from 'drizzle-orm';
 import { demoAllows, demoRefusal } from '../demo/policy';
 import { requestScope, sealTripwire, STEP_UP_CODE, STEP_UP_MESSAGE, stepUpFresh, stepUpRule } from '../auth/step-up';
+import { selfCheck } from '../services/health';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -135,7 +136,9 @@ export async function buildApp(ctx: AppContext, opts: { logger?: boolean } = {})
     return reply.code(500).send({ error: 'Internal error' });
   });
 
-  app.get('/api/v1/health', async () => ({ ok: true, version: VERSION }));
+  // Item 56: the app's own check, read from outside by the self-update (deploy/self-update.sh): the commit it runs,
+  // and "ok" only when every migration of this version is applied and the background work went round lately.
+  app.get('/api/v1/health', async () => ({ ok: true, version: VERSION, commit: ctx.cfg.build.commit, selfCheck: await selfCheck(ctx) }));
 
   await authRoutes(app, ctx);
   for (const plugin of apiRoutes) await plugin(app, ctx);

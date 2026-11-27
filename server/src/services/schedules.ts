@@ -5,6 +5,7 @@
 // saving waits for approval. Every new schedule and every moved version starts with
 // a dry run. When the app was down at a run time, nothing is caught up. Decisions
 // D-139 to D-144.
+import { selfUpdateActive } from './self-update';
 import crypto from 'node:crypto';
 import { and, asc, desc, eq, inArray, isNotNull, lte } from 'drizzle-orm';
 import type { AppContext } from '../context';
@@ -463,6 +464,8 @@ export async function runScheduleNow(ctx: AppContext, userId: string, id: string
 
 /** The scheduler: runs what is due, records what was missed while the app was down. Every 30 seconds. */
 export async function scheduleTick(ctx: AppContext): Promise<number> {
+  // Item 56: while the app updates itself nothing new starts; a run that waits is started (or counted missed) after.
+  if (await selfUpdateActive(ctx)) return 0;
   const now = ctx.clock.now();
   const tz = ctx.cfg.timeZone;
   const due = await ctx.db.select().from(schedules).where(and(eq(schedules.enabled, true), isNotNull(schedules.nextRunAt), lte(schedules.nextRunAt, now)));

@@ -18,6 +18,7 @@ import { HELPER_SINCE, helperAtLeast } from '../windows-helper';
 import { WINGET_MIN_BUILD, windowsFakesOnly, wingetCommand } from '../windows-action';
 import { packageCommand } from '../linux-action';
 import { wingetLine } from '../windows-patch';
+import { selfAction } from '../self-guest';
 
 /** Item 49: the uninstall entry a winget id leaves on a real machine (its name is not the id). */
 export const FAKE_WINGET_ENTRIES: Record<string, { displayName: string; publisher: string }> = {
@@ -526,6 +527,11 @@ export class FakeProvider implements Provider {
   }
 
   async maintenance(a: Access, action: string, args: Record<string, unknown> = {}, io?: JobIO): Promise<Record<string, unknown>> {
+    // Item 56: the app's own VM, with the same checks as the real Proxmox (providers/self-guest.ts).
+    if (this.kind === 'proxmox' && action.startsWith('self.')) {
+      this.world.record(`proxmox:maintenance:${action}:${String(args.vmid ?? '')}`);
+      return selfAction(this.hypervisorOps(a), action, args);
+    }
     const h = this.hostFor(a);
     this.world.record(`${this.kind}:maintenance:${action}:${h.name}${args.container ? `:${String(args.container)}` : ''}`);
     if (action === 'finish-container') return { ok: true };
@@ -557,7 +563,22 @@ export class FakeProvider implements Provider {
         const g = guest(vmid);
         return type === 'lxc'
           ? { rootfs: `local-lvm:vm-${vmid}-disk-0,size=8G`, net0: 'name=eth0,bridge=vmbr0,ip=dhcp' }
-          : { scsi0: `local-lvm:vm-${vmid}-disk-0,iothread=1,size=32G`, ide2: 'none,media=cdrom', agent: g.agent === false ? '0' : '1', net0: 'virtio=BC:24:11:00:00:01,bridge=vmbr0' };
+          : { scsi0: `local-lvm:vm-${vmid}-disk-0,iothread=1,size=32G`, ide2: 'none,media=cdrom', agent: g.agent === false ? '0' : '1', net0: 'virtio=BC:24:11:00:00:01,bridge=vmbr0', ...(g.uuid ? { smbios1: `uuid=${g.uuid}` } : {}) };
+      },
+      async allGuests() {
+        return w.cluster.guests.map((g) => ({ node: g.node, vmid: g.vmid, type: g.type, name: g.name, template: !!g.template }));
+      },
+      async setSnapshotDescription(_node, _type, vmid, name, description) {
+        w.record(`hv:setSnapshotDescription:${vmid}:${name}`);
+        const s = guest(vmid).snapshots?.find((x) => x.name === name);
+        if (!s) throw new Error(`snapshot ${name} not found`);
+        s.description = description;
+      },
+      async rollbackAndStart(_node, _type, vmid, name) {
+        w.record(`hv:rollbackAndStart:${vmid}:${name}`);
+        if (!guest(vmid).snapshots?.some((s) => s.name === name)) throw new Error(`snapshot ${name} not found`);
+        w.selfRollbacks.push({ vmid, name });
+        return `UPID:fake:rollback:${vmid}:${name}`;
       },
       async restoreBlockers() {
         // As the real node: SDN.Use on the bridge, from the role on "/" (Proxmox VE 8 and later).

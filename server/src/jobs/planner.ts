@@ -14,6 +14,7 @@ import { PATCH } from './patch';
 import { refFor, type TargetRow } from '../services/targets';
 import { errorMessage } from '../lib/log';
 import { audit } from '../lib/audit';
+import { selfUpdateActive } from '../services/self-update';
 
 /** Jobs on guests of the same Proxmox node share a key and never overlap. */
 export async function nodeKeyFor(ctx: AppContext, target: TargetRow): Promise<string | null> {
@@ -91,6 +92,8 @@ export async function decidePatchJobs(ctx: AppContext, at: Date, opts: { subject
 
 export async function planPolicyJobs(ctx: AppContext): Promise<PlannedJob[]> {
   const now = ctx.clock.now();
+  // Item 56: while the app updates itself nothing new starts (a rollback of its VM would forget it).
+  if (await selfUpdateActive(ctx)) return [];
   const planned: PlannedJob[] = [];
   const ringRows = await ctx.db.select().from(rings);
 

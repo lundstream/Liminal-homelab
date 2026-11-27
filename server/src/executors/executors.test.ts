@@ -162,6 +162,8 @@ test('nothing outside the executors imports providers, transports or decrypted c
         if (allowedDirs.includes(rel.split('/')[0])) continue;
         // index.ts is the composition root: it builds the core executor from the providers.
         if (rel === 'index.ts') continue;
+        // Item 56: the previous version's rollback command builds the core executor the same way.
+        if (rel === 'self-rollback.ts') continue;
         const text = fs.readFileSync(p, 'utf8');
         const imports = [...text.matchAll(/from\s+'([^']+)'/g)].map((m) => m[1]);
         // demo/ is the demo's composition root (item 44): the fake world and the registry, never a

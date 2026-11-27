@@ -32,6 +32,8 @@ export const DEFAULTS = {
   'notify.morningSummary': false,
   /** Its hour, in the installation's time zone (0 to 23). */
   'notify.morningHour': 7,
+  /** Item 56: the address the owner confirmed for fetching the app's own versions (its clone's origin); '' = none. */
+  'selfUpdate.confirmedRemote': '',
   /** Item 16.4: the largest file (zip package) the app accepts, in MB; refused before anything is stored. */
   'files.maxUploadMb': 200,
   /** Item 50: a certificate with fewer days left than this is a warning (1 to 365). */

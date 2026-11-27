@@ -157,6 +157,8 @@ WantedBy=timers.target
 EOF
   systemctl daemon-reload
   systemctl enable --now liminal-homelab-backup.timer >/dev/null
+  # Item 56: the updater the app can ask to update itself behind a snapshot of its own VM (docs/self-update.md).
+  bash ./deploy/self-update.sh install-units || echo "WARNING: the self-update could not be set up; update by hand"
 else
   echo "No systemd: schedule deploy/backup.sh yourself (see docs/backup-restore.md)."
 fi

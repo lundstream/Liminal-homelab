@@ -5,6 +5,7 @@ import type {
   HealthCheckDef, HealthResult, HypervisorOps, JobIO, ProbeResult, Provider, ReadinessOptions, SafetyNet, StateOptions, TargetState,
 } from './types';
 import { proxmoxOps } from './proxmox-ops';
+import { selfAction } from './self-guest';
 import { guestReadiness } from './readiness';
 import { NotImplementedYet } from './types';
 import { bound, collectLinuxLogs, collectProxmoxTaskFailures } from './logs';
@@ -208,5 +209,11 @@ export class ProxmoxProvider implements Provider {
   /** Snapshot, backup and power operations on this node's guests. */
   hypervisorOps(a: Access): HypervisorOps {
     return proxmoxOps(apiFor(a));
+  }
+
+  /** Item 56: the app's own VM (self.find, self.check, self.snapshot, self.note, self.rollback); never another VM. */
+  async maintenance(a: Access, action: string, args: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
+    if (!action.startsWith('self.')) throw new Error(`Proxmox nodes have no "${action}" action`);
+    return selfAction(this.hypervisorOps(a), action, args);
   }
 }

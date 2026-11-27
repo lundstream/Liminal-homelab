@@ -12,6 +12,7 @@ import { LlmSettings } from '../components/LlmSettings';
 import { AuditLog } from '../components/AuditLog';
 import { ModuleSettings } from '../components/ModuleSettings';
 import { SelfStateSettings } from '../components/SelfState';
+import { SelfUpdateCard } from '../components/SelfUpdate';
 import { ChannelSettings } from '../components/ChannelSettings';
 import { BackupSettings } from '../components/BackupSettings';
 import { CertificateSettings } from '../components/CertificateSettings';
@@ -56,7 +57,7 @@ export function SettingsPage({ me }: PageProps) {
       {tab === 'llm' && <LlmSettings />}
       {tab === 'audit' && <AuditLog />}
       {tab === 'modules' && <ModuleSettings />}
-      {tab === 'self' && <SelfStateSettings />}
+      {tab === 'self' && <div className="stack"><SelfStateSettings /><SelfUpdateCard /></div>}
       {tab === 'backups' && <BackupSettings />}
       {tab === 'certificates' && <CertificateSettings />}
       {tab === 'account' && (

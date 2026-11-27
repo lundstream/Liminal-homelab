@@ -128,6 +128,8 @@ export interface FakeGuest {
   /** False: the QEMU guest agent is not enabled (item 20). Default true. */
   agent?: boolean;
   snapshots?: Array<{ name: string; description: string; image: FakeHostImage }>;
+  /** Item 56: the SMBIOS UUID in its configuration (smbios1), which the app compares with its own machine's. */
+  uuid?: string;
   /** Set: deleting a snapshot fails with this message (Proxmox's "VM is locked", item 29). */
   deleteFails?: string;
   /** Set: a snapshot rollback or a restore fails with this message (item 29). */
@@ -147,6 +149,8 @@ export class FakeWorld {
   readonly cluster: { name: string | null; nodes: FakeNode[]; guests: FakeGuest[] } = { name: null, nodes: [], guests: [] };
   /** Every provider call, in order, for assertions: "kind:method:host[:detail]". */
   readonly calls: string[] = [];
+  /** Item 56: rollbacks the app asked for its own VM (rollback and start; the app itself is inside it). */
+  readonly selfRollbacks: Array<{ vmid: number; name: string }> = [];
 
   host(name: string, kind: TargetKind = 'linux'): FakeHost {
     let h = this.hosts.get(name);

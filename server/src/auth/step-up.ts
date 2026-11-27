@@ -56,6 +56,9 @@ export const STEP_UP_ROUTES: StepUpRoute[] = [
   { method: 'PUT', url: '/api/v1/schedules/:id', what: "a schedule's secret parameters", when: setsScheduleSecret },
   { method: 'POST', url: '/api/v1/scripts', what: "the secret default of a script's parameter", when: setsScriptSecret },
   { method: 'POST', url: '/api/v1/scripts/:id/versions', what: "the secret default of a script's parameter", when: setsScriptSecret },
+  // Item 56: the app updates itself, and the address it fetches its versions from.
+  { method: 'POST', url: '/api/v1/self/update', what: 'updates the app itself to another version' },
+  { method: 'PUT', url: '/api/v1/self/update/remote', what: 'confirms the address the app fetches its own versions from' },
   // The second factor itself.
   { method: 'POST', url: '/api/v1/auth/second-factor/setup', what: 'a new second factor secret (refused while one is on)' },
   { method: 'POST', url: '/api/v1/auth/second-factor/recovery-codes', what: 'new recovery codes, shown once' },
