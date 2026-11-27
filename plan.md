@@ -74,7 +74,7 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 48 | 49 | What is installed where: a read-only software inventory | done |
 | 49 | 50 | Certificates that are about to expire | done |
 | 50 | 51 | Close: review, gate, merge, docs, tokens, lab left ready, final report | done |
-| 51 | 52 | The recording of scenario B, made for the owner; stills for the entry (brief continuation 8) | in progress |
+| 51 | 52 | The recording of scenario B, made for the owner; stills for the entry (brief continuation 8) | done (the plan's still follows item 54) |
 | 52 | 53 | The app, understandable at first sight: navigation, a page per machine, search, empty states, speed | not started |
 | 53 | 54 | The plan, shown in time: the next 14 days, and last night | not started |
 | 54 | 55 | Signing in: a second factor, sessions, a sign-in log, a delay after failures | not started |
@@ -695,12 +695,14 @@ someone who opens it the first time (53), then features (54 to 57). Work on `nex
 reaching main only through the gate in item 58. Every new feature gets tests, a doc section, a place in the demo's
 pretend home and, where the lab allows, a real run recorded in docs/verification-log.md.
 
-- **52. The recording of scenario B: in progress.** Scenario B for real on lab-linux, one browser page in the night
-  theme at 1360 px captured every 500 ms (`scripts/record-b.mjs`): the check, preflight, dry run, Patch now, the job
-  page live, the rollback and the check after it, Status, the wall, the mail in the catcher, Proxmox's tasks as the
-  read-only viewer; checked from outside. Two videos from those frames (a 60 to 90 s one with Swedish captions and the
-  wall time, the whole run uncut with a clock), H.264, no sound, with a text of what each caption claims and its
-  evidence. Stills E-* for the entry. The lab reset afterwards.
+- **52. The recording of scenario B: done.** Scenario B for real on lab-linux (14defaf, 27 November 07:40 to 07:46),
+  one browser page in the night theme at 1360 px captured every 500 ms (`scripts/record-b.mjs`, 737 frames): the check,
+  preflight, dry run, Patch now, the job page live, three failed checks, the rollback and the check after it, Status,
+  the wall, the mail in the catcher, Proxmox's tasks as the read-only viewer; checked from outside: passed. Two videos
+  from those frames with nothing cut (`scripts/video/make-video.py`, Pillow, ffmpeg from Debian in a local image): 86.6 s
+  with Swedish captions and the wall time, 188 s at twice the speed with a clock; H.264, 3.1 and 4.1 MB, in
+  docs/competition/video/ with every caption's claim and evidence. Stills E-01 to E-07 and E-09 (docs/competition/screens/
+  entry/); E-08, the plan, after item 54; the whole set taken again at the close. lab-linux reset afterwards (D-214).
 - **53. The app at first sight: not started.** Navigation grouped by what a person wants to do (every old address
   still works), one page per machine with everything known about it and its history, a search on a key press, empty
   pages and errors that say what to do, the same words for the same thing, 390 px fixed, load times measured.

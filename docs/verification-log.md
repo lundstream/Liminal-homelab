@@ -19,6 +19,26 @@ How to repeat it: `scripts/verify-dev.mjs` drives the running dev API over HTTP
 (`linux`, `docker`, `compose`, `stop`, `mail`, `logs-on`, `logs`, `log <job id>`),
 and `scripts/read-mailpit.mjs <since>` prints the mails mailpit received.
 
+## 2026-11-27 and 28, brief continuation 8: items 52 to 58 (branch next)
+
+### Item 52: the recording of scenario B
+
+- **Real, on the lab** (`next` 14defaf, 27 November 07:40:16 to 07:46:31 Swedish time; `scripts/record-b.mjs`): scenario
+  B exactly as the guide says, in one headless Edge page in the night theme, a frame every 500 ms (737, none missed):
+  the check added, the preflight "Ready", the dry run (plan: 126 updates), Patch now, the snapshot, 126 updates installed
+  by apt (125 upgraded, 1 new), the reboot, the check failing at 07:42:52, 07:43:57 and 07:45:02, the rollback to the
+  job's snapshot and the start, the check after it passing at 07:45:14, "Rolled back after a failed health check;
+  healthy again". Then the Status page, the wall view, the mail "lab-linux: update rolled back" in the lab's catcher
+  and Proxmox's task history for VM 9002 as `lab-viewer@pve`. **Checked from outside: passed** (`qmsnapshot`, `qmrollback`,
+  `qmstart` by `liminal@pve` OK; kernel 6.12.41, libc6 2.41-12, openssh-server 1:10.0p1-7, 125 upgradable, marker check 0;
+  126 held in the app) (docs/competition/video/b-run-outside.txt). The only console error was Proxmox's own UI's.
+- **The videos** (docs/competition/video/): made from those frames only, nothing cut: 86.6 s with speeds 1 to 16 and a
+  caption per step, and 188 s at twice the speed, both H.264 with a clock; each caption's claim and evidence in the
+  folder's README.
+- **Stills** E-01 to E-07 from the lab after the run, E-09 from the local demo (docs/competition/screens/entry/).
+- **The lab after**: lab-linux rolled back to `before-test` and collected (126 pending, none held, no marker, apt timers
+  disabled).
+
 ## 2026-11-27 and 28, brief continuation 7: items 44 to 51 (branch next)
 
 ### Item 44: the demo

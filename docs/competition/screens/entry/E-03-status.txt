@@ -1,0 +1,7 @@
+E-03-status.png
+
+Statussidan: ett läge per maskin och varför, med vanliga ord och en länk till jobbet som förklarar det; problemen först. Inget undersöks på nytt för den: den visar det appen redan vet.
+
+Tagen 2026-11-27T06:55:42.241Z (UTC), nattema, 1360 px bred, med koden från incheckningen 14defaf.
+Det riktiga labbet: appen på lab-app (VM 9001 på den lånade Proxmox VE noden pve-p1), riktiga maskiner, inget låtsat.
+Inga fel i webbläsarens konsol medan den togs.

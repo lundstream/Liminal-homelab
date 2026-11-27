@@ -2769,3 +2769,43 @@ has a test that fails on the old code.
   confirmed, with no redirect to another origin, timeouts and size limits; the certificate reader sending
   nothing after the handshake and refusing ranges, subnets, URLs and wildcards; the inventory parsers' limits
   and parameterised SQL; no product name in new UI text and colours only as tokens.
+
+## Brief continuation 8 (items 52 to 58)
+
+**D-214 Item 52: the recording of scenario B, made from one real run, and the stills for the entry.** The owner meant
+to record the demo by hand and no longer has the time, so the session made it from a real run on the lab.
+- *One page, a steady rate, nothing staged*: `scripts/record-b.mjs` prepares the lab exactly as the release gate does
+  (the branch deployed with the README's update, lab-linux back at `before-test`, collected, nothing held, the guide's
+  marker) and then records one headless Edge page (night theme, 1360 x 900) while it does what the owner would do in that
+  page: the check, the preflight, the dry run, Patch now, the job page live to its end, the Status page, the wall view,
+  the rollback mail in the lab's catcher and Proxmox's task list as the read-only viewer. A frame every 500 ms whatever
+  is on the screen (737 frames, none missed), each with its time, and marks for every action and every step change. Inside
+  the app it moves by clicking the menu, as a person would, not by reloading; the wall view, which the page opens in a new
+  tab, is opened in the same tab, because the recording has one. It then checks the result from outside as the gate does
+  (passed: `qmsnapshot`, `qmrollback`, `qmstart` by `liminal@pve`, kernel 6.12.41 and libc6 2.41-12 back, marker check 0,
+  126 held) and tidies as the gate does. The run (14defaf, 27 November 07:40:16 to 07:46:31 Swedish time) took six
+  minutes: the apply 1 min 22 s, the reboot 33 s, the three failed checks two minutes, the rollback and the check after
+  it 12 s.
+- *Two videos from those frames, cut by nothing*: `scripts/video/make-video.py` draws each real frame unscaled above a band
+  with the caption, the time the frame was taken and how much faster it plays, and picks for every moment the last frame
+  taken at or before it, in order. A plan is a list of stretches that must follow each other without a gap (the script
+  refuses a gap), so both videos show the whole recording: the short one (86.6 s, 3.1 MB) at speeds from 1 to 16 with a
+  caption per step, the long one (188 s, 4.1 MB) every frame at twice the speed. Captions in Swedish with the wall time,
+  checked by the script for dashes as punctuation and for length. A caption appears when the page shows the step, not
+  when the API mark came (the page polls every 1.5 s, so the rollback's caption was moved one second, to 07:45:02).
+- *Tools, not dependencies*: Pillow on the workstation, and ffmpeg 7.1.5 from Debian 13's own archive in a local image
+  built from the `debian:trixie` image already on the workstation. A pull of a third-party ffmpeg image from Docker Hub was
+  refused by the workstation's permission check; Debian's signed archive is the source the install tests already use.
+  No ffmpeg was installed on Windows.
+- *Kept*: both videos are small enough for the repository (docs/competition/video/, with a README in Swedish: the date,
+  the commit, every caption's claim and its evidence, how they were made); the 115 MB of frames stay in `.dev/recording/b8/`
+  on the workstation, outside git.
+- *Stills* (`scripts/stills-e.mjs`, docs/competition/screens/entry/, each with a text file in Swedish): the overview, the
+  finished rollback of this run, the status page, the wall, lab-linux's pending updates with the CVEs they fix (item 47's
+  real data, with its source and fetch time), the installed inventory, the certificates, and the demo's label from the
+  local demo. The plan (item 54) does not exist yet. Items 53 and 54 change the look, so the whole set is taken again at
+  the close (item 58) and replaces these; the folder is the script's own, so nothing committed elsewhere is overwritten.
+- *The lab after*: the check and the marker removed, the held versions offered again, then lab-linux rolled back to
+  `before-test` and collected: 126 pending, none held, the apt timers off. lab-app keeps the run's job in its history (it is
+  the stills' rollback and the video's job); it is not rolled back, because that would remove the record the stills and the
+  videos point to.

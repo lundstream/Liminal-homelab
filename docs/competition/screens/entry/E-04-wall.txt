@@ -1,0 +1,7 @@
+E-04-wall.png
+
+Väggvyn: statussidan för en skärm på väggen, i helskärm, med stor text i nattutseende, som uppdaterar sig själv.
+
+Tagen 2026-11-27T06:55:45.182Z (UTC), nattema, 1360 px bred, med koden från incheckningen 14defaf.
+Det riktiga labbet: appen på lab-app (VM 9001 på den lånade Proxmox VE noden pve-p1), riktiga maskiner, inget låtsat.
+Inga fel i webbläsarens konsol medan den togs.
