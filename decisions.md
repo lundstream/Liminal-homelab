@@ -2516,3 +2516,43 @@ vCPU, 2 GB, 20 GB on local-lvm, tag `liminal-lab`; only the lab admin's key and 
 - The lab script can now drive a second app VM (`LIMINAL_LAB_APP`, `LIMINAL_LAB_HOST`, `LIMINAL_LAB_TAG`);
   its shots carry that VM's name, because the first run of `setup` overwrote item 24's real
   `00-first-sign-in-overview.png` (restored from git at once).
+
+**D-209 Item 47: which known vulnerabilities wait on my machines, joined to the updates that fix them.**
+- *In the vulnerability watch, not the core*: everything fetched from the internet stays in the module that
+  already does so with the owner's confirmation per address (D-188); the core only stores and shows what a
+  module says, through two new permissions: `updates.read` (open pending updates with the OS release and the
+  source package) and `updates.annotate` (per pending update: the CVEs it fixes, those in CISA's catalogue,
+  the source and when it was fetched; table `update_fixes`, migration 0018, with `rings.fast_kev`).
+- *The sources, each checked by its documentation and one real fetch on 27 November*: Debian's security
+  tracker (`/tracker/data/json`, linked from the tracker's home page as all its information in JSON; 92.9 MB,
+  keyed by source package, a fixed version per release), Ubuntu's security notices (the Ubuntu Security API,
+  documented in its OpenAPI `spec.json`; per notice the binary packages of a release with their fixed version,
+  and the CVEs), and Microsoft's Security Update Guide (the CVRF API v3, no key: `/cvrf/v3.0/updates` lists
+  the monthly documents; a document, about 20 to 32 MB, maps each CVE to the KB numbers that remediate it).
+  CISA's catalogue is the module's existing one. No account, no key, https only, no redirect followed.
+- *Large answers*: a module's request reads at most 8 MB (D-204), so the host gained `http.jsonValues`, which
+  reads a JSON answer as it arrives and keeps only the paths a module asks for (`lib/json-select.ts`, tested
+  byte by byte against JSON.parse; the real Debian file in 1 s with 106 MB of heap, keeping 8 packages).
+- *"Fixes"*: an update fixes a CVE when the installed version is older than the version that fixed it and the
+  update's version reaches it, compared as dpkg does (the module's own `dpkg-version.ts`: epochs, `~`). Debian
+  is matched by source package and source versions, so the state collection now records each pending update's
+  source (`dpkg-query` and `apt-cache show`, read only); the signed kernel is tracked as `linux` by the binary's
+  version. Ubuntu is matched by binary package; Windows by KB number, plus any CVE Windows Update itself names.
+  An update no source mentions gets no statement at all; the UI says that updates without a CVE are not known
+  to be safe.
+- *Costs*: Debian once a day at most and with If-Modified-Since (a 304 costs nothing) unless a new source
+  package appears; Ubuntu newest first until a known notice, at most a year back; Microsoft the newest four
+  documents, each again only when its CurrentReleaseDate changes. Requests 1.5 s apart per source.
+- *Shown*: the machine's update list (known exploited first, the count and the first CVEs, the source and
+  fetch time), one overview line ("N machines have a known exploited vulnerability waiting", linked to
+  Findings), a section on the Findings page, a Status page reason ("Exploited CVE waiting"). CVEs without one
+  known exploited are information, not a problem by themselves.
+- *Known exploited first* (a ring setting, off by default): an update that fixes a CVE in CISA's catalogue
+  skips the ring's waiting days and is due in the next window; the deadline, window, safety net, health check
+  and rollback stay, and an approval ring still asks. The planner's job names those updates
+  (`params.knownExploited`). On Linux a job installs every pending update, so the others come along; the ring
+  form says so.
+- *Found on the way*: real 2026 CVE numbers already reach 111497, so the demo's made-up ids moved to the year
+  0000; the first real round on the lab stored exactly 5000 CVEs for lab-linux's kernel update, a cap in the
+  host, while Debian's tracker says 7577 (counted again from the file on the workstation): the cap is now 50 000
+  with a test of 8000.

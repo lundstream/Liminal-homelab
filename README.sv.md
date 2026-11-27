@@ -110,7 +110,7 @@ Valfria funktioner, var och en påslagen under *Settings, Modules* och avstängd
 | Modul | Vad den gör |
 | --- | --- |
 | Software installation | paket med apt eller dnf, skript ur biblioteket, zippaket och wingetinstallationer, versionerade, på schema, i samma skyddskedja |
-| Vulnerability watch | nya CVE:er varje vecka och de som är kända att utnyttjas (NVD och CISA), bredvid de CVE:er som finns på dina maskiner |
+| Vulnerability watch | nya CVE:er varje vecka och de som är kända att utnyttjas (NVD och CISA), de CVE:er som finns på dina maskiner, och vilka CVE:er varje väntande uppdatering rättar (Debians tracker, Ubuntus säkerhetsmeddelanden, Microsofts uppdateringsguide) med de kända att utnyttjas markerade; en ring kan låta dem slippa sina väntedagar |
 | Reports | en daglig eller veckovis rapport skriven av en språkmodell du väljer, kontrollerad mening för mening mot de fakta den får använda |
 | Log analysis | varningar och fel från valda maskiner, lästa av en språkmodell |
 | Outside services | om GitHub och Cloudflare fungerar, från deras publika statusflöden |

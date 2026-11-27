@@ -200,6 +200,12 @@ machines. Put it in a repo-root `.env` file or the environment.
   its origin shown, cut out of every error); per-channel delivery is `events.channels`, always merged in
   SQL (D-203). Never send to a public ntfy server or Discord from a test session.
 - A job started in its window runs to its end and says when it ran past the window (D-190).
+- Item 47 (D-209): what a pending update fixes comes from a module (`updates.annotate`, table `update_fixes`),
+  never from the core fetching; `services/update-fixes.ts` reads it for the overview, Findings, Status and the
+  planner. Say the source and fetch time with every CVE statement and never call a machine free of
+  vulnerabilities. A module reads big JSON with `api.http.jsonValues` (only the paths it needs); compare Debian
+  versions with `modules/vuln-watch/dpkg-version.ts`, not `lib/version.ts`. The Linux collection records each
+  update's source package (`PendingUpdate.source`).
 - Item 44, the demo (D-206): only `LIMINAL_DEMO=1` in the process environment turns it on (the demo image
   has it built in); never add a setting for it. In the demo the provider registry has no real provider, the
   targets service refuses non-`fake:` addresses, `demo/guard.ts` refuses every socket but the database's,

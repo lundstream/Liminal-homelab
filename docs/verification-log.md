@@ -84,6 +84,33 @@ real browser and Docker on the owner's workstation; no lab machine is involved.
 - **Lab state, not the guide**: the Proxmox user, role and token and lab-linux's `liminal` user existed,
   so their create commands answered "already exists".
 
+### Item 47: known vulnerabilities in the pending updates
+
+- **Real, from the workstation**: one fetch of each source before building on it (27 November): Debian's
+  tracker JSON (200, 92.9 MB, no redirect, Last-Modified), Ubuntu's notices for noble (200, 214 KB, 1730
+  notices in all), Microsoft's update list (200, 55 KB) and its documents 2026-Nov (20.8 MB) and 2026-Oct
+  (32.2 MB). The fixtures of the tests are cut from these answers.
+- **Real, on lab-app** (`next` at 0e56771 and after): the Linux collection of lab-linux now records the
+  source package of each update (bind9-host from bind9; bash's binNMU 5.2.37-2+b10 from source 5.2.37-2). The
+  module switched on, CISA's, Debian's and Microsoft's addresses confirmed on its page (`C47-1`), *Fetch now*:
+  Debian's file read and kept for the pending source packages within seconds, the app's container at 68 MB
+  afterwards. lab-linux: 95 of 126 updates fix 7987 known CVEs, 7 of them known exploited
+  (linux-image-cloud-amd64: CVE-2025-39682, CVE-2025-39964, CVE-2026-31431, CVE-2026-46300, CVE-2026-53266,
+  CVE-2026-53362; libbrotli1: CVE-2026-111497). lab-win: KB5131080 fixes 628 CVEs (CVE-2026-111497 known
+  exploited), KB5127690 19; KB5007651 and KB890830 nothing known. Shown on the update lists, the overview, the
+  Findings page and the Status page (`C47-*`); every page in both themes at 1360 and 390 px: no console
+  errors, no sideways scroll.
+- **Found there**: the kernel update showed exactly 5000 CVEs, a cap in the host; counted again from the
+  workstation's copy of the file: 7577. Fixed with a test (0e56771); after it the lab showed 7577. Also the
+  summary's grammar and a badge that did not wrap on a phone.
+- **Real, the fast track**: the ring "Lab nightly" in approval mode, 7 waiting days, a window open, lab-linux its
+  member (its updates first seen 2 days before): nothing due; with *Known exploited first* on (`C47-2`) the
+  planner made a job at 02:52:30 UTC awaiting approval, its due updates exactly libbrotli1 and
+  linux-image-cloud-amd64 (`params.knownExploited`; `C47-approval-job-*`). The job was cancelled, lab-linux taken
+  out of the ring, the ring set back (automatic, 0 days, 22:20), every address unconfirmed and the module off.
+- **Only against recorded answers**: Ubuntu (no Ubuntu guest on the lab during item 47), the 304 of
+  If-Modified-Since and a changed monthly document (`modules/vuln-watch/fixes.test.ts`).
+
 ## 2026-11-26 and 27, brief continuation 6: items 35 to 43 on the lab (branch next)
 
 The same lab host and guests (docs/lab.md). The app ran on lab-app from `next`, deployed with

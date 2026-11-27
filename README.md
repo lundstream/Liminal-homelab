@@ -103,7 +103,7 @@ Optional features, each switched on in *Settings, Modules* and off by default
 | Module | What it does |
 | --- | --- |
 | Software installation | apt or dnf packages, library scripts, zip packages and winget installs, versioned, on a schedule, inside the same safety chain |
-| Vulnerability watch | new CVEs each week and those known to be exploited (the NVD and CISA), next to the CVEs found on your machines |
+| Vulnerability watch | new CVEs each week and those known to be exploited (the NVD and CISA), the CVEs found on your machines, and which CVEs each pending update fixes (Debian's tracker, Ubuntu's notices, Microsoft's update guide), the known exploited marked; a ring can let those skip its waiting days |
 | Reports | a daily or weekly report written by a language model you choose, checked sentence by sentence against the facts it may use |
 | Log analysis | warnings and errors of chosen machines, read by a language model |
 | Outside services | whether GitHub and Cloudflare are up, from their public status feeds |

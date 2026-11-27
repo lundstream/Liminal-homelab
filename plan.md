@@ -69,7 +69,7 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 43 | 44 | A demo anyone can start with one command (brief continuation 7) | done |
 | 44 | 45 | The repository as a stranger meets it: README.md and README.sv.md | done |
 | 45 | 46 | The install guide, tried as a stranger on a fresh lab guest | done |
-| 46 | 47 | Which known vulnerabilities are waiting on my machines | not started |
+| 46 | 47 | Which known vulnerabilities are waiting on my machines | done |
 | 47 | 48 | Turn "only against fakes" into "real", where the lab allows it | not started |
 | 48 | 49 | What is installed where: a read-only software inventory | not started |
 | 49 | 50 | Certificates that are about to expire | not started |
@@ -635,10 +635,15 @@ official, documented, keyless sources checked by their documentation and one rea
   Round 1, 4 min 25 s to a finished dry run on lab-linux: the forms' *Name*, `sudo -i` and the dry run's path
   were missing from the text (fixed, 2c651d9). Round 2 from a clean snapshot, 2 min 16 s, no correction.
   lab-fresh removed, lab-linux reset (D-208).
-- **47. Known vulnerabilities waiting on my machines: not started.** The CVEs each pending update fixes from
-  official sources (Debian's tracker, Ubuntu's notices, Microsoft's update guide), CISA's known exploited
-  ones marked; on the machine, the overview, findings and the Status page; a ring setting (off by default)
-  that lets such updates skip the waiting days. Real for lab-linux and lab-win, then left off.
+- **47. Known vulnerabilities waiting on my machines: done.** The vulnerability watch reads Debian's tracker
+  (streamed, only the source packages pending here), Ubuntu's notices and Microsoft's update guide, each from a
+  confirmed address, and tells the core which CVEs each pending update fixes and which CISA lists as known
+  exploited; shown on the machine, the overview, Findings and Status; a ring's *Known exploited first* (off by
+  default) lets them skip the waiting days (D-209). Real on the lab: lab-linux 95 of 126 updates fix 7987 CVEs,
+  7 known exploited (the kernel and libbrotli); lab-win KB5131080 628 CVEs (1 known exploited), KB5127690 19;
+  the planner made an approval job for the two known exploited fixes in a 7-day ring (cancelled). Found: a cap
+  that cut the kernel's 7577 CVEs to 5000 (fixed). Left off, nothing confirmed. Ubuntu only against recorded
+  answers (no Ubuntu guest yet; item 48 adds one).
 - **48. Fakes made real where the lab allows: not started.** PowerShell scripts and detection on lab-win;
   Ubuntu and a dnf guest; Proxmox Backup Server as the safety net; the status and backup cases that can be
   produced for real.
