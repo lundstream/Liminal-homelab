@@ -69,7 +69,7 @@ function PendingFixes({ targetLink }: { targetLink: (id: string) => string }) {
       <div style={{ padding: '10px 14px' }}>
         <h2 style={{ margin: 0 }}>Fixed by pending updates</h2>
         <p className="small muted" style={{ margin: '4px 0 0' }}>
-          The CVEs that updates waiting on your machines fix, as {[...new Set(list.flatMap((m) => m.sources))].join(' and ')} say; known exploited means listed in CISA&apos;s catalogue.
+          The CVEs that updates waiting on your machines fix. Sources: {[...new Set(list.flatMap((m) => m.sources))].join(', ')}; known exploited means listed in CISA&apos;s catalogue.
           This is what is known, not a promise that anything else is safe.
         </p>
       </div>
@@ -80,9 +80,9 @@ function PendingFixes({ targetLink }: { targetLink: (id: string) => string }) {
             {list.map((m) => (
               <tr key={m.targetId}>
                 <td><Link to={targetLink(m.targetId)}>{m.targetName}</Link></td>
-                <td className="wrap-anywhere">{m.kev.length ? <Badge kind="bad">{m.kev.join(', ')}</Badge> : <span className="faint">none known</span>}</td>
+                <td className="wrap-anywhere">{m.kev.length ? <span style={{ color: 'var(--bad)' }}>{m.kev.join(', ')}</span> : <span className="faint">none known</span>}</td>
                 <td className="wrap-anywhere">
-                  {m.updates.filter((u) => u.kev.length).map((u) => <div key={u.pendingUpdateId}><strong>{u.name}</strong> {u.newVersion}{u.held ? ' (held back)' : ''}: fixes {u.cves.length} CVE{u.cves.length === 1 ? '' : 's'}</div>)}
+                  {m.updates.filter((u) => u.kev.length).map((u) => <div key={u.pendingUpdateId}><strong>{u.name}</strong>{u.newVersion !== u.name ? ` ${u.newVersion}` : ''}{u.held ? ' (held back)' : ''}: fixes {u.cves.length} CVE{u.cves.length === 1 ? '' : 's'}</div>)}
                   <div className="faint">{m.updates.length} update{m.updates.length === 1 ? '' : 's'} fix {m.cves} known CVE{m.cves === 1 ? '' : 's'} in all</div>
                 </td>
                 <td className="small">{m.sources.join(', ')}<div className="faint">{formatDate(m.fetchedAt)}</div></td>
