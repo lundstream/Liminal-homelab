@@ -68,7 +68,7 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 42 | 43 | Close: review, gate, merge, docs, lab left ready | done |
 | 43 | 44 | A demo anyone can start with one command (brief continuation 7) | done |
 | 44 | 45 | The repository as a stranger meets it: README.md and README.sv.md | done |
-| 45 | 46 | The install guide, tried as a stranger on a fresh lab guest | not started |
+| 45 | 46 | The install guide, tried as a stranger on a fresh lab guest | done |
 | 46 | 47 | Which known vulnerabilities are waiting on my machines | not started |
 | 47 | 48 | Turn "only against fakes" into "real", where the lab allows it | not started |
 | 48 | 49 | What is installed where: a read-only software inventory | not started |
@@ -630,9 +630,11 @@ official, documented, keyless sources checked by their documentation and one rea
   (`scripts/check-links.mjs`); the demo commands followed from a fresh clone from GitHub on port 8090. Found:
   the overview named a machine once per rollback (fixed, a test), and about 150 headless browsers left by the
   test tooling, one of which a run drove by mistake (cdp.mjs fixed).
-- **46. The install guide, tried as a stranger: not started.** A fresh lab guest `lab-fresh`, only the
-  README and its guide, timed; fix every gap and repeat from a clean guest until no correction is needed;
-  `lab-fresh` removed afterwards.
+- **46. The install guide, tried as a stranger: done.** `lab-fresh` (VMID 9020, Debian 13.8), only the README
+  and its guides, as root through `sudo -i`; the code from a bundle over SSH (the repository is private).
+  Round 1, 4 min 25 s to a finished dry run on lab-linux: the forms' *Name*, `sudo -i` and the dry run's path
+  were missing from the text (fixed, 2c651d9). Round 2 from a clean snapshot, 2 min 16 s, no correction.
+  lab-fresh removed, lab-linux reset (D-208).
 - **47. Known vulnerabilities waiting on my machines: not started.** The CVEs each pending update fixes from
   official sources (Debian's tracker, Ubuntu's notices, Microsoft's update guide), CISA's known exploited
   ones marked; on the machine, the overview, findings and the Status page; a ring setting (off by default)

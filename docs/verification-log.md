@@ -71,6 +71,19 @@ real browser and Docker on the owner's workstation; no lab machine is involved.
   checks in this log were not affected in their results that we know of: their landmarks and texts were the
   expected pages, but a console error from another page could have been counted against them.
 
+### Item 46: the install guide as a stranger
+
+- **Real**, on `lab-fresh` (VMID 9020, a new Debian 13.8 VM, removed afterwards; D-208): the README's commands
+  as root, the code from a bundle of `next` (the repository is private; the only step that differed), then
+  setup-proxmox.md and setup-linux.md as written, the preflight and a dry run on lab-linux. Round 1: worked,
+  4 min 25 s; three gaps in the text fixed (the forms' *Name*, `sudo -i`, *Next: dry run*). Round 2 from a
+  clean snapshot with the fixed text: 2 min 16 s, no correction (`lab-fresh-*`, `lab-fresh-r2-*`). The
+  printed TLS fingerprint matched the certificate; the node's fingerprint matched the guide's `openssl`
+  line; lab-linux linked to its VM by itself; the preflight "Ready"; the dry run "preflight passed; the plan
+  is ready".
+- **Lab state, not the guide**: the Proxmox user, role and token and lab-linux's `liminal` user existed,
+  so their create commands answered "already exists".
+
 ## 2026-11-26 and 27, brief continuation 6: items 35 to 43 on the lab (branch next)
 
 The same lab host and guests (docs/lab.md). The app ran on lab-app from `next`, deployed with

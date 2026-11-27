@@ -144,7 +144,8 @@ export async function open(page, p, landmark) {
 }
 /** Saves the whole page (or the open dialog) as docs/competition/screens/real/<name>.png. */
 /** Shots and texts of a second app VM (item 46) carry its name: a real shot of the first is never overwritten. */
-const ownName = (name) => (APP === 'lab-app' || name.startsWith(`${APP}-`) ? name : `${APP}-${name}`);
+const TAG = process.env.LIMINAL_LAB_TAG ? `${process.env.LIMINAL_LAB_TAG}-` : '';
+const ownName = (name) => (APP === 'lab-app' || name.startsWith(`${APP}-`) ? name : `${APP}-${TAG}${name}`);
 export async function shot(page, name, { full = true, dir = SHOTS } = {}) {
   name = ownName(name);
   const { width, height } = page.size;

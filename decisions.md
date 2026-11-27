@@ -2487,3 +2487,32 @@ modules, the security model, the licence, contributing and how it was made; ever
   debugging ports, and a run that picked one of those random ports drove an old lab page, which showed as
   console errors from the lab's address. `scripts/lib/cdp.mjs` now closes the browser over CDP, kills the
   process tree, and never uses a port that answers; the leftovers were stopped by process id.
+
+**D-208 Item 46: the install guide tried as a stranger, on a fresh lab guest.** The README and the guides it
+links were followed on a new Debian 13 VM, `lab-fresh` (VMID 9020, the current Debian 13.8 cloud image, 2
+vCPU, 2 GB, 20 GB on local-lvm, tag `liminal-lab`; only the lab admin's key and the guest agent prepared,
+`deploy/dev/lab/lab-fresh.user-data`), typing only what the text says, as root through `sudo -i`.
+- *One step differed, as the brief allows*: the repository is private, so `git clone https://github.com/...`
+  became a clone of a git bundle of `next` copied over SSH (`git clone -b next /tmp/liminal-homelab.bundle
+  /opt/liminal-homelab`): the same checkout, without GitHub credentials on a lab machine. Two things were
+  the lab's state, not the guide's: the Proxmox user `liminal@pve`, the role `LiminalPatch` and the token
+  `patch` exist already, so `pveum user add` and `role add` answered "already exists" and the token's stored
+  secret stood in for the one `token add` prints; and lab-linux has the `liminal` user already, so `useradd`
+  answered the same. Every other line ran as written, the key with `from="<lab-fresh's address>"`.
+- *Round 1* (01:58:39 to 02:03:04 UTC, 4 min 25 s, typed by script): install.sh in 1 min 23 s, the
+  printed fingerprint the same as the certificate the browser was given, the setup page, the token as a
+  credential, the node (inventory only) with its TLS fingerprint compared with the guide's `openssl x509 -in
+  /etc/pve/local/pve-ssl.pem` line, lab-linux with a new key, linked to its VM by itself, *Preflight*: Ready,
+  the dry run: "preflight passed; the plan is ready". Found: the credential and target forms ask for a
+  *Name* that neither guide mentions; "as root" says nothing about signing in as another user, as on a
+  Debian cloud image (`sudo -i`); and the README said *Dry run* where the UI's path is *Preflight*, then
+  *Next: dry run*. The guides now say so (2c651d9).
+- *Round 2*, from the guest's clean snapshot with the corrected text (02:07:08 to 02:09:24 UTC, 2 min
+  16 s): no correction needed. The times are a script typing; a person reading the guides takes longer, and
+  that was not measured.
+- *Removed afterwards*: VM 9020 with its disk, its seed ISO and user-data on the host; its host key, SSH
+  entry, secret key copy, bundle and config on the workstation (the install logs stay in `.dev/lab/`).
+  lab-linux rolled back to `before-test` (its key file held lab-fresh's key), and lab-app's test of it passed.
+- The lab script can now drive a second app VM (`LIMINAL_LAB_APP`, `LIMINAL_LAB_HOST`, `LIMINAL_LAB_TAG`);
+  its shots carry that VM's name, because the first run of `setup` overwrote item 24's real
+  `00-first-sign-in-overview.png` (restored from git at once).

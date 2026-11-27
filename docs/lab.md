@@ -185,6 +185,14 @@ On the workstation the two token secrets were deleted from `.dev/lab/`. The tabl
 | One backup | `vzdump 9002 --storage lab-pbs --mode snapshot`, then `proxmox-backup-manager verify lab-store` inside lab-pbs (0 errors). Proxmox's own notification of it went to the host's default target, unchanged |
 | Files | `/var/lib/vz/template/iso/lab-pbs-seed.iso`, `/root/liminal-lab/seed/lab-pbs.user-data` |
 
+### Added in items 44 to 51 (brief continuation 7, 27 and 28 November)
+
+| What | Made | Removed |
+| --- | --- | --- |
+| VM 9020 `lab-fresh` (item 46): `make-seed.sh lab-fresh lab-fresh.user-data lab_admin_ed25519.pub`, then `create-linux-vm.sh 9020 lab-fresh debian-13-genericcloud-amd64-latest.qcow2 2048 20 local-lvm 2`; Debian 13.8, 192.168.1.168 by DHCP; a snapshot `fresh` before the install; the app installed twice by the README (D-208) | 27 November, 02:56 local | 27 November, 03:09 local: `qm destroy 9020 --purge --destroy-unreferenced-disks 1`, and `rm /var/lib/vz/template/iso/lab-fresh-seed.iso /root/liminal-lab/seed/lab-fresh.user-data` |
+
+lab-linux was rolled back to its `before-test` after item 46 (its key file held lab-fresh's key).
+
 ## 3. Reaching the lab from the workstation
 
 Everything below runs on the owner's workstation from the repository folder, with the files in
