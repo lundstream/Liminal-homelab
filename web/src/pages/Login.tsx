@@ -98,7 +98,7 @@ export function LoginPage({ onDone }: { onDone: () => void }) {
           <h1><BrandMark />{BRAND.name}</h1>
           {demo && (
             <div className="alert info">
-              Sign in with the demo account: user <code>{demo.username}</code>, password <code>{demo.password}</code>.{' '}
+              Sign in with the demo account: user <code>{demo.username}</code>, password <code>{demo.password}</code>.{demo.public ? ' Every visitor uses this account.' : ''}{' '}
               <button type="button" className="link" onClick={() => { setUsername(demo.username); setPassword(demo.password); }}>Fill it in</button>
             </div>
           )}

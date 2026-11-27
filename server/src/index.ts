@@ -26,6 +26,7 @@ import { readPeerCertificate } from './transport/tls-cert';
 import { databaseEndpoint, installNetworkGuard } from './demo/guard';
 import { DEMO_PASSWORD, DEMO_USER, demoMailer, prepareDemoDatabase, refuseDemoDatabase, seedDemo } from './demo/seed';
 import { DemoScanner } from './demo/scanner';
+import { startPublicDemoReset } from './demo/public';
 import { demoPacing, seedDemoHome } from './providers/fake/demo-home';
 
 async function main() {
@@ -40,6 +41,7 @@ async function main() {
     if (!earlyGuard) installNetworkGuard([databaseEndpoint(cfg.databaseUrl)]);
     reportDemoRefusals((what) => log.warn('demo: refused an outside connection', { what }));
     log.warn('DEMO MODE: a pretend home on fake providers; no real machine can be added or reached');
+    if (cfg.publicDemo) log.warn('PUBLIC DEMO: only actions that replay the pretend home; sign-ins and job starts limited per address', { resetMinutes: cfg.publicDemo.resetMinutes, edge: cfg.publicDemo.edgeAddress });
   }
 
   const key = loadSecretKey(cfg);
@@ -103,7 +105,7 @@ async function main() {
   const background = cfg.disableBackground ? null : await startBackground(ctx);
 
   let stopping = false;
-  const shutdown = async (signal: string) => {
+  const shutdown = async (signal: string, code = 0) => {
     if (stopping) return;
     stopping = true;
     log.info(`received ${signal}, shutting down`);
@@ -114,11 +116,14 @@ async function main() {
       await app.close();
       await closeDb(db);
     } finally {
-      process.exit(0);
+      process.exit(code);
     }
   };
   process.on('SIGTERM', () => void shutdown('SIGTERM'));
   process.on('SIGINT', () => void shutdown('SIGINT'));
+  // Item 57: the public demo exits on its timer (and when its database was emptied under it); Docker
+  // starts it again (restart: always), and the new start plays the story from the beginning (D-206).
+  if (cfg.publicDemo) await startPublicDemoReset(ctx, (why, code) => void shutdown(why, code));
 }
 
 async function waitForDb(db: ReturnType<typeof createDb>, log: ReturnType<typeof createLogger>) {

@@ -1,4 +1,4 @@
-// Item 56: Liminal updates itself behind the safety net it gives others (docs/self-update.md, D-217). This file is the
+// Item 56: Liminal updates itself behind the safety net it gives others (docs/self-update.md, D-218). This file is the
 // app's half: what the updater on the VM (deploy/self-update.sh, root) answered, the owner's confirmation of the address
 // tags are fetched from, the requests the app may write, and finding the app's own VM in Proxmox by its SMBIOS UUID.
 // Everything read from the shared folder is checked like untrusted input; everything written is a few key=value lines

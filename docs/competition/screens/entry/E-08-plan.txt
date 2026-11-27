@@ -1,0 +1,6 @@
+E-08-plan.png
+
+Planen för de kommande 14 dagarna i labbet, tagen strax före ett riktigt underhållsfönster: ringen Lab nightly öppnar 09:05 och planeraren skulle då patcha lab-linux med 126 uppdateringar, därför att ringen patchar så fort uppdateringar dyker upp; märket visar att några av dem rättar en sårbarhet som utnyttjas enligt CISA:s katalog. Tidsfristen den 28 november visas som uppfylld av fönstret före den. Planen räknas fram av samma kod som skapar jobben, och den ändrar ingenting.
+
+Tagen 2026-11-27 kl 08:49 svensk tid (07:49 UTC), nattema, 1360 px bred, beskuren till sidans översta 1100 px, med koden från incheckningen 471f356 på lab-app.
+Det riktiga labbet: appen på lab-app (VM 9001 på den lånade Proxmox VE noden pve-p1), riktiga maskiner, inget låtsat. Fönstret kördes sedan på riktigt (docs/verification-log.md, punkt 54).

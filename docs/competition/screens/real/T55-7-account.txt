@@ -1,0 +1,52 @@
+Settings
+Mail and notifications
+Patching and schedules
+Language model
+Backups
+Certificates
+Modules
+This app
+Account and segmentation
+Audit log
+Account
+
+Signed in as owner. Changing the password signs out every other session.
+
+Current password
+New password
+Repeat new password
+Change password
+Second factor
+
+On since Nov 27, 2026, 09:12 AM. 10 of 10 recovery codes left.
+
+Sign-in asks for a code after the password. Adding or changing a connection or a secret, and turning this off, ask for a code again; it then counts for 5 minutes in that browser.
+
+New recovery codes
+Turn off
+
+Phone and recovery codes both lost? Only the machine's own console can turn it off (docs/troubleshooting.md, Sign-in).
+
+Signed-in sessions
+End all others
+
+Every browser signed in to this account. A session ends after 24 hours without use and after 7 days in any case. One you do not recognise: end it, then change the password.
+
+BROWSER	ADDRESS	SIGNED IN	LAST SEEN	
+Edge 158 on Windows This session	192.168.1.100	Nov 27, 2026, 09:12 AM	29s ago	Sign out
+Edge 158 on Windows	192.168.1.100	Nov 27, 2026, 09:12 AM	1 min ago	End
+Sign-in log
+
+Every attempt to sign in, newest first, kept 90 days. "Password right, no code given" at a time you did not sign in means someone knows the password: change it above.
+
+WHEN	USER NAME	RESULT	ADDRESS	BROWSER
+Nov 27, 2026, 09:12 AM	owner	Signed in (this session)	192.168.1.100	Edge 158 on Windows
+Nov 27, 2026, 09:12 AM	owner	Signed in	192.168.1.100	Edge 158 on Windows
+Nov 27, 2026, 09:11 AM	owner	Signed in	192.168.1.100	Node.js
+Segmentation
+
+Everything is in one zone. Zones separate machines and their credentials, for example by tier (T0, T1, T2): a credential is never used outside its zone. Most homelabs do not need more than one. See docs/trust-model.md.
+
+Create a second zone
+
+Liminal Homelab, copyright 2026 PostLiminal Systems. Free software under the GNU Affero General Public License, version 3: source code.

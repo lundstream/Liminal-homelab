@@ -14,7 +14,7 @@ redan körs). En bild som tas igen ersätter den med samma namn; mappen är skri
 | `E-05-updates-cves.png` | De väntande uppdateringarna för lab-linux och de CVE:er de rättar, med källa och hämtningstid | labbet |
 | `E-06-installed.png` | Programinventariet för ett paket på alla maskiner | labbet |
 | `E-07-certificates.png` | Certifikaten appen bevakar | labbet |
-| `E-08-plan.png` | Planen för de kommande 14 dagarna (punkt 54) | tas när punkt 54 är klar |
+| `E-08-plan.png` | Planen för de kommande 14 dagarna (punkt 54), strax före ett riktigt underhållsfönster | labbet |
 | `E-09-demo-label.png` | Demons märkning ovanför menyn | demon |
 
 Bilderna togs första gången den 27 november 2026 kl 07:55 svensk tid, direkt efter inspelningen av scenario B.

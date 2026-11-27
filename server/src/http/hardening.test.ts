@@ -1,5 +1,6 @@
 // Item 12: rate-limited sign-in, setup and password change; every successful
-// change leaves an audit entry with its user; the audit log API.
+// change leaves an audit entry with its user; the audit log API. Item 57: the
+// checks apply to the route matched, however its path was escaped.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { eq } from 'drizzle-orm';
@@ -138,4 +139,19 @@ test('paths from before /api/v1 answer 404, with or without a session', async ()
   assert.equal((await app.inject({ method: 'GET', url: '/api/jobs', headers: { cookie } })).statusCode, 404);
   assert.equal((await app.inject({ method: 'POST', url: '/api/auth/login', payload: {} })).statusCode, 404);
   assert.equal((await app.inject({ method: 'GET', url: '/api/v1/health' })).statusCode, 200);
+});
+
+test('a percent-escaped path reaches its route with every check: no session, no read; no header, no change', async () => {
+  // Found in item 57: the router decodes `%61` to `a`, and the checks looked at the raw URL only, so
+  // `/%61pi/v1/audit` answered the audit log without a session.
+  for (const url of ['/%61pi/v1/audit', '/%61%70%69/v1/audit', '/api/v1/%61udit', '/%61pi/v1/targets', '/%61pi/v1/credentials', '/%61pi/v1/jobs']) {
+    const res = await app.inject({ method: 'GET', url });
+    assert.equal(res.statusCode, 401, `${url}: ${res.body.slice(0, 120)}`);
+  }
+  const noHeader = await app.inject({ method: 'PUT', url: '/%61pi/v1/settings/general', headers: { cookie }, payload: { 'scan.intervalHours': 13 } });
+  assert.equal(noHeader.statusCode, 403, 'the X-Liminal check applies too');
+  assert.equal(noHeader.json().error, 'Missing X-Liminal header');
+  // With a session it is the same route, answered as usual; a public route stays public.
+  assert.equal((await app.inject({ method: 'GET', url: '/%61pi/v1/audit?limit=1', headers: { cookie } })).statusCode, 200);
+  assert.equal((await app.inject({ method: 'GET', url: '/%61pi/v1/health' })).statusCode, 200);
 });

@@ -18,6 +18,7 @@ import { finishSignIn, recordSignIn } from '../../auth/signin-log';
 import { secondFactorState, verifySecondFactor } from '../../auth/second-factor';
 import type { SignInResult } from '../../db/schema';
 import { accountRoutes } from './account';
+import { publicDemoInfo } from '../../demo/public';
 
 // Password hashing is memory-hard (128 MiB each); cap concurrent hashes.
 const hashSlots = new Semaphore(2);
@@ -93,8 +94,10 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
 
   app.get('/api/v1/auth/state', async (req) => {
     const setupRequired = (await userCount(ctx.db)) === 0;
-    // Item 44: the demo says so on every page, and its sign-in page names the one demo account.
-    return { setupRequired, user: req.user, demo: ctx.cfg.demo ? { username: DEMO_USER, password: DEMO_PASSWORD } : null };
+    // Item 44: the demo says so on every page, and its sign-in page names the one demo account. Item 57:
+    // the public demo's label also says when it starts again from the beginning.
+    const pub = publicDemoInfo(ctx.cfg);
+    return { setupRequired, user: req.user, demo: ctx.cfg.demo ? { username: DEMO_USER, password: DEMO_PASSWORD, ...(pub ? { public: pub } : {}) } : null };
   });
 
   app.post<{ Body: { token: string; username: string; password: string } }>('/api/v1/auth/setup', {

@@ -53,6 +53,45 @@ and `scripts/read-mailpit.mjs <since>` prints the mails mailpit received.
 - **Tests**: the machine page and the search through the HTTP API on the fake homelab (6), and the changed wording in the
   Status, preflight and module tests.
 
+### Item 54: the plan in time, and last night
+
+- **Real, a maintenance window on the lab** (`next` 471f356 on lab-app, 27 November): the ring "Lab nightly" set through its
+  form to automatic, no waiting days, a window at 09:05 for an hour, lab-linux its member. The Plan page before it
+  (`P54-before-plan-*`, 08:49): "09:05 window: lab-linux: 126 updates, because the ring patches as soon as updates appear",
+  marked known exploited (item 47's data), and its deadline on the 28th marked as met by that window. The planner then
+  made exactly that job by itself at 09:08:33, inside the window (`trigger: policy`), and it ended "Installed 126
+  updates, rebooted; healthy" at 09:09:59 (`P54-window-job*`).
+- **Real, last night** (`P54-last-night`): the overview's card on the lab's real history since 18:00 the day before.
+  **Found there**: it listed lab-linux four times as patched, eight rollback lines, and said a script's rollback held
+  versions back. Grouped by machine with the count and the last outcome, held versions only for updates (1627249), a
+  subject that counts jobs both ways (afterwards).
+- **Real, the morning message**: switched on for 09:00 through the settings API, sent once by the background task at 09:14
+  as an event that goes out at once, and in the lab's mail catcher: "[Liminal] Last night: 4 patched, 2 rolled back, 1 for
+  you to decide" with the grouped sentences (`P54-morning-mail`); switched off again.
+- **Tests**: the plan names exactly what the planner then makes jobs for, in that window (and after the dry run, the real
+  patch); waiting days and the known exploited fast track with their reason; an approval ring; the evening before in the
+  installation's time zone; last night's sentences and the morning message once, only when something happened (5).
+
+### Item 55: signing in
+
+- **Real, on the lab** (`next` 1627249 on lab-app, 09:12 to 09:13, `scripts/lab-c8.mjs twofa`, `T55-*`): the second factor
+  turned on through Settings, Account: the key read from the dialog into `.dev/lab/` only, a code computed from it (RFC
+  6238, as an authenticator app does), ten recovery codes shown once; the key, the QR code and the codes are hidden in
+  every picture. A new browser: the password, then the code page, then signed in. Saving the mail settings asked for the
+  code again (the step-up dialog), and saved after it. The sessions and the sign-in log listed. Turned off again through
+  the step-up; the key file deleted. The lab is left with the second factor off.
+- **Real, the delay**: eight wrong passwords for the owner's name from an untrusted client on the workstation (no device
+  cookie): five answered 401, then 429 with Retry-After 899 s (`T55-failures.txt`).
+- **Tests** (the branch's own, D-216): TOTP against RFC 6238's vectors, the step window and replay, recovery codes once,
+  the step-up table on every guarded route, sessions, the log, the device-cookie throttle, the console recovery, the
+  demo's refusals and masking, the QR encoder against published codewords and an independent implementation.
+
+### A security fix found on the way (item 57's attack)
+
+- `GET /%61pi/v1/audit` answered 200 with the audit log without a session on `next` (and so on main): the request hooks
+  looked at the raw address, the router decoded `%61`. Confirmed on the dev server, fixed in both hooks (3b69032), a test
+  that fails on the old code; checked again: 401.
+
 ## 2026-11-27 and 28, brief continuation 7: items 44 to 51 (branch next)
 
 ### Item 44: the demo

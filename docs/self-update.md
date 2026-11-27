@@ -34,7 +34,7 @@ by hand ([install.md](install.md), *Update*) is unchanged.
 
 ## What can go wrong, and what happens then
 
-Thought through before the code was written (item 56, D-217).
+Thought through before the code was written (item 56, D-218).
 
 - **The app dies in the middle.** The job is persisted like every other; it resumes at its step when the app is back.
   Before the snapshot: nothing changed, the job continues. During the snapshot: the job notes the snapshot's name

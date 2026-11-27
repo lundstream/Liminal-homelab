@@ -81,6 +81,13 @@ overview.
   `LIMINAL_DEMO_BIND=0.0.0.0 docker compose -f docker-compose.demo.yml up --build`. Another port:
   `LIMINAL_DEMO_PORT=8090` (in PowerShell set them with `$env:NAME = "value"` first).
 
+## A public variant
+
+For a server that strangers can reach, there is a narrower, hardened variant with its own compose file:
+visitors share one account, so it keeps only what replays the pretend home, limits sign-ins and jobs per
+address, has no way out to the network, and starts again from the beginning every two hours. It is
+prepared, not deployed anywhere: [docs/public-demo.md](public-demo.md).
+
 ## How it is made
 
 The pretend home is the fake providers the tests use (`server/src/providers/fake/`,

@@ -2954,3 +2954,66 @@ most), the `X-Liminal` header, and D-103's limits in memory. What was missing is
   (true of every one-time code); passkeys (WebAuthn); the limits and challenges live in memory (a restart clears
   them, as D-103 chose); a device cookie stolen from the owner's browser gives its thief the device's budget,
   which matters little to someone who could take the session cookie from the same place.
+
+**D-217 Item 57: the public demo, narrowed and hardened for strangers, prepared and deployed nowhere.** People
+who vote may not install anything, so the owner may want the demo on a server of his own; strangers then
+share one account between resets, and the machine it runs on is exposed. Built on the branch `item-57` by a
+second agent of the session, with its own database, compose project and image tag; docs/public-demo.md.
+- *One flag, only with the demo*: `LIMINAL_PUBLIC_DEMO=1` from the process environment (never `.env`, a setting
+  or the database, as D-206), valid only with `LIMINAL_DEMO=1`; anything else at start is refused, also any
+  other value (a typo must not give the wider demo) and its two settings without it
+  (`LIMINAL_PUBLIC_DEMO_RESET_MINUTES`, default 120, 0.1 to 1440; `LIMINAL_PUBLIC_DEMO_EDGE`, one IP).
+  `Config.publicDemo` is optional, so every hand-made Config is a normal installation or the plain demo.
+- *The allow-list narrowed, not a second list*: `PUBLIC_ALLOWED` in `demo/policy.ts` is a subset of the
+  demo's: sign in and out, Dry run, Patch now, a container update, approving, the pretend Windows helper,
+  test, preflight, collect, discovery, the pretend scan, offering a held version again. Everything that keeps
+  text a visitor typed (rings, exclusions with reasons, health checks, scripts, schedules, portals, finding
+  acknowledgements, the software module) or rearranges the story for the next visitor (membership, removing an
+  inventory item or a health check) is refused with its own message; so is Stop, because one visitor would
+  stop another's job and a job ends by itself in about a minute. `demo/public.test.ts` has one row with the
+  reason per entry of the demo's list and fails on a new one. The schedule preview only reads but was refused
+  too: there is nothing to save it into. Considered: hiding the refused buttons in the UI; the plain demo's
+  pattern (a button that says why) was kept, so no page changed but the label.
+- *Free text that still reaches the app*: a container update names its containers, and the job keeps the name
+  as its subject in every visitor's job list; the public demo accepts only the pretend host's own containers.
+- *Reads reviewed too*: the audit log shows every visitor's address and what a failed sign-in typed as the
+  user name, so the public demo answers it with "Not shown in the public demo". Every read route the app
+  registers must be listed in the test as shown or in `PUBLIC_HIDDEN_READS`; a new one fails the test until
+  someone decides. Item 55's sessions list and sign-in log will show addresses and user agents (a header a
+  visitor chooses): at merge they belong in that list.
+- *Limits*: in the app, per address (IPv6 by its /64): 10 sign-ins in 10 minutes, counted whether they succeed
+  or not (each is a 128 MiB scrypt hash), 10 job starts in 10 minutes, 120 changes of any kind in 10 minutes;
+  and at most 4 jobs queued or running at once for everyone (the story's waiting approval not counted), checked
+  and started one request at a time so the cap is exact. The sign-in rule per user name is dropped in the
+  public demo: the account is shared and its password public, so it would only let one visitor lock out
+  everyone. Messages say which limit and when to try again, with `Retry-After`.
+- *The edge*: an `internal: true` network cannot publish a port, and no new image may be pulled, so a reverse
+  proxy written for this in Node's `http` (`server/src/demo/edge.ts`, built as `server/dist/edge.js`, run from
+  the demo image) stands between `front` and a normal network. Plain HTTP/1.1 to one upstream, no upgrade,
+  CONNECT, absolute URL or needless percent-escape; body 64 KiB, head 16 KiB in 10 s, request 30 s, answer
+  30 s, 24 connections per address and 512 in all, 120 requests then 10 a second per address; drops what a
+  client says about itself and names the visitor in `X-Forwarded-For`, which the app trusts from the edge's
+  fixed address alone (Fastify's `trustProxy` with one IP). A TLS proxy of the owner's can be trusted by the
+  edge (`LIMINAL_PUBLIC_DEMO_PROXY`). The edge's process runs under the demo's guard, allowed only the app.
+- *The containers*: users 70 and 1000, read-only file systems, `cap_drop: [ALL]`, `no-new-privileges`, no
+  socket or host mount, memory without swap, CPU and process limits, `restart: always`, rotated logs. Postgres
+  writes only its tmpfs data and socket; the app and the edge write nothing (an empty read-only tmpfs on the
+  image's `/data`, so Docker makes no writable anonymous volume). Two internal networks, so the edge cannot
+  reach the database. Postgres runs as its own user, which needs no capability for its entrypoint.
+- *The reset*: the app exits with code 0 on its timer and Docker starts it again; the start empties the
+  database and plays the story (D-206). A watch on the demo's marker row makes the app exit too when its
+  database was emptied under it (a restarted database container, whose tmpfs is new), at once when the
+  settings table is missing. Proved by a run (a visitor's session and job gone after a 2-minute reset) and by
+  a test that starts the real process with a 6-second timer and waits for exit code 0.
+- *Found while attacking it, and not only in the demo*: the app's `onRequest` hook decided by the raw URL
+  whether a request was under `/api/v1/`, while the router decodes escapes, so `GET /%61pi/v1/audit` answered
+  the audit log without a session, and the X-Liminal check and the demo's policy were skipped the same way. In
+  a normal installation every read answered anyone who could reach the app (D-213's review had checked the
+  routes, not other spellings of them). The hook now decides by the route matched as well, with a test that
+  fails on the old code; the edge refuses such paths too.
+- *Measured* (docs/public-demo.md): building without cache 21 to 28 s, ready 6.5 to 7.2 s, a reset 3.7 s; at
+  rest db about 100 MiB, app 50 to 91, edge 15; Patch now adds little; six sign-ins at once took the app to
+  308 and 349 MiB in two runs, under its 640.
+- *Not done*: nothing deployed or published beyond 127.0.0.1; no TLS proxy, Linux host, IPv6 visitor or
+  distributed flood tried; no firewall rule for the edge's way out. The guide's Swedish paragraph tells the
+  owner what risk remains and what to put in front of it.

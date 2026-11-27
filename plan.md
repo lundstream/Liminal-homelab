@@ -76,10 +76,10 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 50 | 51 | Close: review, gate, merge, docs, tokens, lab left ready, final report | done |
 | 51 | 52 | The recording of scenario B, made for the owner; stills for the entry (brief continuation 8) | done (the plan's still follows item 54) |
 | 52 | 53 | The app, understandable at first sight: navigation, a page per machine, search, empty states, speed | done |
-| 53 | 54 | The plan, shown in time: the next 14 days, and last night | not started |
-| 54 | 55 | Signing in: a second factor, sessions, a sign-in log, a delay after failures | not started |
+| 53 | 54 | The plan, shown in time: the next 14 days, and last night | done |
+| 54 | 55 | Signing in: a second factor, sessions, a sign-in log, a delay after failures | done |
 | 55 | 56 | Liminal updates itself with the safety net it gives others | not started |
-| 56 | 57 | The demo, safe enough to put on the internet (prepared, deployed nowhere) | not started |
+| 56 | 57 | The demo, safe enough to put on the internet (prepared, deployed nowhere) | done (the reviewer's attack in item 58) |
 | 57 | 58 | Close: review, gate, merge, docs, tokens, lab left ready, final report | not started |
 | – | 10 | Proxmox host patching | on hold, waiting for real-machine test |
 
@@ -710,19 +710,24 @@ pretend home and, where the lab allows, a real run recorded in docs/verification
   keyboard alone. "Machine" as the one word in the UI; empty pages say what to do first. Checked in the dev app, an empty
   installation, the lab and the demo in both themes at 1360 and 390 px; every page under half a second, nothing slow
   (D-215).
-- **54. The plan in time: not started.** The next 14 days from the planner's own code (windows, what it would patch
-  and why, schedules, approvals, deadlines, certificates); last night's summary on the overview in sentences made by
-  code, and an optional morning mail, off by default.
-- **55. Signing in: not started.** TOTP second factor (QR, secret and recovery codes shown once), asked again before
-  the most dangerous actions; signed-in sessions with an end button; a sign-in log; a delay after failures that
-  cannot lock the owner out from elsewhere; recovery from the machine's console only.
+- **54. The plan in time: done.** `decidePatchJobs` is what the planner decides; the planner makes its jobs from it and
+  the plan ahead (`/plan`, Patching) asks it for every window of the next 14 days: what it would patch and why, schedules,
+  approvals, deadlines (marked when a window before them meets them), certificates. "Since yesterday evening" on the
+  overview in sentences from the job history, grouped by machine; a morning message, off by default, only when something
+  happened. Real on the lab: the plan named lab-linux in a 09:05 window, the planner made that job at 09:08 and it
+  installed 126 updates; the card and the morning mail on the lab's real history (found there: one line per job, fixed).
+- **55. Signing in: done.** Built on its own branch by a second agent (D-216) and merged: a TOTP second factor with a
+  QR code drawn by the app's own encoder, recovery codes, the step-up table, sessions, a sign-in log, device cookies
+  instead of the per-user-name lock, `disable-2fa` on the console. Real on the lab: on, sign-in with a code, a guarded
+  action asking again, off again; eight wrong passwords from an untrusted client delayed after five.
 - **56. Liminal updates itself: not started.** For an installation in a Proxmox guest reachable by its own token: the
   running and waiting version (a git tag fetched and verified by the machine, its address confirmed by the owner), a
   snapshot of its own guest, the update, a health check from outside in, and a rollback of its own guest when it
   fails. Never anything but itself.
-- **57. A public demo variant: not started.** A separate compose file and guide: no privileges, read-only file
-  system, no Docker socket, no outbound network, limits, reset on a timer and on restart, visitors cannot change
-  anything that matters, rate limits, a banner; deployed nowhere.
+- **57. A public demo variant: done.** Built on its own branch by a second agent (D-217) and merged:
+  `docker-compose.public-demo.yml` and docs/public-demo.md, an edge in Node in front of an internal network, read-only
+  containers as users without privileges, limits, a reset timer, a narrowed allow-list, rate limits, the banner. Its
+  attack found that an escaped address skipped the session check on every installation (fixed, 3b69032).
 - **58. Close: not started.** Review by a separate agent, gate, merge, gitleaks, Swedish texts, tokens, the lab left
   in its normal state, the final report as one guide.
 

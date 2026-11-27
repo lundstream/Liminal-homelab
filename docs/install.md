@@ -93,6 +93,20 @@ things when they happen. **Status** lists every machine and container with one s
 and log line; *Copy log as text* puts the whole job on the clipboard (secrets removed) for a forum
 post or an issue.
 
+**Since yesterday evening** (on the overview) says in plain sentences what happened since 18:00 the
+evening before: what was patched, what was rolled back and why, what was stopped or held back, and what
+waits for your decision. The sentences are made by code from the job history, never by a language model.
+Settings, Mail and notifications can send the same every morning at an hour you choose, by mail and to
+the ntfy and Discord channels, only when something happened; it is off until you turn it on.
+
+**Patching, Plan** shows the next 14 days the way the planner will go through them: each maintenance
+window and what it would patch there and why (the ring's waiting days have passed, a deadline, a known
+exploited vulnerability that may skip the waiting days), the scheduled scripts and installs, jobs that
+wait for your approval, deadlines that pass (and whether a window before them meets them) and
+certificates that expire. It is computed by the planner's own decision code from what the app knows
+now, so it never promises what the planner would not do; updates that appear later are not in it, and
+it assumes each planned job succeeds. Nothing on it starts or changes anything.
+
 ## Update
 
 ```sh

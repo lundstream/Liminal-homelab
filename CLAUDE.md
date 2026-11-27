@@ -233,6 +233,20 @@ machines. Put it in a repo-root `.env` file or the environment.
   a literal via `likeAny`) and `components/Search.tsx` (pages and settings tabs, `SETTINGS_TABS`). An empty page says
   what belongs there and what to do first. `node scripts/check-ui.mjs pages|search|time` checks it in a real browser (dev,
   `LIMINAL_UI_URL` for the demo or a fresh install, `LIMINAL_UI_LAB=1` for the lab).
+- Item 54: what the planner decides is `decidePatchJobs` (`jobs/planner.ts`); `planPolicyJobs` makes jobs from it and the
+  plan ahead (`services/plan-ahead.ts`, `/plan`) asks it for every window of the next 14 days with `evaluateAll(ctx, at)`.
+  Never compute "what would be patched" a second way. Last night (`services/last-night.ts`) is sentences from the job
+  history since 18:00 the evening before; the morning message is the event `morning_summary` (in `IMMEDIATE`), made only
+  when `notify.morningSummary` is on and something happened.
+- Item 55 (D-216): every route that adds or changes a connection, stores a secret, turns the second factor off or updates
+  the app itself is in `STEP_UP_ROUTES` (`auth/step-up.ts`); a seal inside a request that is not on it is refused (the
+  tripwire) and a test counts every `box.seal`. Moving a sealed value is `box.reseal`. Recovery from a lost device is
+  `node server/dist/cli.js disable-2fa <user>` on the machine's console only.
+- Item 56 (D-218, docs/self-update.md): the app updates itself only through `deploy/self-update.sh` (root on its VM, a
+  systemd path unit) and the shared folder `/etc/liminal/self-update` (inbox: the app's requests; outbox: the updater's
+  answers); every Proxmox action on "itself" is a `self.*` maintenance action of the node (`providers/self-guest.ts`),
+  which checks the VM's SMBIOS UUID against this machine's before anything changes. `/api/v1/health` carries the commit
+  and `selfCheck` (`services/health.ts`). While a `self_update` job runs, the planner and the schedules start nothing.
 - Item 44, the demo (D-206): only `LIMINAL_DEMO=1` in the process environment turns it on (the demo image
   has it built in); never add a setting for it. In the demo the provider registry has no real provider, the
   targets service refuses non-`fake:` addresses, `demo/guard.ts` refuses every socket but the database's,

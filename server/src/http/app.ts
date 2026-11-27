@@ -13,7 +13,8 @@ import { errorMessage } from '../lib/log';
 import { audit } from '../lib/audit';
 import { auditLog } from '../db/schema';
 import { and, eq, gt, or, sql } from 'drizzle-orm';
-import { demoAllows, demoRefusal } from '../demo/policy';
+import { demoRefusal } from '../demo/policy';
+import { installPublicDemo } from '../demo/public';
 import { requestScope, sealTripwire, STEP_UP_CODE, STEP_UP_MESSAGE, stepUpFresh, stepUpRule } from '../auth/step-up';
 import { selfCheck } from '../services/health';
 
@@ -24,6 +25,10 @@ declare module 'fastify' {
     authSession: SessionInfo | null;
     /** The newest audit id when a mutating request started (item 12). */
     auditMark?: number;
+  }
+  interface FastifyInstance {
+    /** Item 57: in the public demo, every route registered (for the test that keeps reads reviewed). */
+    publicDemoRoutes?: string[];
   }
 }
 
@@ -50,7 +55,9 @@ export async function buildApp(ctx: AppContext, opts: { logger?: boolean } = {})
   // HTTPS when the install script provided a certificate (always in production).
   const app = Fastify({
     logger: opts.logger === false ? false : { level: process.env.HTTP_LOG_LEVEL ?? 'warn' },
-    trustProxy: false,
+    // Item 57: the public demo stands behind its edge, whose X-Forwarded-For names the visitor; it is
+    // trusted from the edge's own address alone. Everywhere else, and without that address, nobody's.
+    trustProxy: ctx.cfg.publicDemo?.edgeAddress ? [ctx.cfg.publicDemo.edgeAddress] : false,
     bodyLimit: 2 * 1024 * 1024,
     ...(ctx.cfg.tls ? { https: { cert: fs.readFileSync(ctx.cfg.tls.cert), key: fs.readFileSync(ctx.cfg.tls.key) } } : {}),
   }) as unknown as FastifyInstance;
@@ -59,6 +66,8 @@ export async function buildApp(ctx: AppContext, opts: { logger?: boolean } = {})
   app.decorateRequest('user', null);
   app.decorateRequest('authSession', null);
   app.decorateRequest('auditMark', undefined);
+  // Item 57: before any route, so the limits wrap the routes they guard.
+  if (ctx.cfg.publicDemo) app.decorate('publicDemoRoutes', installPublicDemo(app, ctx).routes);
 
   // Item 55: every request runs in a scope that knows its route, so a secret sealed by a route that is not
   // on the step-up table is refused (auth/step-up.ts). Callback style, so the hooks and the handler after it
@@ -86,10 +95,10 @@ export async function buildApp(ctx: AppContext, opts: { logger?: boolean } = {})
     if (!PUBLIC_API.has(req.routeOptions.url ?? url) && !req.user) {
       return reply.code(401).send({ error: 'Not signed in' });
     }
-    // Item 44 (D-206): the demo lets through only what stays inside its pretend home.
-    if (ctx.cfg.demo && !demoAllows(req.method, req.routeOptions.url)) {
-      return reply.code(403).send({ error: demoRefusal(req.method, req.routeOptions.url) });
-    }
+    // Item 44 (D-206): the demo lets through only what stays inside its pretend home; item 57: the
+    // public demo only what replays it, and it hides the reads that show other visitors.
+    const refusal = ctx.cfg.demo || ctx.cfg.publicDemo ? demoRefusal(req.method, req.routeOptions.url, !!ctx.cfg.publicDemo) : null;
+    if (refusal) return reply.code(403).send({ error: refusal });
     if (MUTATING.has(req.method)) req.auditMark = await latestAuditId(ctx);
   });
 

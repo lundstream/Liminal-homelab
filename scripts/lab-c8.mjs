@@ -154,8 +154,55 @@ async function self(prefix, step, arg) {
   } finally { await page.close(); }
 }
 
+/**
+ * Follows a job through the app's API while the app restarts and its VM may be rolled back under it: a request
+ * that fails is tried again, and a session the rollback forgot is made again. Prints every change of a step.
+ */
+async function follow(jobId, prefix, minutes = 40) {
+  const end = Date.now() + minutes * 60_000;
+  let cookie = '';
+  const seen = new Map();
+  const login = async () => {
+    const r = await fetch(`${BASE}/api/v1/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Liminal': '1' }, body: JSON.stringify({ username: cfg.user, password: cfg.password }) });
+    cookie = (r.headers.get('set-cookie') ?? '').split(';')[0];
+  };
+  let last = '';
+  for (;;) {
+    if (Date.now() > end) throw new Error(`job ${jobId} did not finish within ${minutes} minutes`);
+    try {
+      if (!cookie) await login();
+      const r = await fetch(`${BASE}/api/v1/jobs/${jobId}?afterLogId=999999999`, { headers: { cookie }, signal: AbortSignal.timeout(10_000) });
+      if (r.status === 401) { cookie = ''; continue; }
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const d = await r.json();
+      for (const s of d.steps) {
+        const key = `${s.status}:${s.attempt}`;
+        if (seen.get(s.seq) !== key) {
+          seen.set(s.seq, key);
+          if (s.status !== 'pending') say(`   step ${s.seq + 1} ${s.title}: ${s.status}${s.attempt > 1 ? ` (attempt ${s.attempt})` : ''}${s.error ? ` | ${s.error.split('\n')[0].slice(0, 200)}` : ''}`);
+        }
+      }
+      if (['succeeded', 'failed', 'rolled_back', 'stopped', 'cancelled'].includes(d.job.status)) {
+        say(`job ${jobId}: ${d.job.status}: ${d.job.summary}`);
+        const log = await (await fetch(`${BASE}/api/v1/jobs/${jobId}/log.txt`, { headers: { cookie } })).text();
+        saveText(`${prefix}-job`, log);
+        return d.job;
+      }
+      last = '';
+    } catch (e) {
+      const m = `the app does not answer (${e.message}); trying again`;
+      if (m !== last) say(m);
+      last = m;
+    }
+    await sleep(5000);
+  }
+}
+
 const [cmd, ...rest] = process.argv.slice(2);
-const commands = { twofa: () => twofa(rest[0]), failures: () => failures(rest[0]), self: () => self(rest[0], rest[1], rest[2]) };
+const commands = {
+  twofa: () => twofa(rest[0]), failures: () => failures(rest[0]), self: () => self(rest[0], rest[1], rest[2]),
+  follow: () => follow(rest[0], rest[1]),
+};
 if (!commands[cmd]) { console.error('usage: node scripts/lab-c8.mjs twofa|failures|self ...'); process.exit(2); }
 commands[cmd]().then(() => process.exit(0), (e) => { console.error('FAILED:', e.message); process.exit(1); });
 void get; void apiLogin; void waitJob;

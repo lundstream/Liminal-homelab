@@ -4,6 +4,10 @@
 // the app reaches out (mail, channels, a language model, a backup server, module addresses) or stop
 // the app is switched off, and so is anything that could lock a visitor out (item 55: the second factor,
 // ending other sessions; the sign-in delay per user name is off in the demo, auth/ratelimit.ts).
+//
+// Item 57: the public variant (LIMINAL_PUBLIC_DEMO=1) is shared by strangers between its resets, so it
+// narrows the list to actions that only replay the pretend home; anything that keeps text a visitor
+// typed, or rearranges the story for the next visitor, is refused there too (PUBLIC_ALLOWED below).
 
 export const DEMO_ACTION_REFUSED =
   'Switched off in the demo: this would add a connection or reach outside the pretend home. Install the app on a VM of your own to use it (README.md).';
@@ -25,10 +29,14 @@ const LOCKOUT = new Set([
   'DELETE /api/v1/auth/sessions/:id',
 ]);
 
-/** The words a refused request gets. */
-export function demoRefusal(method: string, route: string | undefined): string {
-  return route && LOCKOUT.has(`${method} ${route}`) ? DEMO_LOCKOUT_REFUSED : DEMO_ACTION_REFUSED;
-}
+
+/** Item 57: allowed in the demo on a visitor's own computer, refused in the public variant. */
+export const PUBLIC_DEMO_REFUSED =
+  'Switched off in the public demo: everyone who visits shares it, so it keeps nothing a visitor types or sets up for the next one. Start the demo on your own computer to try this (docs/demo.md).';
+
+/** Item 57: a read the public variant does not show. */
+export const PUBLIC_DEMO_HIDDEN =
+  'Not shown in the public demo: it would show what other visitors typed and the addresses they came from.';
 
 /** Method and route pattern, as Fastify names them. */
 const ALLOWED = new Set([
@@ -87,14 +95,67 @@ const ALLOWED = new Set([
   'POST /api/v1/modules/software/files',
 ]);
 
+/**
+ * Item 57: the public variant's list, a subset of ALLOWED. Each entry replays the pretend home and
+ * keeps no text a visitor typed: signing in and out, Dry run and Patch now (container names are checked
+ * against the pretend host's containers, demo/public.ts), approving the job that waits, installing the
+ * pretend Windows helper, and what the app reads from the pretend machines. Job starts and sign-ins are
+ * limited per address there (demo/public.ts). The reason for every entry of ALLOWED that is left out is
+ * in demo/public.test.ts, one row each.
+ */
+const PUBLIC_ALLOWED = new Set([
+  'POST /api/v1/auth/login',
+  'POST /api/v1/auth/logout',
+  'POST /api/v1/jobs',
+  'POST /api/v1/jobs/:id/approve',
+  'POST /api/v1/targets/:id/test',
+  'POST /api/v1/targets/:id/preflight',
+  'POST /api/v1/targets/:id/collect',
+  'POST /api/v1/targets/:id/helper',
+  'POST /api/v1/inventory/discover',
+  'POST /api/v1/findings/scan',
+  // Offer a held version again: the next job tries it and rolls back again.
+  'DELETE /api/v1/pending-updates/:id/hold',
+]);
+
+/**
+ * Item 57: reads the public variant answers with PUBLIC_DEMO_HIDDEN. The audit log shows every
+ * visitor's address and what a failed sign-in typed as the user name. Every read route is reviewed for
+ * this list: demo/public.test.ts fails on a new one until it is listed here or among the reads shown.
+ */
+const PUBLIC_HIDDEN_READS = new Set([
+  '/api/v1/audit',
+  // Item 55: the sessions and the sign-in log show visitors' addresses, browsers and the names they typed.
+  '/api/v1/auth/sessions',
+  '/api/v1/auth/sign-ins',
+]);
+
+const READS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
 /** Whether the demo lets this request through. GET and HEAD always read only. */
-export function demoAllows(method: string, route: string | undefined): boolean {
-  if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') return true;
-  if (!route) return false;
-  return ALLOWED.has(`${method} ${route}`);
+export function demoAllows(method: string, route: string | undefined, publicDemo = false): boolean {
+  return demoRefusal(method, route, publicDemo) === null;
+}
+
+/** Why the demo refuses this request, or null when it lets it through. */
+export function demoRefusal(method: string, route: string | undefined, publicDemo = false): string | null {
+  if (READS.has(method)) return publicDemo && route && PUBLIC_HIDDEN_READS.has(route) ? PUBLIC_DEMO_HIDDEN : null;
+  const key = `${method} ${route}`;
+  if (!route || !ALLOWED.has(key)) return LOCKOUT.has(key) ? DEMO_LOCKOUT_REFUSED : DEMO_ACTION_REFUSED;
+  if (publicDemo && !PUBLIC_ALLOWED.has(key)) return PUBLIC_DEMO_REFUSED;
+  return null;
 }
 
 /** For the tests: every pattern the list names. */
 export function demoAllowList(): string[] {
   return [...ALLOWED];
+}
+
+/** For the tests: the public variant's list and its hidden reads. */
+export function publicDemoAllowList(): string[] {
+  return [...PUBLIC_ALLOWED];
+}
+
+export function publicDemoHiddenReads(): string[] {
+  return [...PUBLIC_HIDDEN_READS];
 }
