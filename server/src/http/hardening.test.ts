@@ -57,14 +57,18 @@ test('five failed sign-ins from one address lock it out for the window, even wit
   assert.equal(failed.at(-1)!.details?.limited, true);
 });
 
-test('a successful sign-in clears the count; ten failures across addresses lock the user name', async () => {
+test('a successful sign-in clears the count; failures across addresses delay the user name for clients without a device cookie', async () => {
   for (let i = 0; i < 4; i++) await login('wrong password', '10.0.1.1');
   assert.equal((await login(PASSWORD, '10.0.1.1')).statusCode, 200);
   for (let i = 0; i < 4; i++) assert.equal((await login('wrong password', '10.0.1.1')).statusCode, 401);
 
   ctx.clock.advance(15 * 60_000);
-  for (let i = 0; i < 10; i++) assert.equal((await login('wrong password', `10.0.2.${i}`)).statusCode, 401);
-  assert.equal((await login(PASSWORD, '10.0.3.1')).statusCode, 429, 'the user name is locked from any address');
+  // Item 55 replaced D-103's 15-minute lock of the user name: five free, then a short delay that grows
+  // (http/signin.test.ts has the rest: its cap, and that a device the owner signed in from is not delayed).
+  for (let i = 0; i < 6; i++) assert.equal((await login('wrong password', `10.0.2.${i}`)).statusCode, 401);
+  const delayed = await login(PASSWORD, '10.0.3.1');
+  assert.equal(delayed.statusCode, 429, 'a client without a device cookie waits');
+  assert.equal(delayed.headers['retry-after'], '30');
   ctx.clock.advance(15 * 60_000);
 });
 

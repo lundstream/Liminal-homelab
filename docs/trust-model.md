@@ -80,8 +80,11 @@ core only ever sees the public half.
 | --- | --- | --- |
 | SSH private keys, Proxmox API token secrets, SMTP password, AI API keys | Postgres | AES-256-GCM, key in `/etc/liminal/secret.key` on the VM, outside the database; each ciphertext bound to its row |
 | Public keys, pinned host keys and certificate fingerprints | Postgres | public data |
-| Inventory, state, findings, job history, audit log | Postgres | database backups |
+| Inventory, state, findings, job history, audit log, sign-in log | Postgres | database backups |
 | Admin password | Postgres | scrypt hash |
+| Second factor secret | Postgres | AES-256-GCM like the keys above (`user:<id>:totp`) |
+| Recovery codes | Postgres | only an HMAC-SHA256 of each, keyed from `secret.key` |
+| Sessions | Postgres | only a SHA-256 of each cookie |
 | Proxmox host configuration backups (item 10) | data volume | the VM's disk |
 
 ## What a compromise would expose
@@ -110,6 +113,81 @@ the core only uses a zone's own credentials against it.
 
 **The admin web session.** Full control of the core's actions, but not the raw
 secrets: the UI never returns private keys or token secrets after saving them.
+With the second factor on, a stolen session cookie can still start jobs on the
+machines the app already knows, but it cannot add or change a connection, point a
+secret somewhere else or turn the second factor off without a current code (see
+Signing in, below).
+
+## Signing in
+
+The web UI is the way to every key the app holds, so signing in is guarded in
+layers. All of it uses Node's own cryptography; no library was added.
+
+- **The session.** A random 256-bit token in a cookie that scripts cannot read
+  (HttpOnly), sent only to the app itself (SameSite=Strict) and only over HTTPS
+  in production (Secure). The database keeps only its SHA-256. A session ends after
+  24 hours without use and after 7 days in any case. Every change also needs the
+  `X-Liminal: 1` header, which a form on another site cannot send. Settings,
+  Account and segmentation lists the signed-in sessions (when, from which address,
+  which browser, which one is this one): end one, or every other one. Changing the
+  password, or turning the second factor on, ends every other session.
+- **The second factor.** Optional, and recommended. Time-based one-time codes
+  (RFC 6238: HMAC-SHA1, six digits, 30-second steps), so any authenticator app
+  works. It is set up from Settings, Account and segmentation with a QR code; the
+  key is shown once (also as text and as the `otpauth://` address) and switched on
+  only after a current code was typed. The key is sealed like every other secret.
+  A code is accepted for the step before and after the current one (a phone's clock
+  a little off) and never twice: the last step used is stored, and a code of that
+  step or an earlier one is refused. Ten recovery codes are shown once; each signs
+  in once; only an HMAC of each, keyed from `secret.key`, is stored.
+  The code is asked only after the right password: a wrong password gets exactly the
+  same answer whether the second factor is on or not, so an attacker learns nothing
+  about it before the password is right. A correct password waits five minutes for
+  its code, from the same address, for at most five wrong codes.
+- **Asked again (step-up).** With the second factor on, the most dangerous actions
+  ask for a code again: adding or changing a target or a credential (an address, a
+  key, a token, a trusted host key, a zone or the guest a machine's snapshots act
+  on), every setting that stores a secret (mail, notification channels, the
+  language model, the backup server, module addresses, secret parameters of
+  scripts and schedules), new recovery codes, and turning the second factor off. A
+  code entered for this counts five minutes, on that session only. The list is one
+  table (`server/src/auth/step-up.ts`). A request that seals a new secret while it
+  is not on that table is refused by the secret store itself, and a test fails
+  when a place that seals a secret is added without being accounted for. Removing
+  a secret or a connection is not on the list: it cannot send a secret anywhere.
+- **Slowing down guessing.** Five failed sign-ins from one address stop that
+  address for 15 minutes. A browser that has signed in successfully gets a signed,
+  long-lived device cookie (OWASP's "device cookies"); it is not a session and opens
+  nothing. Failures from browsers without one are counted per user name: five
+  free, then a delay that doubles from 30 seconds and stops at five minutes, never
+  longer. A browser with a device cookie for that user name is not delayed by them
+  at all; it has a budget of its own (10 failures in 15 minutes, then it counts as
+  one without a cookie for 15 minutes). So someone failing on purpose from other
+  addresses can slow strangers down but can never keep the owner out. A delay is
+  answered (429 with Retry-After) before the password is checked. The counts are
+  in memory: a restart clears them.
+- **The sign-in log.** Every attempt: when, the user name as typed (at most 64
+  characters), the address, the browser (shortened), and how it ended (signed in,
+  with a recovery code, password right and no code given, wrong password, wrong
+  code, unknown user name, delayed; a delayed one at most once a minute per
+  address and name). Kept 90 days, shown newest first in Settings, Account and
+  segmentation. "Password right, no code given" at a time the owner did not sign in
+  means the password is known to someone.
+- **Recovery from the console only.** When the phone and the recovery codes are
+  both lost, nothing on the web turns the second factor off. On the app's VM:
+  `docker compose exec app node server/dist/cli.js disable-2fa <user>` turns it
+  off, ends every session of that user and writes the audit log; the password
+  stays (`reset-password <user>` is the same for a forgotten password). Whoever has
+  a shell on the VM holds `secret.key` anyway, so this gives nobody more than they
+  already have.
+- **In the demo** every visitor shares one account: the second factor and ending
+  other sessions are switched off, there is no delay per user name (the password
+  is public), and other visitors' addresses, browsers and typed user names are
+  hidden in the sessions, the sign-in log and the audit log.
+
+What it does not cover: there is one admin account and no roles; a code phished
+in real time (someone who relays the password and the code at once) is not
+stopped, as with every one-time code; passkeys (WebAuthn) are not built.
 
 ## Recommended network layout
 

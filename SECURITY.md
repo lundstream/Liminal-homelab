@@ -21,9 +21,24 @@ Please include what is affected (version or commit), how to reproduce it, and wh
 could do with it. You will get an answer within a week. Once a fix is released, the report is
 credited in the release notes unless you prefer not to be named.
 
+## Signing in
+
+Turn on the second factor (Settings, Account and segmentation): time-based one-time codes from any
+authenticator app, ten recovery codes shown once, and a code asked again before anything that adds
+or changes a connection, stores a secret or turns the second factor off. The app also keeps a list
+of signed-in sessions you can end, a sign-in log of every attempt (90 days), and slows down
+guessing with device cookies, so that failures from elsewhere can delay strangers but never lock
+out a browser you have signed in from. If the phone and the recovery codes are both lost, only the
+machine's own console turns the second factor off (`node server/dist/cli.js disable-2fa <user>`,
+docs/troubleshooting.md). How each part works and what it does not cover: docs/trust-model.md,
+Signing in.
+
 ## In scope
 
 - The app itself: the API, sign-in, sessions and the setup token, rate limits, the web UI.
+- The second factor and its recovery codes, the step-up before dangerous actions (a route that
+  changes a connection or stores a secret without asking for a code is a vulnerability), device
+  cookies and the sign-in delays, the sign-in log, and `disable-2fa` on the console.
 - How secrets are kept: credentials and keys sealed at rest, never returned to the browser,
   replaced in logs, job text, mail and exports.
 - The zone rule: a credential used outside its zone, or a module reaching a target, a file,
@@ -39,6 +54,7 @@ credited in the release notes unless you prefer not to be named.
 
 - Your machines' own security: the operating systems, Proxmox, Docker and the services on them.
 - Attacks that need someone already signed in to the app as its owner, or root on the app's VM.
+  Getting past the second factor's step-up from a signed-in session is in scope.
 - Denial of service by flooding the app from your own network.
 - Findings from automated scanners without a way to exploit them.
 

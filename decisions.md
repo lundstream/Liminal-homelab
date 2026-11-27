@@ -2861,3 +2861,96 @@ on the lab.
 - *Left as it is, on purpose*: the job summaries already stored; "target" in the API and the code; the overview's "This
   app: needs a look" right after a new installation (the scan runs within hours; saying so is true); colours of
   "rolled back" (red on the Status page, amber on the job page: one is the machine's state, the other a handled outcome).
+
+**D-216 Item 55: signing in to a tool that holds the keys to every machine: a second factor, asked again before
+the dangerous actions, sessions, a sign-in log, and a delay nobody can turn into a lock-out.** What the sign-in had:
+scrypt passwords, a random session cookie (HttpOnly, SameSite=Strict, only its hash stored, 24 hours idle, 7 days at
+most), the `X-Liminal` header, and D-103's limits in memory. What was missing is built, with Node's own crypto
+(createHmac, randomBytes, hkdfSync, timingSafeEqual) and no new dependency. Migration `0020_spicy_pepper_potts.sql`.
+- *The second factor* (`auth/totp.ts`, `auth/second-factor.ts`): RFC 6238 with HMAC-SHA1, 6 digits, 30 seconds,
+  because every authenticator app reads exactly that; SHA-256 or 8 digits would be refused or ignored by some.
+  A code is accepted for the step before and after the current one, and only for a step later than the last one
+  used (`users.totp_last_step`, set by one conditional UPDATE, so two requests with the same code cannot both
+  win); that also refuses an older code still inside the window, which RFC 6238 section 5.2 allows. The key is
+  160 random bits, sealed as `user:<id>:totp`, shown once (QR code, text, `otpauth://` URI) and switched on only
+  by a current code. Ten recovery codes of 12 characters in Crockford's base32 (60 bits; no I, L, O, U), each
+  used once by a conditional UPDATE; only an HMAC-SHA256 keyed by HKDF from `secret.key` is stored, so a stolen
+  database alone cannot test guesses. Turning it on ends every other session (they were opened with the password
+  alone) and counts as the step-up for five minutes. Considered: storing the codes with scrypt (ten 128 MiB hashes
+  per attempt; the keyed HMAC gives the same protection against a database thief at no cost); SHA-256 alone
+  (60 bits could be ground offline).
+- *Sign-in asks for the code only after the right password.* A wrong password, an unknown user name and a user
+  with the second factor all get the same 401 body (a test compares them byte for byte), and the time stays the
+  dummy hash's. After the password, a 256-bit challenge in memory waits five minutes, for the same address, for at
+  most five wrong codes; then the password again.
+- *Step-up* (`auth/step-up.ts`): one table of routes. With the second factor on, each needs a code entered on the
+  same session in the last five minutes (`sessions.step_up_at`); otherwise 403 with `code: step_up_required`, and
+  the UI's API client opens a small dialog (`components/StepUp.tsx`), sends the code to `/api/v1/auth/step-up` and
+  repeats the request. On the table: targets (create, change, move, the guest link that decides which VM is
+  snapshotted and rolled back), credentials (create, change, move), trusting a host key or certificate, and every
+  route that seals a value: mail, the language model, the backup server, channels, module endpoints, schedules and
+  script versions when the body carries a secret (a `when` rule, so an ordinary schedule asks nothing), the second
+  factor's setup, new recovery codes, turning it off. The guard runs at preValidation: after the body is parsed,
+  before anything about the route is answered. Two ways keep the table complete: `SecretBox.onSeal` lets the HTTP
+  layer refuse a seal made inside a request that is not on the table (an AsyncLocalStorage scope per request), so a
+  forgotten route fails its first test with a 500 instead of storing a secret unguarded; and a test counts every
+  `box.seal` call in the source and fails until a new one is accounted for with the routes that reach it. Moving an
+  existing sealed value into another context (a schedule's secret into its job, a script version's default into
+  the next) is now `box.reseal`, which is not a new secret (three call sites changed). Left out on purpose:
+  deleting a secret or a connection (it cannot send a secret anywhere), and jobs on the machines the app already
+  knows (the owner's daily work; asking for a code there would teach the owner to type codes without reading).
+- *Sessions* (Settings, Account and segmentation): created, last seen, address, the browser shortened, "this
+  session"; End one, End all others. They are named by a new random `public_id`, never by the token's hash.
+- *The sign-in log* (`sign_ins`): every attempt with the user name as typed (at most 64 characters), address,
+  browser and result (success, recovery code, password right and no code given, wrong password, wrong code,
+  unknown user, delayed), kept 90 days by an hourly cleanup that also removes expired sessions. A sign-in that
+  reached the code is one row that ends as its result, so a normal sign-in is one line; "password right, no code
+  given" stays visible, because it means the password is known. A delayed attempt is written at most once a minute
+  per address and name, so a loop cannot fill the table. The first-run setup writes its sign-in too.
+- *The delay* (`SignInThrottle`, replacing D-103's per-user-name lock): D-103 refused a user name for 15 minutes
+  after ten failures from anywhere, so anyone could keep the owner out for good by failing ten times every quarter
+  of an hour. Now, after OWASP's "Slow down online guessing attacks with device cookies": a successful sign-in gives
+  the browser a signed device cookie for the user name (HMAC keyed from `secret.key`, a year, path
+  `/api/v1/auth`; it opens nothing). Failures from clients without one count per user name: five free, then a delay
+  doubling from 30 seconds to at most 5 minutes, fading 15 minutes after the last failure. A browser with a valid
+  device cookie is never delayed by those; it has its own budget (10 failures in 15 minutes, then it counts as a
+  stranger for 15 minutes). The per-address limit (5 in 15 minutes) stays for clients without a device cookie; a
+  trusted device is not held by it, so a shared address (a proxy, NAT) cannot keep the owner out either. A success
+  from a client without a cookie clears the strangers' count; one from a trusted device does not, so the owner
+  signing in does not hand strangers five new tries. Still in memory: a restart clears every count.
+- *Recovery only from the console*: `node server/dist/cli.js disable-2fa <user>` (`auth/console.ts`, next to
+  `reset-password`) turns the second factor off, ends every session of the user, writes
+  `auth.second_factor_disabled_cli`; it needs only the database. Nothing on the web turns it off without a code.
+  A shell on the VM already holds `secret.key`, so this gives nobody more than they have.
+- *The demo* (one shared account): setting up, confirming or turning off the second factor, step-up and ending
+  sessions stay off the allow-list and get their own words (`DEMO_LOCKOUT_REFUSED`: "every visitor shares one
+  account here"); the per-user-name delay is off (the password is printed on the sign-in page), the per-address one
+  stays. A visitor still sees the second factor (off, with the demo wording), the sessions and the sign-in log; other
+  visitors' rows show no address, browser or typed user name, and the audit log shows no address and no typed name
+  in the demo (it showed every visitor's address before).
+- *The QR code* (`lib/qr.ts`): no QR library was in node_modules, and one was not needed: byte mode, level M,
+  versions 1 to 10 (an otpauth URI needs 7 or 8), the mask by the penalty rules, under 400 lines with comments. The server encodes,
+  the UI draws an SVG (dark on light in both themes, tokens `--qr-dark` and `--qr-light`, as scanners expect).
+  Checked: Reed-Solomon against the published codewords of ISO/IEC 18004 annex I ("01234567", 1-M) and Thonky's
+  tutorial ("HELLO WORLD", 1-M); the format bits of all four levels and eight masks and the version bits of 7 to
+  10 against the standard's tables; the function patterns and the count of data modules for every version; and
+  fifteen whole symbols, every mask and versions 1, 2, 4, 7, 8, 9 and 10, bit for bit against an independent
+  implementation, node-qrcode 1.5.4, run once on the workstation from another project's node_modules (the matrices
+  are kept as data in `test/qr-reference.ts`; it is not a dependency). A whole symbol copied from a published
+  figure was not available offline, so the independent implementation stands in for it. The mask the app picks
+  differs from node-qrcode's in three of those cases: implementations read the finder-like rule (N3) and the dark
+  share (N4) differently; this one counts the quiet zone as light and a pattern with light on both sides once, as
+  ZXing does, and every mask gives a valid symbol. Not done: a scan with a real phone.
+- *Found while building*: the first recovery codes were hashed in their printed form with dashes, which the
+  normaliser refused, so all ten got the same hash; the unique index on (user, hash) failed the first real
+  insert, and a test now signs in with one. The schedules' and scripts' re-sealing would have tripped the new
+  guard; that is why `reseal` exists.
+- *Checked in a real browser* (headless Edge, the built app on its own port and database): turning it on with
+  the QR code, the recovery codes, signing in with a code, a guarded action asking for the code, a wrong code, the
+  action going through after the right one, Cancel saying "Not done"; the Account tab, the code step and the
+  dialogs in the night and morning themes at 1360 and 390 px without sideways scroll; and the demo's Account tab
+  with a second visitor hidden. Not run on the lab in this branch.
+- *Not covered*: one admin account and no roles; real-time phishing that relays the password and the code at once
+  (true of every one-time code); passkeys (WebAuthn); the limits and challenges live in memory (a restart clears
+  them, as D-103 chose); a device cookie stolen from the owner's browser gives its thief the device's budget,
+  which matters little to someone who could take the session cookie from the same place.

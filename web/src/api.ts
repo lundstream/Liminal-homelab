@@ -11,7 +11,15 @@ export function onUnauthorized(fn: () => void) {
   unauthorizedHandler = fn;
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+/** What the server answers when a dangerous action needs the second factor again (item 55). */
+export const STEP_UP_REQUIRED = 'step_up_required';
+let stepUpHandler: (() => Promise<boolean>) | null = null;
+/** Item 55: asks for a code (components/StepUp.tsx); resolves true once one was accepted. */
+export function onStepUp(fn: (() => Promise<boolean>) | null) {
+  stepUpHandler = fn;
+}
+
+async function request<T>(method: string, path: string, body?: unknown, retried = false): Promise<T> {
   const headers: Record<string, string> = {};
   if (method !== 'GET') headers['X-Liminal'] = '1';
   if (body !== undefined) headers['Content-Type'] = 'application/json';
@@ -31,6 +39,11 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     }
   }
   if (!res.ok) {
+    // Item 55: the action needs a code again; ask for it once, then send the same request again.
+    if (res.status === 403 && (data as { code?: string } | null)?.code === STEP_UP_REQUIRED && stepUpHandler && !retried) {
+      if (await stepUpHandler()) return request<T>(method, path, body, true);
+      throw new ApiError(403, 'Not done: this needs a code from your authenticator app.');
+    }
     if (res.status === 401 && !path.startsWith('/api/v1/auth/')) unauthorizedHandler?.();
     const msg = (data as { error?: string } | null)?.error ?? `Request failed (${res.status})`;
     throw new ApiError(res.status, msg, (data as { details?: unknown } | null)?.details);

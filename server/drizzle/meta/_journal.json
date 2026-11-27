@@ -141,6 +141,13 @@
       "when": 1795749638170,
       "tag": "0019_dizzy_misty_knight",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1795762892886,
+      "tag": "0020_spicy_pepper_potts",
+      "breakpoints": true
     }
   ]
 }

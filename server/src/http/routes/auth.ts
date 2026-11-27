@@ -1,5 +1,6 @@
+import crypto from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
-import type { FastifyInstance, FastifyReply } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { AppContext } from '../../context';
 import { users } from '../../db/schema';
 import { audit } from '../../lib/audit';
@@ -10,20 +11,44 @@ import {
 } from '../../auth/sessions';
 import { HttpError, badRequest } from '../errors';
 import { Semaphore } from '../../lib/semaphore';
-import { FailureLimiter, LOGIN_RULES, SETUP_RULES } from '../../auth/ratelimit';
+import { FailureLimiter, SETUP_RULES, SIGN_IN_RULES, SignInThrottle, type ThrottleKeys } from '../../auth/ratelimit';
 import { DEMO_PASSWORD, DEMO_USER } from '../../demo/account';
+import { DEVICE_COOKIE, DEVICE_MAX_AGE_SECONDS, issueDeviceCookie, readDeviceCookie } from '../../auth/devices';
+import { finishSignIn, recordSignIn } from '../../auth/signin-log';
+import { secondFactorState, verifySecondFactor } from '../../auth/second-factor';
+import type { SignInResult } from '../../db/schema';
+import { accountRoutes } from './account';
 
 // Password hashing is memory-hard (128 MiB each); cap concurrent hashes.
 const hashSlots = new Semaphore(2);
 
+/** Item 55: a correct password waiting for its second factor. In memory, like the limits (D-103). */
+interface Challenge {
+  userId: string;
+  username: string;
+  typed: string;
+  keys: ThrottleKeys;
+  ip: string;
+  expiresAt: number;
+  wrong: number;
+  logId: number | null;
+}
+const CHALLENGE_TTL_MS = 5 * 60_000;
+const CHALLENGE_TRIES = 5;
+
 export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
-  // Item 12: failed attempts are limited per address and per user name.
-  const loginLimit = new FailureLimiter(ctx.clock, LOGIN_RULES);
+  // Item 55: sign-in failures slow down guessing per address and, for clients without a device cookie,
+  // per user name; never for good, and never for a browser the owner signed in from (auth/ratelimit.ts).
+  const throttle = new SignInThrottle(ctx.clock, { ...SIGN_IN_RULES, perUser: !ctx.cfg.demo });
   const setupLimit = new FailureLimiter(ctx.clock, SETUP_RULES);
   const passwordLimit = new FailureLimiter(ctx.clock, { user: { max: 5, windowMs: 15 * 60_000 } });
+  const challenges = new Map<string, Challenge>();
+  // A delayed attempt is logged at most once a minute per address and user name, so a loop cannot fill the log.
+  const delayedLogged = new Map<string, number>();
   const refuse = (reply: FastifyReply, retryAfterSeconds: number): never => {
     reply.header('Retry-After', String(retryAfterSeconds));
-    throw new HttpError(429, `Too many failed attempts. Try again in ${Math.ceil(retryAfterSeconds / 60)} minute(s).`);
+    const wait = retryAfterSeconds < 120 ? `${retryAfterSeconds} seconds` : `${Math.ceil(retryAfterSeconds / 60)} minute(s)`;
+    throw new HttpError(429, `Too many failed attempts. Try again in ${wait}.`);
   };
 
   const cookieOpts = (maxAge: number) => ({
@@ -33,6 +58,38 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
     secure: ctx.cfg.tls !== null,
     maxAge,
   });
+  // The device cookie goes only to the sign-in routes.
+  const deviceCookieOpts = { ...cookieOpts(DEVICE_MAX_AGE_SECONDS), path: '/api/v1/auth' };
+
+  const log = (req: FastifyRequest, typed: string, userId: string | null, result: SignInResult, sessionId?: string | null) =>
+    recordSignIn(ctx, { username: typed, userId, ip: req.ip, userAgent: req.headers['user-agent'], result, sessionId });
+
+  const logDelayed = async (req: FastifyRequest, typed: string, keys: ThrottleKeys) => {
+    const k = `${keys.ip}|${keys.user}`;
+    const now = ctx.clock.now().getTime();
+    if ((delayedLogged.get(k) ?? 0) > now - 60_000) return;
+    delayedLogged.set(k, now);
+    if (delayedLogged.size > 10_000) for (const [key, t] of delayedLogged) if (t <= now - 60_000) delayedLogged.delete(key);
+    await log(req, typed, null, 'delayed');
+  };
+
+  /** A full sign-in: the session, the device cookie, the log and the audit entry. */
+  const signedIn = async (req: FastifyRequest, reply: FastifyReply, user: { id: string; username: string }, how: { typed: string; keys: ThrottleKeys; result: 'success' | 'recovery_code'; logId?: number | null }) => {
+    throttle.succeed(how.keys);
+    await ctx.db.update(users).set({ lastLoginAt: ctx.clock.now() }).where(eq(users.id, user.id));
+    const s = await createSession(ctx.db, user.id, { ip: req.ip, userAgent: req.headers['user-agent'] }, ctx.clock.now());
+    if (how.logId) await finishSignIn(ctx, how.logId, how.result, s.publicId);
+    else await log(req, how.typed, user.id, how.result, s.publicId);
+    await audit(ctx, { userId: user.id, action: 'auth.login', details: how.result === 'recovery_code' ? { secondFactor: 'recovery code' } : undefined, ip: req.ip });
+    reply.setCookie(SESSION_COOKIE, s.token, cookieOpts(s.maxAgeSeconds));
+    reply.setCookie(DEVICE_COOKIE, issueDeviceCookie(ctx.box, user.username, ctx.clock.now()), deviceCookieOpts);
+  };
+
+  const keysFor = (req: FastifyRequest, typed: string): ThrottleKeys => {
+    const user = typed.trim().toLowerCase().slice(0, 64);
+    const device = readDeviceCookie(ctx.box, req.cookies[DEVICE_COOKIE], ctx.clock.now());
+    return { ip: req.ip, user, device: device && device.user === user ? device.nonce : null };
+  };
 
   app.get('/api/v1/auth/state', async (req) => {
     const setupRequired = (await userCount(ctx.db)) === 0;
@@ -68,7 +125,9 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
     removeSetupToken(ctx.cfg.dataDir);
     await audit(ctx, { userId: user.id, action: 'user.setup', subjectType: 'user', subjectId: user.id, ip: req.ip });
     const s = await createSession(ctx.db, user.id, { ip: req.ip, userAgent: req.headers['user-agent'] }, ctx.clock.now());
+    await log(req, user.username, user.id, 'success', s.publicId);
     reply.setCookie(SESSION_COOKIE, s.token, cookieOpts(s.maxAgeSeconds));
+    reply.setCookie(DEVICE_COOKIE, issueDeviceCookie(ctx.box, user.username, ctx.clock.now()), deviceCookieOpts);
     return { user: { id: user.id, username: user.username } };
   });
 
@@ -84,9 +143,13 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
       },
     },
   }, async (req, reply) => {
-    const keys = { ip: req.ip, user: req.body.username.trim().toLowerCase().slice(0, 64) };
-    const limit = loginLimit.check(keys);
-    if (!limit.allowed) refuse(reply, limit.retryAfterSeconds);
+    const typed = req.body.username.slice(0, 64);
+    const keys = keysFor(req, typed);
+    const limit = throttle.check(keys);
+    if (!limit.allowed) {
+      await logDelayed(req, typed, keys);
+      refuse(reply, limit.retryAfterSeconds);
+    }
     const [user] = await ctx.db.select().from(users)
       .where(sql`lower(${users.username}) = lower(${req.body.username})`).limit(1);
     const ok = await hashSlots.run(() => verifyPassword(req.body.password, user?.passwordHash ?? '').then(async (r) => {
@@ -94,17 +157,61 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
       return r;
     }));
     if (!user || !ok) {
-      const reached = loginLimit.fail(keys);
-      await audit(ctx, { userId: user?.id ?? null, action: 'auth.login_failed', details: { username: req.body.username.slice(0, 64), limited: reached }, ip: req.ip });
-      if (reached) ctx.log.warn('sign-in limit reached', { ip: req.ip });
+      const { limited } = throttle.fail(keys);
+      await log(req, typed, user?.id ?? null, user ? 'wrong_password' : 'unknown_user');
+      await audit(ctx, { userId: user?.id ?? null, action: 'auth.login_failed', details: { username: typed, limited }, ip: req.ip });
+      if (limited) ctx.log.warn('sign-in delayed after repeated failures', { ip: req.ip, trusted: limit.trusted });
       throw new HttpError(401, 'Wrong username or password');
     }
-    loginLimit.succeed(keys);
-    await ctx.db.update(users).set({ lastLoginAt: ctx.clock.now() }).where(eq(users.id, user.id));
-    const s = await createSession(ctx.db, user.id, { ip: req.ip, userAgent: req.headers['user-agent'] }, ctx.clock.now());
-    await audit(ctx, { userId: user.id, action: 'auth.login', ip: req.ip });
-    reply.setCookie(SESSION_COOKIE, s.token, cookieOpts(s.maxAgeSeconds));
+    // Item 55: the second factor is asked only now that the password was right; before, every answer is the
+    // same whether it is on or not.
+    if (user.totpEnabledAt) {
+      const now = ctx.clock.now().getTime();
+      for (const [k, c] of challenges) if (c.expiresAt <= now) challenges.delete(k);
+      const challenge = crypto.randomBytes(32).toString('base64url');
+      const logId = await log(req, typed, user.id, 'code_asked');
+      challenges.set(challenge, { userId: user.id, username: user.username, typed, keys, ip: req.ip, expiresAt: now + CHALLENGE_TTL_MS, wrong: 0, logId });
+      return { secondFactor: true, challenge };
+    }
+    await signedIn(req, reply, user, { typed, keys, result: 'success' });
     return { user: { id: user.id, username: user.username } };
+  });
+
+  app.post<{ Body: { challenge: string; code: string } }>('/api/v1/auth/login/code', {
+    schema: {
+      body: {
+        type: 'object',
+        required: ['challenge', 'code'],
+        properties: { challenge: { type: 'string', maxLength: 100 }, code: { type: 'string', maxLength: 64 } },
+      },
+    },
+  }, async (req, reply) => {
+    const c = challenges.get(req.body.challenge);
+    if (!c || c.expiresAt <= ctx.clock.now().getTime() || c.ip !== req.ip) {
+      if (c) challenges.delete(req.body.challenge);
+      throw new HttpError(401, 'The sign-in has expired: enter the password again.', { restart: true });
+    }
+    const limit = throttle.check(c.keys);
+    if (!limit.allowed) {
+      await logDelayed(req, c.typed, c.keys);
+      refuse(reply, limit.retryAfterSeconds);
+    }
+    const how = await verifySecondFactor(ctx, c.userId, req.body.code);
+    if (!how) {
+      throttle.fail(c.keys);
+      c.wrong++;
+      await log(req, c.typed, c.userId, 'wrong_code');
+      await audit(ctx, { userId: c.userId, action: 'auth.login_code_failed', ip: req.ip });
+      if (c.wrong >= CHALLENGE_TRIES) {
+        challenges.delete(req.body.challenge);
+        throw new HttpError(401, 'Wrong code, and too many of them: enter the password again.', { restart: true });
+      }
+      throw new HttpError(401, 'Wrong code. Type the code your authenticator app shows now, or a recovery code.');
+    }
+    challenges.delete(req.body.challenge);
+    await signedIn(req, reply, { id: c.userId, username: c.username }, { typed: c.typed, keys: c.keys, result: how === 'recovery' ? 'recovery_code' : 'success', logId: c.logId });
+    const state = await secondFactorState(ctx, c.userId);
+    return { user: { id: c.userId, username: c.username }, recoveryCodesLeft: how === 'recovery' ? state.recoveryCodesLeft : undefined };
   });
 
   app.post('/api/v1/auth/logout', async (req, reply) => {
@@ -144,4 +251,7 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
     reply.setCookie(SESSION_COOKIE, s.token, cookieOpts(s.maxAgeSeconds));
     return { ok: true };
   });
+
+  // Item 55: the second factor, step-up, sessions and the sign-in log.
+  await accountRoutes(app, ctx);
 }

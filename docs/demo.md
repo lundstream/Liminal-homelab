@@ -60,6 +60,12 @@ overview.
   backup server, module addresses, a certificate address, a restart, a new password. Such a button
   answers "Switched off in the demo". The certificate watch reads nothing in the demo: its pretend
   node has no certificate, and its background check is left out.
+- **It cannot lock a visitor out.** Every visitor shares the one demo account, so the second factor
+  and ending other sessions are switched off ("every visitor shares one account here"), and failed
+  sign-ins never delay the demo account (its password is printed on the sign-in page); the delay
+  per address stays. Settings, Account and segmentation still shows the second factor (off), the
+  signed-in sessions and the sign-in log, with other visitors' addresses, browsers and typed user
+  names hidden; the audit log shows no address in the demo.
 - **It makes no outside connection.** Before any library is loaded the app installs a guard: a
   socket to anything but its own database, a DNS lookup of any other name or any other DNS query, a
   UDP socket or a new program is refused. Building the image does download (the base images, the npm packages); the

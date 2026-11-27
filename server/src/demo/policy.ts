@@ -2,10 +2,33 @@
 // until someone decides it is safe: looking around, dry runs, patch jobs, approvals, rings, holds,
 // checks and schedules on the pretend machines. Everything that would add a connection, change how
 // the app reaches out (mail, channels, a language model, a backup server, module addresses) or stop
-// the app is switched off.
+// the app is switched off, and so is anything that could lock a visitor out (item 55: the second factor,
+// ending other sessions; the sign-in delay per user name is off in the demo, auth/ratelimit.ts).
 
 export const DEMO_ACTION_REFUSED =
   'Switched off in the demo: this would add a connection or reach outside the pretend home. Install the app on a VM of your own to use it (README.md).';
+
+/**
+ * Item 55: refused like everything else that is not on the list, in words that say why. The demo has one
+ * account for every visitor: a second factor, or ending other sessions, would lock the others out.
+ */
+export const DEMO_LOCKOUT_REFUSED =
+  'Switched off in the demo: every visitor shares one account here, and this would lock the others out. Install the app on a VM of your own to use it (README.md).';
+
+const LOCKOUT = new Set([
+  'POST /api/v1/auth/second-factor/setup',
+  'POST /api/v1/auth/second-factor/enable',
+  'POST /api/v1/auth/second-factor/recovery-codes',
+  'DELETE /api/v1/auth/second-factor',
+  'POST /api/v1/auth/step-up',
+  'POST /api/v1/auth/sessions/end-others',
+  'DELETE /api/v1/auth/sessions/:id',
+]);
+
+/** The words a refused request gets. */
+export function demoRefusal(method: string, route: string | undefined): string {
+  return route && LOCKOUT.has(`${method} ${route}`) ? DEMO_LOCKOUT_REFUSED : DEMO_ACTION_REFUSED;
+}
 
 /** Method and route pattern, as Fastify names them. */
 const ALLOWED = new Set([

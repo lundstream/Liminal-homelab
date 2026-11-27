@@ -13,6 +13,8 @@ import { scanSelf, selfScanDue } from './services/self-state';
 import { readBackups } from './services/backups';
 import { deliverChannels } from './services/channels';
 import { CHECK_INTERVAL_HOURS, checkCertificates } from './services/certificates';
+import { pruneSessions } from './auth/sessions';
+import { pruneSignIns } from './auth/signin-log';
 import './jobs/types';
 
 export interface Background {
@@ -113,6 +115,16 @@ export function periodicTasks(): PeriodicTask[] {
       run: async (ctx) => {
         const n = await scheduleTick(ctx);
         if (n) ctx.log.info('schedules started runs', { count: n });
+      },
+    },
+    {
+      // Item 55: the sign-in log keeps 90 days; ended sessions go.
+      name: 'sign-in-cleanup',
+      intervalMs: () => 60 * 60_000,
+      run: async (ctx) => {
+        await pruneSessions(ctx.db, ctx.clock.now());
+        const n = await pruneSignIns(ctx);
+        if (n) ctx.log.info('old sign-in log entries removed', { count: n });
       },
     },
     {

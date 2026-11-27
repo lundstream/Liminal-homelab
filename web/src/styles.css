@@ -34,6 +34,9 @@
   --info-soft: #e3e9f6;
   --mark: #27306a;
   --focus: #17694f;
+  /* Item 55: the QR code stays dark on light in both themes. */
+  --qr-dark: #1a1730;
+  --qr-light: #ffffff;
   /* Severity of CVEs, an ordinal one-hue ramp (item 32; checked with the dataviz validator). */
   --sev-low: #dc9b6c;
   --sev-medium: #c06d3e;
@@ -72,6 +75,9 @@
     --info-soft: #263466;
     --mark: #c9ccda;
     --focus: #7fe3c0;
+    /* Item 55: the QR code stays dark on light in both themes. */
+    --qr-dark: #1a1730;
+    --qr-light: #ffffff;
     --sev-low: #9c4e38;
     --sev-medium: #c8674a;
     --sev-high: #ec8f68;
@@ -104,6 +110,9 @@
   --info-soft: #263466;
   --mark: #c9ccda;
   --focus: #7fe3c0;
+  /* Item 55: the QR code stays dark on light in both themes. */
+  --qr-dark: #1a1730;
+  --qr-light: #ffffff;
   --sev-low: #9c4e38;
   --sev-medium: #c8674a;
   --sev-high: #ec8f68;
@@ -236,6 +245,16 @@ a.btn.small { padding: 3px 9px; font-size: 12.5px; }
 .auth-wrap .source-notice { margin: 0; text-align: center; }
 .auth-card { width: 100%; max-width: 380px; }
 .auth-card h1 { display: flex; align-items: center; gap: 8px; }
+
+/* Item 55: the second factor's QR code (dark on light in both themes, as scanners expect), its key as text,
+   the recovery codes. */
+.qr-box { display: flex; justify-content: center; margin: 4px 0 12px; }
+.qr { width: 220px; max-width: 100%; height: auto; display: block; border-radius: 4px; }
+.qr-light { fill: var(--qr-light); }
+.qr-dark { fill: var(--qr-dark); }
+.secret-text { overflow-wrap: anywhere; min-width: 0; flex: 1; background: var(--surface-2); padding: 4px 6px; border-radius: 4px; }
+.recovery-codes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px 16px; margin: 0 0 12px; padding-left: 22px; }
+.recovery-codes code { font-size: 13.5px; }
 
 /* ---- tree ---- */
 .tree { list-style: none; margin: 0; padding: 0; }

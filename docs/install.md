@@ -131,7 +131,7 @@ VM and testing a restore: [backup-restore.md](backup-restore.md).
 | Database backups | `/opt/liminal-homelab/backups` |
 | Logs | `docker compose logs app` (in `/opt/liminal-homelab`) |
 | Audit log | Settings, Audit log |
-| Admin command line | `docker compose exec app node server/dist/cli.js` (`reset-password <user>`, `setup-token`) |
+| Admin command line | `docker compose exec app node server/dist/cli.js` (`reset-password <user>`, `disable-2fa <user>` when the phone with the codes is lost, `setup-token`) |
 
 ## Documentation
 
