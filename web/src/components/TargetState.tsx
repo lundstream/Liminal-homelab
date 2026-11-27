@@ -123,7 +123,7 @@ function UpdatesDialog({ target, summary, onClose, onChanged }: { target: Target
                   {!u.fixes && u.data.cves && u.data.cves.length > 0 && <div className="faint mono wrap-anywhere">{u.data.cves.join(', ')}</div>}
                   {u.fixes && u.fixes.cves.length > 0 && (
                     <div className="small" style={{ marginTop: 2 }}>
-                      {u.fixes.kev.length > 0 && <Badge kind="bad" title="In CISA's catalogue of known exploited vulnerabilities">known exploited: {u.fixes.kev.join(', ')}</Badge>}{' '}
+                      {u.fixes.kev.length > 0 && <><Badge kind="bad" title="In CISA's catalogue of known exploited vulnerabilities">known exploited</Badge> <span className="wrap-anywhere" style={{ color: 'var(--bad)' }}>{u.fixes.kev.join(', ')}</span>{' '}</>}
                       <span className="faint wrap-anywhere" title={`${u.fixes.source}, fetched ${formatDate(u.fixes.fetchedAt)}`}>
                         fixes {u.fixes.cves.length === 1 ? u.fixes.cves[0] : `${u.fixes.cves.length} CVEs (${u.fixes.cves.slice(0, 3).join(', ')}${u.fixes.cves.length > 3 ? ', …' : ''})`}
                       </span>
@@ -180,7 +180,7 @@ function FixesSummary({ updates }: { updates: PendingUpdateRow[] }) {
       {kev.length > 0
         ? <><strong>{kevUpdates.length === 1 ? '1 pending update fixes' : `${kevUpdates.length} pending updates fix`} a known exploited vulnerability</strong> ({kev.join(', ')}, in CISA's catalogue). </>
         : null}
-      {withFixes.length === 1 ? '1 update' : `${withFixes.length} updates`} here fix {cves.size === 1 ? '1 known CVE' : `${cves.size} known CVEs`}, according to {sources.join(' and ')}, fetched {formatDate(oldest)}. Updates without a CVE here are not known to be safe: no source named one for them.
+      {withFixes.length === 1 ? '1 update' : `${withFixes.length} updates`} here fix {cves.size === 1 ? '1 known CVE' : `${cves.size} known CVEs`}. Source: {sources.join(', ')}, fetched {formatDate(oldest)}. Updates without a CVE here are not known to be safe: no source named one for them.
     </div>
   );
 }

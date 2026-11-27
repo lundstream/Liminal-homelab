@@ -508,8 +508,8 @@ export async function collect(name, shotName) {
 }
 
 /** The Overview's update count of a target, opened (read only: nothing is collected). */
-export async function updatesShot(name, shotName) {
-  const page = await browser();
+export async function updatesShot(name, shotName, scheme = 'light', width = 1360) {
+  const page = await browser({ scheme, width: Number(width) });
   try {
     await signIn(page);
     await open(page, '/', 'Inventory');
@@ -522,6 +522,9 @@ export async function updatesShot(name, shotName) {
     if (!clicked) throw new Error('no update count on the overview');
     await page.waitText('Pending updates:');
     await sleep(1500);
+    // Item 47: a phone must not scroll sideways (CVE lists have no space to break at).
+    if (await page.evaluate('document.documentElement.scrollWidth > document.documentElement.clientWidth + 1')) say(`${shotName}: HORIZONTAL SCROLL`);
+    if (page.errors.length) say(`${shotName}: console errors: ${page.errors.join(' | ')}`);
     saveText(shotName, await dialogText(page));
     await shot(page, shotName);
   } finally { await page.close(); }
@@ -1287,7 +1290,7 @@ const commands = {
   'check-remove': () => checkRemove(rest[0]),
   collect: () => collect(rest[0], rest[1]),
   updates: () => updates(rest[0]),
-  'updates-shot': () => updatesShot(rest[0], rest[1]),
+  'updates-shot': () => updatesShot(rest[0], rest[1], rest[2], rest[3]),
   'release-all': () => releaseAll(rest[0]),
   shot: () => shotPage(rest[0], rest[1], rest[2]),
   job: () => job(rest[0], rest[1]),
