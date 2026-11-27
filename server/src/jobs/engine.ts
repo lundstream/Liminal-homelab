@@ -14,6 +14,7 @@ import { refWithGuest, type TargetRow } from '../services/targets';
 import { errorMessage } from '../lib/log';
 import { redactSecrets } from '../lib/redact';
 import { forgetJobSecrets, redactJob } from './secrets';
+import { HttpError } from '../http/errors';
 
 export type JobRow = typeof jobs.$inferSelect;
 export type StepRow = typeof jobSteps.$inferSelect;
@@ -71,6 +72,12 @@ export interface JobTypeDef {
   steps: StepDef[];
   /** Final status and one-line summary once every step has run. */
   finish(memo: Record<string, unknown>, job: JobRow): { status: JobStatus; summary: string };
+  /**
+   * Item 58: runs alone. While one is queued or running no other job starts or resumes and none can be made, and
+   * it starts only when no other job is running. For the app's own update, whose rollback brings the database
+   * back to its snapshot: a job running beside it would go back to an earlier step on a machine already changed.
+   */
+  exclusive?: boolean;
 }
 
 const registry = new Map<string, JobTypeDef>();
@@ -84,6 +91,23 @@ export function jobType(type: string): JobTypeDef {
 }
 
 export const ACTIVE: JobStatus[] = ['queued', 'awaiting_approval', 'running', 'waiting'];
+
+/** The job types that run alone (`exclusive`). */
+export function exclusiveJobTypes(): string[] {
+  return [...registry.values()].filter((d) => d.exclusive).map((d) => d.type);
+}
+
+/** The words for a job refused while one that runs alone is queued or running. */
+export const EXCLUSIVE_BUSY = 'The app is updating itself: start this again when that job is done.';
+
+/** An exclusive job queued or running (not waiting for approval), or null. */
+export async function activeExclusiveJob(ctx: Pick<AppContext, 'db'>): Promise<{ id: string; type: string } | null> {
+  const types = exclusiveJobTypes();
+  if (!types.length) return null;
+  const [j] = await ctx.db.select({ id: jobs.id, type: jobs.type }).from(jobs)
+    .where(and(inArray(jobs.type, types), inArray(jobs.status, ['queued', 'running', 'waiting']))).limit(1);
+  return j ?? null;
+}
 export const TERMINAL: JobStatus[] = ['succeeded', 'failed', 'rolled_back', 'stopped', 'cancelled'];
 
 export interface CreateJobInput {
@@ -110,6 +134,7 @@ export interface CreateJobInput {
 
 export async function createJob(ctx: AppContext, input: CreateJobInput): Promise<JobRow> {
   const def = jobType(input.type);
+  if (!def.exclusive && (await activeExclusiveJob(ctx))) throw new HttpError(409, EXCLUSIVE_BUSY);
   const { executor } = await ctx.executors.forZone(input.target.zoneId);
   return ctx.db.transaction(async (tx) => {
     const [job] = await tx.insert(jobs).values({
@@ -244,6 +269,16 @@ export class JobRunner {
   private async claim(): Promise<JobRow | null> {
     const now = this.ctx.clock.now();
     const until = new Date(now.getTime() + this.leaseMs);
+    // Item 58: a job type that runs alone (`exclusive`): no other job starts while one is queued or running, and
+    // it starts only when no other job is running or waiting. A job that had started before may still resume and
+    // finish (or the two would wait for each other); once the one that runs alone has started, there is none.
+    const types = exclusiveJobTypes();
+    const alone = types.length ? sql.join(types.map((t) => sql`${t}`), sql`, `) : null;
+    const exclusive = alone ? sql`
+          AND (j.type IN (${alone}) OR j.started_at IS NOT NULL OR NOT EXISTS (
+            SELECT 1 FROM jobs x WHERE x.type IN (${alone}) AND x.id <> j.id AND x.status IN ('queued', 'running', 'waiting')))
+          AND (j.type NOT IN (${alone}) OR NOT EXISTS (
+            SELECT 1 FROM jobs y WHERE y.id <> j.id AND y.started_at IS NOT NULL AND y.status IN ('running', 'waiting')))` : sql``;
     const res = await this.ctx.db.execute(sql`
       UPDATE jobs SET status = 'running', lease_owner = ${this.instanceId}, lease_until = ${until},
         started_at = coalesce(started_at, ${now})
@@ -258,7 +293,7 @@ export class JobRunner {
           -- One job at a time per machine (item 16): never two started jobs on one target and subject.
           AND NOT EXISTS (
             SELECT 1 FROM jobs m WHERE m.target_id = j.target_id AND m.subject = j.subject AND m.id <> j.id
-              AND m.started_at IS NOT NULL AND m.status IN ('running', 'waiting'))
+              AND m.started_at IS NOT NULL AND m.status IN ('running', 'waiting'))${exclusive}
         ORDER BY j.created_at
         LIMIT 1
         FOR UPDATE SKIP LOCKED

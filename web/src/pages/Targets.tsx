@@ -8,20 +8,30 @@ import { BRAND } from '../brand';
 import { useZones, ZoneSelect } from '../zones';
 import { HealthChecksDialog, HelperDialog, PatchDialog, PreflightDialog } from '../components/TargetActions';
 import { NextStepHint } from '../components/NextSteps';
-import { useLocation } from '../router';
+import { Link, navigate, useLocation } from '../router';
 
 type Tab = 'targets' | 'credentials' | 'trust';
 const NEW_KEY = '__new__';
 
 export function TargetsPage(_props: PageProps) {
-  const [tab, setTab] = useState<Tab>('targets');
+  // Item 53: /machines?tab=credentials (the search) opens a tab; a click keeps the address in step.
+  const { query } = useLocation();
+  const asked = query.get('tab');
+  const [tab, setTab] = useState<Tab>(asked === 'credentials' || asked === 'trust' ? asked : 'targets');
+  useEffect(() => {
+    if (asked === 'credentials' || asked === 'trust' || asked === null) setTab(asked ?? 'targets');
+  }, [asked]);
+  const pick = (t: Tab) => {
+    setTab(t);
+    navigate(t === 'targets' ? location.pathname : `${location.pathname}?tab=${t}`, { replace: true });
+  };
   return (
     <>
-      <h1>Targets and credentials</h1>
-      <div className="tabs">
-        <button className={tab === 'targets' ? 'active' : ''} onClick={() => setTab('targets')}>Targets</button>
-        <button className={tab === 'credentials' ? 'active' : ''} onClick={() => setTab('credentials')}>Credentials</button>
-        <button className={tab === 'trust' ? 'active' : ''} onClick={() => setTab('trust')}>Trusted identities</button>
+      <h1>Machines</h1>
+      <div className="tabs" role="tablist">
+        <button role="tab" aria-selected={tab === 'targets'} className={tab === 'targets' ? 'active' : ''} onClick={() => pick('targets')}>Machines</button>
+        <button role="tab" aria-selected={tab === 'credentials'} className={tab === 'credentials' ? 'active' : ''} onClick={() => pick('credentials')}>Credentials</button>
+        <button role="tab" aria-selected={tab === 'trust'} className={tab === 'trust' ? 'active' : ''} onClick={() => pick('trust')}>Trusted identities</button>
       </div>
       {tab === 'targets' && <TargetsTab />}
       {tab === 'credentials' && <CredentialsTab />}
@@ -73,9 +83,9 @@ function TargetsTab() {
     <>
       <div className="row between section">
         <p className="muted small" style={{ margin: 0 }}>
-          {BRAND.shortName} connects out to each target; nothing is installed on them. Add the Proxmox node first, then the guests.
+          {BRAND.shortName} connects out to each machine; nothing is installed on them. Add the Proxmox node first, then the guests. A name opens everything the app knows about that machine.
         </p>
-        <button className="primary" onClick={() => setEditing('new')}>Add target</button>
+        <button className="primary" onClick={() => setEditing('new')}>Add machine</button>
       </div>
       <ErrorNote error={targets.error} />
       <div className="card table-wrap">
@@ -94,7 +104,7 @@ function TargetsTab() {
           <tbody>
             {targets.data?.targets.map((t) => (
               <tr key={t.id} id={`target-${t.id}`} className={focus === t.id ? 'focused' : undefined}>
-                <td style={{ fontWeight: 550 }}>{t.name}</td>
+                <td style={{ fontWeight: 550 }}><Link to={`/machines/${t.id}`}>{t.name}</Link></td>
                 <td>{KIND_LABEL[t.kind]}</td>
                 {zones.multi && <td>{zones.name(t.zoneId)}</td>}
                 <td className="mono">
@@ -119,7 +129,7 @@ function TargetsTab() {
             ))}
             {targets.data && !targets.data.targets.length && (
               <tr>
-                <td colSpan={7} className="empty">No targets yet.</td>
+                <td colSpan={7} className="empty">No machines yet. Start with your Proxmox node: <b>Add machine</b>, type <i>Proxmox node</i>, with an API token (docs/setup-proxmox.md). Then add each Linux or Windows guest the same way; the app finds which VM each one is.</td>
               </tr>
             )}
           </tbody>
@@ -145,7 +155,7 @@ function TargetsTab() {
             <button className="primary" onClick={() => { setTesting(installKey.target); setInstallKey(null); }}>I installed it: test the connection</button>
           </>
         }>
-          <p>A new key was generated for this target alone. Install its public half on the machine, then test.</p>
+          <p>A new key was generated for this machine alone. Install its public half on the machine, then test.</p>
           <PublicKeyBlock cred={installKey.key} />
         </Modal>
       )}
@@ -169,7 +179,7 @@ function CredentialOptions({ list }: { list: Credential[] }) {
   );
 }
 
-function TargetForm(props: {
+export function TargetForm(props: {
   target: Target | null;
   credentials: Credential[];
   onClose: () => void;
@@ -239,7 +249,7 @@ function TargetForm(props: {
   };
 
   const remove = async () => {
-    if (!t || !confirm(`Delete target ${t.name}? Its history stays in the audit log. A key made for this target alone is deleted with it; remove its public half from the machine yourself.`)) return;
+    if (!t || !confirm(`Delete ${t.name} from the app? Its history stays in the audit log. A key made for this machine alone is deleted with it; remove its public half from the machine yourself.`)) return;
     const res = await run(() => api.del(`/api/v1/targets/${t.id}`));
     if (res) props.onSaved(t, false, null);
   };
@@ -247,14 +257,14 @@ function TargetForm(props: {
   const credReady = kind === 'proxmox' ? !!credentialId && credentialId !== NEW_KEY : !!credentialId;
   return (
     <Modal
-      title={t ? `Edit ${t.name}` : 'Add target'}
+      title={t ? `Edit ${t.name}` : 'Add machine'}
       onClose={props.onClose}
       footer={
         <>
           {t && <button className="danger" onClick={remove} disabled={busy} style={{ marginRight: 'auto' }}>Delete</button>}
           <button onClick={props.onClose}>Cancel</button>
           <button className="primary" onClick={save} disabled={busy || !name || !address || (!t && !credReady) || (wantsNewKey && !newKeyUser)}>
-            {t ? 'Save' : 'Add target'}
+            {t ? 'Save' : 'Add machine'}
           </button>
         </>
       }
@@ -322,7 +332,7 @@ function TargetForm(props: {
           <div className="field">
             <label>SSH key</label>
             <select value={credentialId} onChange={(e) => setCredentialId(e.target.value)}>
-              {!t && <option value={NEW_KEY}>New key for this target (recommended)</option>}
+              {!t && <option value={NEW_KEY}>New key for this machine (recommended)</option>}
               {t && <option value="">Choose…</option>}
               <CredentialOptions list={keyCreds} />
             </select>
@@ -330,7 +340,7 @@ function TargetForm(props: {
         )}
         {wantsNewKey && (
           <div className="field">
-            <label>SSH user on the target</label>
+            <label>SSH user on the machine</label>
             <input value={newKeyUser} onChange={(e) => setNewKeyUser(e.target.value)} placeholder="liminal, root or Administrator" />
           </div>
         )}
@@ -341,7 +351,7 @@ function TargetForm(props: {
           </div>
         )}
       </div>
-      {wantsNewKey && <p className="small muted">A key is generated for this target alone. You will see its public half to install before the first test.</p>}
+      {wantsNewKey && <p className="small muted">A key is generated for this machine alone. You will see its public half to install before the first test.</p>}
       {t && kind !== 'proxmox' && (
         <div className="field">
           <label>Runs in Proxmox guest</label>
@@ -351,7 +361,7 @@ function TargetForm(props: {
               <option key={g.id} value={g.id}>{String(g.data.vmid)} {g.name} ({g.kind === 'vm' ? 'VM' : 'LXC'})</option>
             ))}
           </select>
-          <div className="hint">The guest provides the snapshot that makes patching this target safe.</div>
+          <div className="hint">The guest provides the snapshot that makes patching this machine safe.</div>
         </div>
       )}
       {kind === 'windows' && <p className="small muted">Windows needs OpenSSH Server and the key in administrators_authorized_keys. See docs/setup-windows.md.</p>}
@@ -410,7 +420,7 @@ function MoveTargetDialog({ target, credentials, onClose, onMoved }: { target: T
     }>
       <ErrorNote error={error} />
       <div className="alert warn">
-        Credentials never cross zones. The target loses its current credential binding and must pass a new connection test before
+        Credentials never cross zones. The machine loses its current credential binding and must pass a new connection test before
         anything runs against it.
       </div>
       <div className="field">
@@ -439,7 +449,7 @@ function MoveTargetDialog({ target, credentials, onClose, onMoved }: { target: T
   );
 }
 
-function TestDialog({ target, onClose }: { target: Target; onClose: () => void }) {
+export function TestDialog({ target, onClose }: { target: Target; onClose: () => void }) {
   const [result, setResult] = useState<ConnectionTest | null>(null);
   const { busy, error, run } = useAction();
   const started = useRef(false);
@@ -561,7 +571,7 @@ function CredentialsTab() {
             ))}
             {creds.data && !creds.data.credentials.length && (
               <tr>
-                <td colSpan={7} className="empty">No credentials yet. Keys for SSH targets are generated per target when you add them.</td>
+                <td colSpan={7} className="empty">No credentials yet. A machine reached over SSH gets a key of its own when you add it; a Proxmox API token is added here first (docs/setup-proxmox.md).</td>
               </tr>
             )}
           </tbody>
@@ -606,7 +616,7 @@ function MoveCredentialDialog({ cred, onClose, onMoved }: { cred: Credential; on
       <ErrorNote error={error} />
       {cred.usedBy > 0 && (
         <div className="alert warn">
-          {cred.usedBy} target{cred.usedBy > 1 ? 's use' : ' uses'} this credential. Credentials never cross zones, so they lose it and need a
+          {cred.usedBy} machine{cred.usedBy > 1 ? 's use' : ' uses'} this credential. Credentials never cross zones, so they lose it and need a
           new credential and a new connection test.
         </div>
       )}
@@ -654,7 +664,7 @@ function CredentialForm({ onClose, onSaved }: { onClose: () => void; onSaved: (c
           <label>Type</label>
           <select value={kind} onChange={(e) => setKind(e.target.value as 'ssh_key' | 'proxmox_token')}>
             <option value="proxmox_token">Proxmox API token</option>
-            <option value="ssh_key">SSH key (shared by several targets)</option>
+            <option value="ssh_key">SSH key (shared by several machines)</option>
           </select>
         </div>
         <ZoneSelect value={zoneId} onChange={setZoneId} />
@@ -665,7 +675,7 @@ function CredentialForm({ onClose, onSaved }: { onClose: () => void; onSaved: (c
       </div>
       {kind === 'ssh_key' ? (
         <>
-          <p className="small muted">Adding a target generates a key for it alone, which is the safer default. Use a shared key only on purpose.</p>
+          <p className="small muted">Adding a machine generates a key for it alone, which is the safer default. Use a shared key only on purpose.</p>
           <div className="field">
             <label>SSH user</label>
             <input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="liminal, root or Administrator" />

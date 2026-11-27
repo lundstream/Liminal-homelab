@@ -22,10 +22,10 @@ docs/least-privilege.md.
 
 ## 2. The credential and the target
 
-1. **Targets, Credentials, Add credential**: type *Proxmox API token*, a name of
+1. **Machines, Credentials, Add credential**: type *Proxmox API token*, a name of
    your choice (for example `proxmox token`), token id `liminal@pve!patch`, the
    secret.
-2. **Targets, Add target**: type *Proxmox node*, a name (the node's, for example
+2. **Machines, Add machine**: type *Proxmox node*, a name (the node's, for example
    `pve`), its address, API port 8006, the token you just saved, and *New key for
    this node* for SSH (or *None* for inventory only).
 3. If you chose a new key, the app shows its public half. Put it in
@@ -63,8 +63,8 @@ nothing.
 Each Linux or Windows target is matched to its VM or LXC container by IP address
 or host name. VMs report their addresses through the QEMU guest agent (install
 `qemu-guest-agent` in the guest and enable the agent in the VM's options);
-otherwise matching uses the name. If it does not match, set it by hand: Targets,
-the target, Edit, *Runs in Proxmox guest*. A guest without a link has no safety
+otherwise matching uses the name. If it does not match, set it by hand: Machines,
+the machine, Edit, *Runs in Proxmox guest*. A guest without a link has no safety
 net, and its patch jobs stop before changing anything.
 
 ## The node itself

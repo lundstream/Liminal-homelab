@@ -91,7 +91,7 @@ export function CertificateSettings() {
       <ErrorNote error={act.error} />
 
       {d.certificates.length === 0 && (
-        <p className="small muted">A Proxmox node under Targets, the backup server of Settings, Backups and an address added below appear here; so does this app's own certificate when it serves https.</p>
+        <p className="small muted">A Proxmox node under Machines, the backup server of Settings, Backups and an address added below appear here; so does this app's own certificate when it serves https.</p>
       )}
       <ul className="cert-list">
         {d.certificates.map((c) => (

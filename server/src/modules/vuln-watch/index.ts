@@ -15,7 +15,7 @@ export const vulnWatch: ModuleDefinition = {
   manifest,
   register(api: ModuleApi) {
     const deps = { api, sleep: (ms: number) => timing.sleep(ms) };
-    api.page({ path: '', title: 'Vulnerabilities', nav: true });
+    api.page({ path: '', title: 'Vulnerability watch', nav: true, group: 'machines' });
 
     api.route({ method: 'GET', path: '/world', handler: async () => world(api) });
     api.route({ method: 'GET', path: '/here', handler: async () => here(api) });

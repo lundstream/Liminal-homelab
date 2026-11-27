@@ -1,0 +1,15 @@
+Scenario B recorded (item 52), branch next (14defaf), 2026-11-27T06:46:32.702Z
+Job 89393596-393b-48f9-857e-d70ce0441e2f: rolled_back: Rolled back after a failed health check; healthy again
+Proxmox task qmrollback by root@pam: OK, started 2026-11-27T06:39:50.000Z
+Proxmox task qmstart by root@pam: OK, started 2026-11-27T06:39:51.000Z
+Proxmox task qmsnapshot by liminal@pve: OK, started 2026-11-27T06:40:54.000Z
+Proxmox task qmrollback by liminal@pve: OK, started 2026-11-27T06:45:02.000Z
+Proxmox task qmstart by liminal@pve: OK, started 2026-11-27T06:45:04.000Z
+lab-linux: 6.12.41+deb13-cloud-amd64
+lab-linux: libc6 2.41-12
+lab-linux: openssh-server 1:10.0p1-7
+lab-linux: 125
+lab-linux: marker check 0
+In the app: 126 pending, 126 held back
+Mail in the lab catcher: 2026-11-27T06:46:02.128Z  [Liminal] lab-linux: update rolled back  (id 7cAAhUZj2eB4lwBJcCLAxs)
+RESULT: PASSED (rolled back and healthy, checked from outside)

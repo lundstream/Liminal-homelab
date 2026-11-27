@@ -152,7 +152,7 @@ function Headline({ d, now }: { d: JobDetail; now: number }) {
       cls = '';
       title = job.summary ?? 'Succeeded';
       text = outcome.kind === 'nothing'
-        ? /held back/.test(job.summary ?? '') ? 'A version that was rolled back is never tried again on its own. To try it again: the target\'s pending updates (its update count on the Overview), Offer again.' : 'Nothing needed to change.'
+        ? /held back/.test(job.summary ?? '') ? 'A version that was rolled back is never tried again on its own. To try it again: the machine\'s pending updates (on its page, or its update count on the Overview), Offer again.' : 'Nothing needed to change.'
         : `${target} is healthy after ${action ? 'it ran' : 'the update'}.${safetyNet?.kind === 'snapshot' && !safetyNet.deletedAt && safetyNet.keptUntil ? ` The safety net is kept until ${formatDate(safetyNet.keptUntil)}, then deleted.` : ''}`;
       break;
     case 'rolled_back':
@@ -362,7 +362,7 @@ function Plan({ plan, open }: { plan: Record<string, unknown>; open: boolean }) 
         {plan.safetyNet ? (<><dt>Safety net</dt><dd>{String(plan.safetyNet)}</dd></>) : null}
         {plan.apply ? (<><dt>Apply</dt><dd>{String(plan.apply)}</dd></>) : null}
         {plan.reboot ? (<><dt>Reboot</dt><dd>{String(plan.reboot)}</dd></>) : null}
-        {plan.health ? (<><dt>Health check</dt><dd>{(plan.health as string[]).join(', ')}</dd></>) : null}
+        {plan.health ? (<><dt>Health check</dt><dd>{Array.isArray(plan.health) ? (plan.health as string[]).join(', ') : String(plan.health)}</dd></>) : null}
         {plan.onFailure ? (<><dt>On failure</dt><dd>{String(plan.onFailure)}</dd></>) : null}
       </dl>
       {Array.isArray(plan.updates) && plan.updates.length > 0 && (
@@ -392,7 +392,7 @@ export function JobDetailPage({ params }: PageProps) {
     <>
       <div className="row between">
         <h1>
-          {TYPE_LABEL[j.type] ?? j.type}: {j.subject ? `${j.subject} on ` : ''}{j.targetName}{j.dryRun ? ' (dry run)' : ''}
+          {TYPE_LABEL[j.type] ?? j.type}: {j.subject ? `${j.subject} on ` : ''}{j.targetId ? <Link to={`/machines/${j.targetId}`}>{j.targetName}</Link> : j.targetName}{j.dryRun ? ' (dry run)' : ''}
         </h1>
         <div className="row">
           {j.status === 'awaiting_approval' && (

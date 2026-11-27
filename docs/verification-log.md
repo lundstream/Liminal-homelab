@@ -19,6 +19,154 @@ How to repeat it: `scripts/verify-dev.mjs` drives the running dev API over HTTP
 (`linux`, `docker`, `compose`, `stop`, `mail`, `logs-on`, `logs`, `log <job id>`),
 and `scripts/read-mailpit.mjs <since>` prints the mails mailpit received.
 
+## 2026-11-27 and 28, brief continuation 8: items 52 to 58 (branch next)
+
+### Item 52: the recording of scenario B
+
+- **Real, on the lab** (`next` 14defaf, 27 November 07:40:16 to 07:46:31 Swedish time; `scripts/record-b.mjs`): scenario
+  B exactly as the guide says, in one headless Edge page in the night theme, a frame every 500 ms (737, none missed):
+  the check added, the preflight "Ready", the dry run (plan: 126 updates), Patch now, the snapshot, 126 updates installed
+  by apt (125 upgraded, 1 new), the reboot, the check failing at 07:42:52, 07:43:57 and 07:45:02, the rollback to the
+  job's snapshot and the start, the check after it passing at 07:45:14, "Rolled back after a failed health check;
+  healthy again". Then the Status page, the wall view, the mail "lab-linux: update rolled back" in the lab's catcher
+  and Proxmox's task history for VM 9002 as `lab-viewer@pve`. **Checked from outside: passed** (`qmsnapshot`, `qmrollback`,
+  `qmstart` by `liminal@pve` OK; kernel 6.12.41, libc6 2.41-12, openssh-server 1:10.0p1-7, 125 upgradable, marker check 0;
+  126 held in the app) (docs/competition/video/b-run-outside.txt). The only console error was Proxmox's own UI's.
+- **The videos** (docs/competition/video/): made from those frames only, nothing cut: 86.6 s with speeds 1 to 16 and a
+  caption per step, and 188 s at twice the speed, both H.264 with a clock; each caption's claim and evidence in the
+  folder's README.
+- **Stills** E-01 to E-07 from the lab after the run, E-09 from the local demo (docs/competition/screens/entry/).
+- **The lab after**: lab-linux rolled back to `before-test` and collected (126 pending, none held, no marker, apt timers
+  disabled).
+
+### Item 53: the app at first sight
+
+- **Real browser, four places** (`scripts/check-ui.mjs`, headless Edge): the dev app with the fake homelab, a new
+  installation on an empty database (set up through its setup page), the lab (lab-app on `next` 61c1ead, deployed with the
+  README's update) and the demo (rebuilt). Every main page and a machine's page in both themes at 1360 and 390 px: no
+  sideways scroll, no console error. The empty installation showed what a newcomer meets first; the empty pages now say
+  what belongs there and what to do (D-215).
+- **The search with the keyboard only** (`/`, typing, arrow keys, Enter; key events sent by the driver): "lab" opened a job,
+  "CVE-2025" a finding, "openssl" the package's page, "mail" the mail settings.
+- **Load times** (full loads, median of three): lab 0.34 to 0.49 s per page, the slowest API call 66 ms; demo 0.33 to 0.50 s,
+  the slowest call 24 ms.
+- **Tests**: the machine page and the search through the HTTP API on the fake homelab (6), and the changed wording in the
+  Status, preflight and module tests.
+
+### Item 54: the plan in time, and last night
+
+- **Real, a maintenance window on the lab** (`next` 471f356 on lab-app, 27 November): the ring "Lab nightly" set through its
+  form to automatic, no waiting days, a window at 09:05 for an hour, lab-linux its member. The Plan page before it
+  (`P54-before-plan-*`, 08:49): "09:05 window: lab-linux: 126 updates, because the ring patches as soon as updates appear",
+  marked known exploited (item 47's data), and its deadline on the 28th marked as met by that window. The planner then
+  made exactly that job by itself at 09:08:33, inside the window (`trigger: policy`), and it ended "Installed 126
+  updates, rebooted; healthy" at 09:09:59 (`P54-window-job*`).
+- **Real, last night** (`P54-last-night`): the overview's card on the lab's real history since 18:00 the day before.
+  **Found there**: it listed lab-linux four times as patched, eight rollback lines, and said a script's rollback held
+  versions back. Grouped by machine with the count and the last outcome, held versions only for updates (1627249), a
+  subject that counts jobs both ways (afterwards).
+- **Real, the morning message**: switched on for 09:00 through the settings API, sent once by the background task at 09:14
+  as an event that goes out at once, and in the lab's mail catcher: "[Liminal] Last night: 4 patched, 2 rolled back, 1 for
+  you to decide" with the grouped sentences (`P54-morning-mail`); switched off again.
+- **Tests**: the plan names exactly what the planner then makes jobs for, in that window (and after the dry run, the real
+  patch); waiting days and the known exploited fast track with their reason; an approval ring; the evening before in the
+  installation's time zone; last night's sentences and the morning message once, only when something happened (5).
+
+### Item 55: signing in
+
+- **Real, on the lab** (`next` 1627249 on lab-app, 09:12 to 09:13, `scripts/lab-c8.mjs twofa`, `T55-*`): the second factor
+  turned on through Settings, Account: the key read from the dialog into `.dev/lab/` only, a code computed from it (RFC
+  6238, as an authenticator app does), ten recovery codes shown once; the key, the QR code and the codes are hidden in
+  every picture. A new browser: the password, then the code page, then signed in. Saving the mail settings asked for the
+  code again (the step-up dialog), and saved after it. The sessions and the sign-in log listed. Turned off again through
+  the step-up; the key file deleted. The lab is left with the second factor off.
+- **Real, the delay**: eight wrong passwords for the owner's name from an untrusted client on the workstation (no device
+  cookie): five answered 401, then 429 with Retry-After 899 s (`T55-failures.txt`).
+- **Tests** (the branch's own, D-216): TOTP against RFC 6238's vectors, the step window and replay, recovery codes once,
+  the step-up table on every guarded route, sessions, the log, the device-cookie throttle, the console recovery, the
+  demo's refusals and masking, the QR encoder against published codewords and an independent implementation.
+
+- **Real, the owner is not locked out from another address** (`T55-trusted*`, 09:43): the owner's browser signed in
+  first; then eight wrong passwords for the owner's name from lab-linux (192.168.1.219) answered 401 five times and 429
+  three times; the owner's browser signed in again right after. A new client without a device cookie from the workstation
+  with the right password got 200: only five failures had counted, the five free ones, so no delay was due yet.
+
+### Item 56: the app updates itself
+
+- **Real, on lab-app** (`next` 1627249 deployed with the README's update, which installed the updater; a snapshot
+  `before-56` of lab-app taken first as root; 09:29 to 09:38, `S56-*`): *Find it in Proxmox* found "VM 9001 (lab-app) on
+  pve-p1" by its SMBIOS UUID through the app's own token; the address `/srv/git/liminal-homelab.git` (the lab's local
+  repository, lab-app's origin; lab machines hold no GitHub credentials) confirmed in the app. Two lab-only versions were
+  brought over SSH as a git bundle and tagged in the lab's repository only (v0.1.1 good, v0.1.2 failing its own check on
+  purpose); no tag was made on the workstation or GitHub, and the branches were deleted afterwards.
+- **Found there, and refused as designed**: the first two tags were made on a commit before the one lab-app ran, so the
+  machine refused them ("not a continuation of the running commit", `S56-check-refused`). Re-made on the running commit,
+  git then refused the moved tags ("would clobber existing tag"): the right refusal, but the updater only said "see the
+  log" and the log was empty (`--quiet`). It now says which tag moved and why that is refused, and git's words go to the
+  log (after the run; tested against the lab's real output). For the run, root removed the stale tags from the clone.
+- **Real, a good update**: *Update to v0.1.1*: preflight, a snapshot of VM 9001 by `liminal@pve`, the hand-over, the
+  updater's update.sh and its check from outside, then the new version finished the job: "Updated to v0.1.1; healthy"
+  in about a minute. From outside: `/api/v1/health` 0.1.1 at a9c1d6b, selfCheck ok; the updater's status "updated"; the
+  previous image kept as `liminal-homelab:previous`.
+- **Real, a failing update rolled back**: *Update to v0.1.2*: its check from outside failed three times a minute apart
+  ("failing: this version fails its check on purpose"); the previous version's `self-rollback` wrote the reason into the
+  snapshot and asked Proxmox to roll back and start: `qmrollback` and `qmstart` by `liminal@pve`, 09:36; the VM came back
+  as 0.1.1, resumed the job in its safety-net step, read the reason and ended "Rolled back to 0.1.1: v0.1.2 failed: the
+  check from outside failed three times, a minute apart: its own check says: failing: ...; healthy again"
+  (`S56-outside.txt`).
+- **Found there**: the job page crashed on a self-update job (its plan's health check was a string where the page joins a
+  list); fixed both ways, with a test.
+- **The lab afterwards**: lab-app rolled back as root to `before-56` (0.1.0 at 1627249, no test tags), the two
+  `liminal_self_*` snapshots the run made deleted as root (the app's database no longer knew them after the rollback).
+- **Only against fakes**: Proxmox unreachable after a failed update (the retries and `rollback_failed`), a database outside
+  the VM, signed tags (`gpg.ssh.allowedSignersFile`), an installation that is not a Proxmox guest (tests only).
+
+### A security fix found on the way (item 57's attack)
+
+- `GET /%61pi/v1/audit` answered 200 with the audit log without a session on `next` (and so on main): the request hooks
+  looked at the raw address, the router decoded `%61`. Confirmed on the dev server, fixed in both hooks (3b69032), a test
+  that fails on the old code; checked again: 401.
+
+### Item 57: the public demo variant (prepared, deployed nowhere)
+
+- **Real, on the workstation only** (Docker Desktop, behind 127.0.0.1, 27 November): the three containers' settings, no
+  way out to the internet or the host, a read-only file system, no capabilities, the process and memory limits, the
+  edge's refusals (an absolute URL, CONNECT, an upgrade, TRACE, smuggling, a big body), spoofed forwarding headers, the
+  limits per address, escaped and other spellings of hidden routes, the reset on its timer and after the database was
+  restarted, and every page in headless Edge through the edge in both themes at 1360 and 390 px. Each with its result:
+  docs/public-demo.md, *What was tried against it* and *Measured*; `node scripts/public-demo-check.mjs` repeats them.
+- **Not tried**: a Linux host, a TLS proxy in front, anything reachable from outside the workstation, many addresses at
+  once (docs/public-demo.md, *Not tried*).
+
+### Item 58: the review, and what it changed
+
+- **The review** (D-219): a separate Claude Opus 5.5 read `next` since main 7fb5d11, ran the tests on a database of its own
+  and attacked the public demo on 127.0.0.1:8081. One high, four medium, three low findings and a set of claims; each
+  fixed with a test that fails on the code before it, or the claim corrected.
+- **Real, in a Debian 13 container on the workstation** (`deploy/dev/self-update-test/run.sh`, as root, as on the app's
+  VM): the updater given a link to `/proc/kcore`, a link to a root-only file, a named pipe and a 64 MiB file as requests:
+  each refused, none followed, read past 4 KiB or left behind, each in under 10 s; the updater before the fix failed at the
+  first. The rollback passes the database password through Docker's environment.
+- **Real, the films in a browser** (`node scripts/video/check-play.mjs`, headless Edge): both films, rendered again from the
+  same 737 frames with the two corrected captions (86.6 s and 188 s, 3.1 and 4.1 MB), play from the start and to the end
+  without an error; Edge reports H.264 as playable. Windows Media Player and a phone were not tried.
+- **Real, the release gate on the lab** (`node scripts/lab.mjs gate c8-close`, `next` de397a5 with every fix, 27 November
+  10:51 to 10:55 Swedish time): deployed with the README's update, lab-linux back at `before-test`, scenario B in the
+  browser: 126 updates, the check failed three times, rolled back to the job's snapshot and healthy again (job 8628b03b).
+  **Checked from outside: passed** (`qmsnapshot`, `qmrollback`, `qmstart` by `liminal@pve` OK; kernel 6.12.41, libc6
+  2.41-12, 125 upgradable, marker check 0; 126 held in the app, then offered again). The apt timers on lab-linux stayed
+  disabled and inactive (checked over SSH afterwards). Shots `gate-c8-close-*`.
+- **Real, the second factor with the password first** (`node scripts/lab-c8.mjs twofa T58`, on de397a5, 10:56 to 10:57):
+  *Turn on* asked for the password, then showed the QR code and the key (hidden in every picture), a code computed from the
+  key switched it on, ten recovery codes; a new browser signed in with the password and a code; saving the mail settings
+  asked for the code again and saved after it; sessions and the log listed; turned off again, the key file deleted
+  (`T58-*`). The lab is left with the second factor off.
+- **Stills retaken** on de397a5 from the lab (E-01 to E-07, E-02 is the gate's rollback) and the rebuilt demo (E-09).
+- **Only in tests**: the burst of 61 codes at once (sign-in and step-up), the owner's new browser at a known address
+  while someone fails for the name from three addresses for an hour, the password before a second factor is set up, the
+  self-update refused beside a running job and every job refused beside it, the public demo's refusal of a job for the
+  next window.
+
 ## 2026-11-27 and 28, brief continuation 7: items 44 to 51 (branch next)
 
 ### Item 44: the demo

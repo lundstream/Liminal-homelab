@@ -1,0 +1,17 @@
+From: homelab@lab.invalid
+To: owner@lab.invalid
+Date: 2026-11-27T08:14:19Z
+Subject: [Liminal] Last night: 4 patched, 2 rolled back, 1 for you to decide
+
+Last night: 4 patched, 2 rolled back, 1 for you to decide
+
+- Patched 1 machine: lab-linux (4 times; the last installed 126 updates, rebooted; healthy).
+- lab-linux was rolled back 8 times; the last time after the health check failed (Command test /var/lib/dpkg/status -ot /var/tmp/before-patch: exit 1, expected 0); it is healthy again and the versions it tried are held back.
+- lab-win was rolled back (a script) after it failed (scenario-w: exit 3, expected 0 (helper job 4133ecd1-6406-4581-bcdc-91184acef4a0-action)); it is healthy again.
+- Ran 13 scheduled scripts and installs, all healthy: 4 on lab-linux and 9 on lab-win.
+- lab-linux: patch deadline missed.
+
+Time: 27 Nov 2026, 09:14
+--
+Liminal Homelab: https://192.168.1.220/
+Mail settings: https://192.168.1.220/settings

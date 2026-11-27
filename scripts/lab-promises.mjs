@@ -196,8 +196,8 @@ export async function dockerTarget(name, address, hostSnapshot = true) {
   const page = await browser();
   try {
     await signIn(page);
-    await open(page, '/targets', 'Add target');
-    await page.click('Add target');
+    await open(page, '/machines', 'Add machine');
+    await page.click('Add machine');
     await page.waitText('SSH user on the target');
     await page.fill('Type', 'docker');
     await page.waitText('Docker socket');
@@ -207,7 +207,7 @@ export async function dockerTarget(name, address, hostSnapshot = true) {
     await page.fill('SSH user on the target', 'liminal');
     if (hostSnapshot) await page.click('Snapshot the Docker host VM before each batch of container updates', { exact: false });
     await shot(page, `${name}-0-add-target`);
-    await page.click('Add target', { within: '.modal' });
+    await page.click('Add machine', { within: '.modal' });
     await page.waitText(`Install the key for ${name}`, 30_000);
     const pub = await page.evaluate('document.querySelector(".modal pre.log")?.textContent.trim()');
     if (!pub?.startsWith('ssh-ed25519 ')) throw new Error('no public key in the dialog');
@@ -488,7 +488,7 @@ export async function reportNow(shotName) {
 
 const PAGES = [
   ['/', 'Inventory', 'overview'], ['/jobs', 'Jobs', 'jobs'], ['/schedules', 'New schedule', 'schedules'], ['/schedules?tab=scripts', 'New script', 'scripts'],
-  ['/findings', 'Findings', 'findings'], ['/rings', 'Membership', 'rings'], ['/targets', 'Add target', 'targets'], ['/settings', 'Settings', 'settings'],
+  ['/findings', 'Findings', 'findings'], ['/rings', 'Membership', 'rings'], ['/machines', 'Add machine', 'machines'], ['/settings', 'Settings', 'settings'],
   ['/settings#llm', 'Language model', 'settings-llm'], ['/settings#modules', 'Modules', 'settings-modules'], ['/m/software', 'Add a package', 'software'],
   ['/m/vuln-watch', 'Sources', 'vuln-watch'], ['/m/reports', 'Reports', 'reports'],
   // Brief continuation 6.

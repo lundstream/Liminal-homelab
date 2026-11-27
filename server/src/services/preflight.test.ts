@@ -140,7 +140,7 @@ test('a target not linked to a guest, and a busy package manager, say what to ch
   assert.equal(r.ok, false);
   const net = line(r, 'Safety net');
   assert.equal(net.ok, false);
-  assert.match(String(net.fix), /Targets > Edit this target > Runs in Proxmox guest/);
+  assert.match(String(net.fix), /Machines, its page, Edit, Runs in Proxmox guest/);
   assert.match(String(line(r, 'Package manager free').fix), /ps -ef/);
   assert.match(r.summary, /^2 things to fix/);
 });
@@ -150,7 +150,7 @@ test('Windows: the helper is required, with where to install it', async () => {
   const r = await preflight(t.dc01);
   const h = line(r, 'Windows helper');
   assert.equal(h.ok, false);
-  assert.match(String(h.fix), /Helper > Install/);
+  assert.match(String(h.fix), /Helper, Install/);
   // An older helper (before item 16's runner) is named as older, with the version expected (item 16.4).
   ctx.world.host('dc01').helperVersion = '1.0.0';
   const old = line(await preflight(t.dc01), 'Windows helper');

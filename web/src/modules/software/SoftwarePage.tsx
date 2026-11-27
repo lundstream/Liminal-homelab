@@ -251,7 +251,7 @@ function PackageForm({ pkg, onClose, onSaved }: { pkg: Pkg | null; onClose: () =
             <input type="file" accept=".zip,application/zip" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
             {uploading && <div className="hint">Uploading…</div>}
             {file && <div className="hint mono">{file.name}: {file.size} bytes, SHA-256 {file.sha256}</div>}
-            <div className="hint">Stored with its SHA-256; the target checks it again before anything is extracted. A size limit applies (Settings, General).</div>
+            <div className="hint">Stored with its SHA-256; the machine checks it again before anything is extracted. A size limit applies (Settings, General).</div>
           </div>
           <div className="form-grid">
             <div className="field"><label>Install command</label><input value={installCommand} onChange={(e) => setInstallCommand(e.target.value)} placeholder="msiexec /i app.msi /qn /norestart" className="mono" /><div className="hint">Run with cmd.exe as SYSTEM in the folder the zip is extracted to.</div></div>

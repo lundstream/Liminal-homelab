@@ -115,7 +115,7 @@ export function VulnWatchPage(_props: ModulePageProps) {
 
   return (
     <>
-      <h1>Vulnerabilities</h1>
+      <h1>Vulnerability watch</h1>
       <ErrorNote error={sources.error || world.error || here.error} />
       {sources.data && <Sources list={sources.data.sources} refreshing={sources.data.refreshing} onChange={reload} />}
 

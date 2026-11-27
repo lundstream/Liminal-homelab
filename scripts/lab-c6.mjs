@@ -44,15 +44,15 @@ export async function identityFirst(name, address, shotName, note) {
   const page = await browser({ width: 1360, height: 900, scheme: 'dark' });
   try {
     await signIn(page);
-    await open(page, '/targets', 'Add target');
-    await page.click('Add target');
+    await open(page, '/machines', 'Add machine');
+    await page.click('Add machine');
     await page.waitText('SSH user on the target');
     await page.fill('Type', 'linux');
     await page.fill('Name', name);
     await page.fill('Address', address);
     await page.fill('SSH key', 'New key for this target (recommended)');
     await page.fill('SSH user on the target', 'liminal');
-    await page.click('Add target', { within: '.modal' });
+    await page.click('Add machine', { within: '.modal' });
     await page.waitText(`Install the key for ${name}`, 30_000);
     await page.click('I installed it: test the connection');
     await page.waitText('Confirm identity', 60_000);
@@ -162,7 +162,7 @@ export async function releaseOne(name) {
     await open(page, '/', 'Inventory');
     await page.waitText(name, 20_000);
     const clicked = await page.evaluate(`(() => {
-      const row = [...document.querySelectorAll('.tree-row')].find((r) => r.querySelector('.name')?.textContent.trim() === ${JSON.stringify(name)} && /(Linux|Windows) target/.test(r.textContent));
+      const row = [...document.querySelectorAll('.tree-row')].find((r) => r.querySelector('.name')?.textContent.trim() === ${JSON.stringify(name)} && /(Linux|Windows) (target|machine)/.test(r.textContent));
       const b = row && [...row.querySelectorAll('button')].find((x) => /update|up to date/.test(x.textContent));
       if (!b) return false; b.click(); return true;
     })()`);

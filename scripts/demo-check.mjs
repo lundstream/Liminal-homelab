@@ -10,6 +10,11 @@ import path from 'node:path';
 import { launch } from './lib/cdp.mjs';
 
 const BASE = process.env.LIMINAL_DEMO_URL ?? 'http://127.0.0.1:8080';
+// Item 57: LIMINAL_DEMO_PUBLIC=1 (and LIMINAL_DEMO_URL=http://127.0.0.1:8081) checks the public demo's label too.
+const PUBLIC = process.env.LIMINAL_DEMO_PUBLIC === '1';
+const labelOk = PUBLIC
+  ? '(() => { const t = document.querySelector(".demo-banner")?.textContent ?? ""; return /^Public demo\\./.test(t) && /seen by other visitors until it starts again from the beginning at \\d{1,2}:\\d\\d( [AP]M)? \\(in /.test(t); })()'
+  : '!!document.querySelector(".demo-banner")';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const say = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 const [cmd, ...rest] = process.argv.slice(2);
@@ -49,7 +54,7 @@ const PAGES = [
   ['/schedules', 'New schedule', 'schedules'],
   ['/findings', 'Findings', 'findings'],
   ['/rings', 'Add ring', 'rings'],
-  ['/targets', 'Add target', 'targets'],
+  ['/machines', 'Add machine', 'machines'],
   ['/portals', 'Add a link', 'portals'],
   ['/settings', 'Settings', 'settings'],
   ['/wall', ' · updated ', 'wall'],
@@ -66,7 +71,7 @@ async function pages(outDir) {
       try {
         await page.goto(`${BASE}/`);
         await page.waitText('Sign in with the demo account', 20_000);
-        if (!(await page.evaluate('!!document.querySelector(".demo-banner")'))) problems.push(`sign-in ${scheme} ${width}: no demo label`);
+        if (!(await page.evaluate(labelOk))) problems.push(`sign-in ${scheme} ${width}: no demo label`);
         await shot(page, path.join(outDir, `signin-${scheme}-${width}.png`));
         await signIn(page);
         const first = await page.evaluate(`(async () => { const r = await fetch('/api/v1/jobs?status=all&limit=200'); const j = await r.json(); return j.jobs.filter((x) => x.status === 'rolled_back' || x.status === 'succeeded').map((x) => x.id + ' ' + x.status); })()`);
@@ -78,7 +83,7 @@ async function pages(outDir) {
           await sleep(1200);
           const wide = await page.evaluate('document.documentElement.scrollWidth > document.documentElement.clientWidth + 1');
           if (wide) problems.push(`${name} ${scheme} ${width}: horizontal page scroll`);
-          const label = await page.evaluate('!!document.querySelector(".demo-banner")');
+          const label = await page.evaluate(labelOk);
           if (!label) problems.push(`${name} ${scheme} ${width}: no demo label`);
           await shot(page, path.join(outDir, `${name}-${scheme}-${width}.png`));
         }

@@ -34,6 +34,8 @@ export const IMMEDIATE: Record<string, string> = {
   // Item 50: once per certificate and stage (services/certificates.ts).
   certificate_expiring: 'certificates about to expire',
   certificate_expired: 'certificates expired',
+  // Item 54: made only when the owner turned the morning summary on, and only when something happened.
+  morning_summary: 'morning summaries',
 };
 /** Mailed at once only when the owner turns it on; otherwise in the weekly mail. */
 export const FAILURES: Record<string, string> = {

@@ -336,6 +336,13 @@ export interface HypervisorOps {
   storageStatus(node: string, storage: string): Promise<{ type: string; totalBytes: number; availBytes: number; active: boolean } | null>;
   /** Whether the QEMU guest agent answers. */
   agentAnswers(node: string, vmid: number): Promise<{ ok: boolean; reason: string }>;
+  // Item 56: the app's own VM (providers/self-guest.ts), never another one.
+  /** Every VM and container of the cluster the token can see. */
+  allGuests?(): Promise<Array<{ node: string; vmid: number; type: 'qemu' | 'lxc'; name: string; template: boolean }>>;
+  /** Replaces a snapshot's description (the reason a self-update was rolled back is written there). */
+  setSnapshotDescription?(node: string, type: 'qemu' | 'lxc', vmid: number, name: string, description: string): Promise<void>;
+  /** Rolls back to a snapshot and starts the guest when done, without waiting: the caller may be inside it. */
+  rollbackAndStart?(node: string, type: 'qemu' | 'lxc', vmid: number, name: string): Promise<string>;
 }
 
 /** What the read-only target preflight is told besides the target itself (item 20). */

@@ -62,13 +62,13 @@ one that was in use when the backup was made.
 2. Install as in the README (`deploy/install.sh` keeps a key it finds).
 3. Copy the newest backup to `/opt/liminal-homelab/backups/` and restore it with
    `deploy/restore.sh ... --yes`.
-4. Targets may see a new source address: update `from="..."` on the keys of your
+4. The machines it manages may see a new source address: update `from="..."` on the keys of your
    targets and the Windows firewall rule if you limited them to the old VM.
 
 ## If the secret key is lost
 
 The database backup still restores everything except the stored secrets. Each
-credential then has to be entered again (Targets, Credentials): new SSH keys
+credential then has to be entered again (Machines, Credentials): new SSH keys
 installed on the targets, the Proxmox token secret, the SMTP password. Generate a
 new key first: `head -c 32 /dev/urandom | base64 > /etc/liminal/secret.key`, then
 `chown 1000:1000` and `chmod 400` it, and restart the app.

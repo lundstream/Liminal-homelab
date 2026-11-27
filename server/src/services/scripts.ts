@@ -76,7 +76,7 @@ function buildParams(ctx: AppContext, versionId: string, input: ScriptParamInput
     if (p.default) sealed = ctx.box.seal(p.default, paramContext(versionId, p.name));
     else if (p.keepDefault && previous && prevVersionId) {
       const old = previous.find((x) => x.name === p.name && x.secret && x.defaultSealed);
-      if (old?.defaultSealed) sealed = ctx.box.seal(ctx.box.open(old.defaultSealed, paramContext(prevVersionId, p.name)), paramContext(versionId, p.name));
+      if (old?.defaultSealed) sealed = ctx.box.reseal(old.defaultSealed, paramContext(prevVersionId, p.name), paramContext(versionId, p.name));
     }
     return { ...base, default: null, defaultSealed: sealed };
   });

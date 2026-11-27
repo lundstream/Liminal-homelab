@@ -359,7 +359,7 @@ export async function installedOverview(ctx: AppContext) {
     const s = scans.get(t.id);
     const mine = last.filter((l) => l.targetId === t.id);
     const none = s ? null
-      : t.kind === 'docker' ? 'A Docker host: its containers are listed under Targets; add the machine itself as a Linux target for its packages'
+      : t.kind === 'docker' ? 'A Docker host: its containers are on its page under Machines; add the machine itself as a Linux machine for its packages'
       : t.kind === 'proxmox' && !t.sshCredentialId ? 'Inventory only: reading its packages would need an SSH key for the node'
       : !t.lastOkAt ? 'Not read yet: the connection test has not passed'
       : 'Not read yet: it is read with the next state collection';

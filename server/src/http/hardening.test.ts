@@ -1,5 +1,6 @@
 // Item 12: rate-limited sign-in, setup and password change; every successful
-// change leaves an audit entry with its user; the audit log API.
+// change leaves an audit entry with its user; the audit log API. Item 57: the
+// checks apply to the route matched, however its path was escaped.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { eq } from 'drizzle-orm';
@@ -57,14 +58,18 @@ test('five failed sign-ins from one address lock it out for the window, even wit
   assert.equal(failed.at(-1)!.details?.limited, true);
 });
 
-test('a successful sign-in clears the count; ten failures across addresses lock the user name', async () => {
+test('a successful sign-in clears the count; failures across addresses delay the user name for clients without a device cookie', async () => {
   for (let i = 0; i < 4; i++) await login('wrong password', '10.0.1.1');
   assert.equal((await login(PASSWORD, '10.0.1.1')).statusCode, 200);
   for (let i = 0; i < 4; i++) assert.equal((await login('wrong password', '10.0.1.1')).statusCode, 401);
 
   ctx.clock.advance(15 * 60_000);
-  for (let i = 0; i < 10; i++) assert.equal((await login('wrong password', `10.0.2.${i}`)).statusCode, 401);
-  assert.equal((await login(PASSWORD, '10.0.3.1')).statusCode, 429, 'the user name is locked from any address');
+  // Item 55 replaced D-103's 15-minute lock of the user name: five free, then a short delay that grows
+  // (http/signin.test.ts has the rest: its cap, and that a device the owner signed in from is not delayed).
+  for (let i = 0; i < 6; i++) assert.equal((await login('wrong password', `10.0.2.${i}`)).statusCode, 401);
+  const delayed = await login(PASSWORD, '10.0.3.1');
+  assert.equal(delayed.statusCode, 429, 'a client without a device cookie waits');
+  assert.equal(delayed.headers['retry-after'], '30');
   ctx.clock.advance(15 * 60_000);
 });
 
@@ -118,9 +123,35 @@ test('the audit log lists entries newest first, by kind, page by page', async ()
   assert.equal((await get('?action=bad%27')).statusCode, 400);
 });
 
+test('an escaped address that runs an API route gets the same checks (found by the public demo\'s attack, item 57)', async () => {
+  // The router decodes %61 to "a": these run /api/v1/audit and /api/v1/targets. Before the fix the first answered 200
+  // with the audit log to anyone, and the second skipped the X-Liminal check.
+  for (const url of ['/%61pi/v1/audit', '/api/v1/%61udit', '/%61%70%69/v1/targets']) {
+    assert.equal((await app.inject({ method: 'GET', url })).statusCode, 401, url);
+  }
+  assert.equal((await app.inject({ method: 'POST', url: '/%61pi/v1/targets', payload: {} })).statusCode, 403, 'a change without the header');
+  assert.equal((await app.inject({ method: 'GET', url: '/%61pi/v1/audit', headers: { cookie } })).statusCode, 200, 'with a session it is the same route');
+  assert.equal((await app.inject({ method: 'GET', url: '/api/v1/heal%74h' })).statusCode, 200, 'a public route stays public');
+});
+
 test('paths from before /api/v1 answer 404, with or without a session', async () => {
   assert.equal((await app.inject({ method: 'GET', url: '/api/health' })).statusCode, 404);
   assert.equal((await app.inject({ method: 'GET', url: '/api/jobs', headers: { cookie } })).statusCode, 404);
   assert.equal((await app.inject({ method: 'POST', url: '/api/auth/login', payload: {} })).statusCode, 404);
   assert.equal((await app.inject({ method: 'GET', url: '/api/v1/health' })).statusCode, 200);
+});
+
+test('a percent-escaped path reaches its route with every check: no session, no read; no header, no change', async () => {
+  // Found in item 57: the router decodes `%61` to `a`, and the checks looked at the raw URL only, so
+  // `/%61pi/v1/audit` answered the audit log without a session.
+  for (const url of ['/%61pi/v1/audit', '/%61%70%69/v1/audit', '/api/v1/%61udit', '/%61pi/v1/targets', '/%61pi/v1/credentials', '/%61pi/v1/jobs']) {
+    const res = await app.inject({ method: 'GET', url });
+    assert.equal(res.statusCode, 401, `${url}: ${res.body.slice(0, 120)}`);
+  }
+  const noHeader = await app.inject({ method: 'PUT', url: '/%61pi/v1/settings/general', headers: { cookie }, payload: { 'scan.intervalHours': 13 } });
+  assert.equal(noHeader.statusCode, 403, 'the X-Liminal check applies too');
+  assert.equal(noHeader.json().error, 'Missing X-Liminal header');
+  // With a session it is the same route, answered as usual; a public route stays public.
+  assert.equal((await app.inject({ method: 'GET', url: '/%61pi/v1/audit?limit=1', headers: { cookie } })).statusCode, 200);
+  assert.equal((await app.inject({ method: 'GET', url: '/%61pi/v1/health' })).statusCode, 200);
 });

@@ -7,11 +7,14 @@ import { scanImages } from './services/findings';
 import { JobRunner } from './jobs/engine';
 import { cleanupSafetyNets, planPolicyJobs } from './jobs/planner';
 import { detectEvents, maybeSendWeekly, sendPendingMail } from './services/notify';
+import { maybeSendMorning } from './services/last-night';
 import { scheduleTick } from './services/schedules';
 import { scanSelf, selfScanDue } from './services/self-state';
 import { readBackups } from './services/backups';
 import { deliverChannels } from './services/channels';
 import { CHECK_INTERVAL_HOURS, checkCertificates } from './services/certificates';
+import { pruneSessions } from './auth/sessions';
+import { pruneSignIns } from './auth/signin-log';
 import './jobs/types';
 
 export interface Background {
@@ -86,6 +89,9 @@ export function periodicTasks(): PeriodicTask[] {
       intervalMs: () => 5 * 60_000,
       run: async (ctx) => {
         await detectEvents(ctx);
+        // Item 54: last night's summary as a morning message, when the owner turned it on and something happened.
+        const morning = await maybeSendMorning(ctx);
+        if (morning && !morning.quiet) ctx.log.info('morning summary sent to the channels', { lines: morning.lines.length });
       },
     },
     {
@@ -109,6 +115,16 @@ export function periodicTasks(): PeriodicTask[] {
       run: async (ctx) => {
         const n = await scheduleTick(ctx);
         if (n) ctx.log.info('schedules started runs', { count: n });
+      },
+    },
+    {
+      // Item 55: the sign-in log keeps 90 days; ended sessions go.
+      name: 'sign-in-cleanup',
+      intervalMs: () => 60 * 60_000,
+      run: async (ctx) => {
+        await pruneSessions(ctx.db, ctx.clock.now());
+        const n = await pruneSignIns(ctx);
+        if (n) ctx.log.info('old sign-in log entries removed', { count: n });
       },
     },
     {

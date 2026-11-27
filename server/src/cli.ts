@@ -2,18 +2,22 @@
 //   docker compose exec app node server/dist/cli.js <command>
 // Commands:
 //   reset-password <username>   set a new random password and end all sessions
+//   disable-2fa <username>      turn the second factor off (lost device) and end all sessions (item 55)
 //   setup-token                 print the first-run setup token (only before setup)
-import crypto from 'node:crypto';
-import { sql } from 'drizzle-orm';
+//   self-rollback ...           item 56: run by deploy/self-update.sh from the previous image (docs/self-update.md)
 import { loadConfig } from './config';
 import { createDb, closeDb, runMigrations } from './db';
-import { users } from './db/schema';
-import { hashPassword } from './auth/password';
-import { deleteUserSessions, ensureSetupToken, userCount } from './auth/sessions';
-import { auditLog } from './db/schema';
+import { ensureSetupToken, userCount } from './auth/sessions';
+import { disableSecondFactorFromConsole, resetPassword } from './auth/console';
+import { selfRollback } from './self-rollback';
 
 async function main() {
   const [cmd, ...args] = process.argv.slice(2);
+  // Item 56: before anything else, and without migrations: a newer version may have migrated the database.
+  if (cmd === 'self-rollback') {
+    process.exitCode = await selfRollback(args);
+    return;
+  }
   const cfg = loadConfig();
   const db = createDb(cfg.databaseUrl, { max: 1 });
   try {
@@ -22,13 +26,17 @@ async function main() {
       case 'reset-password': {
         const username = args[0];
         if (!username) throw new Error('usage: reset-password <username>');
-        const [user] = await db.select().from(users).where(sql`lower(${users.username}) = lower(${username})`);
-        if (!user) throw new Error(`no user named ${username}`);
-        const pw = crypto.randomBytes(15).toString('base64url');
-        await db.update(users).set({ passwordHash: await hashPassword(pw) }).where(sql`${users.id} = ${user.id}`);
-        await deleteUserSessions(db, user.id);
-        await db.insert(auditLog).values({ userId: null, action: 'auth.password_reset_cli', subjectType: 'user', subjectId: user.id });
-        console.log(`New password for ${user.username}: ${pw}\nChange it after signing in (Settings > Account).`);
+        const r = await resetPassword(db, username);
+        console.log(`New password for ${r.username}: ${r.password}\nChange it after signing in (Settings > Account).`);
+        break;
+      }
+      case 'disable-2fa': {
+        const username = args[0];
+        if (!username) throw new Error('usage: disable-2fa <username>');
+        const r = await disableSecondFactorFromConsole(db, username);
+        console.log(r.wasOn
+          ? `The second factor of ${r.username} is off and every session of ${r.username} has ended.\nSign in with the password, then set it up again with the new device (Settings > Account).`
+          : `${r.username} had no second factor switched on. Every session of ${r.username} has ended.`);
         break;
       }
       case 'setup-token': {
@@ -37,7 +45,7 @@ async function main() {
         break;
       }
       default:
-        console.log('commands: reset-password <username> | setup-token');
+        console.log('commands: reset-password <username> | disable-2fa <username> | setup-token');
         process.exitCode = cmd ? 1 : 0;
     }
   } finally {

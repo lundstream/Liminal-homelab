@@ -1,0 +1,7 @@
+E-07-certificates.png
+
+Inställningar, Certifikat: certifikaten som appen bevakar (varje Proxmox nods API, backupservern, appens egen fil och adresser som ägaren lagt till) med dagar kvar, utfärdare, namn och fingeravtryck, lästa med ett TLS handslag som inte skickar något annat.
+
+Tagen 2026-11-27T09:57:58.633Z (UTC), nattema, 1360 px bred, med koden från incheckningen de397a5.
+Det riktiga labbet: appen på lab-app (VM 9001 på den lånade Proxmox VE noden pve-p1), riktiga maskiner, inget låtsat.
+Inga fel i webbläsarens konsol medan den togs.

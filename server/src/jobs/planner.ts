@@ -7,13 +7,14 @@ import type { AppContext } from '../context';
 import crypto from 'node:crypto';
 import { inventoryItems, jobs, pendingUpdates, rings, safetyNets, targets } from '../db/schema';
 import { CONTAINER_UPDATE } from './container';
-import { evaluateAll } from '../services/rings';
+import { evaluateAll, type SubjectPolicy } from '../services/rings';
 import { nextWindowStart, windowContaining } from '../policy/policy';
 import { ACTIVE, createJob, emitEvent, type JobRow } from './engine';
 import { PATCH } from './patch';
 import { refFor, type TargetRow } from '../services/targets';
 import { errorMessage } from '../lib/log';
 import { audit } from '../lib/audit';
+import { selfUpdateActive } from '../services/self-update';
 
 /** Jobs on guests of the same Proxmox node share a key and never overlap. */
 export async function nodeKeyFor(ctx: AppContext, target: TargetRow): Promise<string | null> {
@@ -42,30 +43,64 @@ export interface PlannedJob {
   awaitingApproval: boolean;
 }
 
-export async function planPolicyJobs(ctx: AppContext): Promise<PlannedJob[]> {
-  const now = ctx.clock.now();
-  const planned: PlannedJob[] = [];
-  const subjects = (await evaluateAll(ctx)).filter((s) => s.subjectType === 'target' && (s.kind === 'linux' || s.kind === 'windows'));
+/**
+ * Item 54: what the planner decides for each Linux and Windows target at one moment: the same rules make the
+ * jobs now (planPolicyJobs) and show the plan ahead (services/plan-ahead.ts), so the plan can never say something
+ * the planner would not do. `skip` says why a due target gets no job in an open window. `dryRunDone` and `active`
+ * let the plan ahead assume what earlier windows of its own plan did; left out, the database answers.
+ */
+export interface PatchDecision {
+  subject: SubjectPolicy;
+  ring: typeof rings.$inferSelect;
+  target: TargetRow | null;
+  windowStart: Date;
+  windowEnd: Date;
+  dryRun: boolean;
+  approval: boolean;
+  skip: string | null;
+}
+export async function decidePatchJobs(ctx: AppContext, at: Date, opts: { subjects?: SubjectPolicy[]; dryRunDone?: Set<string>; ignoreActive?: boolean } = {}): Promise<PatchDecision[]> {
+  const subjects = (opts.subjects ?? await evaluateAll(ctx, at)).filter((s) => s.subjectType === 'target' && (s.kind === 'linux' || s.kind === 'windows'));
   const ringRows = await ctx.db.select().from(rings);
-
+  const out: PatchDecision[] = [];
   for (const s of subjects) {
     if (s.evaluation.status !== 'due' && s.evaluation.status !== 'overdue') continue;
     const ring = ringRows.find((r) => r.id === s.ringId);
     if (!ring) continue;
-    const windowStart = windowContaining(ring.window, now);
+    const windowStart = windowContaining(ring.window, at);
     if (!windowStart) continue;
-    if (await hasActiveJob(ctx, s.id)) continue;
-    const [target] = await ctx.db.select().from(targets).where(eq(targets.id, s.id));
-    if (!target?.lastOkAt || !target.credentialId) continue;
-
     const windowEnd = new Date(windowStart.getTime() + ring.window.durationMinutes * 60_000);
+    const base = { subject: s, ring, windowStart, windowEnd, dryRun: false, approval: false };
+    const active = opts.ignoreActive ? null : await hasActiveJob(ctx, s.id);
+    if (active) {
+      out.push({ ...base, target: null, skip: active.status === 'awaiting_approval' ? 'a job already waits for your approval' : 'a job is already queued or running' });
+      continue;
+    }
+    const [target] = await ctx.db.select().from(targets).where(eq(targets.id, s.id));
+    if (!target?.lastOkAt || !target.credentialId) {
+      out.push({ ...base, target: target ?? null, skip: !target?.credentialId ? 'it has no credential' : 'its connection test has never passed' });
+      continue;
+    }
     // Versions rolled back earlier are held (item 18b) and never count as due, so only
     // other or newer updates create a job. A stopped job (no safety net, failed preflight)
     // is retried in the next window, so fixing the cause is enough.
+    const dryRun = opts.dryRunDone ? !opts.dryRunDone.has(s.id) : await needsFirstDryRun(ctx, s.id, PATCH);
+    out.push({ ...base, target, dryRun, approval: ring.mode === 'approve' && !dryRun, skip: null });
+  }
+  return out;
+}
 
+export async function planPolicyJobs(ctx: AppContext): Promise<PlannedJob[]> {
+  const now = ctx.clock.now();
+  // Item 56: while the app updates itself nothing new starts (a rollback of its VM would forget it).
+  if (await selfUpdateActive(ctx)) return [];
+  const planned: PlannedJob[] = [];
+  const ringRows = await ctx.db.select().from(rings);
+
+  for (const d of await decidePatchJobs(ctx, now)) {
+    if (d.skip || !d.target) continue;
+    const { subject: s, ring, target, windowEnd, dryRun, approval } = d;
     try {
-      const dryRun = await needsFirstDryRun(ctx, s.id, PATCH);
-      const approval = ring.mode === 'approve' && !dryRun;
       const job = await createJob(ctx, {
         type: PATCH,
         target,

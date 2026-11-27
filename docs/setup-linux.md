@@ -6,7 +6,7 @@ passwordless sudo.
 
 ## 1. Add the target
 
-**Targets, Add target**: type *Linux*, a name (the machine's), address, SSH port,
+**Machines, Add machine**: type *Linux*, a name (the machine's), address, SSH port,
 *New key for this target*, user `liminal`. The app generates a key for this machine
 alone and shows the public half, with *I installed it: test the connection* below.
 
@@ -29,7 +29,7 @@ key also works.
 
 ## 3. Test
 
-**Targets, Test.** Confirm the host key once (compare with
+**Machines, Test** (on its row or its page). Confirm the host key once (compare with
 `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the guest). The test checks
 sudo, the package manager, free space and systemd.
 
@@ -42,7 +42,7 @@ sudo, the package manager, free space and systemd.
    the guest (it survives a lost SSH connection and an app restart).
 4. Reboot when the system says one is needed, and a check that it really came up.
 5. Health: reachable, every service that ran before still runs, no newly failed
-   units, plus your own checks (Targets, Checks: a URL that must answer, a port,
+   units, plus your own checks (Machines, Checks: a URL that must answer, a port,
    a command).
 6. On failure: rollback to the snapshot or backup, a second health check, and
    the versions that failed are held back (an apt pin or a dnf exclude) until you

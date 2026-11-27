@@ -53,13 +53,14 @@ export function InstalledPage(_props: PageProps) {
   const t = ov.data?.totals;
   return (
     <>
-      <h1>Installed</h1>
+      <h1>Installed software</h1>
       <p className="muted small" style={{ marginTop: 0 }}>
         The packages and programs on each machine, read with the state collection over the connection it already uses: read only, no agent,
         nothing installed. Linux from dpkg or rpm; Windows from the uninstall entries in the registry. What winget reports is not shown: it would
         contact winget&apos;s sources on the internet from the machine.
       </p>
       <ErrorNote error={ov.error} />
+      {t && t.machines === 0 && <div className="alert info small">No machine has been read yet. Each Linux and Windows machine you add under Machines is read with its first state collection (within the hour, or <b>Collect now</b> on its page).</div>}
       {t && (
         <div className="card pad section row" style={{ gap: 18 }}>
           <span><strong>{t.machines}</strong> machine{t.machines === 1 ? '' : 's'} read</span>
@@ -226,7 +227,7 @@ export function ChangeTable({ changes, showMachine = true, empty }: { changes: C
           {changes.map((c) => (
             <tr key={c.id}>
               <td className="nowrap" title={`Between the collections of ${formatDate(c.sinceAt)} and ${formatDate(c.seenAt)}`}><TimeAgo value={c.seenAt} /></td>
-              {showMachine && <td>{c.targetName}</td>}
+              {showMachine && <td><Link to={`/machines/${c.targetId}`}>{c.targetName}</Link></td>}
               <td><NameLink name={c.name} />{c.arch && <span className="faint"> {c.arch}</span>}</td>
               <td className="wrap-anywhere"><ChangeWords c={c} /></td>
               <td><ByWhom c={c} /></td>
@@ -388,7 +389,7 @@ function PackageDetail({ name, onClose }: { name: string; onClose: () => void })
                 {g.entries.map((e) => (
                   <tr key={`${e.targetId}|${e.arch}|${e.version}`}>
                     {/* Found on the lab at 390 px: a narrow Arch column broke "amd64" and the source package mid-word. */}
-                    <td><Link to={`/targets?focus=${e.targetId}`}>{e.targetName}</Link>{e.source && <div className="faint wrap-anywhere">source {e.source}</div>}</td>
+                    <td><Link to={`/machines/${e.targetId}`}>{e.targetName}</Link>{e.source && <div className="faint wrap-anywhere">source {e.source}</div>}</td>
                     <td className="mono wrap-anywhere">{e.version}</td>
                     {e.kind === 'windows' ? <td className="wrap-anywhere">{`${e.publisher ?? ''} (${e.arch})`}</td> : <td style={{ whiteSpace: 'nowrap' }}>{e.arch}</td>}
                     <td>

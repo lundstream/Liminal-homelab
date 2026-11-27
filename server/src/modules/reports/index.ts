@@ -12,7 +12,7 @@ let writing: Promise<ReportRecord> | null = null;
 export const reports: ModuleDefinition = {
   manifest,
   register(api: ModuleApi) {
-    api.page({ path: '', title: 'Reports', nav: true });
+    api.page({ path: '', title: 'Reports', nav: true, group: 'overview' });
 
     api.route({
       method: 'GET', path: '/overview',

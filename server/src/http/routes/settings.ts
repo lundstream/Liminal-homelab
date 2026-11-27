@@ -71,7 +71,12 @@ export async function settingsRoutes(app: FastifyInstance, ctx: AppContext) {
       zoneId: auditLog.zoneId, executor: auditLog.executor,
     }).from(auditLog).leftJoin(users, eq(users.id, auditLog.userId))
       .where(conds.length ? and(...conds) : undefined).orderBy(desc(auditLog.id)).limit(limit + 1);
-    return { entries: rows.slice(0, limit), more: rows.length > limit };
+    // Item 55: the demo has one account for every visitor; no visitor sees another's address or the user
+    // name someone typed at a failed sign-in.
+    const shown = ctx.cfg.demo
+      ? rows.map((r) => ({ ...r, ip: null, details: r.details && 'username' in r.details ? { ...r.details, username: 'hidden in the demo' } : r.details }))
+      : rows;
+    return { entries: shown.slice(0, limit), more: rows.length > limit };
   });
 
   app.get('/api/v1/settings/general', async () => general(ctx));

@@ -42,7 +42,7 @@ every patch job), in the same SSH session.
   blocks the collection.
 - **Per-user installs** (the HKCU uninstall entries of each user, for example Visual Studio Code's
   user installer) and **Store and MSIX apps**.
-- **Docker hosts**: their containers are on the Targets page; add the machine itself as a Linux
+- **Docker hosts**: their containers are on the host's page under Machines; add the machine itself as a Linux
   target to see its packages.
 - **A Proxmox node without an SSH key** (inventory only, D-179).
 - Software that no package manager knows: snaps, flatpaks, pip, npm, programs copied by hand.

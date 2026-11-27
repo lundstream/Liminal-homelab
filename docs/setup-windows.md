@@ -56,11 +56,11 @@ New-ItemProperty -Path 'HKLM:\SOFTWARE\OpenSSH' -Name DefaultShell -Value 'C:\Wi
 
 ## 4. Test, confirm the host key, install the helper
 
-In Liminal: Targets > the machine > Test. Compare the host key fingerprint with
+In Liminal: Machines, the machine, Test. Compare the host key fingerprint with
 `ssh-keygen -lf C:\ProgramData\ssh\ssh_host_ed25519_key.pub` and confirm it.
 
 Windows does not allow installing updates from a remote session, so a small helper
-runs them on the machine: Targets > the machine > Helper shows exactly what will be
+runs them on the machine: Machines, the machine, Helper shows exactly what will be
 installed, then installs it over SSH. The connection test reports whether it is
 present and its version.
 

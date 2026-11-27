@@ -145,6 +145,19 @@ export function proxmoxOps(api: ProxmoxApi): HypervisorOps {
     async guestConfig(node, type, vmid) {
       return api.get<Record<string, unknown>>(`${base(node, type, vmid)}/config`);
     },
+    // Item 56: the app's own VM.
+    async allGuests() {
+      const list = await api.get<Array<{ type: string; node: string; vmid: number; name?: string; template?: number }>>('/cluster/resources', { type: 'vm' });
+      return list.filter((g) => g.type === 'qemu' || g.type === 'lxc')
+        .map((g) => ({ node: g.node, vmid: Number(g.vmid), type: g.type as 'qemu' | 'lxc', name: g.name ?? '', template: !!g.template }));
+    },
+    async setSnapshotDescription(node, type, vmid, name, description) {
+      await api.request('PUT', `${base(node, type, vmid)}/snapshot/${enc(name)}/config`, { description });
+    },
+    async rollbackAndStart(node, type, vmid, name) {
+      // `start`: Proxmox starts the guest itself once the rollback is done (Proxmox VE 8 and later).
+      return api.post<string>(`${base(node, type, vmid)}/snapshot/${enc(name)}/rollback`, { start: 1 });
+    },
     async storageStatus(node, storage) {
       try {
         const s = await api.get<{ type: string; total?: number; avail?: number; active?: number }>(`/nodes/${enc(node)}/storage/${enc(storage)}/status`);

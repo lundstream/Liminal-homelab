@@ -24,7 +24,8 @@ import { JobRunner, TERMINAL } from '../jobs/engine';
 import { PATCH } from '../jobs/patch';
 import type { AppContext } from '../context';
 import { DEMO_PASSWORD, DEMO_USER, prepareDemoDatabase, refuseDemoDatabase, seedDemo } from './seed';
-import { DEMO_ACTION_REFUSED, demoAllowList, demoAllows } from './policy';
+import { DEMO_ACTION_REFUSED, DEMO_LOCKOUT_REFUSED, demoAllowList, demoAllows } from './policy';
+import crypto from 'node:crypto';
 import { DEMO_REFUSED, databaseEndpoint, installNetworkGuard } from './guard';
 import { DemoScanner } from './scanner';
 import { DEFAULTS as SETTING_DEFAULTS } from '../services/settings';
@@ -322,6 +323,58 @@ test('the network guard lets only the database through: sockets, fetch, DNS and 
     s.on('connect', () => { s.destroy(); resolve('connected'); });
   });
   assert.notEqual(back, 'EDEMO');
+});
+
+test('item 55: a visitor sees the second factor (off), the sessions and the sign-in log, but nothing that locks others out, and no other visitor\'s address, browser or typed name', async () => {
+  // Another visitor, from elsewhere, with a browser of their own; and someone who typed a name of their own.
+  const firefox = 'Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0';
+  const login = (ip: string, username: string, password: string) =>
+    app.inject({ method: 'POST', url: '/api/v1/auth/login', remoteAddress: ip, headers: { 'x-liminal': '1', 'user-agent': firefox }, payload: { username, password } });
+  assert.equal((await login('198.51.100.20', 'Someone.Private@example.com', 'my real password')).statusCode, 401);
+  const other = await login('198.51.100.20', DEMO_USER, DEMO_PASSWORD);
+  assert.equal(other.statusCode, 200, other.body);
+  const otherCookie = String(other.headers['set-cookie']).split(';')[0];
+
+  const state = await call('GET', '/api/v1/auth/second-factor');
+  assert.equal(state.statusCode, 200);
+  assert.equal(state.json().enabled, false);
+  for (const [method, url, body] of [
+    ['POST', '/api/v1/auth/second-factor/setup', {}],
+    ['POST', '/api/v1/auth/second-factor/enable', { code: '123456' }],
+    ['POST', '/api/v1/auth/second-factor/recovery-codes', {}],
+    ['DELETE', '/api/v1/auth/second-factor', undefined],
+    ['POST', '/api/v1/auth/step-up', { code: '123456' }],
+    ['POST', '/api/v1/auth/sessions/end-others', {}],
+    ['DELETE', `/api/v1/auth/sessions/${crypto.randomUUID()}`, undefined],
+  ] as const) {
+    const res = await call(method, url, body);
+    assert.equal(res.statusCode, 403, `${method} ${url}: ${res.body}`);
+    assert.equal(res.json().error, DEMO_LOCKOUT_REFUSED);
+  }
+  // Still signed in, both of them.
+  assert.equal((await app.inject({ method: 'GET', url: '/api/v1/auth/state', headers: { cookie: otherCookie } })).json().user.username, DEMO_USER);
+
+  const list = (await call('GET', '/api/v1/auth/sessions')).json().sessions as Array<{ current: boolean; hidden: boolean; ip: string | null; browser: string | null }>;
+  assert.ok(list.length >= 2);
+  const mine = list.filter((s) => s.current);
+  assert.equal(mine.length, 1);
+  assert.equal(mine[0].hidden, false);
+  assert.ok(mine[0].ip, 'a visitor sees their own address');
+  const others = list.filter((s) => !s.current);
+  assert.ok(others.length >= 1 && others.every((s) => s.hidden && s.ip === null && s.browser === null));
+  const page = (await call('GET', '/api/v1/auth/sign-ins?limit=200')).json().entries as Array<{ mine: boolean; hidden: boolean; ip: string | null; browser: string | null; username: string | null; result: string }>;
+  assert.ok(page.some((e) => e.mine && !e.hidden && e.ip), 'the visitor\'s own sign-in, as it is');
+  const theirs = page.filter((e) => !e.mine);
+  assert.ok(theirs.length >= 2 && theirs.every((e) => e.hidden && e.ip === null && e.browser === null));
+  assert.ok(theirs.some((e) => e.result === 'unknown_user' && e.username === null), 'a name someone typed is not shown to others');
+  assert.ok(theirs.some((e) => e.result === 'success' && e.username === DEMO_USER), 'the demo account\'s name is');
+  assert.doesNotMatch(JSON.stringify(page), /198\.51\.100\.20|Someone\.Private|Firefox/);
+  // The audit log shows no address and no typed name either.
+  const audit = JSON.stringify((await call('GET', '/api/v1/audit?action=auth.&limit=500')).json().entries);
+  assert.doesNotMatch(audit, /198\.51\.100\.20|127\.0\.0\.1|Someone\.Private/);
+  // The password is printed on the sign-in page: failures never delay the demo account for everyone.
+  for (let i = 0; i < 12; i++) assert.equal((await login(`198.51.101.${i}`, DEMO_USER, 'wrong')).statusCode, 401);
+  assert.equal((await login('198.51.102.1', DEMO_USER, DEMO_PASSWORD)).statusCode, 200);
 });
 
 // Last: it empties this file's database.

@@ -38,7 +38,7 @@ overview.
 
 - **Overview**: the verdict line says what needs you: an approval, a missed deadline, a rollback
   this week, held versions.
-- **Patch now on web-lab**: Targets, web-lab, *Patch now* (or *Dry run* first). The job page shows
+- **Patch now on web-lab**: Machines, web-lab, *Patch now* (or *Dry run* first). The job page shows
   each step live: snapshot, the packages one by one, the health check failing, the rollback, the
   check passing again. About a minute.
 - **Approve dc01**: Jobs, the job waiting for approval, *Approve*; its window is open, so it runs
@@ -60,6 +60,12 @@ overview.
   backup server, module addresses, a certificate address, a restart, a new password. Such a button
   answers "Switched off in the demo". The certificate watch reads nothing in the demo: its pretend
   node has no certificate, and its background check is left out.
+- **It cannot lock a visitor out.** Every visitor shares the one demo account, so the second factor
+  and ending other sessions are switched off ("every visitor shares one account here"), and failed
+  sign-ins never delay the demo account (its password is printed on the sign-in page); the delay
+  per address stays. Settings, Account and segmentation still shows the second factor (off), the
+  signed-in sessions and the sign-in log, with other visitors' addresses, browsers and typed user
+  names hidden; the audit log shows no address in the demo.
 - **It makes no outside connection.** Before any library is loaded the app installs a guard: a
   socket to anything but its own database, a DNS lookup of any other name or any other DNS query, a
   UDP socket or a new program is refused. Building the image does download (the base images, the npm packages); the
@@ -74,6 +80,13 @@ overview.
 - **It answers only on this computer** (127.0.0.1). To show it to others on your network:
   `LIMINAL_DEMO_BIND=0.0.0.0 docker compose -f docker-compose.demo.yml up --build`. Another port:
   `LIMINAL_DEMO_PORT=8090` (in PowerShell set them with `$env:NAME = "value"` first).
+
+## A public variant
+
+For a server that strangers can reach, there is a narrower, hardened variant with its own compose file:
+visitors share one account, so it keeps only what replays the pretend home, limits sign-ins and jobs per
+address, has no way out to the network, and starts again from the beginning every two hours. It is
+prepared, not deployed anywhere: [docs/public-demo.md](public-demo.md).
 
 ## How it is made
 

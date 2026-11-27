@@ -67,7 +67,7 @@ export async function computeStatus(ctx: AppContext): Promise<Status> {
     .orderBy(desc(jobs.finishedAt), desc(jobs.createdAt))).filter((j) => !j.scheduleId);
   const later = (j: (typeof recent)[number]) => recent.some((o) => o.targetId === j.targetId && o.subject === j.subject && o.type === j.type
     && o.status === 'succeeded' && !o.dryRun && o.id !== j.id && o.finishedAt! >= j.finishedAt!);
-  const who = (j: (typeof recent)[number]) => `${j.subject ? `${j.subject} on ` : ''}${j.targetName ?? 'a removed target'}`;
+  const who = (j: (typeof recent)[number]) => `${j.subject ? `${j.subject} on ` : ''}${j.targetName ?? 'a removed machine'}`;
   // Each machine once, with how often (found on the lab in item 45: "lab-linux, lab-linux, lab-linux").
   const each = (list: Array<(typeof recent)[number]>) => {
     const n = new Map<string, number>();
@@ -101,8 +101,8 @@ export async function computeStatus(ctx: AppContext): Promise<Status> {
       ...unreachable.map((u) => `${u.name} (no answer since ${u.since.toISOString().slice(0, 16).replace('T', ' ')} UTC)`),
     ];
     items.push({
-      key: 'unreachable', severity: 'critical', link: '/targets',
-      title: `${plural(list.length, 'target')} cannot be reached`,
+      key: 'unreachable', severity: 'critical', link: '/status',
+      title: `${plural(list.length, 'machine')} cannot be reached`,
       detail: `${names(list)}. Nothing is patched there until it answers.`,
     });
   }
@@ -152,7 +152,7 @@ export async function computeStatus(ctx: AppContext): Promise<Status> {
   if (overdue.length) {
     items.push({
       key: 'overdue', severity: 'warning', link: '/rings',
-      title: `${plural(overdue.length, 'target or container', 'targets or containers')} past the patch deadline`,
+      title: `${plural(overdue.length, 'machine or container', 'machines or containers')} past the patch deadline`,
       detail: names(overdue.map(label)),
     });
   }
@@ -163,7 +163,7 @@ export async function computeStatus(ctx: AppContext): Promise<Status> {
     items.push({
       key: 'held', severity: 'warning', link: '/',
       title: `${plural(held.length, 'update')} held back after a rollback`,
-      detail: `${names(held.map((h) => `${h.name} on ${h.subject ? `${h.subject} on ` : ''}${h.targetName}`))}. Newer versions are offered as usual; release a hold under the target's updates.`,
+      detail: `${names(held.map((h) => `${h.name} on ${h.subject ? `${h.subject} on ` : ''}${h.targetName}`))}. Newer versions are offered as usual; release a hold under the machine's updates.`,
     });
   }
 
@@ -187,7 +187,7 @@ export async function computeStatus(ctx: AppContext): Promise<Status> {
   const unlinked = all.filter((t) => (t.kind === 'linux' || t.kind === 'windows') && !t.excluded && !t.guestItemId);
   if (unlinked.length) {
     items.push({
-      key: 'no_safety_net', severity: 'warning', link: '/targets',
+      key: 'no_safety_net', severity: 'warning', link: '/machines',
       title: `${plural(unlinked.length, 'guest')} without a safety net`,
       detail: `${names(unlinked.map((t) => t.name))} ${unlinked.length === 1 ? 'is' : 'are'} not linked to a Proxmox VM, so a patch job stops before changing anything.`,
     });
@@ -195,7 +195,7 @@ export async function computeStatus(ctx: AppContext): Promise<Status> {
 
   const noRing = await noRingCounts(ctx);
   if (noRing.targets || noRing.containers) {
-    const parts = [noRing.targets ? plural(noRing.targets, 'target') : '', noRing.containers ? plural(noRing.containers, 'container') : ''].filter(Boolean);
+    const parts = [noRing.targets ? plural(noRing.targets, 'machine') : '', noRing.containers ? plural(noRing.containers, 'container') : ''].filter(Boolean);
     items.push({
       key: 'no_ring', severity: 'warning', link: '/rings',
       title: `${parts.join(' and ')} without a ring`,

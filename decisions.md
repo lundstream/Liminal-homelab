@@ -2769,3 +2769,366 @@ has a test that fails on the old code.
   confirmed, with no redirect to another origin, timeouts and size limits; the certificate reader sending
   nothing after the handshake and refusing ranges, subnets, URLs and wildcards; the inventory parsers' limits
   and parameterised SQL; no product name in new UI text and colours only as tokens.
+
+## Brief continuation 8 (items 52 to 58)
+
+**D-214 Item 52: the recording of scenario B, made from one real run, and the stills for the entry.** The owner meant
+to record the demo by hand and no longer has the time, so the session made it from a real run on the lab.
+- *One page, a steady rate, nothing staged*: `scripts/record-b.mjs` prepares the lab exactly as the release gate does
+  (the branch deployed with the README's update, lab-linux back at `before-test`, collected, nothing held, the guide's
+  marker) and then records one headless Edge page (night theme, 1360 x 900) while it does what the owner would do in that
+  page: the check, the preflight, the dry run, Patch now, the job page live to its end, the Status page, the wall view,
+  the rollback mail in the lab's catcher and Proxmox's task list as the read-only viewer. A frame every 500 ms whatever
+  is on the screen (737 frames, none missed), each with its time, and marks for every action and every step change. Inside
+  the app it moves by clicking the menu, as a person would, not by reloading; the wall view, which the page opens in a new
+  tab, is opened in the same tab, because the recording has one. It then checks the result from outside as the gate does
+  (passed: `qmsnapshot`, `qmrollback`, `qmstart` by `liminal@pve`, kernel 6.12.41 and libc6 2.41-12 back, marker check 0,
+  126 held) and tidies as the gate does. The run (14defaf, 27 November 07:40:16 to 07:46:31 Swedish time) took six
+  minutes: the apply 1 min 22 s, the reboot 33 s, the three failed checks two minutes, the rollback and the check after
+  it 12 s.
+- *Two videos from those frames, cut by nothing*: `scripts/video/make-video.py` draws each real frame unscaled above a band
+  with the caption, the time the frame was taken and how much faster it plays, and picks for every moment the last frame
+  taken at or before it, in order. A plan is a list of stretches that must follow each other without a gap (the script
+  refuses a gap), so both videos show the whole recording: the short one (86.6 s, 3.1 MB) at speeds from 1 to 16 with a
+  caption per step, the long one (188 s, 4.1 MB) every frame at twice the speed. Captions in Swedish with the wall time,
+  checked by the script for dashes as punctuation and for length. A caption appears when the page shows the step, not
+  when the API mark came (the page polls every 1.5 s, so the rollback's caption was moved one second, to 07:45:02).
+- *Tools, not dependencies*: Pillow on the workstation, and ffmpeg 7.1.5 from Debian 13's own archive in a local image
+  built from the `debian:trixie` image already on the workstation. A pull of a third-party ffmpeg image from Docker Hub was
+  refused by the workstation's permission check; Debian's signed archive is the source the install tests already use.
+  No ffmpeg was installed on Windows.
+- *Kept*: both videos are small enough for the repository (docs/competition/video/, with a README in Swedish: the date,
+  the commit, every caption's claim and its evidence, how they were made); the 115 MB of frames stay in `.dev/recording/b8/`
+  on the workstation, outside git.
+- *Stills* (`scripts/stills-e.mjs`, docs/competition/screens/entry/, each with a text file in Swedish): the overview, the
+  finished rollback of this run, the status page, the wall, lab-linux's pending updates with the CVEs they fix (item 47's
+  real data, with its source and fetch time), the installed inventory, the certificates, and the demo's label from the
+  local demo. The plan (item 54) does not exist yet. Items 53 and 54 change the look, so the whole set is taken again at
+  the close (item 58) and replaces these; the folder is the script's own, so nothing committed elsewhere is overwritten.
+- *The lab after*: the check and the marker removed, the held versions offered again, then lab-linux rolled back to
+  `before-test` and collected: 126 pending, none held, the apt timers off. lab-app keeps the run's job in its history (it is
+  the stills' rollback and the video's job); it is not rolled back, because that would remove the record the stills and the
+  videos point to.
+
+**D-215 Item 53: the app understandable at first sight: a menu by what a person wants to do, a page per machine, a
+search, empty pages that say what to do, one word for one thing.** The app grew from nine pages to fifteen in two
+days, each added where its item needed it, and the menu said how the code was organised (Portals, Installed, Rings and
+Targets side by side, module pages at the end). Gone through as a newcomer in the dev app, on an empty installation and
+on the lab.
+- *The menu*: four parts named for what a person wants to do, each with its pages in a row under it: **Overview** (is
+  everything all right: Overview, Status), **Machines** (what do I have and how is each: Machines, Installed software,
+  Findings, Portals), **Patching** (what will happen, when, and what did: Jobs, Schedules and scripts, Rings and
+  windows), **Settings**. A module's page names the part it belongs in (`api.page({ group })`, optional, "machines" when
+  left out): Logs and Vulnerability watch under Machines, Software under Patching, Reports under Overview. Considered: a
+  drop-down per part (a second click and hidden pages, worse on a phone), a side bar (a big change to every page for
+  the same grouping), and leaving the flat menu with better names (still fifteen words in a row). Each page's heading is
+  now its menu name (Installed software, Rings and windows, Schedules and scripts, Vulnerability watch).
+- *Every old address still works*: `/targets` and `/credentials` show the machines list as before; `/machines` is the
+  new name. Old links in mails and jobs (`/targets?focus=`) still land on the list; the Status page, the overview's
+  inventory, Jobs, the job page, Findings, Installed software and Rings now link to the machine's own page. An address
+  that is no page says so and where to go, instead of "Nothing here yet" (the old placeholder, which looked unfinished,
+  is removed).
+- *One word*: "machine" for what the app manages, everywhere a person reads it (the page, the button *Add machine*, the
+  overview's lines, the next steps, the fix hints of the preflight and of stopped jobs, which now say "Machines, its
+  page, Edit" instead of "Targets > Edit"). "Target" stays only in code and in the API's paths. The guides and the lab
+  scripts follow. Jobs written before keep their old summaries; they are history.
+- *A machine's page* (`/machines/<id>`, `GET /api/v1/machines/:id`, `services/machine-page.ts`): its state and why
+  (the Status page's own row, so the two never disagree), the ring and next window (the planner's own evaluation), the
+  safety net a job would take (from the link to its guest and the settings; the preflight still decides for real and the
+  page says so), pending updates with the CVEs they fix (the same panel as the overview's dialog), health checks,
+  backups, certificates on its address, installed software, the schedules that include it, and its history as one
+  timeline (its jobs, the events that are not a job's own, and changes outside the app per collection, newest first).
+  Each part is read on its own: a part that fails says so and the rest shows. A Docker host shows its containers instead
+  of updates. The page's buttons are the row's.
+- *Search* (`/` or `Ctrl+K` on any page, or the button): pages and settings are matched in the browser (with a few words
+  a person may type, "mail", "token", "password"); machines, containers, packages, CVEs (only a term of at least eight
+  characters that starts like a CVE id, because the fix lists hold tens of thousands), jobs (by machine, container, summary
+  or the start of the id), scripts, schedules and rings by the server, at most six per group, with ILIKE on a literal
+  (`%`, `_` and `\` in the term are text). The keyboard alone is enough: type, arrows, Enter, Escape; tried in headless
+  Edge with key events only.
+- *Empty pages and errors*: an empty installation was opened page by page. Findings, Portals, Installed software,
+  Schedules, Jobs, Rings, Status and the machines list now say what belongs there and what to do first; the Status page
+  lost a stray "·" when there was nothing to count; the default ring "Hypervisor" no longer says "(item 10)" (new
+  installations; an existing one keeps the text it was given, as the owner may have changed it). Links in tables and
+  lists are underlined, because in the night theme a machine's name looked like plain text.
+- *Measured* (`node scripts/check-ui.mjs time 3`, headless Edge, a full load of each page until its landmark shows,
+  median of three, which includes the driver's own 300 ms pause after a load): on the lab with its real data (61c1ead
+  on lab-app; lab-linux with 126 pending updates and 7987 CVEs known for them, 324 installed packages) every main page
+  in 0.34 to 0.49 s, the slowest API call the overview's `/api/v1/status` at 66 ms and the machine page's own call at 64
+  ms; in the demo 0.33 to 0.50 s, no call over 24 ms. Nothing was slow, so nothing was changed for speed. Every page in
+  both themes at 1360 and 390 px on the dev app, an empty installation, the lab and the demo: no sideways scroll, no
+  console error.
+- *Left as it is, on purpose*: the job summaries already stored; "target" in the API and the code; the overview's "This
+  app: needs a look" right after a new installation (the scan runs within hours; saying so is true); colours of
+  "rolled back" (red on the Status page, amber on the job page: one is the machine's state, the other a handled outcome).
+
+**D-216 Item 55: signing in to a tool that holds the keys to every machine: a second factor, asked again before
+the dangerous actions, sessions, a sign-in log, and a delay nobody can turn into a lock-out.** What the sign-in had:
+scrypt passwords, a random session cookie (HttpOnly, SameSite=Strict, only its hash stored, 24 hours idle, 7 days at
+most), the `X-Liminal` header, and D-103's limits in memory. What was missing is built, with Node's own crypto
+(createHmac, randomBytes, hkdfSync, timingSafeEqual) and no new dependency. Migration `0020_spicy_pepper_potts.sql`.
+- *The second factor* (`auth/totp.ts`, `auth/second-factor.ts`): RFC 6238 with HMAC-SHA1, 6 digits, 30 seconds,
+  because every authenticator app reads exactly that; SHA-256 or 8 digits would be refused or ignored by some.
+  A code is accepted for the step before and after the current one, and only for a step later than the last one
+  used (`users.totp_last_step`, set by one conditional UPDATE, so two requests with the same code cannot both
+  win); that also refuses an older code still inside the window, which RFC 6238 section 5.2 allows. The key is
+  160 random bits, sealed as `user:<id>:totp`, shown once (QR code, text, `otpauth://` URI) and switched on only
+  by a current code. Ten recovery codes of 12 characters in Crockford's base32 (60 bits; no I, L, O, U), each
+  used once by a conditional UPDATE; only an HMAC-SHA256 keyed by HKDF from `secret.key` is stored, so a stolen
+  database alone cannot test guesses. Turning it on ends every other session (they were opened with the password
+  alone) and counts as the step-up for five minutes. Considered: storing the codes with scrypt (ten 128 MiB hashes
+  per attempt; the keyed HMAC gives the same protection against a database thief at no cost); SHA-256 alone
+  (60 bits could be ground offline).
+- *Sign-in asks for the code only after the right password.* A wrong password, an unknown user name and a user
+  with the second factor all get the same 401 body (a test compares them byte for byte), and the time stays the
+  dummy hash's. After the password, a 256-bit challenge in memory waits five minutes, for the same address, for at
+  most five wrong codes; then the password again.
+- *Step-up* (`auth/step-up.ts`): one table of routes. With the second factor on, each needs a code entered on the
+  same session in the last five minutes (`sessions.step_up_at`); otherwise 403 with `code: step_up_required`, and
+  the UI's API client opens a small dialog (`components/StepUp.tsx`), sends the code to `/api/v1/auth/step-up` and
+  repeats the request. On the table: targets (create, change, move, the guest link that decides which VM is
+  snapshotted and rolled back), credentials (create, change, move), trusting a host key or certificate, and every
+  route that seals a value: mail, the language model, the backup server, channels, module endpoints, schedules and
+  script versions when the body carries a secret (a `when` rule, so an ordinary schedule asks nothing), the second
+  factor's setup, new recovery codes, turning it off. The guard runs at preValidation: after the body is parsed,
+  before anything about the route is answered. Two ways keep the table complete: `SecretBox.onSeal` lets the HTTP
+  layer refuse a seal made inside a request that is not on the table (an AsyncLocalStorage scope per request), so a
+  forgotten route fails its first test with a 500 instead of storing a secret unguarded; and a test counts every
+  `box.seal` call in the source and fails until a new one is accounted for with the routes that reach it. Moving an
+  existing sealed value into another context (a schedule's secret into its job, a script version's default into
+  the next) is now `box.reseal`, which is not a new secret (three call sites changed). Left out on purpose:
+  deleting a secret or a connection (it cannot send a secret anywhere), and jobs on the machines the app already
+  knows (the owner's daily work; asking for a code there would teach the owner to type codes without reading).
+- *Sessions* (Settings, Account and segmentation): created, last seen, address, the browser shortened, "this
+  session"; End one, End all others. They are named by a new random `public_id`, never by the token's hash.
+- *The sign-in log* (`sign_ins`): every attempt with the user name as typed (at most 64 characters), address,
+  browser and result (success, recovery code, password right and no code given, wrong password, wrong code,
+  unknown user, delayed), kept 90 days by an hourly cleanup that also removes expired sessions. A sign-in that
+  reached the code is one row that ends as its result, so a normal sign-in is one line; "password right, no code
+  given" stays visible, because it means the password is known. A delayed attempt is written at most once a minute
+  per address and name, so a loop cannot fill the table. The first-run setup writes its sign-in too.
+- *The delay* (`SignInThrottle`, replacing D-103's per-user-name lock): D-103 refused a user name for 15 minutes
+  after ten failures from anywhere, so anyone could keep the owner out for good by failing ten times every quarter
+  of an hour. Now, after OWASP's "Slow down online guessing attacks with device cookies": a successful sign-in gives
+  the browser a signed device cookie for the user name (HMAC keyed from `secret.key`, a year, path
+  `/api/v1/auth`; it opens nothing). Failures from clients without one count per user name: five free, then a delay
+  doubling from 30 seconds to at most 5 minutes, fading 15 minutes after the last failure. A browser with a valid
+  device cookie is never delayed by those; it has its own budget (10 failures in 15 minutes, then it counts as a
+  stranger for 15 minutes). The per-address limit (5 in 15 minutes) stays for clients without a device cookie; a
+  trusted device is not held by it, so a shared address (a proxy, NAT) cannot keep the owner out either. A success
+  from a client without a cookie clears the strangers' count; one from a trusted device does not, so the owner
+  signing in does not hand strangers five new tries. Still in memory: a restart clears every count.
+- *Recovery only from the console*: `node server/dist/cli.js disable-2fa <user>` (`auth/console.ts`, next to
+  `reset-password`) turns the second factor off, ends every session of the user, writes
+  `auth.second_factor_disabled_cli`; it needs only the database. Nothing on the web turns it off without a code.
+  A shell on the VM already holds `secret.key`, so this gives nobody more than they have.
+- *The demo* (one shared account): setting up, confirming or turning off the second factor, step-up and ending
+  sessions stay off the allow-list and get their own words (`DEMO_LOCKOUT_REFUSED`: "every visitor shares one
+  account here"); the per-user-name delay is off (the password is printed on the sign-in page), the per-address one
+  stays. A visitor still sees the second factor (off, with the demo wording), the sessions and the sign-in log; other
+  visitors' rows show no address, browser or typed user name, and the audit log shows no address and no typed name
+  in the demo (it showed every visitor's address before).
+- *The QR code* (`lib/qr.ts`): no QR library was in node_modules, and one was not needed: byte mode, level M,
+  versions 1 to 10 (an otpauth URI needs 7 or 8), the mask by the penalty rules, under 400 lines with comments. The server encodes,
+  the UI draws an SVG (dark on light in both themes, tokens `--qr-dark` and `--qr-light`, as scanners expect).
+  Checked: Reed-Solomon against the published codewords of ISO/IEC 18004 annex I ("01234567", 1-M) and Thonky's
+  tutorial ("HELLO WORLD", 1-M); the format bits of all four levels and eight masks and the version bits of 7 to
+  10 against the standard's tables; the function patterns and the count of data modules for every version; and
+  fifteen whole symbols, every mask and versions 1, 2, 4, 7, 8, 9 and 10, bit for bit against an independent
+  implementation, node-qrcode 1.5.4, run once on the workstation from another project's node_modules (the matrices
+  are kept as data in `test/qr-reference.ts`; it is not a dependency). A whole symbol copied from a published
+  figure was not available offline, so the independent implementation stands in for it. The mask the app picks
+  differs from node-qrcode's in three of those cases: implementations read the finder-like rule (N3) and the dark
+  share (N4) differently; this one counts the quiet zone as light and a pattern with light on both sides once, as
+  ZXing does, and every mask gives a valid symbol. Not done: a scan with a real phone.
+- *Found while building*: the first recovery codes were hashed in their printed form with dashes, which the
+  normaliser refused, so all ten got the same hash; the unique index on (user, hash) failed the first real
+  insert, and a test now signs in with one. The schedules' and scripts' re-sealing would have tripped the new
+  guard; that is why `reseal` exists.
+- *Checked in a real browser* (headless Edge, the built app on its own port and database): turning it on with
+  the QR code, the recovery codes, signing in with a code, a guarded action asking for the code, a wrong code, the
+  action going through after the right one, Cancel saying "Not done"; the Account tab, the code step and the
+  dialogs in the night and morning themes at 1360 and 390 px without sideways scroll; and the demo's Account tab
+  with a second visitor hidden. Not run on the lab in this branch.
+- *Not covered*: one admin account and no roles; real-time phishing that relays the password and the code at once
+  (true of every one-time code); passkeys (WebAuthn); the limits and challenges live in memory (a restart clears
+  them, as D-103 chose); a device cookie stolen from the owner's browser gives its thief the device's budget,
+  which matters little to someone who could take the session cookie from the same place.
+
+**D-217 Item 57: the public demo, narrowed and hardened for strangers, prepared and deployed nowhere.** People
+who vote may not install anything, so the owner may want the demo on a server of his own; strangers then
+share one account between resets, and the machine it runs on is exposed. Built on the branch `item-57` by a
+second agent of the session, with its own database, compose project and image tag; docs/public-demo.md.
+- *One flag, only with the demo*: `LIMINAL_PUBLIC_DEMO=1` from the process environment (never `.env`, a setting
+  or the database, as D-206), valid only with `LIMINAL_DEMO=1`; anything else at start is refused, also any
+  other value (a typo must not give the wider demo) and its two settings without it
+  (`LIMINAL_PUBLIC_DEMO_RESET_MINUTES`, default 120, 0.1 to 1440; `LIMINAL_PUBLIC_DEMO_EDGE`, one IP).
+  `Config.publicDemo` is optional, so every hand-made Config is a normal installation or the plain demo.
+- *The allow-list narrowed, not a second list*: `PUBLIC_ALLOWED` in `demo/policy.ts` is a subset of the
+  demo's: sign in and out, Dry run, Patch now, a container update, approving, the pretend Windows helper,
+  test, preflight, collect, discovery, the pretend scan, offering a held version again. Everything that keeps
+  text a visitor typed (rings, exclusions with reasons, health checks, scripts, schedules, portals, finding
+  acknowledgements, the software module) or rearranges the story for the next visitor (membership, removing an
+  inventory item or a health check) is refused with its own message; so is Stop, because one visitor would
+  stop another's job and a job ends by itself in about a minute. `demo/public.test.ts` has one row with the
+  reason per entry of the demo's list and fails on a new one. The schedule preview only reads but was refused
+  too: there is nothing to save it into. Considered: hiding the refused buttons in the UI; the plain demo's
+  pattern (a button that says why) was kept, so no page changed but the label.
+- *Free text that still reaches the app*: a container update names its containers, and the job keeps the name
+  as its subject in every visitor's job list; the public demo accepts only the pretend host's own containers.
+- *Reads reviewed too*: the audit log shows every visitor's address and what a failed sign-in typed as the
+  user name, so the public demo answers it with "Not shown in the public demo". Every read route the app
+  registers must be listed in the test as shown or in `PUBLIC_HIDDEN_READS`; a new one fails the test until
+  someone decides. Item 55's sessions list and sign-in log will show addresses and user agents (a header a
+  visitor chooses): at merge they belong in that list.
+- *Limits*: in the app, per address (IPv6 by its /64): 10 sign-ins in 10 minutes, counted whether they succeed
+  or not (each is a 128 MiB scrypt hash), 10 job starts in 10 minutes, 120 changes of any kind in 10 minutes;
+  and at most 4 jobs queued or running at once for everyone (the story's waiting approval not counted), checked
+  and started one request at a time so the cap is exact. The sign-in rule per user name is dropped in the
+  public demo: the account is shared and its password public, so it would only let one visitor lock out
+  everyone. Messages say which limit and when to try again, with `Retry-After`.
+- *The edge*: an `internal: true` network cannot publish a port, and no new image may be pulled, so a reverse
+  proxy written for this in Node's `http` (`server/src/demo/edge.ts`, built as `server/dist/edge.js`, run from
+  the demo image) stands between `front` and a normal network. Plain HTTP/1.1 to one upstream, no upgrade,
+  CONNECT, absolute URL or needless percent-escape; body 64 KiB, head 16 KiB in 10 s, request 30 s, answer
+  30 s, 24 connections per address and 512 in all, 120 requests then 10 a second per address; drops what a
+  client says about itself and names the visitor in `X-Forwarded-For`, which the app trusts from the edge's
+  fixed address alone (Fastify's `trustProxy` with one IP). A TLS proxy of the owner's can be trusted by the
+  edge (`LIMINAL_PUBLIC_DEMO_PROXY`). The edge's process runs under the demo's guard, allowed only the app.
+- *The containers*: users 70 and 1000, read-only file systems, `cap_drop: [ALL]`, `no-new-privileges`, no
+  socket or host mount, memory without swap, CPU and process limits, `restart: always`, rotated logs. Postgres
+  writes only its tmpfs data and socket; the app and the edge write nothing (an empty read-only tmpfs on the
+  image's `/data`, so Docker makes no writable anonymous volume). Two internal networks, so the edge cannot
+  reach the database. Postgres runs as its own user, which needs no capability for its entrypoint.
+- *The reset*: the app exits with code 0 on its timer and Docker starts it again; the start empties the
+  database and plays the story (D-206). A watch on the demo's marker row makes the app exit too when its
+  database was emptied under it (a restarted database container, whose tmpfs is new), at once when the
+  settings table is missing. Proved by a run (a visitor's session and job gone after a 2-minute reset) and by
+  a test that starts the real process with a 6-second timer and waits for exit code 0.
+- *Found while attacking it, and not only in the demo*: the app's `onRequest` hook decided by the raw URL
+  whether a request was under `/api/v1/`, while the router decodes escapes, so `GET /%61pi/v1/audit` answered
+  the audit log without a session, and the X-Liminal check and the demo's policy were skipped the same way. In
+  a normal installation every read answered anyone who could reach the app (D-213's review had checked the
+  routes, not other spellings of them). The hook now decides by the route matched as well, with a test that
+  fails on the old code; the edge refuses such paths too.
+- *Measured* (docs/public-demo.md): building without cache 21 to 28 s, ready 6.5 to 7.2 s, a reset 3.7 s; at
+  rest db about 100 MiB, app 50 to 91, edge 15; Patch now adds little; six sign-ins at once took the app to
+  308 and 349 MiB in two runs, under its 640.
+- *Not done*: nothing deployed or published beyond 127.0.0.1; no TLS proxy, Linux host, IPv6 visitor or
+  distributed flood tried; no firewall rule for the edge's way out. The guide's Swedish paragraph tells the
+  owner what risk remains and what to put in front of it.
+
+**D-218 Item 56: the app updates itself behind the safety net it gives others, and can never update anything else.**
+The failure cases were thought through and written down first (docs/self-update.md, "What can go wrong"), then built.
+- *Two halves*: the app (a job type `self_update`, its routes, Settings, This app, *Update this app*) and an updater
+  that runs as root on the app's own VM outside the container (`deploy/self-update.sh`, started by a systemd path
+  unit that `install.sh` and `update.sh` install). They share one folder: the app writes requests into `inbox`
+  (owned by the container's user), the updater writes answers into `outbox` (root's; the app can only read them). A
+  request is a few `key=value` lines; the updater checks every value against a strict pattern and runs nothing from
+  it. Considered: giving the container the Docker socket or SSH to its own host (it would be root on the VM for any
+  bug in the app), and an update the app does itself from inside (it cannot rebuild its own image, and a new version
+  that does not start could not roll itself back).
+- *Which VM is "itself"*: root reads `/sys/class/dmi/id/product_uuid` (root-only on the VM) into `identity.json`; the
+  app looks for the VM whose `smbios1` UUID is the same on every connected Proxmox node (`self.find`) and refuses to
+  guess when two match. Every action that changes something (`self.snapshot`, `self.note`, `self.rollback`,
+  `self.delete`) reads the VM's configuration again and refuses unless its UUID is this machine's
+  (`providers/self-guest.ts`, the same code for the real and the fake Proxmox). The rollback command checks it too.
+  So the job type cannot snapshot or roll back any other VM, whatever its parameters say; tests try every action
+  on another VM.
+- *Which version*: only a tag of the clone's own `origin`, `vX.Y.Z`, newer than the running version, whose commit
+  continues the running commit's history (`git merge-base --is-ancestor`), and, when the owner configured
+  `gpg.ssh.allowedSignersFile`, with a good signature. Nothing is fetched until the owner confirms the address in the
+  app (the clone's origin, as the machine reports it; any other address is refused). The update request names the tag
+  and its commit; the updater fetches again and refuses when the tag points anywhere else. Starting an update and
+  confirming the address need the second factor again when one is on (item 55's table).
+- *The safety net and the rollback*: the job takes a snapshot of its own VM (no RAM state) after storing the snapshot's
+  name in its memo, so the snapshot itself holds that name. The updater keeps the running image as
+  `liminal-homelab:previous`, fast-forwards the clone, runs `update.sh`, then checks from outside: the API answers over
+  HTTPS on the VM, runs the expected commit, and its `selfCheck` is "ok" (every migration of the version applied, the
+  background work went round in the last three minutes; new in `/api/v1/health`). Three tries a minute apart. When they
+  fail, the previous image's `cli.js self-rollback` (no migrations; it reads only the node's row and token) writes the
+  reason into the snapshot's description and asks Proxmox to roll back with `start=1`, because the caller is inside the
+  VM it rolls back. The VM comes back as it was at the snapshot, in the old version's safety-net step; that step finds
+  its snapshot, reads the reason, and the job ends "rolled back" with it, after the old version checked itself again.
+- *What is refused*: an installation that is not a Proxmox guest the app reaches (no match), a database outside the VM
+  (the snapshot would not bring it back with the code), a VM that cannot snapshot (no backup fallback for itself), a
+  missing right on its own VM, an updater that does not answer. Each says why and that the update by hand still works.
+- *While it runs*: the planner and the schedules start nothing (a rollback of the VM would forget it).
+- *What it does not do*: no release is made or downloaded; no tag is created by the app; the updater does not run when
+  the app is not a Proxmox guest; Proxmox unreachable after a failed update leaves the new version running with the
+  snapshot named in the updater's status and in Proxmox (docs/self-update.md says how to roll back by hand).
+- *How a version reached the lab*: lab machines hold no GitHub credentials, so lab-app's origin is the lab's local
+  repository; the two test versions (lab-only commits, never pushed, their branches deleted after) came over SSH as a git
+  bundle and were tagged in that repository alone. The brief's "you create no tag" is kept for the repository on GitHub
+  and the workstation's.
+- *Real on the lab* (docs/verification-log.md, item 56): the app found its own VM by its SMBIOS UUID; a first pair of tags
+  on an older commit was refused as "not a continuation of the running commit"; moved tags were refused by git itself (the
+  updater's message for that was then improved: it said only "see the log", and the log was empty); a good update to
+  v0.1.1 in about a minute; a failing v0.1.2 rolled back by Proxmox at the request of the previous version, and the job
+  ended rolled back with the reason, read from the snapshot. The job page crashed on a self-update job (a plan field of
+  another shape); fixed both ways with a test. lab-app went back to its `before-56` snapshot afterwards and the test
+  snapshots were removed.
+- *Risk that stays*: a local user on the VM with uid 1000 (the first user the installer's Debian made, the container's
+  user) can write the inbox; a request still installs only a verified tag of the confirmed origin, so the worst it can do
+  is an update the owner could also start. The README's VM is dedicated to the app; nobody else should have a login on it.
+
+**D-219 Item 58: what the review of the session found, and how each was fixed.** A separate Claude Opus 5.5 read
+everything on `next` since main 7fb5d11 without the reasoning behind it, ran the tests against a database of its own and
+attacked the public demo on 127.0.0.1. It found one high, four medium and three low problems and a set of claims that
+were not true or not shown. Each was fixed with a test that fails on the code before it, or the claim was corrected.
+- *High: codes sent at the same moment got past every limit* (`/login/code`, `/step-up`, `/second-factor/enable`). The
+  handlers checked the limit, awaited the check of the code, and only then counted the failure, so every request in
+  flight passed the check: 61 codes at once on one challenge were all tested, and the right one, 46th, signed in. Now
+  every password and every code counts as a try before it is checked, in the same tick as the check (a right one clears
+  it), and the fifth try closes the challenge for the ones still in flight. A right password still waiting for its code
+  keeps its try until the code is right, so the password step cannot be used to reset the count between codes. The
+  password step had the same pattern since item 12 (on main); fixed the same way.
+- *Medium: the user name's delay could be held for good.* After the five free failures, each failure delays the name up
+  to five minutes; someone who fails again each time a delay ends keeps it delayed, and a refused attempt costs nothing.
+  The comment and D-216 said "at most five minutes, never longer" and "a delay nobody can turn into a lock-out". A
+  device cookie was never affected; now an address the user name signed in from before (the sign-in log, 90 days) is
+  not delayed by the name's count either, so a new browser at home gets in too. It keeps its per-address limit (five in
+  15 minutes): a first version gave it a device's budget instead, and the D-103 test caught that it then allowed more.
+  Its failures do not feed the name's count, and its success does not clear it. A new
+  browser on an address the owner never signed in from can still be held off while the guessing goes on: that is said
+  in the code, trust-model.md, SECURITY.md and both READMEs, with the way back (a known browser or address, or a restart
+  on the console). The alternative, no delay per name at all, gives guessing from many addresses free rein.
+- *Medium: in the public demo one request filled every job slot until the reset.* `when: 'window'` made jobs queued for
+  hours that counted toward the four at once, and visitors cannot cancel. The public demo now refuses `when` (it runs
+  jobs now only), and a queued job counts only once it is due.
+- *Medium: a self-update could start beside other jobs, and its rollback rewound the database under them.* A job type can
+  now run alone (`exclusive` in jobs/engine.ts; the self-update is one): it is refused while any job runs or waits; while
+  it is queued or running no other job starts and `createJob` refuses every new one (409, from any route or the planner);
+  a job made before and not started waits until it is done; a job that had started may still finish, so the two never
+  wait for each other.
+- *Medium (a design choice of D-216): step-up did not cover new code that runs as root.* A new script or script version
+  and a new software package or package version now ask for the code always, not only when they carry a secret. Running
+  what is there (Patch now, Run now, a schedule) stays daily work.
+- *Low: setting up the second factor needed no password*, so a stolen session could set its own authenticator and keep
+  the owner out until the console. Setup now asks for the password (Settings, Account: a dialog before the QR code), with
+  the same five tries in 15 minutes as the codes.
+- *Low: the updater followed links in its inbox as root* (`[ -f ]` and `cat`): a link to `/proc/kcore` would be copied,
+  a named pipe would block the unit for good. Now the request is renamed into a folder only root reaches, read only if it
+  is a plain file, and at most 4 KiB of it. `deploy/dev/self-update-test/run.sh` tries a link to `/proc/kcore`, a link to
+  a root-only file, a named pipe and a 64 MiB file in a Debian container; the old updater fails it at the first.
+- *Low: the database password was on a command line during a rollback* (`docker run -e "DATABASE_URL=..."`). It now goes
+  to Docker through its environment.
+- *Found while fixing*: looking for the app's own VM when none matched failed on the database (`setState` wrote SQL NULL
+  into a column that cannot hold it); `setState` now removes the row for null. Before anyone had looked, the page said no
+  VM had this machine's UUID; it now asks to look. The page's "last job" was the newest of the oldest fifty.
+- *Claims corrected*: a lost phone is not "handled on the console only" (a recovery code signs in; the console is for
+  both lost); "asked again before the most dangerous actions" now lists what; the first caption of the films said "an
+  update that goes wrong", but the update worked and the check built to fail failed, and the video README said
+  "nothing is arranged" of a scenario arranged to fail (both films rendered again from the same frames); the films were
+  said to play in Windows Media Player and on a phone, which nobody tried (now: what was tried); both films are uncut
+  and captioned, not one of each; two times in the evidence were a second off the job log; the token's role also holds
+  VM.Migrate (for clusters); the README's list of what ran only against fakes now has the log analysis on a VM's journal,
+  Windows event logs and a node's task failures, and the self-update with the database outside the VM or outside Proxmox.
+- *Checked and found sound by the reviewer*: TOTP against RFC 6238 with a constant-time compare and an atomic replay
+  guard, recovery codes, the challenge, the device cookie, the sessions ended where they should be, the step-up decided by
+  the matched route, the tripwire, the escaped-address fix, 27 spellings of the hidden routes with GET, HEAD and OPTIONS
+  in the public demo, the spoofed forwarding headers, the demo's container limits, the updater's request patterns, the
+  checkout by commit after the tag, descendant, version and signature checks, and the UUID check on every `self.*` change.
+- *Left for the owner*: the reviewer's own public demo containers on 127.0.0.1:8081 and its image, which the permission
+  system refused to let it remove (the final report has the two commands).
+

@@ -178,6 +178,6 @@ export const DEFAULT_RINGS: Array<Omit<RingPolicy, 'id'> & { kind: string; descr
   {
     kind: 'hypervisor', name: 'Hypervisor', sortOrder: 90, delayDays: 7, deadlineDays: 30, mode: 'approve',
     window: { days: [0], start: '05:00', durationMinutes: 180 },
-    description: 'Proxmox hosts, patched last and with approval by default. A restore plan, not a rollback (item 10).',
+    description: 'For Proxmox hosts, patched last and with approval. Patching the host itself is not in this version.',
   },
 ];

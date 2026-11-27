@@ -1,0 +1,40 @@
+Liminal Homelab: job log
+Job:      b4347a23-17cd-45a8-be4d-a0066c6b82e4
+Type:     Update of the app itself (self_update), self-update
+Target:   pve-p1 (proxmox, 192.168.1.12)
+Zone:     00000000-0000-4000-8000-000000000001, executor core
+Trigger:  manual
+Status:   rolled_back
+Created:  2026-11-27T08:33:21.459Z
+Started:  2026-11-27T08:33:23.621Z
+Finished: 2026-11-27T08:38:24.107Z
+Summary:  Rolled back to 0.1.1: v0.1.2 failed: the check from outside failed three times, a minute apart: its own check says: failing: this version fails its check on purpose (item 56 lab test); healthy again
+
+Plan:
+{
+  "apply": "Update the app from 0.1.1 (a9c1d6b9dd57) to v0.1.2 (b7e9fd52d2fd) with deploy/update.sh, by the updater on the VM",
+  "health": "From outside the app: the API answers, it runs the new commit, every migration is applied, the background work runs; three tries a minute apart",
+  "onFailure": "The previous version asks Proxmox to roll the VM back to the snapshot and start it; the reason is written into the snapshot",
+  "safetyNet": "Proxmox snapshot of this app's own VM 9001 on pve-p1, without RAM state"
+}
+
+Steps:
+  1. Preflight: succeeded, 2026-11-27T08:33:23.636Z to 2026-11-27T08:33:23.681Z
+  2. Safety net: succeeded (attempts: 2), 2026-11-27T08:33:23.683Z to 2026-11-27T08:38:24.091Z
+  3. Hand over to the updater: skipped
+  4. Update: skipped
+  5. Health check: skipped
+  6. Health check after rollback: succeeded, 2026-11-27T08:38:24.099Z to 2026-11-27T08:38:24.105Z
+
+Log:
+2026-11-27T08:33:23.640Z INFO  [step 1 Preflight] Preflight (zone Default, executor core)
+2026-11-27T08:33:23.642Z INFO  [step 1 Preflight] This machine is VM 9001 on pve-p1 (SMBIOS UUID 73dac3e6-0ea1-48ad-bd7f-1c4f60df7a8e), running 0.1.1 at a9c1d6b9dd57
+2026-11-27T08:33:23.644Z INFO  [step 1 Preflight] Update to v0.1.2 at b7e9fd52d2fd: verified by the machine (a descendant of the running commit, newer; tag signatures are not configured)
+2026-11-27T08:33:23.675Z INFO  [step 1 Preflight] ok: Snapshot possible, and the token may snapshot, roll back and start this VM
+2026-11-27T08:33:23.685Z INFO  [step 2 Safety net] Safety net (zone Default, executor core)
+2026-11-27T08:33:23.688Z INFO  [step 2 Safety net] Creating snapshot liminal_self_b4347a2317cd of this app's own VM 9001 on pve-p1 (without RAM state)
+2026-11-27T08:38:24.052Z INFO  [step 2 Safety net] Safety net: continuing (attempt 2)
+2026-11-27T08:38:24.089Z INFO  [step 2 Safety net] This VM was rolled back to liminal_self_b4347a2317cd by the updater: v0.1.2 failed: the check from outside failed three times, a minute apart: its own check says: failing: this version fails its check on purpose (item 56 lab test)
+2026-11-27T08:38:24.102Z INFO  [step 6 Health check after rollback] Health check after rollback (zone Default, executor core)
+2026-11-27T08:38:24.104Z INFO  [step 6 Health check after rollback] ok: the app runs 0.1.1 at a9c1d6b9dd57 again; its own check: ok
+2026-11-27T08:38:24.109Z WARN  [job] Job rolled_back: Rolled back to 0.1.1: v0.1.2 failed: the check from outside failed three times, a minute apart: its own check says: failing: this version fails its check on purpose (item 56 lab test); healthy again

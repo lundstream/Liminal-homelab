@@ -1,28 +1,39 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '../api';
 import { useAction } from '../hooks';
 import { ErrorNote, Modal } from '../components/ui';
 import { SourceNotice } from '../components/SourceNotice';
 import { useZones, type Zone } from '../zones';
 import type { PageProps } from '../components/Shell';
+import { useLocation } from '../router';
 import { MailSection, NotificationsSection } from '../components/MailSettings';
 import { GeneralSettings } from '../components/GeneralSettings';
 import { LlmSettings } from '../components/LlmSettings';
 import { AuditLog } from '../components/AuditLog';
 import { ModuleSettings } from '../components/ModuleSettings';
 import { SelfStateSettings } from '../components/SelfState';
+import { SelfUpdateCard } from '../components/SelfUpdate';
 import { ChannelSettings } from '../components/ChannelSettings';
 import { BackupSettings } from '../components/BackupSettings';
 import { CertificateSettings } from '../components/CertificateSettings';
+import { SecondFactorSection, SessionsSection, SignInLog } from '../components/AccountSecurity';
 
 type SettingsTab = 'notifications' | 'patching' | 'llm' | 'backups' | 'certificates' | 'modules' | 'self' | 'account' | 'audit';
 const TABS: Array<[SettingsTab, string]> = [['notifications', 'Mail and notifications'], ['patching', 'Patching and schedules'], ['llm', 'Language model'], ['backups', 'Backups'], ['certificates', 'Certificates'], ['modules', 'Modules'], ['self', 'This app'], ['account', 'Account and segmentation'], ['audit', 'Audit log']];
+/** Item 53: the search finds each tab by name. */
+export const SETTINGS_TABS: ReadonlyArray<[string, string]> = TABS;
 
 export function SettingsPage({ me }: PageProps) {
   const [tab, setTab] = useState<SettingsTab>(() => {
     const h = window.location.hash.slice(1) as SettingsTab;
     return TABS.some(([t]) => t === h) ? h : 'notifications';
   });
+  // A link to another tab while this page is open (the search, a line on the overview) changes only the hash.
+  const loc = useLocation();
+  useEffect(() => {
+    const h = window.location.hash.slice(1) as SettingsTab;
+    if (TABS.some(([t]) => t === h)) setTab(h);
+  }, [loc.path, loc.query.toString(), window.location.hash]);
   const choose = (t: SettingsTab) => {
     setTab(t);
     window.history.replaceState(null, '', `#${t}`);
@@ -46,12 +57,18 @@ export function SettingsPage({ me }: PageProps) {
       {tab === 'llm' && <LlmSettings />}
       {tab === 'audit' && <AuditLog />}
       {tab === 'modules' && <ModuleSettings />}
-      {tab === 'self' && <SelfStateSettings />}
+      {tab === 'self' && <div className="stack"><SelfStateSettings /><SelfUpdateCard /></div>}
       {tab === 'backups' && <BackupSettings />}
       {tab === 'certificates' && <CertificateSettings />}
       {tab === 'account' && (
-        <div className="grid2">
-          <AccountSection username={me.username} />
+        <div className="stack-cards">
+          <div className="grid2">
+            <AccountSection username={me.username} />
+            {/* Item 55: the second factor, the sessions and the sign-in log. */}
+            <SecondFactorSection />
+          </div>
+          <SessionsSection />
+          <SignInLog />
           <ZonesSection />
         </div>
       )}
@@ -126,18 +143,18 @@ function ZonesSection() {
       {!multi ? (
         <>
           <p className="muted small">
-            Everything is in one zone. Zones separate targets and their credentials, for example by tier (T0, T1, T2): a credential is
+            Everything is in one zone. Zones separate machines and their credentials, for example by tier (T0, T1, T2): a credential is
             never used outside its zone. Most homelabs do not need more than one. See docs/trust-model.md.
           </p>
           <button onClick={() => setEditing('new')}>Create a second zone</button>
         </>
       ) : (
         <>
-          <p className="muted small">A credential is only ever used against targets in its own zone.</p>
+          <p className="muted small">A credential is only ever used against machines in its own zone.</p>
           <ErrorNote error={error} />
           <table className="small">
             <thead>
-              <tr><th>Zone</th><th>Tier</th><th>Targets</th><th>Credentials</th><th>Executor</th><th /></tr>
+              <tr><th>Zone</th><th>Tier</th><th>Machines</th><th>Credentials</th><th>Executor</th><th /></tr>
             </thead>
             <tbody>
               {zones.map((z) => (
@@ -199,7 +216,7 @@ function ZoneForm({ zone, onClose, onSaved }: { zone: Zone | null; onClose: () =
         <label>Description</label>
         <input value={description} onChange={(e) => setDescription(e.target.value)} />
       </div>
-      {!zone && <p className="small muted">New zones are served by the core. Move targets and credentials into it from the Targets page.</p>}
+      {!zone && <p className="small muted">New zones are served by the core. Move machines and credentials into it from the Machines page.</p>}
     </Modal>
   );
 }

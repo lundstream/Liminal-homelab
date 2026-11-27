@@ -28,6 +28,12 @@ export const DEFAULTS = {
   'notify.weeklyHour': 8,
   /** Also mail at once when a job fails or stops for a reason other than its safety net. */
   'notify.immediateJobFailures': false,
+  /** Item 54: last night's summary as a morning message (mail, ntfy, Discord), only when something happened. */
+  'notify.morningSummary': false,
+  /** Its hour, in the installation's time zone (0 to 23). */
+  'notify.morningHour': 7,
+  /** Item 56: the address the owner confirmed for fetching the app's own versions (its clone's origin); '' = none. */
+  'selfUpdate.confirmedRemote': '',
   /** Item 16.4: the largest file (zip package) the app accepts, in MB; refused before anything is stored. */
   'files.maxUploadMb': 200,
   /** Item 50: a certificate with fewer days left than this is a warning (1 to 365). */
@@ -58,6 +64,12 @@ export async function getState<T>(ctx: Pick<AppContext, 'db'>, key: string): Pro
 
 export async function setState(ctx: Pick<AppContext, 'db' | 'clock'>, key: string, value: unknown) {
   const k = `state:${key}`;
+  // Nothing to keep: the row goes (getState answers null for both). Found in item 58: the look for the app's own VM
+  // stores null when no VM matches, and the column cannot hold SQL NULL, so the look failed instead of saying so.
+  if (value === null || value === undefined) {
+    await ctx.db.delete(settings).where(eq(settings.key, k));
+    return;
+  }
   await ctx.db.insert(settings).values({ key: k, value: value as object, updatedAt: ctx.clock.now() })
     .onConflictDoUpdate({ target: settings.key, set: { value: value as object, updatedAt: ctx.clock.now() } });
 }

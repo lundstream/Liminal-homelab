@@ -1,0 +1,47 @@
+Liminal Homelab: job log
+Job:      cd0cc3dd-8121-4fca-a626-ea519974173e
+Type:     Update of the app itself (self_update), self-update
+Target:   pve-p1 (proxmox, 192.168.1.12)
+Zone:     00000000-0000-4000-8000-000000000001, executor core
+Trigger:  manual
+Status:   succeeded
+Created:  2026-11-27T08:31:46.717Z
+Started:  2026-11-27T08:31:49.407Z
+Finished: 2026-11-27T08:32:48.646Z
+Summary:  Updated to v0.1.1; healthy
+
+Plan:
+{
+  "apply": "Update the app from 0.1.0 (1627249d9db0) to v0.1.1 (a9c1d6b9dd57) with deploy/update.sh, by the updater on the VM",
+  "health": "From outside the app: the API answers, it runs the new commit, every migration is applied, the background work runs; three tries a minute apart",
+  "onFailure": "The previous version asks Proxmox to roll the VM back to the snapshot and start it; the reason is written into the snapshot",
+  "safetyNet": "Proxmox snapshot of this app's own VM 9001 on pve-p1, without RAM state"
+}
+
+Steps:
+  1. Preflight: succeeded, 2026-11-27T08:31:49.423Z to 2026-11-27T08:31:49.458Z
+  2. Safety net: succeeded, 2026-11-27T08:31:49.459Z to 2026-11-27T08:31:51.532Z
+  3. Hand over to the updater: succeeded, 2026-11-27T08:31:51.534Z to 2026-11-27T08:31:51.540Z
+  4. Update: succeeded (attempts: 4), 2026-11-27T08:31:51.542Z to 2026-11-27T08:32:48.627Z
+  5. Health check: succeeded, 2026-11-27T08:32:48.630Z to 2026-11-27T08:32:48.641Z
+  6. Health check after rollback: skipped
+
+Log:
+2026-11-27T08:31:49.426Z INFO  [step 1 Preflight] Preflight (zone Default, executor core)
+2026-11-27T08:31:49.429Z INFO  [step 1 Preflight] This machine is VM 9001 on pve-p1 (SMBIOS UUID 73dac3e6-0ea1-48ad-bd7f-1c4f60df7a8e), running 0.1.0 at 1627249d9db0
+2026-11-27T08:31:49.431Z INFO  [step 1 Preflight] Update to v0.1.1 at a9c1d6b9dd57: verified by the machine (a descendant of the running commit, newer; tag signatures are not configured)
+2026-11-27T08:31:49.454Z INFO  [step 1 Preflight] ok: Snapshot possible, and the token may snapshot, roll back and start this VM
+2026-11-27T08:31:49.462Z INFO  [step 2 Safety net] Safety net (zone Default, executor core)
+2026-11-27T08:31:49.464Z INFO  [step 2 Safety net] Creating snapshot liminal_self_cd0cc3dd8121 of this app's own VM 9001 on pve-p1 (without RAM state)
+2026-11-27T08:31:51.528Z INFO  [step 2 Safety net] Snapshot liminal_self_cd0cc3dd8121 verified
+2026-11-27T08:31:51.535Z INFO  [step 3 Hand over to the updater] Hand over to the updater (zone Default, executor core)
+2026-11-27T08:31:51.538Z INFO  [step 3 Hand over to the updater] Asked the updater on this VM to install v0.1.1; the app restarts on the new version
+2026-11-27T08:31:51.545Z INFO  [step 4 Update] Update (zone Default, executor core)
+2026-11-27T08:31:51.551Z INFO  [step 4 Update] Waiting: waiting for the updater
+2026-11-27T08:32:09.420Z INFO  [step 4 Update] Update: continuing (attempt 2)
+2026-11-27T08:32:28.642Z INFO  [step 4 Update] Update: continuing (attempt 3)
+2026-11-27T08:32:48.623Z INFO  [step 4 Update] Update: continuing (attempt 4)
+2026-11-27T08:32:48.625Z INFO  [step 4 Update] The updater installed v0.1.1 and its check from outside passed (2026-11-27T08:32:35Z)
+2026-11-27T08:32:48.633Z INFO  [step 5 Health check] Health check (zone Default, executor core)
+2026-11-27T08:32:48.636Z INFO  [step 5 Health check] ok: runs v0.1.1 at a9c1d6b9dd57; every migration applied; the background work runs
+2026-11-27T08:32:48.654Z INFO  [job] Job succeeded: Updated to v0.1.1; healthy

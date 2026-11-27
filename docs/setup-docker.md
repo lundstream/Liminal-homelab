@@ -25,7 +25,7 @@ default); if it is, Liminal falls back to `docker system dial-stdio`.
 
 ## 2. Add and test
 
-**Targets, Add target**: type *Docker host*, address, the key. Options:
+**Machines, Add machine**: type *Docker host*, address, the key. Options:
 
 - *Docker socket*: only if it is not `/var/run/docker.sock`.
 - *Snapshot the Docker host VM before each batch*: a Proxmox snapshot of the VM

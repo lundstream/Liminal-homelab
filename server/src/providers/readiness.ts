@@ -166,14 +166,14 @@ export async function safetyNetReadiness(a: Access, opts: ReadinessOptions): Pro
     return [{
       name: 'Safety net', ok: false,
       detail: 'Not linked to a Proxmox guest: no snapshot or backup can be taken, so a patch job stops before changing anything',
-      fix: 'Targets > Edit this target > Runs in Proxmox guest: choose its VM. It links by itself when the address or host name matches the guest\'s.',
+      fix: 'Machines, its page, Edit, Runs in Proxmox guest: choose its VM. It links by itself when the address or host name matches the guest\'s.',
     }];
   }
   const { ops, node, vmid, type } = a.guest;
   try {
     return await guestReadiness(ops, { node, vmid, type }, { backupStorage: opts.backupStorage, allowBackup: opts.allowBackup });
   } catch (err) {
-    return [{ name: 'Proxmox API', ok: false, detail: `The safety net could not be checked: ${(err as Error).message.split('\n')[0]}`, fix: 'Run the connection test on the Proxmox target (Targets > Test) and fix what it reports.' }];
+    return [{ name: 'Proxmox API', ok: false, detail: `The safety net could not be checked: ${(err as Error).message.split('\n')[0]}`, fix: 'Run the connection test on the Proxmox target (Machines, its page, Test) and fix what it reports.' }];
   }
 }
 

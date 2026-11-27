@@ -121,7 +121,7 @@ test('Settings, Modules shows the addresses it needs before it is switched on', 
   assert.deepEqual(m.manifest.network.map((n: { name: string; url: string }) => `${n.name} ${n.url}`), ['nvd https://services.nvd.nist.gov', 'kev https://www.cisa.gov', 'debian https://security-tracker.debian.org', 'ubuntu https://ubuntu.com', 'msrc https://api.msrc.microsoft.com']);
   assert.ok(m.manifest.network.every((n: { purpose: string }) => n.purpose.length > 40), 'each says what it fetches');
   assert.deepEqual(m.manifest.permissions, ['findings.read', 'findings.rate', 'targets.read', 'net.endpoints', 'ui.overview', 'updates.read', 'updates.annotate']);
-  assert.deepEqual(m.pages, [{ path: '', title: 'Vulnerabilities', nav: true }]);
+  assert.deepEqual(m.pages, [{ path: '', title: 'Vulnerability watch', nav: true, group: 'machines' }]);
 });
 
 test('nothing is fetched until the owner confirms a source', async () => {

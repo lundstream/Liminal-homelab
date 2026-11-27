@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { and, eq, gt, lt, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, lt, ne, sql } from 'drizzle-orm';
 import type { Db } from '../db';
 import { sessions, users } from '../db/schema';
 
@@ -14,11 +14,21 @@ export interface SessionUser {
   username: string;
 }
 
+/** Item 55: what a request knows about its own session (never sent to the browser as such). */
+export interface SessionInfo {
+  /** The hash of the token (the row's key). */
+  id: string;
+  publicId: string;
+  stepUpAt: Date | null;
+  /** Whether the user has the second factor switched on. */
+  secondFactor: boolean;
+}
+
 const hashToken = (token: string) => crypto.createHash('sha256').update(token).digest('hex');
 
 export async function createSession(db: Db, userId: string, meta: { ip?: string; userAgent?: string }, now = new Date()) {
   const token = crypto.randomBytes(32).toString('base64url');
-  await db.insert(sessions).values({
+  const [row] = await db.insert(sessions).values({
     id: hashToken(token),
     userId,
     createdAt: now,
@@ -26,15 +36,18 @@ export async function createSession(db: Db, userId: string, meta: { ip?: string;
     expiresAt: new Date(now.getTime() + ABSOLUTE_TTL_MS),
     ip: meta.ip ?? null,
     userAgent: meta.userAgent?.slice(0, 300) ?? null,
-  });
-  return { token, maxAgeSeconds: ABSOLUTE_TTL_MS / 1000 };
+  }).returning({ publicId: sessions.publicId });
+  return { token, maxAgeSeconds: ABSOLUTE_TTL_MS / 1000, publicId: row.publicId };
 }
 
-export async function resolveSession(db: Db, token: string | undefined, now = new Date()): Promise<SessionUser | null> {
+export async function resolveSession(db: Db, token: string | undefined, now = new Date()): Promise<{ user: SessionUser; session: SessionInfo } | null> {
   if (!token || token.length > 100) return null;
   const id = hashToken(token);
   const rows = await db
-    .select({ id: users.id, username: users.username, lastSeenAt: sessions.lastSeenAt })
+    .select({
+      id: users.id, username: users.username, lastSeenAt: sessions.lastSeenAt, publicId: sessions.publicId, stepUpAt: sessions.stepUpAt,
+      totpEnabledAt: users.totpEnabledAt,
+    })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
     .where(and(eq(sessions.id, id), gt(sessions.expiresAt, now)))
@@ -49,7 +62,10 @@ export async function resolveSession(db: Db, token: string | undefined, now = ne
   if (now.getTime() - row.lastSeenAt.getTime() > 60_000) {
     await db.update(sessions).set({ lastSeenAt: now }).where(eq(sessions.id, id));
   }
-  return { id: row.id, username: row.username };
+  return {
+    user: { id: row.id, username: row.username },
+    session: { id, publicId: row.publicId, stepUpAt: row.stepUpAt, secondFactor: row.totpEnabledAt !== null },
+  };
 }
 
 export async function deleteSession(db: Db, token: string | undefined) {
@@ -59,6 +75,30 @@ export async function deleteSession(db: Db, token: string | undefined) {
 
 export async function deleteUserSessions(db: Db, userId: string) {
   await db.delete(sessions).where(eq(sessions.userId, userId));
+}
+
+/** Item 55: a user's sessions, the most recently used first. */
+export async function listSessions(db: Db, userId: string, now = new Date()) {
+  return db.select({
+    id: sessions.id, publicId: sessions.publicId, createdAt: sessions.createdAt, lastSeenAt: sessions.lastSeenAt, ip: sessions.ip, userAgent: sessions.userAgent,
+  }).from(sessions).where(and(eq(sessions.userId, userId), gt(sessions.expiresAt, now))).orderBy(desc(sessions.lastSeenAt), desc(sessions.createdAt));
+}
+
+/** Ends one of the user's sessions by its public id; false when there is none. */
+export async function endSession(db: Db, userId: string, publicId: string): Promise<boolean> {
+  const gone = await db.delete(sessions).where(and(eq(sessions.userId, userId), eq(sessions.publicId, publicId))).returning({ id: sessions.id });
+  return gone.length > 0;
+}
+
+/** Ends every session of the user but the one given (by its row id); how many ended. */
+export async function endOtherSessions(db: Db, userId: string, keepId: string): Promise<number> {
+  const gone = await db.delete(sessions).where(and(eq(sessions.userId, userId), ne(sessions.id, keepId))).returning({ id: sessions.id });
+  return gone.length;
+}
+
+/** Item 55: a code was entered on this session for a dangerous action. */
+export async function markStepUp(db: Db, sessionId: string, now: Date) {
+  await db.update(sessions).set({ stepUpAt: now }).where(eq(sessions.id, sessionId));
 }
 
 export async function pruneSessions(db: Db, now = new Date()) {

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import net from 'node:net';
 import { systemTimeZone } from './policy/timing';
 
 declare const __LIMINAL_VERSION__: string | undefined;
@@ -23,16 +24,66 @@ export interface Config {
    * database or the UI can, and it refuses a database that holds a real installation (D-206).
    */
   demo: boolean;
+  /**
+   * Item 57: the public variant of the demo (docs/public-demo.md), for a server the owner may put on
+   * the internet. Visitors share one account, so only actions that replay the pretend home are
+   * allowed, sign-ins and job starts are limited per address, and the app exits after `resetMinutes`
+   * so Docker starts it again from the beginning. Only LIMINAL_PUBLIC_DEMO=1 together with
+   * LIMINAL_DEMO=1 in the process environment turns it on; anything else is refused at start.
+   * Optional, so every Config made by hand (the tests) is a normal installation or a plain demo.
+   */
+  publicDemo?: PublicDemoConfig | null;
   /** Disable background loops (scheduler, job runner). Used by tests and CLI tools. */
   disableBackground: boolean;
   trivyPath: string;
   trivyCacheDir: string;
   /** Item 38: what deploy/update.sh recorded about the running containers (read only). */
   runningStateFile: string;
+  /** Item 56: the folder the app shares with deploy/self-update.sh on its VM (inbox: requests; outbox: answers). */
+  selfUpdateDir: string;
   /** Item 38: the commit and build time the image was built from (build arguments). */
   build: { commit: string | null; builtAt: string | null };
   /** The installation's time zone (IANA name): schedules are stored and shown in it (item 16.1). */
   timeZone: string;
+}
+
+/** Item 57: the public demo's settings, from the process environment only (D-206's rule). */
+export interface PublicDemoConfig {
+  /** Minutes until the app exits and starts the story again (LIMINAL_PUBLIC_DEMO_RESET_MINUTES, default 120). */
+  resetMinutes: number;
+  /**
+   * The edge's address on the internal network (LIMINAL_PUBLIC_DEMO_EDGE): X-Forwarded-For is trusted
+   * from this address alone, so the limits count the visitor's address, not the edge's. Unset: nobody's.
+   */
+  edgeAddress: string | null;
+}
+
+const PUBLIC_DEMO_VARS = ['LIMINAL_PUBLIC_DEMO_RESET_MINUTES', 'LIMINAL_PUBLIC_DEMO_EDGE'];
+
+/**
+ * Item 57: LIMINAL_PUBLIC_DEMO=1 narrows the demo for strangers on the internet. It is refused unless
+ * LIMINAL_DEMO=1 is set too (it never changes a normal installation), any other value is refused rather
+ * than read as off (a typo must not give the wider demo), and its two settings are refused without it.
+ */
+export function publicDemoConfig(env: NodeJS.ProcessEnv): PublicDemoConfig | null {
+  const flag = env.LIMINAL_PUBLIC_DEMO;
+  if (flag === undefined || flag === '') {
+    const stray = PUBLIC_DEMO_VARS.filter((k) => env[k] !== undefined && env[k] !== '');
+    if (stray.length) throw new Error(`${stray.join(' and ')} only apply with LIMINAL_PUBLIC_DEMO=1 (docs/public-demo.md)`);
+    return null;
+  }
+  if (flag !== '1') throw new Error('LIMINAL_PUBLIC_DEMO must be 1 or not set');
+  if (env.LIMINAL_DEMO !== '1') {
+    throw new Error('LIMINAL_PUBLIC_DEMO=1 is only valid together with LIMINAL_DEMO=1: it narrows the demo and never applies to a normal installation (docs/public-demo.md)');
+  }
+  const rawMinutes = env.LIMINAL_PUBLIC_DEMO_RESET_MINUTES?.trim() || '120';
+  const resetMinutes = Number(rawMinutes);
+  if (!/^\d+(\.\d+)?$/.test(rawMinutes) || !(resetMinutes >= 0.1 && resetMinutes <= 1440)) {
+    throw new Error('LIMINAL_PUBLIC_DEMO_RESET_MINUTES must be a number of minutes from 0.1 to 1440');
+  }
+  const edge = env.LIMINAL_PUBLIC_DEMO_EDGE?.trim() || null;
+  if (edge !== null && net.isIP(edge) === 0) throw new Error('LIMINAL_PUBLIC_DEMO_EDGE must be one IP address (the edge\'s address on the internal network)');
+  return { resetMinutes, edgeAddress: edge };
 }
 
 function readEnvFile(dir: string): Record<string, string> {
@@ -71,10 +122,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     devFakes: !isProd && get('LIMINAL_DEV_FAKES') === '1' && env.LIMINAL_DEMO !== '1',
     // Only the process environment: never the dev .env file, a setting or the database.
     demo: env.LIMINAL_DEMO === '1',
+    publicDemo: publicDemoConfig(env),
     disableBackground: get('LIMINAL_DISABLE_BACKGROUND') === '1',
     trivyPath: get('LIMINAL_TRIVY_PATH') ?? 'trivy',
     trivyCacheDir: get('LIMINAL_TRIVY_CACHE') ?? (isProd ? '/data/trivy-cache' : path.join(devDir, 'trivy-cache')),
     runningStateFile: get('LIMINAL_RUNNING_STATE') ?? (isProd ? '/run/liminal/state/running.json' : path.join(devDir, 'running.json')),
+    selfUpdateDir: get('LIMINAL_SELF_UPDATE_DIR') ?? (isProd ? '/run/liminal/self-update' : path.join(devDir, 'self-update')),
     build: { commit: /^[0-9a-f]{7,40}$/.test(get('LIMINAL_COMMIT') ?? '') ? get('LIMINAL_COMMIT')! : null, builtAt: get('LIMINAL_BUILT_AT') || null },
     // The same zone as the maintenance windows (the process's local time, TZ in the compose file).
     timeZone: systemTimeZone({ TZ: get('TZ') }),

@@ -10,7 +10,8 @@ Code, som också körde testerna och verifieringen.
 Uppdragen finns ordagrant i repot och läses i den här ordningen: `docs/brief.md`,
 `docs/brief-amendment.md`, `docs/brief-continuation-1.md`,
 `docs/brief-continuation-2.md`, `docs/brief-continuation-3.md`, `docs/brief-continuation-4.md` och
-`docs/brief-continuation-5.md` och `docs/brief-continuation-6.md`.
+`docs/brief-continuation-5.md`, `docs/brief-continuation-6.md`, `docs/brief-continuation-7.md` och
+`docs/brief-continuation-8.md`.
 
 **Loggarna bakom tokenmätningen.** Antalet token i `tokens.md` räknas ur Claude Codes egna
 sessionsloggar på arbetsstationen. Claude Code raderar sina sessionsloggar efter 30 dagar som
@@ -179,6 +180,25 @@ körde de andra i labbet.
 | 06.02 till 06.24 | df2f6f6 | Alla sju rättades, vart och ett med ett test som fallerar på den gamla koden. Demon byggdes om och prövades i webbläsaren. Installationstestet kördes för första gången på Debian 12 och igen på Debian 13 och gick igenom på båda, efter att dess egen kontroll rättats. |
 | 06.24 till 06.31 | 7a23a32 | Grinden på `next`: scenario B i labbet återställt och friskt, kontrollerat utifrån, apt-tidtagarna kvar avstängda. `next` slogs ihop med `main` med en merge-commit. gitleaks över alla grenar: 49 fynd, alla av kända ofarliga slag; inget värde ur labbets hemliga filer i någon commit. |
 | 06.37 till 06.39 | | Labbet lämnades redo för ägarens inspelning av scenario B: `main` på `lab-app`, `lab-linux` och `lab-win` återställda och insamlade, inga ringar med medlemmar, modulerna som hämtar från internet avstängda, och färska ögonblicksbilder `before-test` på alla tre maskinerna. |
+
+### Session 8: 27 november 2026 från kl. 07.39: inspelningen, appen vid första ögonkastet, planen, inloggningen, självuppdateringen och en publik demo
+
+Uppdraget (`docs/brief-continuation-8.md`) satte inspelningen av scenario B och bilderna till bidraget
+först, medan labbet var i känt skick, och sedan det som gör appen lätt att förstå och svår att missbruka.
+Ägaren var på jobbet och kunde inte svara, så varje oklarhet fick ett beslut i `decisions.md` (D-214
+och framåt). Allt byggdes på grenen `next`. Två av punkterna (55 och 57) byggdes av underagenter på
+egna grenar i egna arbetskataloger med egna databaser, medan huvudsessionen körde de andra i labbet.
+
+| Tid | Commit | Vad som hände |
+| --- | --- | --- |
+| 07.39 | 14defaf | Uppdraget sparas, punkterna 52 till 58 läggs i planen, och skriptet för inspelningen. |
+| 07.40 till 08.01 | 8c14064 | Punkt 52: scenario B spelades in på riktigt i labbet, kl. 07.40.16 till 07.46.31, i en enda sida i headless Edge med en bild var 500:e millisekund: 737 bilder, ingen missad. Kontrollerat utifrån som grinden gör det: godkänt. Två filmer gjordes av just de bilderna, utan klipp: 86,6 sekunder med svenska bildtexter och 188 sekunder i dubbel hastighet, 3,1 och 4,1 MB. Stillbilderna E-01 till E-09. |
+| 08.22 till 08.54 | 1e17bf9, ee9a1b0, c202d26 | Punkt 55, byggd av en underagent och prövad i labbet efter sammanslagningen: en andra faktor med koder från en autentiseringsapp, en ny fråga om koden före de farligaste handlingarna, de inloggade sessionerna med en knapp för att avsluta dem, en logg över varje inloggningsförsök, och en broms för fel lösenord som inte stänger ute en webbläsare som ägaren redan har loggat in från. |
+| 08.28 till 08.43 | 61c1ead, cb8f83b | Punkt 53: menyn i fyra delar efter vad man vill göra, en sida per maskin med allt appen vet om den, och en sökning med tangentbordet (`/`). Prövad i en riktig webbläsare på fyra ställen: utvecklingsappen, en ny installation, labbet och demon. En sida laddades på 0,34 till 0,49 sekunder i labbet. |
+| 08.48 till 09.16 | 471f356, 1627249, 55123d7 | Punkt 54: planen för de kommande 14 dagarna, räknad av samma kod som planeraren använder när den gör jobb, och vad som hänt sedan i går kväll på översikten. I labbet visade planen kl. 08.49 att `lab-linux` skulle få 126 uppdateringar i fönstret kl. 09.05; planeraren gjorde exakt det jobbet själv kl. 09.08, och det var klart kl. 09.09.59. Morgonbrevet kom kl. 09.14. |
+| 08.25 till 09.24 | ce2bfb5, c5ce53c, 6165591, 3ee64ed, 706184b | Punkt 57, byggd av en andra underagent: en variant av demon för en egen server där främlingar kan prova den, förberedd men inte publicerad någonstans. Skrivskyddat filsystem, inget nät ut, inga rättigheter, gränser för minne och processer, en återställning med jämna mellanrum och en egen kantproxy framför. Underagenten försökte själv bryta sig in, bakom 127.0.0.1 på arbetsstationen. |
+| 09.15 | 3b69032 | Ett säkerhetshål som hittades under det försöket och som fanns i varje installation: en adress med en kodad bokstav (`/%61pi/v1/audit`) visade granskningsloggen utan inloggning. Rättat i appen, med ett test som fallerar på den gamla koden. |
+| 09.08 till 09.48 | fed2ca4, ef84ec2 | Punkt 56: appen uppdaterar sig själv bakom en ögonblicksbild av sin egen virtuella maskin. I labbet en bra uppdatering till v0.1.1 på ungefär en minut, och en v0.1.2 som fallerade sin kontroll med flit och rullades tillbaka av Proxmox, på begäran av den version som fungerade. |
 
 ## Det som gick fel
 
@@ -567,6 +587,53 @@ en rättning och ett test som hade fångat det, och körningen gjordes om från 
   de hann stänga sin webbläsare. Nu stängs webbläsaren också när skriptet avslutas, prövat med ett
   skript som fallerar med flit.
 
+### Under inspelningen, inloggningen och självuppdateringen (punkt 52 till 58, session 8)
+
+* **Bildtexterna kom före det de beskrev (D-214).** I första versionen av den korta filmen stod
+  "maskinen startas om" och "hälsokontrollen misslyckas" några sekunder innan sidan visade det. Varje
+  bildtext börjar nu på den bild där sidan först visar steget, med klockslaget ur bildernas egen
+  tidslista, och decimalerna skrivs med komma.
+* **En färdig avbild med ffmpeg från Docker Hub fick inte hämtas.** Claude Codes behörighetskontroll
+  stoppade en avbild från en tredje part. En egen avbild byggdes i stället på `debian:trixie` med
+  Debians eget ffmpeg paket; den används bara på arbetsstationen.
+* **"Sedan i går kväll" nämnde samma maskin fyra gånger** och åtta rader om återställningar, när
+  labbets dag hade varit full av prov, och sa att ett skript som rullats tillbaka höll versioner
+  tillbaka. Nu en rad per maskin med antalet och hur det slutade, och tillbakahållna versioner bara för
+  uppdateringar (1627249). Morgonbrevets ämnesrad räknade patchade och tillbakarullade på olika sätt;
+  nu räknas jobb åt båda hållen.
+* **En kodad adress hoppade över alla kontroller, i varje installation.** Hittat av underagenten som
+  försökte bryta sig in i den publika demon: appen avgjorde om ett anrop gick till API:t genom den
+  råa adressen, medan dess router avkodar `%61` till `a`. Så `GET /%61pi/v1/audit` gav
+  granskningsloggen utan session. Nu avgör appen också genom den väg routern valde, med ett test som
+  fallerar på den gamla koden (3b69032).
+* **De första versionstaggarna i labbet vägrades, som det var tänkt.** De sattes på en commit före den
+  som `lab-app` körde, och maskinen säger då "not a continuation of the running commit". När de sattes
+  om vägrade git att flytta en tagg den redan hämtat, vilket också är rätt, men uppdateraren sa bara
+  "see the log" och loggen var tom. Nu säger den vilken tagg som flyttats och varför det vägras.
+* **Jobbsidan kraschade för ett självuppdateringsjobb.** Planens hälsokontroll var en text där sidan
+  väntade sig en lista. Rättat på båda sidor, med ett test.
+* **Testerna delar en databas.** När flera testfiler kördes samtidigt för att spara tid föll 102 tester;
+  de körs nu en fil i taget, som `npm test` gör.
+* **Testet för produktnamnet stoppade två rader i uppdateraren** som skrev arbetsnamnet direkt i
+  systemd-enheternas beskrivning. Nu läses namnet ur `deploy/lib/brand.sh`, som alla skript gör.
+* **Granskaren hittade ett allvarligt, fyra medelallvarliga och tre mindre fel (D-219).** Det allvarliga:
+  koder som skickades i samma ögonblick tog sig förbi alla gränser, eftersom ett försök räknades först
+  efter att koden kontrollerats. 61 koder på en gång prövades alla, och den rätta, som nummer 46, loggade
+  in. Nu räknas varje försök innan det kontrolleras. De medelallvarliga: den som fortsätter att gissa
+  varje gång en fördröjning tar slut kunde hålla ett användarnamn fördröjt hur länge som helst (nu
+  släpps en adress som ägaren loggat in från förut igenom, och det som återstår står i dokumenten);
+  i den publika demon kunde ett enda anrop fylla alla platser för jobb fram till nästa återställning;
+  en självuppdatering kunde starta medan andra jobb körde, och dess återställning hade då spolat
+  tillbaka databasen under dem; och ny kod som körs som root på maskinerna frågade inte efter den
+  andra faktorn. De mindre: att slå på den andra faktorn krävde inget lösenord, uppdateraren följde
+  länkar i sin inkorg som root, och databasens lösenord syntes på en kommandorad under en
+  återställning. Alla rättades med tester. Granskaren hittade också påståenden som inte stämde: den
+  första bildtexten i filmerna sa "en uppdatering som går fel", men det var hälsokontrollen, byggd för
+  att fallera, som fallerade. Bildtexten rättades och filmerna gjordes om från samma bilder.
+* **När inget matchade kraschade sökningen efter appens egen virtuella maskin.** Hittat när rättelserna
+  ovan testades: appen försökte spara ett tomt svar i en kolumn som inte tar emot det. Rättat, med ett
+  test.
+
 ## Vad som fortfarande bara är provat mot låtsasvärlden
 
 Den fullständiga och ärliga listan finns i `docs/verification-log.md`. Efter session 4 hade alla
@@ -588,7 +655,12 @@ installation med ett registervärde eller ett kommando; paketinstallationer på 
 återställning var; Proxmox Backup Server som lagring för skyddsnätet, med en riktig återläsning av
 en gäst som inte kan ta ögonblicksbilder; en säkerhetskopia som inte klarade kontrollen och en
 backupserver som inte svarar; och vad som är installerat var, läst ur dpkg, rpm och registret i
-Windows. Det som fortfarande bara är provat mot låtsasvärlden:
+Windows. Session 8 lade till, på riktigt: hela scenario B på film; planen för 14 dagar och ett riktigt
+underhållsfönster där planeraren gjorde det planen visade; morgonbrevet; en andra faktor med koder
+uträknade som en autentiseringsapp gör, frågan om koden före en farlig handling, och fel lösenord från
+en annan maskin i labbet som inte stängde ute ägarens webbläsare; och att appen uppdaterar sig själv
+från en versionstagg, en gång bra och en gång tillbakarullad av Proxmox. Det som fortfarande bara är
+provat mot låtsasvärlden:
 
 * Proxmox: kluster, och en Proxmox VE-nod vars API inte svarar (backupserverns gjorde det på riktigt).
 * Flera domänkontrollanter i samma domän.
@@ -602,6 +674,13 @@ Windows. Det som fortfarande bara är provat mot låtsasvärlden:
 * Rapporterna och loggmodulen med en språkmodell som tjänst på internet (OpenAI-kompatibel
   eller Anthropic): bara mot låtsasservrar i testerna, ingen nyckel har använts.
 * E-post bara mot en e-postfångare, aldrig mot en riktig brevlåda.
+* Den andra faktorn med en riktig telefon: QR koden har inte skannats av någon telefon; koderna räknades
+  ut ur nyckeln på arbetsstationen, som en autentiseringsapp gör.
+* Självuppdateringen när Proxmox inte svarar efter en misslyckad uppdatering, med en databas utanför den
+  virtuella maskinen, med signerade versionstaggar, och i en installation som inte är en gäst i Proxmox:
+  bara i testerna.
+* Den publika demon på en riktig server, bakom en riktig proxy med TLS och nåbar från internet: den
+  kördes bara på arbetsstationen, bakom 127.0.0.1.
 
 Appens översikt nämner de flesta av dem under "Built, not yet tried on a real machine". Etiketten "Verified
 only against fakes" på enskilda Windowsvägar togs bort när de vägarna kördes på riktigt.

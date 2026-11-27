@@ -1,0 +1,165 @@
+# The public demo (item 57, docs/public-demo.md): the demo of item 44, narrowed and hardened so that
+# the owner could put it on a server of his own for strangers to try. The project deploys it nowhere;
+# by default it answers on this computer only.
+#
+#   docker compose -f docker-compose.public-demo.yml up --build -d
+#
+# Then http://localhost:8081/ and demo / demo. Three containers, none of them root, privileged or able
+# to reach the Docker socket, each with a read-only file system and limits on memory, CPU and processes:
+#   db    Postgres, its data in memory (tmpfs), on the network `back` only (no way out)
+#   app   the demo with LIMINAL_PUBLIC_DEMO=1, on `back` and `front` only (no way out): no route out
+#   edge  a small reverse proxy run from the same image (server/dist/edge.js), on `front` and a normal
+#         network; it publishes the only port, passes plain HTTP to the app and cannot reach the db
+# The app exits every LIMINAL_PUBLIC_DEMO_RESET_MINUTES (120 by default) and Docker starts it again from
+# the beginning. `docker compose -f docker-compose.public-demo.yml down` removes everything.
+name: liminal-public-demo
+
+x-hardened: &hardened
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: always
+  # Docker keeps container logs on the host's disk; a flood must not fill it.
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+services:
+  db:
+    <<: *hardened
+    image: postgres:18-alpine
+    # The image's own postgres user (uid 70): its entrypoint then needs no root and no capability.
+    user: "70:70"
+    environment:
+      POSTGRES_USER: demo
+      POSTGRES_PASSWORD: demo
+      POSTGRES_DB: demo
+    # A throwaway database in memory: no fsync, a small WAL, small buffers.
+    command:
+      - postgres
+      - -c
+      - shared_buffers=32MB
+      - -c
+      - max_connections=40
+      - -c
+      - fsync=off
+      - -c
+      - synchronous_commit=off
+      - -c
+      - full_page_writes=off
+      - -c
+      - wal_level=minimal
+      - -c
+      - max_wal_senders=0
+      - -c
+      - max_wal_size=96MB
+      - -c
+      - min_wal_size=32MB
+    # What Postgres writes: its data (in memory, gone at every restart) and its socket and lock file.
+    tmpfs:
+      - /var/lib/postgresql:size=256m,uid=70,gid=70,mode=0700
+      - /var/run/postgresql:size=1m,uid=70,gid=70,mode=0770
+    mem_limit: 512m
+    memswap_limit: 512m
+    cpus: 1.0
+    pids_limit: 64
+    # Only the app can reach it: the edge is not on this network.
+    networks: [back]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U demo -d demo"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+
+  app:
+    <<: *hardened
+    build:
+      context: .
+      target: demo
+    image: ${LIMINAL_PUBLIC_DEMO_IMAGE:-liminal-homelab:public-demo}
+    user: "1000:1000"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      LIMINAL_DEMO: "1"
+      LIMINAL_PUBLIC_DEMO: "1"
+      LIMINAL_PUBLIC_DEMO_RESET_MINUTES: ${LIMINAL_PUBLIC_DEMO_RESET_MINUTES:-120}
+      # The edge's address below: X-Forwarded-For is trusted from it alone.
+      LIMINAL_PUBLIC_DEMO_EDGE: ${LIMINAL_PUBLIC_DEMO_NET:-10.231.57}.10
+      DATABASE_URL: postgres://demo:demo@db:5432/demo
+      TZ: ${TZ:-UTC}
+    # The app writes nothing to disk in the demo. The image declares /data a volume; an empty read-only
+    # tmpfs there keeps Docker from making a writable anonymous volume on the host's disk.
+    tmpfs:
+      - /data:ro,size=4k,mode=0555
+    mem_limit: 640m
+    memswap_limit: 640m
+    cpus: 1.0
+    pids_limit: 64
+    stop_grace_period: 25s
+    # Two networks without a way out: the edge's side and the database's.
+    networks: [front, back]
+    # The image's health check, asked every 2 s while it starts.
+    healthcheck:
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+      start_interval: 2s
+
+  edge:
+    <<: *hardened
+    image: ${LIMINAL_PUBLIC_DEMO_IMAGE:-liminal-homelab:public-demo}
+    # Built by the app's service above; never pulled.
+    pull_policy: never
+    user: "1000:1000"
+    command: ["node", "server/dist/edge.js"]
+    depends_on:
+      app:
+        condition: service_started
+    environment:
+      LIMINAL_EDGE_UPSTREAM: app:8443
+      LIMINAL_EDGE_PORT: "8081"
+      # Only when a TLS proxy of your own stands in front: its address as the edge sees it, so the
+      # limits count each visitor and not the proxy (docs/public-demo.md).
+      LIMINAL_EDGE_TRUSTED_PROXIES: ${LIMINAL_PUBLIC_DEMO_PROXY:-}
+    tmpfs:
+      - /data:ro,size=4k,mode=0555
+    ports:
+      # This computer only, by default. A TLS proxy on the same host reaches it here.
+      - "${LIMINAL_PUBLIC_DEMO_BIND:-127.0.0.1}:${LIMINAL_PUBLIC_DEMO_PORT:-8081}:8081"
+    mem_limit: 128m
+    memswap_limit: 128m
+    cpus: 0.5
+    pids_limit: 32
+    networks:
+      front:
+        ipv4_address: ${LIMINAL_PUBLIC_DEMO_NET:-10.231.57}.10
+      outside:
+    healthcheck:
+      test: ["CMD", "node", "server/dist/edge.js", "--check"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+      start_interval: 2s
+
+networks:
+  # No route out: Docker gives an internal network no gateway to anything. The edge has a fixed
+  # address here (the app trusts its X-Forwarded-For from it alone); others get one from the upper half.
+  front:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${LIMINAL_PUBLIC_DEMO_NET:-10.231.57}.0/24
+          ip_range: ${LIMINAL_PUBLIC_DEMO_NET:-10.231.57}.128/25
+  # The app and its database, and nothing else.
+  back:
+    internal: true
+  # The edge's side towards the published port. A fixed range, so a TLS proxy on the same host is
+  # seen from a known address (its gateway, .1).
+  outside:
+    ipam:
+      config:
+        - subnet: ${LIMINAL_PUBLIC_DEMO_OUTSIDE_NET:-10.231.58}.0/24

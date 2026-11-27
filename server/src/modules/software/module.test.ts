@@ -94,7 +94,7 @@ test('switched off, the module adds no routes and nothing to schedule', async ()
   assert.ok(workKinds().some((k) => k.kind === 'software.package'));
   const info = (await ctx.modules.info()).find((m) => m.manifest.id === 'software')!;
   assert.deepEqual(info.manifest.permissions, ['targets.act', 'files.store']);
-  assert.deepEqual(info.pages, [{ path: '', title: 'Software', nav: true }]);
+  assert.deepEqual(info.pages, [{ path: '', title: 'Software', nav: true, group: 'patching' }]);
 });
 
 test('a distribution package: installed once, a second run does nothing and says so, then removed', async () => {

@@ -116,7 +116,7 @@ async function relogin() {
 
 test('the module is on, adds its page, and starts with nothing enabled', async () => {
   const mods = (await call('GET', '/api/v1/modules')).json().modules;
-  assert.deepEqual(mods.find((m: { manifest: { id: string } }) => m.manifest.id === 'log-analysis').pages, [{ path: '', title: 'Logs', nav: true }]);
+  assert.deepEqual(mods.find((m: { manifest: { id: string } }) => m.manifest.id === 'log-analysis').pages, [{ path: '', title: 'Logs', nav: true, group: 'machines' }]);
   const o = (await call('GET', `${MOD}/overview`)).json();
   assert.equal(o.model, null);
   assert.ok(o.targets.every((t: { enabled: boolean }) => !t.enabled), 'off by default for every target');

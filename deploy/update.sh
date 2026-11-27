@@ -39,6 +39,8 @@ for _ in $(seq 1 90); do
   if [ -n "$after" ]; then
     echo "$BRAND_NAME updated: ${before:-unknown} -> $after"
     bash ./deploy/lib/record-running.sh || echo "WARNING: could not record what runs; the app shows it as not recorded"
+    # Item 56: the updater the app can ask to update itself (docs/self-update.md), installed or refreshed.
+    if [ -d /run/systemd/system ]; then bash ./deploy/self-update.sh install-units || echo "WARNING: the self-update could not be set up"; fi
     # Each build leaves layers behind; on the README's 20 GB VM ten updates left 3.9 GB of
     # build cache (found on the lab). Only images nothing uses and cache older than a day go.
     echo "==> Removing old build layers and unused images"

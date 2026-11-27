@@ -74,6 +74,13 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 48 | 49 | What is installed where: a read-only software inventory | done |
 | 49 | 50 | Certificates that are about to expire | done |
 | 50 | 51 | Close: review, gate, merge, docs, tokens, lab left ready, final report | done |
+| 51 | 52 | The recording of scenario B, made for the owner; stills for the entry (brief continuation 8) | done (the plan's still follows item 54) |
+| 52 | 53 | The app, understandable at first sight: navigation, a page per machine, search, empty states, speed | done |
+| 53 | 54 | The plan, shown in time: the next 14 days, and last night | done |
+| 54 | 55 | Signing in: a second factor, sessions, a sign-in log, a delay after failures | done |
+| 55 | 56 | Liminal updates itself with the safety net it gives others | done |
+| 56 | 57 | The demo, safe enough to put on the internet (prepared, deployed nowhere) | done (the reviewer's attack in item 58) |
+| 57 | 58 | Close: review, gate, merge, docs, tokens, lab left ready, final report | not started |
 | – | 10 | Proxmox host patching | on hold, waiting for real-machine test |
 
 ## 1. Skeleton and continuity files: done
@@ -680,6 +687,49 @@ official, documented, keyless sources checked by their documentation and one rea
   going-public.md updated; the token count run; the lab left for scenario B with fresh `before-test`
   snapshots; the agents' worktrees, branches and databases removed; leftover headless browsers stopped and
   `scripts/lib/cdp.mjs` made to stop its browser when a script fails.
+
+### 52 to 58. The recording, first sight, the plan in time, sign-in, self-update, a public demo (brief continuation 8)
+The owner is at work and has little time this weekend; the entry is handed in on 30 November and new work stops on the
+evening of 28 November. So the material the entry needs comes first (52), then making the app easy to understand for
+someone who opens it the first time (53), then features (54 to 57). Work on `next` (fast-forwarded to main 7fb5d11),
+reaching main only through the gate in item 58. Every new feature gets tests, a doc section, a place in the demo's
+pretend home and, where the lab allows, a real run recorded in docs/verification-log.md.
+
+- **52. The recording of scenario B: done.** Scenario B for real on lab-linux (14defaf, 27 November 07:40 to 07:46),
+  one browser page in the night theme at 1360 px captured every 500 ms (`scripts/record-b.mjs`, 737 frames): the check,
+  preflight, dry run, Patch now, the job page live, three failed checks, the rollback and the check after it, Status,
+  the wall, the mail in the catcher, Proxmox's tasks as the read-only viewer; checked from outside: passed. Two videos
+  from those frames with nothing cut (`scripts/video/make-video.py`, Pillow, ffmpeg from Debian in a local image): 86.6 s
+  with Swedish captions and the wall time, 188 s at twice the speed with a clock; H.264, 3.1 and 4.1 MB, in
+  docs/competition/video/ with every caption's claim and evidence. Stills E-01 to E-07 and E-09 (docs/competition/screens/
+  entry/); E-08, the plan, after item 54; the whole set taken again at the close. lab-linux reset afterwards (D-214).
+- **53. The app at first sight: done.** The menu in four parts by what a person wants to do (Overview, Machines,
+  Patching, Settings) with each part's pages in a row under it; old addresses still work. A page per machine
+  (`/machines/<id>`) with its state and why, ring and window, safety net, updates and CVEs, checks, backups,
+  certificates, installed software, schedules and one timeline; every list links to it. A search on `/` or Ctrl+K, by
+  keyboard alone. "Machine" as the one word in the UI; empty pages say what to do first. Checked in the dev app, an empty
+  installation, the lab and the demo in both themes at 1360 and 390 px; every page under half a second, nothing slow
+  (D-215).
+- **54. The plan in time: done.** `decidePatchJobs` is what the planner decides; the planner makes its jobs from it and
+  the plan ahead (`/plan`, Patching) asks it for every window of the next 14 days: what it would patch and why, schedules,
+  approvals, deadlines (marked when a window before them meets them), certificates. "Since yesterday evening" on the
+  overview in sentences from the job history, grouped by machine; a morning message, off by default, only when something
+  happened. Real on the lab: the plan named lab-linux in a 09:05 window, the planner made that job at 09:08 and it
+  installed 126 updates; the card and the morning mail on the lab's real history (found there: one line per job, fixed).
+- **55. Signing in: done.** Built on its own branch by a second agent (D-216) and merged: a TOTP second factor with a
+  QR code drawn by the app's own encoder, recovery codes, the step-up table, sessions, a sign-in log, device cookies
+  instead of the per-user-name lock, `disable-2fa` on the console. Real on the lab: on, sign-in with a code, a guarded
+  action asking again, off again; eight wrong passwords from an untrusted client delayed after five.
+- **56. Liminal updates itself: not started.** For an installation in a Proxmox guest reachable by its own token: the
+  running and waiting version (a git tag fetched and verified by the machine, its address confirmed by the owner), a
+  snapshot of its own guest, the update, a health check from outside in, and a rollback of its own guest when it
+  fails. Never anything but itself.
+- **57. A public demo variant: done.** Built on its own branch by a second agent (D-217) and merged:
+  `docker-compose.public-demo.yml` and docs/public-demo.md, an edge in Node in front of an internal network, read-only
+  containers as users without privileges, limits, a reset timer, a narrowed allow-list, rate limits, the banner. Its
+  attack found that an escaped address skipped the session check on every installation (fixed, 3b69032).
+- **58. Close: not started.** Review by a separate agent, gate, merge, gitleaks, Swedish texts, tokens, the lab left
+  in its normal state, the final report as one guide.
 
 ### 9. Notifications and the weekly report: done
 - Mail settings under Settings: SMTP host, port, security (TLS, STARTTLS, none),

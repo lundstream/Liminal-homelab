@@ -55,7 +55,7 @@ export const software: ModuleDefinition = {
       },
     }]);
 
-    api.page({ path: '', title: 'Software', nav: true });
+    api.page({ path: '', title: 'Software', nav: true, group: 'patching' });
 
     api.actionSource({
       name: 'package',

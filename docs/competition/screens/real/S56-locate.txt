@@ -1,0 +1,11 @@
+Update this app
+
+Like your machines: a snapshot of the app's own VM in Proxmox first, then the update, a check from outside, and a rollback of its own VM when the check fails. Only for an installation that runs in a Proxmox guest the app reaches with its own token, and only to a version tag of the repository it was cloned from, fetched and verified by this machine after you confirm that address. How it works and what can go wrong: docs/self-update.md.
+
+Runs
+0.1.0 · commit 1627249d9db0
+This VM
+VM 9001 (lab-app) on pve-p1, found by its SMBIOS UUID through pve-p1 Look again
+WHERE NEW VERSIONS COME FROM
+
+This installation was cloned from /srv/git/liminal-homelab.git. Nothing is fetched from it until you confirm it. Confirm this address

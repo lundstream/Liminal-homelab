@@ -48,7 +48,7 @@ function DryRunButton({ target, primary }: { target: { id: string; name: string 
 
 function StepAction({ step, data }: { step: OnboardingStep; data: OnboardingData }) {
   if (step.key === 'dry_run' && data.dryRunCandidate) return <DryRunButton target={data.dryRunCandidate} primary />;
-  const label = step.key === 'rings' ? 'Assign rings' : step.key === 'dry_run' ? 'Open jobs' : 'Open targets';
+  const label = step.key === 'rings' ? 'Assign rings' : step.key === 'dry_run' ? 'Open jobs' : 'Open machines';
   return <Link to={step.link} className="btn small primary">{label}</Link>;
 }
 

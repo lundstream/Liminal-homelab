@@ -333,7 +333,7 @@ export async function migrateLlmFromLogModule(ctx: AppContext): Promise<boolean>
   await writeRow(ctx, CONFIG_KEY, c, null);
   if (ep.secret) {
     try {
-      await writeRow(ctx, KEY_KEY, { sealed: ctx.box.seal(ctx.box.open(ep.secret, OLD_ENDPOINT_KEY), SEAL_CONTEXT) }, null);
+      await writeRow(ctx, KEY_KEY, { sealed: ctx.box.reseal(ep.secret, OLD_ENDPOINT_KEY, SEAL_CONTEXT) }, null);
     } catch { /* an unreadable key is not carried over; the owner sets it again */ }
   }
   await ctx.db.delete(settings).where(eq(settings.key, OLD_ENDPOINT_KEY));
