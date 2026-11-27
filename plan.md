@@ -66,6 +66,14 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 40 | 41 | A page of admin portals | done |
 | 41 | 42 | Notifications beyond mail: ntfy and Discord | done |
 | 42 | 43 | Close: review, gate, merge, docs, lab left ready | done |
+| 43 | 44 | A demo anyone can start with one command (brief continuation 7) | not started |
+| 44 | 45 | The repository as a stranger meets it: README.md and README.sv.md | not started |
+| 45 | 46 | The install guide, tried as a stranger on a fresh lab guest | not started |
+| 46 | 47 | Which known vulnerabilities are waiting on my machines | not started |
+| 47 | 48 | Turn "only against fakes" into "real", where the lab allows it | not started |
+| 48 | 49 | What is installed where: a read-only software inventory | not started |
+| 49 | 50 | Certificates that are about to expire | not started |
+| 50 | 51 | Close: review, gate, merge, docs, tokens, lab left ready, final report | not started |
 | – | 10 | Proxmox host patching | on hold, waiting for real-machine test |
 
 ## 1. Skeleton and continuity files: done
@@ -597,6 +605,39 @@ address by the owner (the vulnerability watch's pattern, D-188).
   passed on `next` (c2e3f1c) and `next` was merged into main (a00965e); gitleaks over all branches: only
   the known harmless classes; the Swedish texts, the lab docs and the token count updated; the lab left for
   the owner with lab-pbs removed and a fresh `before-test` on all three VMs (D-205).
+
+### 44 to 51. A demo, the README, the install as a stranger, CVEs, real runs, inventory, certificates (brief continuation 7)
+The repository becomes public around 28 November and people who vote may open it and try the app, so
+what a stranger sees and can try in five minutes comes first, then features; everything claimed must
+have been shown to work. Work on `next` (fast-forwarded to main 076b2ba), reaching main only through the
+gate in item 51. Every internet fetch follows the vulnerability watch's pattern (D-188) and uses only
+official, documented, keyless sources checked by their documentation and one real fetch.
+
+- **44. A demo anyone can start with one command: not started.** The real app against a built-in pretend
+  home built on the test fakes, one documented command, no configuration, no outside connection; a history
+  that tells the story (good patches, a rollback, a held update, a missed deadline, a pending approval);
+  Dry run and Patch now work, one machine fails its check and rolls back; a fixed demo label on every page;
+  no real connections can be added; not switchable from the UI; a fixed demo account; localhost by default.
+- **45. README.md and README.sv.md for a stranger: not started.** Two sentences, a short moving picture of
+  a real rollback from the lab's captures, the demo command, the real install, undo by kind of machine,
+  real versus fakes, modules, the security model, the licence, contributing, written by an AI model under a
+  person's direction. Every link and command followed.
+- **46. The install guide, tried as a stranger: not started.** A fresh lab guest `lab-fresh`, only the
+  README and its guide, timed; fix every gap and repeat from a clean guest until no correction is needed;
+  `lab-fresh` removed afterwards.
+- **47. Known vulnerabilities waiting on my machines: not started.** The CVEs each pending update fixes from
+  official sources (Debian's tracker, Ubuntu's notices, Microsoft's update guide), CISA's known exploited
+  ones marked; on the machine, the overview, findings and the Status page; a ring setting (off by default)
+  that lets such updates skip the waiting days. Real for lab-linux and lab-win, then left off.
+- **48. Fakes made real where the lab allows: not started.** PowerShell scripts and detection on lab-win;
+  Ubuntu and a dnf guest; Proxmox Backup Server as the safety net; the status and backup cases that can be
+  produced for real.
+- **49. A read-only software inventory: not started.** Installed packages and programs per machine with
+  history, a search across machines, what changed outside the app, linked to pending updates and CVEs.
+- **50. Certificates about to expire: not started.** Only endpoints the app already talks to and addresses the
+  owner adds; days left, issuer, names; warnings and notifications; read the certificate only.
+- **51. Close: not started.** Review by a separate agent, the gate, merge, gitleaks, the Swedish texts, the
+  token count, the lab left for scenario B, the final report.
 
 ### 9. Notifications and the weekly report: done
 - Mail settings under Settings: SMTP host, port, security (TLS, STARTTLS, none),
