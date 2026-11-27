@@ -64,6 +64,12 @@ export async function getState<T>(ctx: Pick<AppContext, 'db'>, key: string): Pro
 
 export async function setState(ctx: Pick<AppContext, 'db' | 'clock'>, key: string, value: unknown) {
   const k = `state:${key}`;
+  // Nothing to keep: the row goes (getState answers null for both). Found in item 58: the look for the app's own VM
+  // stores null when no VM matches, and the column cannot hold SQL NULL, so the look failed instead of saying so.
+  if (value === null || value === undefined) {
+    await ctx.db.delete(settings).where(eq(settings.key, k));
+    return;
+  }
   await ctx.db.insert(settings).values({ key: k, value: value as object, updatedAt: ctx.clock.now() })
     .onConflictDoUpdate({ target: settings.key, set: { value: value as object, updatedAt: ctx.clock.now() } });
 }

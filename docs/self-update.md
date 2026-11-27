@@ -68,7 +68,10 @@ Thought through before the code was written (item 56, D-218).
 - **A version that does not continue the running commit** (a tag on another branch, or on a commit before the running
   one) is not offered, and the page says so. Found on the lab, as designed.
 - **Two update requests, or a request while a job runs.** The updater takes a lock and handles one request at a time; the
-  app makes one self-update job at a time and none while another job runs on its own VM.
+  app makes one self-update job at a time. Since item 58 (found by its review) a self-update is refused while any job runs
+  or waits, and while one is queued or running no other job starts and none can be made, from any page or the planner:
+  the rollback brings back the database of the snapshot, so a job running beside it would go back to an earlier step on
+  a machine it had already changed. A job made before and not started yet waits until the update is done.
 
 ## What it can never do
 
@@ -81,4 +84,8 @@ Thought through before the code was written (item 56, D-218).
 - **Be started by a machine it manages.** The request is a file the app writes into a folder only the app's container and
   root on the VM can reach (and a local user with the container's user id, 1000: keep the app's VM for the app alone);
   the API to start it needs your session, and (item 55) a second factor when one is on. Even a request written by hand
-  installs only a verified tag of the confirmed origin.
+  installs only a verified tag of the confirmed origin. The updater first moves a request (a rename, which never follows a
+  link) into a folder only root can reach, then reads it only if it is a plain file, and at most 4 KiB of it: a link to
+  `/proc/kcore`, a named pipe or a huge file is refused without being opened (item 58,
+  `deploy/dev/self-update-test/run.sh` tries each in a Debian container). The database password the rollback needs goes
+  to Docker through its environment, never on a command line.

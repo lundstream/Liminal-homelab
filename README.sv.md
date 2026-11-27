@@ -14,8 +14,8 @@ uppdateringen som förstörde den.
 Debian 13 får 126 uppdateringar och en omstart, en hälsokontroll som fallerar med flit, och appen
 rullar tillbaka maskinen till ögonblicksbilden den tog först och kontrollerar den igen. Uppsnabbat: en
 bild för var fjärde sekund av ett jobb på fyra minuter. Hela en sådan körning på film, från att kontrollen
-läggs till till uppgiftslistan i Proxmox, med svenska bildtexter (86 sekunder) och oklippt (3 minuter):
-[docs/competition/video](docs/competition/video/).*
+läggs till till uppgiftslistan i Proxmox, oklippt och med svenska bildtexter: uppsnabbad till 86 sekunder,
+och i dubbel hastighet på 3 minuter: [docs/competition/video](docs/competition/video/).*
 
 ![Statussidan i samma labb: ett läge per maskin och varför, problemen först](docs/competition/screens/real/R45-status-dark.png)
 
@@ -121,9 +121,11 @@ rullades tillbaka av Proxmox.
 Hittills bara mot attrapper: kluster och migrering, Fedora och RHEL själva (dnf kördes på AlmaLinux),
 Windows Server 2019 och 2022, en domän med flera domänkontrollanter, e-post genom en publik leverantör,
 Discord, språkmodeller i molnet, Ubuntus säkerhetsmeddelanden i sårbarhetsbevakningen (bara inspelade
-svar), en Proxmoxnod vars API inte svarar, QR koden skannad av en telefon, en självuppdatering när Proxmox
-inte svarar, signerade versionstaggar, den publika demovarianten på en riktig server (den kördes bara på en
-arbetsdator). Varje kontroll, med datum och
+svar), en Proxmoxnod vars API inte svarar, logganalysen av en virtuell maskins journal, händelseloggar i
+Windows eller en riktig nods misslyckade uppgifter (modellen var riktig, loggarna påhittade), QR koden
+skannad av en telefon, en självuppdatering när Proxmox inte svarar, med databasen utanför den virtuella
+maskinen eller i en installation som inte är en gäst i Proxmox, signerade versionstaggar, den publika
+demovarianten på en riktig server (den kördes bara på en arbetsdator). Varje kontroll, med datum och
 skärmbilder: [docs/verification-log.md](docs/verification-log.md). Appen märker själv på sin översikt
 det som är byggt men inte provat.
 
@@ -147,13 +149,17 @@ har bekräftat varje adress.
 
 Appen ansluter utåt; ingenting på dina maskiner ansluter till den. Varje maskin får en egen SSH-nyckel,
 Proxmoxtoken får en roll med bara de rättigheter som en ögonblicksbild, en säkerhetskopia och en
-återställning kräver, Windows får en lokal administratör och en hjälpuppgift, och säkerhetskopieserverns
+återställning kräver (och i ett kluster en migrering), Windows får en lokal administratör och en hjälpuppgift, och säkerhetskopieserverns
 token får bara läsa. Varje inloggningsuppgift förseglas med en nyckel som ligger utanför databasen,
 appen är tänkt för en egen virtuell maskin i ditt lokala nät, och varje handling loggas med vem som
-gjorde den. Inloggningen kan be om en andra faktor (koder från en autentiseringsapp), som frågas igen
-före de farligaste handlingarna; de inloggade sessionerna och varje inloggningsförsök listas, och fel
-lösenord bromsar främlingar utan att stänga ute en webbläsare du har loggat in från. En borttappad
-telefon hanteras bara från maskinens egen konsol. Zoner håller isär inloggningsuppgifter om du vill det. Vad ett intrång i appen skulle
+gjorde den. Inloggningen kan be om en andra faktor (koder från en autentiseringsapp); att slå på den kräver
+lösenordet. Koden frågas igen före allt som lägger till eller ändrar en anslutning, sparar en hemlighet,
+lägger till kod som ska köras på dina maskiner, uppdaterar appen eller stänger av den andra faktorn. De
+inloggade sessionerna och varje inloggningsförsök listas. Fel lösenord bromsar främlingar utan att stänga
+ute en webbläsare, eller en adress, som du har loggat in från förut; en ny webbläsare på en adress du
+aldrig loggat in från kan hållas ute så länge någon fortsätter att gissa ditt lösenord. En borttappad
+telefon: en återställningskod loggar in dig, och är koderna också borta stänger maskinens egen konsol av
+den andra faktorn. Zoner håller isär inloggningsuppgifter om du vill det. Vad ett intrång i appen skulle
 avslöja, och varför: [docs/trust-model.md](docs/trust-model.md). Har du hittat ett säkerhetsproblem?
 Rapportera det i förtroende: [SECURITY.md](SECURITY.md).
 

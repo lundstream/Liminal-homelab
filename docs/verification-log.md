@@ -127,6 +127,34 @@ and `scripts/read-mailpit.mjs <since>` prints the mails mailpit received.
   looked at the raw address, the router decoded `%61`. Confirmed on the dev server, fixed in both hooks (3b69032), a test
   that fails on the old code; checked again: 401.
 
+### Item 57: the public demo variant (prepared, deployed nowhere)
+
+- **Real, on the workstation only** (Docker Desktop, behind 127.0.0.1, 27 November): the three containers' settings, no
+  way out to the internet or the host, a read-only file system, no capabilities, the process and memory limits, the
+  edge's refusals (an absolute URL, CONNECT, an upgrade, TRACE, smuggling, a big body), spoofed forwarding headers, the
+  limits per address, escaped and other spellings of hidden routes, the reset on its timer and after the database was
+  restarted, and every page in headless Edge through the edge in both themes at 1360 and 390 px. Each with its result:
+  docs/public-demo.md, *What was tried against it* and *Measured*; `node scripts/public-demo-check.mjs` repeats them.
+- **Not tried**: a Linux host, a TLS proxy in front, anything reachable from outside the workstation, many addresses at
+  once (docs/public-demo.md, *Not tried*).
+
+### Item 58: the review, and what it changed
+
+- **The review** (D-219): a separate Claude Opus 5.5 read `next` since main 7fb5d11, ran the tests on a database of its own
+  and attacked the public demo on 127.0.0.1:8081. One high, four medium, three low findings and a set of claims; each
+  fixed with a test that fails on the code before it, or the claim corrected.
+- **Real, in a Debian 13 container on the workstation** (`deploy/dev/self-update-test/run.sh`, as root, as on the app's
+  VM): the updater given a link to `/proc/kcore`, a link to a root-only file, a named pipe and a 64 MiB file as requests:
+  each refused, none followed, read past 4 KiB or left behind, each in under 10 s; the updater before the fix failed at the
+  first. The rollback passes the database password through Docker's environment.
+- **Real, the films in a browser** (`node scripts/video/check-play.mjs`, headless Edge): both films, rendered again from the
+  same 737 frames with the two corrected captions (86.6 s and 188 s, 3.1 and 4.1 MB), play from the start and to the end
+  without an error; Edge reports H.264 as playable. Windows Media Player and a phone were not tried.
+- **Only in tests**: the burst of 61 codes at once (sign-in and step-up), the owner's new browser at a known address
+  while someone fails for the name from three addresses for an hour, the password before a second factor is set up, the
+  self-update refused beside a running job and every job refused beside it, the public demo's refusal of a job for the
+  next window.
+
 ## 2026-11-27 and 28, brief continuation 7: items 44 to 51 (branch next)
 
 ### Item 44: the demo

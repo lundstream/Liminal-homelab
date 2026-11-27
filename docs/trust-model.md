@@ -114,9 +114,11 @@ the core only uses a zone's own credentials against it.
 **The admin web session.** Full control of the core's actions, but not the raw
 secrets: the UI never returns private keys or token secrets after saving them.
 With the second factor on, a stolen session cookie can still start jobs on the
-machines the app already knows, but it cannot add or change a connection, point a
-secret somewhere else or turn the second factor off without a current code (see
-Signing in, below).
+machines the app already knows (with the scripts and packages already there), but
+it cannot add or change a connection, point a secret somewhere else, add code that
+runs on the machines, update the app or turn the second factor off without a
+current code (see Signing in, below). With it off, a stolen session cannot turn it
+on for its own phone either: setting it up asks for the password.
 
 ## Signing in
 
@@ -133,8 +135,8 @@ layers. All of it uses Node's own cryptography; no library was added.
   password, or turning the second factor on, ends every other session.
 - **The second factor.** Optional, and recommended. Time-based one-time codes
   (RFC 6238: HMAC-SHA1, six digits, 30-second steps), so any authenticator app
-  works. It is set up from Settings, Account and segmentation with a QR code; the
-  key is shown once (also as text and as the `otpauth://` address) and switched on
+  works. It is set up from Settings, Account and segmentation, after the password
+  (item 58), with a QR code; the key is shown once (also as text and as the `otpauth://` address) and switched on
   only after a current code was typed. The key is sealed like every other secret.
   A code is accepted for the step before and after the current one (a phone's clock
   a little off) and never twice: the last step used is stored, and a code of that
@@ -143,13 +145,21 @@ layers. All of it uses Node's own cryptography; no library was added.
   The code is asked only after the right password: a wrong password gets exactly the
   same answer whether the second factor is on or not, so an attacker learns nothing
   about it before the password is right. A correct password waits five minutes for
-  its code, from the same address, for at most five wrong codes.
-- **Asked again (step-up).** With the second factor on, the most dangerous actions
-  ask for a code again: adding or changing a target or a credential (an address, a
+  its code, from the same address, for at most five wrong codes. Every password and
+  every code counts as a try before it is checked, so requests sent at the same
+  moment cannot all slip past the limits (found in item 58's review: 61 codes sent at
+  once were all tested). Setting the second factor up asks for the password, as a
+  password change does: whoever sets it up decides who can sign in from then on.
+- **Asked again (step-up).** With the second factor on, these ask for a code again:
+  adding or changing a target or a credential (an address, a
   key, a token, a trusted host key, a zone or the guest a machine's snapshots act
   on), every setting that stores a secret (mail, notification channels, the
   language model, the backup server, module addresses, secret parameters of
-  scripts and schedules), new recovery codes, and turning the second factor off. A
+  schedules), new code that runs on the machines (a new script or script version, a
+  new software package or package version: item 58), updating the app itself and
+  the address it updates from, new recovery codes, and turning the second factor
+  off. Running what is already there (Patch now, a script's Run now, a schedule) is
+  daily work and asks for nothing more than the session. A
   code entered for this counts five minutes, on that session only. The list is one
   table (`server/src/auth/step-up.ts`). A request that seals a new secret while it
   is not on that table is refused by the secret store itself, and a test fails
@@ -159,11 +169,16 @@ layers. All of it uses Node's own cryptography; no library was added.
   address for 15 minutes. A browser that has signed in successfully gets a signed,
   long-lived device cookie (OWASP's "device cookies"); it is not a session and opens
   nothing. Failures from browsers without one are counted per user name: five
-  free, then a delay that doubles from 30 seconds and stops at five minutes, never
-  longer. A browser with a device cookie for that user name is not delayed by them
-  at all; it has a budget of its own (10 failures in 15 minutes, then it counts as
-  one without a cookie for 15 minutes). So someone failing on purpose from other
-  addresses can slow strangers down but can never keep the owner out. A delay is
+  free, then a delay that doubles from 30 seconds and stops at five minutes after
+  each failure. A browser with a device cookie for that user name is not delayed by
+  them at all; it has a budget of its own (10 failures in 15 minutes, then it counts
+  as one without a cookie for 15 minutes). Since item 58 an address the user name
+  signed in from before (the sign-in log, 90 days) is not delayed by the name's count
+  either (its own limit of five per address stays), so a new browser at home gets in. What this does not cover, found in item
+  58's review: someone who fails again each time a delay ends keeps the name delayed
+  for as long as they keep at it, so a new browser on an address you never signed in
+  from can be held off; sign in from a browser or an address you used before, or
+  restart the app on its console (the counts are in memory). A delay is
   answered (429 with Retry-After) before the password is checked. The counts are
   in memory: a restart clears them.
 - **The sign-in log.** Every attempt: when, the user name as typed (at most 64

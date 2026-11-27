@@ -140,8 +140,9 @@ minutes, then given up; the channel's row shows its last deliveries and why one 
   password stays as it is. It works only from the machine's own console: nothing
   on the web turns the second factor off without a code.
 - **"Confirm with your second factor"** (a small dialog): with the second factor
-  on, adding or changing a connection or a secret, and turning the second factor
-  off, ask for a code again; it then counts for 5 minutes in that browser.
+  on, adding or changing a connection or a secret, adding a script, a package or
+  a new version of one, updating the app, and turning the second factor off, ask
+  for a code again; it then counts for 5 minutes in that browser.
   Cancelled, the action says "Not done: this needs a code from your
   authenticator app."
 - **"Password right, no code given" in the sign-in log** at a time you did not

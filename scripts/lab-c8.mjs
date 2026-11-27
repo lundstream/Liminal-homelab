@@ -55,6 +55,10 @@ async function twofa(prefix) {
     await sleep(800);
     await shot(page, `${prefix}-1-account-off`);
     await page.click('Turn on');
+    // Item 58: the password first, as for a password change.
+    await page.waitText('Your password', 10_000);
+    await page.fill('Your password', cfg.password);
+    await page.click('Next', { within: '.modal' });
     await page.waitText('Or type this key', 20_000);
     const secret = (await page.evaluate('document.querySelector(".secret-text")?.textContent ?? ""')).replace(/\s+/g, '');
     if (!/^[A-Z2-7]{16,}$/.test(secret)) throw new Error('no key in the setup dialog');

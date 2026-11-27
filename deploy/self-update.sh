@@ -159,8 +159,9 @@ rollback() { # reason
   while [ "$tries" -lt 30 ]; do
     tries=$((tries + 1))
     set +e
-    docker run --rm --network liminal-homelab_default \
-      -e NODE_ENV=production -e "DATABASE_URL=postgres://liminal:${pw}@db:5432/liminal" \
+    # The password goes in docker's environment (readable by root only), never on its command line (item 58).
+    DATABASE_URL="postgres://liminal:${pw}@db:5432/liminal" docker run --rm --network liminal-homelab_default \
+      -e NODE_ENV=production -e DATABASE_URL \
       -e LIMINAL_SECRET_KEY_FILE=/run/secrets/liminal.key -v /etc/liminal/secret.key:/run/secrets/liminal.key:ro \
       liminal-homelab:previous node server/dist/cli.js self-rollback \
       --hypervisor "${REQ[hypervisor]}" --node "${REQ[node]}" --vmid "${REQ[vmid]}" --snapshot "${REQ[snapshot]}" \
@@ -247,12 +248,19 @@ EOF
     exec 9>/run/lock/liminal-homelab-self-update.lock
     flock -n 9 || exit 0
     for f in "$INBOX"/*.request; do
-      [ -f "$f" ] || continue
+      [ -e "$f" ] || [ -L "$f" ] || continue
       name="$(basename "$f")"
-      # Read once, then removed: the content checked is the content used.
-      work="$(mktemp)"; cat -- "$f" > "$work"; rm -f -- "$f"
-      if ! read_request "$work"; then rm -f "$work"; status refused "reason=a request with a value that is not allowed"; continue; fi
-      rm -f "$work"
+      # Item 58: the request is first moved (a rename, which never follows a link) into a folder only root can
+      # reach, so the app cannot swap it afterwards; then only a plain file is read, and at most 4 KiB of it. A
+      # link (to /proc/kcore, a pipe, a huge file) is refused without being opened.
+      wd="$(mktemp -d /etc/liminal/.self-update-work.XXXXXX)"
+      mv -f -- "$f" "$wd/request"
+      if [ -L "$wd/request" ] || [ ! -f "$wd/request" ]; then
+        rm -rf -- "$wd"; status refused "reason=a request that is not a plain file"; continue
+      fi
+      head -c 4096 -- "$wd/request" > "$wd/body"
+      if ! read_request "$wd/body"; then rm -rf -- "$wd"; status refused "reason=a request with a value that is not allowed"; continue; fi
+      rm -rf -- "$wd"
       write_identity
       case "$name" in
         check.request) do_check ;;

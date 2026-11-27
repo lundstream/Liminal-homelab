@@ -4,15 +4,18 @@
 //
 // What is on it: adding or changing a connection (targets and credentials, and anything that changes an
 // address, key, token or trust), every route that stores a secret (anything that calls `box.seal` from a
-// request), and turning the second factor off or making new recovery codes. A route that seals a secret
-// while not on this table is refused when it tries (`sealTripwire`, installed in http/app.ts), and
-// auth/step-up.test.ts fails when a `box.seal` call appears that the table does not account for.
-// Removing a secret (DELETE) and ending a connection are left out: they cannot send a secret anywhere.
+// request), new code that runs on the machines (scripts and software packages, item 58), updating the app
+// itself, and turning the second factor off or making new recovery codes. A route that seals a secret
+// while not on this table is refused when it tries (`sealTripwire`, installed in http/app.ts), and the
+// test "every box.seal in the code is accounted for" (http/signin.test.ts) fails when a `box.seal` call
+// appears that the table does not account for. Removing a secret (DELETE) and ending a connection are left
+// out: they cannot send a secret anywhere. Running what the owner already wrote (Patch now, Run now) is
+// daily work and is left out too.
 import { AsyncLocalStorage } from 'node:async_hooks';
 
 export const STEP_UP_WINDOW_MS = 5 * 60_000;
 export const STEP_UP_CODE = 'step_up_required';
-export const STEP_UP_MESSAGE = 'This changes a connection, a secret or the second factor: enter a code from your authenticator app first.';
+export const STEP_UP_MESSAGE = 'This changes a connection, a secret, code that runs on your machines, the app itself or the second factor: enter a code from your authenticator app first.';
 
 export interface StepUpRoute {
   method: 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -29,12 +32,6 @@ const obj = (b: unknown): Record<string, unknown> => (b && typeof b === 'object'
 /** A schedule's body that sets a secret parameter (a value; null or '' removes one). */
 export const setsScheduleSecret = (body: unknown) =>
   Object.values(obj(obj(body).secrets)).some((v) => typeof v === 'string' && v !== '');
-
-/** A script version whose secret parameter gets a new default. */
-export const setsScriptSecret = (body: unknown) => {
-  const params = obj(body).params;
-  return Array.isArray(params) && params.some((p) => obj(p).secret === true && typeof obj(p).default === 'string' && obj(p).default !== '');
-};
 
 export const STEP_UP_ROUTES: StepUpRoute[] = [
   // Connections.
@@ -54,8 +51,12 @@ export const STEP_UP_ROUTES: StepUpRoute[] = [
   { method: 'PUT', url: '/api/v1/modules/:id/endpoints/:name', what: "a module's address and its key" },
   { method: 'POST', url: '/api/v1/schedules', what: "a schedule's secret parameters", when: setsScheduleSecret },
   { method: 'PUT', url: '/api/v1/schedules/:id', what: "a schedule's secret parameters", when: setsScheduleSecret },
-  { method: 'POST', url: '/api/v1/scripts', what: "the secret default of a script's parameter", when: setsScriptSecret },
-  { method: 'POST', url: '/api/v1/scripts/:id/versions', what: "the secret default of a script's parameter", when: setsScriptSecret },
+  // Item 58 (the review): new code that runs as root or SYSTEM on the machines, with or without a secret.
+  // Running a script or package the owner already wrote stays daily work, like Patch now.
+  { method: 'POST', url: '/api/v1/scripts', what: 'a new script, run as root or SYSTEM on the machines it is given' },
+  { method: 'POST', url: '/api/v1/scripts/:id/versions', what: "a new version of a script's code" },
+  { method: 'POST', url: '/api/v1/modules/software/packages', what: 'a new software package and how it installs' },
+  { method: 'POST', url: '/api/v1/modules/software/packages/:id/versions', what: 'a new version of how a package installs' },
   // Item 56: the app updates itself, and the address it fetches its versions from.
   { method: 'POST', url: '/api/v1/self/update', what: 'updates the app itself to another version' },
   { method: 'PUT', url: '/api/v1/self/update/remote', what: 'confirms the address the app fetches its own versions from' },

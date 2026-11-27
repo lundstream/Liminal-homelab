@@ -1,8 +1,8 @@
 // Item 55: the sign-in log. Every attempt: when, the user name as typed (cut to 64 characters), the
 // address, the browser (the user agent, shortened) and how it ended. Kept 90 days (the hourly cleanup).
-import { and, desc, eq, lt } from 'drizzle-orm';
+import { and, desc, eq, inArray, lt, sql } from 'drizzle-orm';
 import type { AppContext } from '../context';
-import { signIns, type SignInResult } from '../db/schema';
+import { signIns, users, type SignInResult } from '../db/schema';
 
 export const SIGN_IN_KEEP_DAYS = 90;
 
@@ -72,6 +72,17 @@ export async function recordSignIn(ctx: Pick<AppContext, 'db' | 'log' | 'clock'>
     ctx.log.error('sign-in log write failed', { result: a.result, err: (err as Error).message });
     return null;
   }
+}
+
+/**
+ * Item 58: whether this user name (trimmed, lower case) signed in from this address before, in the days the log
+ * keeps: such an address gets a budget of its own in the sign-in throttle (auth/ratelimit.ts).
+ */
+export async function signedInFromBefore(ctx: Pick<AppContext, 'db'>, user: string, ip: string): Promise<boolean> {
+  const [row] = await ctx.db.select({ id: signIns.id }).from(signIns).innerJoin(users, eq(users.id, signIns.userId))
+    .where(and(sql`lower(${users.username}) = ${user}`, eq(signIns.ip, ip), inArray(signIns.result, ['success', 'recovery_code'])))
+    .limit(1);
+  return !!row;
 }
 
 /** The row of a sign-in that asked for a code, finished: how it ended and the session it made. */

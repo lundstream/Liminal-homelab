@@ -4,10 +4,10 @@
   "crf": 26,
   "segments": [
     { "from": "07:40:16", "to": "07:40:19", "speed": 1,
-      "caption": "Scenario B på riktigt i labbet: en uppdatering som går fel",
+      "caption": "Scenario B på riktigt i labbet: en hälsokontroll som fallerar efter uppdateringen",
       "sub": "27 november 2026, Proxmox VE 9.2 och Debian 13 med 126 väntande uppdateringar. En enda inspelning, bara uppsnabbad." },
     { "from": "07:40:19", "to": "07:40:28", "speed": 2,
-      "caption": "07:40 En hälsokontroll läggs till som slutar fungera efter varje paket",
+      "caption": "07:40 En hälsokontroll läggs till som fallerar så snart ett paket har installerats",
       "sub": "Den läser bara: är paketdatabasen äldre än en markör som skapades i maskinen strax före?" },
     { "from": "07:40:28", "to": "07:40:33", "speed": 1,
       "caption": "07:40 Förkontrollen läser bara och ändrar ingenting: redo att patcha" },

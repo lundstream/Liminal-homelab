@@ -89,12 +89,19 @@ export const LOGIN_RULES: Record<string, LimitRule> = {
 // - A browser with a valid device cookie for the user name typed (auth/devices.ts) is a trusted device. It
 //   has a budget of its own (10 failures in 15 minutes); spent, that cookie counts as untrusted for 15
 //   minutes. Nothing strangers do delays it.
+// - Item 58: an address the user name signed in from before (the sign-in log, 90 days) is not delayed by the
+//   user name's count below (`known`), so a new browser at home is not held off by what strangers do
+//   elsewhere either. It keeps its own per-address limit, and its failures do not feed the name's count.
 // - Every other client is untrusted. Failures count per address (5 in 15 minutes, as before) and per user
-//   name for untrusted clients: 5 free, then a delay that doubles from 30 seconds and stops at 5 minutes, so
-//   the owner without a device cookie waits at most 5 minutes, never longer, whatever an attacker does. The
-//   count fades 15 minutes after the last failure; a success from an untrusted client clears it.
-// - A delay is a 429 with Retry-After, before the password is checked.
+//   name for untrusted clients: 5 free, then a delay that doubles from 30 seconds and stops at 5 minutes
+//   after each failure. Found in item 58's review: someone who fails again each time a delay ends keeps that
+//   name delayed for as long as they keep at it, so a new browser on an address the owner never signed in
+//   from can be held off; a device cookie or a known address cannot. The count fades 15 minutes after the
+//   last failure; a success from an untrusted client clears it.
+// - A delay is a 429 with Retry-After, before the password is checked. Every attempt counts before it is
+//   checked (the routes), so requests sent at the same moment cannot all pass the check.
 // ---------------------------------------------------------------------------
+
 export interface ThrottleRules {
   ip: LimitRule;
   untrusted: { free: number; firstDelayMs: number; maxDelayMs: number; forgetMs: number };
@@ -116,6 +123,8 @@ export interface ThrottleKeys {
   user: string;
   /** The nonce of a valid device cookie issued for this user name, or null. */
   device: string | null;
+  /** Item 58: the user name signed in from this address before: the name's delay does not apply. */
+  known?: boolean;
 }
 
 export interface ThrottleCheck extends LimitCheck {
@@ -156,7 +165,7 @@ export class SignInThrottle {
   check(keys: ThrottleKeys): ThrottleCheck {
     if (this.trusted(keys.device)) return { allowed: true, retryAfterSeconds: 0, trusted: true };
     let wait = this.ips.check({ ip: keys.ip }).retryAfterSeconds;
-    const u = this.rules.perUser ? this.userEntry(keys.user) : undefined;
+    const u = this.rules.perUser && !keys.known ? this.userEntry(keys.user) : undefined;
     if (u && u.lockedUntil > this.now()) wait = Math.max(wait, Math.ceil((u.lockedUntil - this.now()) / 1000));
     return { allowed: wait === 0, retryAfterSeconds: wait, trusted: false };
   }
@@ -175,7 +184,7 @@ export class SignInThrottle {
       return { limited: spent };
     }
     const ipLimited = this.ips.fail({ ip: keys.ip });
-    if (!this.rules.perUser) return { limited: ipLimited };
+    if (!this.rules.perUser || keys.known) return { limited: ipLimited };
     const u = this.userEntry(keys.user) ?? { failures: 0, lastFailure: now, lockedUntil: 0 };
     u.failures++;
     u.lastFailure = now;
@@ -195,7 +204,8 @@ export class SignInThrottle {
     const trusted = this.trusted(keys.device);
     this.ips.succeed({ ip: keys.ip });
     if (keys.device) this.devices.delete(keys.device);
-    if (!trusted) this.users.delete(keys.user);
+    // A known address (item 58) is not delayed by the name's count, so its success does not clear it either.
+    if (!trusted && !keys.known) this.users.delete(keys.user);
   }
 
   private prune() {

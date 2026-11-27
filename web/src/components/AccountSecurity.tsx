@@ -42,14 +42,9 @@ export function SecondFactorSection() {
   const demo = demoInfo();
   const { data, error, reload } = useApi<SecondFactor>('/api/v1/auth/second-factor');
   const [setup, setSetup] = useState<SetupStart | null>(null);
+  const [asking, setAsking] = useState(false);
   const [codes, setCodes] = useState<string[] | null>(null);
   const action = useAction();
-
-  // A new key each time; shown once, in the dialog.
-  const turnOn = async () => {
-    const s = await action.run(() => api.post<SetupStart>('/api/v1/auth/second-factor/setup'));
-    if (s) setSetup(s);
-  };
 
   const turnOff = async () => {
     if (!confirm('Turn the second factor off? Sign-in will ask for the password only.')) return;
@@ -72,8 +67,8 @@ export function SecondFactorSection() {
         <>
           <p><Badge>Off</Badge> Sign-in asks for the password only.</p>
           <p className="muted small">
-            With a second factor, sign-in also asks for a six-digit code from an authenticator app, and adding or changing a
-            connection or a secret asks for it again.
+            With a second factor, sign-in also asks for a six-digit code from an authenticator app, and changing a connection,
+            a secret or code that runs on your machines asks for it again.
           </p>
           <div className="alert info small">{DEMO_OFF}</div>
           <button disabled>Turn on</button>
@@ -82,8 +77,9 @@ export function SecondFactorSection() {
         <>
           <p><Badge kind="ok">On</Badge> since {formatDate(data.enabledAt)}. {data.recoveryCodesLeft} of 10 recovery codes left.</p>
           <p className="muted small">
-            Sign-in asks for a code after the password. Adding or changing a connection or a secret, and turning this off, ask
-            for a code again; it then counts for {data.stepUpMinutes} minutes in that browser.
+            Sign-in asks for a code after the password. Changing a connection, a secret or code that runs on your machines,
+            updating the app and turning this off ask for a code again; it then counts for {data.stepUpMinutes} minutes in that
+            browser.
           </p>
           {data.recoveryCodesLeft <= 3 && <div className="alert warn small">Only {data.recoveryCodesLeft} recovery codes left: make new ones.</div>}
           <div className="row">
@@ -99,12 +95,13 @@ export function SecondFactorSection() {
           <p><Badge>Off</Badge> Sign-in asks for the password only.</p>
           <p className="muted small">
             Turn it on and sign-in also asks for a six-digit code from an authenticator app on your phone (any app for
-            time-based codes), and adding or changing a connection or a secret asks for it again.
+            time-based codes), and changing a connection, a secret or code that runs on your machines asks for it again.
             {data.pending && ' A setup was started and not finished; turning it on starts again with a new key.'}
           </p>
-          <button className="primary" onClick={turnOn} disabled={action.busy}>Turn on</button>
+          <button className="primary" onClick={() => setAsking(true)} disabled={action.busy}>Turn on</button>
         </>
       )}
+      {asking && <PasswordDialog onClose={() => setAsking(false)} onStart={(s) => { setAsking(false); setSetup(s); }} />}
       {setup && <SetupDialog start={setup} onClose={() => { setSetup(null); reload(); }} onDone={(c) => { setSetup(null); setCodes(c); reload(); }} />}
       {codes && <RecoveryCodes codes={codes} onClose={() => setCodes(null)} />}
     </div>
@@ -115,6 +112,35 @@ interface SetupStart {
   secret: string;
   uri: string;
   qr: string[];
+}
+
+/**
+ * Item 58: whoever sets up the second factor decides who can sign in from then on, so the password is asked
+ * first, as for a password change. A new key each time; shown once, in the next dialog.
+ */
+function PasswordDialog({ onClose, onStart }: { onClose: () => void; onStart: (s: SetupStart) => void }) {
+  const [password, setPassword] = useState('');
+  const start = useAction();
+  const submit = async (e?: FormEvent) => {
+    e?.preventDefault();
+    const s = await start.run(() => api.post<SetupStart>('/api/v1/auth/second-factor/setup', { password }));
+    if (s) onStart(s);
+  };
+  return (
+    <Modal title="Turn on the second factor" onClose={onClose} footer={
+      <>
+        <button type="button" onClick={onClose}>Cancel</button>
+        <button type="button" className="primary" onClick={() => void submit()} disabled={start.busy || !password}>Next</button>
+      </>
+    }>
+      <form onSubmit={submit}>
+        <p className="small" style={{ marginTop: 0 }}>First your password, as for a password change: from then on, signing in needs the app you set up next.</p>
+        <label htmlFor="sf-password">Your password</label>
+        <input id="sf-password" type="password" autoComplete="current-password" autoFocus value={password} onChange={(e) => setPassword(e.target.value)} />
+        <ErrorNote error={start.error} />
+      </form>
+    </Modal>
+  );
 }
 
 function SetupDialog({ start, onClose, onDone }: { start: SetupStart; onClose: () => void; onDone: (codes: string[]) => void }) {

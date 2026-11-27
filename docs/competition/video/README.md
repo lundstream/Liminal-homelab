@@ -1,17 +1,28 @@
 # Filmerna av scenario B
 
 Två filmer från en och samma riktiga körning av scenario B (docs/first-real-test.md) i labbet, fredagen den 27
-november 2026 klockan 07:40:16 till 07:46:31 svensk tid. Inget i dem är arrangerat, redigerat för att se bättre ut
-eller hämtat från en annan körning. Bilderna är vad webbläsaren visade; texten står i ett band under bilden, så att
-inget i bilden täcks eller ändras.
+november 2026 klockan 07:40:16 till 07:46:31 svensk tid. Scenariot är byggt för att fallera: uppdateringen själv går
+igenom (apt installerar alla 126), men hälsokontrollen som läggs till först fallerar så snart ett paket har
+installerats, så att appen måste rulla tillbaka (docs/first-real-test.md, scenario B). I övrigt är inget arrangerat,
+redigerat för att se bättre ut eller hämtat från en annan körning. Bilderna är vad webbläsaren visade; texten står i ett
+band under bilden, så att inget i bilden täcks eller ändras.
 
 | Fil | Längd | Storlek | Vad |
 | --- | --- | --- | --- |
 | `scenario-b-kort.mp4` | 86,6 s | 3,1 MB | Hela körningen utan klipp, men med väntan uppsnabbad (från verklig hastighet upp till 16 gånger), en svensk bildtext per steg med klockslaget, och en klocka som visar när varje bild togs |
 | `scenario-b-hela.mp4` | 188 s | 4,1 MB | Hela körningen bild för bild i dubbel hastighet, med samma bildtexter och klocka |
 
-Båda: H.264 (High, yuv420p, `faststart`), 1360 × 984 bildpunkter, inget ljud. De spelas i en webbläsare, i
-Windows Mediaspelare och på en telefon. Från arkivets mapp i PowerShell: `start docs\competition\video\scenario-b-kort.mp4`.
+Båda: H.264 (High, yuv420p, `faststart`), 1360 × 984 bildpunkter, inget ljud. Prövat den 27 november: båda spelas i
+Microsoft Edge, från början och till slutet utan fel (`node scripts/video/check-play.mjs <fil>`). I Windows Mediaspelare
+och på en telefon är de inte prövade. Från arkivets mapp i PowerShell: `start docs\competition\video\scenario-b-kort.mp4`.
+
+Filmerna visar appen som den såg ut vid incheckningen `14defaf`, före punkt 53: menyn hade då en rad med alla sidor,
+och maskinerna låg under *Targets*, där de nu ligger under *Machines*; punkt 53 ändrade också ordval på flera sidor.
+Stillbilderna i `docs/competition/screens/entry/` visar appen som den lämnas.
+
+Bildtexterna rättades den 27 november efter granskningen i punkt 58 (D-219), och filmerna gjordes om från samma bilder:
+den första sa "en uppdatering som går fel", men uppdateringen gick igenom och det var hälsokontrollen, byggd för att
+fallera, som fallerade.
 
 ## Hur de gjordes
 
@@ -45,12 +56,12 @@ Tiderna är svensk tid (CET). "Loggen" är `b-run-job-log.txt`, "utifrån" är `
 
 | Från | Bildtext | Beviset |
 | --- | --- | --- |
-| 07:40:16 | Scenario B på riktigt i labbet: en uppdatering som går fel. *27 november 2026, Proxmox VE 9.2 och Debian 13 med 126 väntande uppdateringar. En enda inspelning, bara uppsnabbad.* | Proxmox UI visar "Virtual Environment 9.2.26"; förkontrollen visar Debian 13 (trixie); torrkörningens plan "126 update(s)"; en sida, en bild var 500:e ms, planen utan glapp (`make-video.py` vägrar annars) |
-| 07:40:19 | En hälsokontroll läggs till som slutar fungera efter varje paket. *Den läser bara: är paketdatabasen äldre än en markör som skapades i maskinen strax före?* | Dialogen i bild: kontrollen `test /var/lib/dpkg/status -ot /var/tmp/before-patch`, väntad slutkod 0. Markören skapades 07:40:13 (`markerMadeAt` i `index.json`, körningens logg: "its check prints 0") |
+| 07:40:16 | Scenario B på riktigt i labbet: en hälsokontroll som fallerar efter uppdateringen. *27 november 2026, Proxmox VE 9.2 och Debian 13 med 126 väntande uppdateringar. En enda inspelning, bara uppsnabbad.* | Proxmox UI visar "Virtual Environment 9.2.26"; förkontrollen visar Debian 13 (trixie); torrkörningens plan "126 update(s)"; en sida, en bild var 500:e ms, planen utan glapp (`make-video.py` vägrar annars) |
+| 07:40:19 | En hälsokontroll läggs till som fallerar så snart ett paket har installerats. *Den läser bara: är paketdatabasen äldre än en markör som skapades i maskinen strax före?* | Dialogen i bild: kontrollen `test /var/lib/dpkg/status -ot /var/tmp/before-patch`, väntad slutkod 0. Markören skapades 07:40:13 (`markerMadeAt` i `index.json`, körningens logg: "its check prints 0") |
 | 07:40:28 | Förkontrollen läser bara och ändrar ingenting: redo att patcha | Dialogen i bild: "Reads only: nothing is installed, started, snapshotted or changed", "Ready for a patch job" |
 | 07:40:33 | Torrkörningen gör jobbets egna kontroller och visar planen. *Planen: 126 uppdateringar, ögonblicksbild först, hälsokontroll efteråt.* | Jobbsidan i bild: "Dry run finished: nothing was changed", planen "126 update(s)", "Safety net: Proxmox snapshot", "Health check: ... command check" |
-| 07:40:45 | Patcha nu: först tar appen en ögonblicksbild i Proxmox | Jobbsidan: steg 2 Safety net klart 07:40:55, "Proxmox snapshot liminal_89393596393b of VM 9002 on pve-p1, taken 07:40:56"; utifrån: `qmsnapshot by liminal@pve: OK` |
-| 07:40:57 | De 126 uppdateringarna installeras med apt | Loggen: "125 upgraded, 1 newly installed", apt-get dist-upgrade; steg 3 klart 07:42:18 (1 min 22 s) |
+| 07:40:45 | Patcha nu: först tar appen en ögonblicksbild i Proxmox | Loggen: steg 2 Safety net klart 07:40:56, "Proxmox snapshot liminal_89393596393b of VM 9002 on pve-p1, taken 07:40:56"; utifrån: `qmsnapshot by liminal@pve: OK` |
+| 07:40:57 | De 126 uppdateringarna installeras med apt | Loggen: "125 upgraded, 1 newly installed", apt-get dist-upgrade; steg 3 klart 07:42:19 (1 min 22 s) |
 | 07:42:19 | Uppdateringarna kräver omstart: maskinen startas om | Loggen: "The updates require a reboot", "Back after 33 s" |
 | 07:42:52 | Hälsokontrollen misslyckas: appen väntar en minut och försöker igen. *Tre försök i allt, eftersom tjänster kan behöva en stund efter en uppdatering.* | Loggen: "FAILED: Command test ...: exit 1, expected 0" 07:42:52, 07:43:57 och 07:45:02, "checking again in a minute"; steg 5 "failed, attempt 3" |
 | 07:45:02 | Appen rullar tillbaka till ögonblicksbilden och kontrollerar igen. *Proxmox återställer och startar maskinen; kontrollen efteråt går igenom.* | Loggen: "Rolling back qemu 9002 to snapshot liminal_89393596393b", "Starting the guest", "ok: Command ...: exit 0, expected 0" 07:45:14; utifrån: `qmrollback` och `qmstart by liminal@pve: OK` |

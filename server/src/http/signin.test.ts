@@ -13,7 +13,8 @@ import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { createTestContext, TEST_DATABASE_URL, type TestContext } from '../test/helpers';
 import { buildApp } from './app';
 import { ensureSetupToken } from '../auth/sessions';
-import { auditLog, recoveryCodes, sessions, signIns, users } from '../db/schema';
+import { auditLog, recoveryCodes, sessions, settings, signIns, users } from '../db/schema';
+import { software } from '../modules/software';
 import { base32Decode, hotp, totpAt, totpStep } from '../auth/totp';
 import { STEP_UP_CODE, STEP_UP_ROUTES } from '../auth/step-up';
 import { pruneSignIns } from '../auth/signin-log';
@@ -74,7 +75,10 @@ async function logRows() {
 }
 
 before(async () => {
-  ctx = await createTestContext();
+  // The software module is on, so its routes on the step-up table exist here (item 58).
+  ctx = await createTestContext({}, [], [software]);
+  await ctx.db.insert(settings).values({ key: 'modules.enabled', value: { software: true } });
+  await ctx.modules.start();
   app = await buildApp(ctx, { logger: false });
   // Routes that store a secret without being on the step-up table (the tripwire's test), and one that only
   // moves an existing one.
@@ -114,7 +118,7 @@ test('the second factor is set up from Settings: a QR code and the secret once, 
   assert.equal((await signIn(other)).statusCode, 200);
   assert.equal((await owner.req('GET', '/api/v1/auth/second-factor')).json().enabled, false);
 
-  const start = await owner.req('POST', '/api/v1/auth/second-factor/setup');
+  const start = await owner.req('POST', '/api/v1/auth/second-factor/setup', { password: PASSWORD });
   assert.equal(start.statusCode, 200, start.body);
   const s = start.json();
   assert.match(s.secret, /^[A-Z2-7]{32}$/);
@@ -151,7 +155,7 @@ test('the second factor is set up from Settings: a QR code and the secret once, 
   assert.deepEqual([state.enabled, state.pending, state.recoveryCodesLeft], [true, false, 10]);
   // Set up again while it is on: refused (turn it off first). The code just typed counts as this session's
   // step-up, so the answer is the conflict, not a request for a code.
-  assert.equal((await owner.req('POST', '/api/v1/auth/second-factor/setup')).statusCode, 409);
+  assert.equal((await owner.req('POST', '/api/v1/auth/second-factor/setup', { password: PASSWORD })).statusCode, 409);
   assert.ok((await ctx.db.select().from(auditLog).where(eq(auditLog.action, 'auth.second_factor_enabled'))).length === 1);
 });
 
@@ -254,9 +258,10 @@ test('every route on the step-up table asks again; a code counts five minutes, o
     assert.ok(isStepUp(res), `${r.method} ${r.url}: ${res.statusCode} ${res.body}`);
     assert.match(res.json().error, /authenticator app/);
   }
-  // A route whose rule looks at the body: without a secret it needs no code.
+  // A route whose rule looks at the body: without a secret it needs no code. A new script always does
+  // (item 58: new code that runs as root), secret or not.
   assert.equal(isStepUp(await a.req('POST', '/api/v1/schedules', { name: 'x' })), false);
-  assert.equal(isStepUp(await a.req('POST', '/api/v1/scripts', { name: 'x', params: [{ name: 'p', secret: true }] })), false);
+  assert.equal(isStepUp(await a.req('POST', '/api/v1/scripts', { name: 'x', params: [{ name: 'p', secret: true }] })), true);
 
   const wrong = await a.req('POST', '/api/v1/auth/step-up', { code: '999999' === codeNow() ? '888888' : '999999' });
   assert.equal(wrong.statusCode, 403);
@@ -478,7 +483,7 @@ test('lost device: the console turns the second factor off and ends every sessio
   // On again, with a session.
   const a = new Browser('10.5.10.1');
   assert.equal((await signIn(a)).statusCode, 200);
-  const s = (await a.req('POST', '/api/v1/auth/second-factor/setup')).json();
+  const s = (await a.req('POST', '/api/v1/auth/second-factor/setup', { password: PASSWORD })).json();
   secret = base32Decode(s.secret);
   nextStep();
   assert.equal((await a.req('POST', '/api/v1/auth/second-factor/enable', { code: codeNow() })).statusCode, 200);
@@ -500,7 +505,7 @@ test('the console command itself: node cli.js disable-2fa <user>', async () => {
   // On again, then the real command line against this test database.
   const a = new Browser('10.5.11.1');
   assert.equal((await signIn(a)).statusCode, 200);
-  const s = (await a.req('POST', '/api/v1/auth/second-factor/setup')).json();
+  const s = (await a.req('POST', '/api/v1/auth/second-factor/setup', { password: PASSWORD })).json();
   secret = base32Decode(s.secret);
   nextStep();
   assert.equal((await a.req('POST', '/api/v1/auth/second-factor/enable', { code: codeNow() })).statusCode, 200);
@@ -519,4 +524,88 @@ test('the console command itself: node cli.js disable-2fa <user>', async () => {
   });
   assert.equal(usage.status, 1);
   assert.match(usage.stderr, /usage: disable-2fa <username>/);
+});
+
+// ---- Item 58: found by the review ------------------------------------------------------------------------
+
+/** Codes that are wrong now: none of the steps around this moment. */
+function wrongCodes(n: number): string[] {
+  const now = ctx.clock.now().getTime();
+  const valid = new Set([-2, -1, 0, 1, 2].map((d) => totpAt(secret, now + d * 30_000)));
+  return Array.from({ length: n + 10 }, (_, i) => String(100_000 + i * 7919).padStart(6, '0')).filter((c) => !valid.has(c)).slice(0, n);
+}
+
+test('item 58: codes sent at the same moment each take a try, so a burst cannot get past the limits', async () => {
+  ctx.clock.advance(15 * 60_000);
+  const a = new Browser('10.7.0.1');
+  assert.equal((await signIn(a)).statusCode, 200);
+  const s = (await a.req('POST', '/api/v1/auth/second-factor/setup', { password: PASSWORD })).json();
+  secret = base32Decode(s.secret);
+  nextStep();
+  assert.equal((await a.req('POST', '/api/v1/auth/second-factor/enable', { code: codeNow() })).statusCode, 200);
+  nextStep();
+
+  // The sign-in: the right password, then 61 codes at once on its challenge, the right one 46th.
+  const b = new Browser('10.7.0.2');
+  const first = await b.req('POST', '/api/v1/auth/login', { username: 'owner', password: PASSWORD });
+  assert.equal(first.json().secondFactor, true);
+  const wrong = wrongCodes(60);
+  const burst = [...wrong.slice(0, 45), codeNow(), ...wrong.slice(45)];
+  const answers = await Promise.all(burst.map((code) => b.req('POST', '/api/v1/auth/login/code', { challenge: first.json().challenge, code })));
+  assert.ok(answers.every((r) => r.statusCode !== 200), `the right code, 46th of 61 at once, did not sign in: ${answers.map((r) => r.statusCode).join(' ')}`);
+  const tested = (await logRows()).filter((r) => r.ip === '10.7.0.2' && r.result === 'wrong_code').length;
+  assert.ok(tested <= 5, `${tested} codes were tested`);
+  assert.equal(await b.signedIn(), false);
+
+  // The step-up: a signed-in session, 61 codes at once, the right one 46th.
+  ctx.clock.advance(15 * 60_000);
+  const c = new Browser('10.7.0.3');
+  assert.equal((await signIn(c)).statusCode, 200);
+  nextStep();
+  const wrong2 = wrongCodes(60);
+  const ups = await Promise.all([...wrong2.slice(0, 45), codeNow(), ...wrong2.slice(45)].map((code) => c.req('POST', '/api/v1/auth/step-up', { code })));
+  assert.equal(ups[45].statusCode, 429, 'the right code was not even tried');
+  assert.ok(ups.filter((r) => r.statusCode === 403).length <= 5, `${ups.filter((r) => r.statusCode === 403).length} wrong codes were tested`);
+  assert.ok(!ups.some((r) => r.statusCode === 200));
+  ctx.clock.advance(15 * 60_000);
+});
+
+test('item 58: setting up the second factor asks for the password, so a stolen session is not enough', async () => {
+  await disableSecondFactorFromConsole(ctx.db, 'owner');
+  const a = new Browser('10.7.1.1');
+  assert.equal((await signIn(a)).statusCode, 200);
+  assert.equal((await a.req('POST', '/api/v1/auth/second-factor/setup', {})).statusCode, 400);
+  const wrong = await a.req('POST', '/api/v1/auth/second-factor/setup', { password: 'not the password' });
+  assert.equal(wrong.statusCode, 403);
+  assert.equal(wrong.json().secret, undefined);
+  assert.equal((await a.req('GET', '/api/v1/auth/second-factor')).json().pending, false, 'no secret was made');
+  for (let i = 0; i < 4; i++) assert.equal((await a.req('POST', '/api/v1/auth/second-factor/setup', { password: `guess ${i}` })).statusCode, 403);
+  assert.equal((await a.req('POST', '/api/v1/auth/second-factor/setup', { password: PASSWORD })).statusCode, 429, 'five wrong ones: a delay, even for the right one');
+  ctx.clock.advance(15 * 60_000);
+  const ok = await a.req('POST', '/api/v1/auth/second-factor/setup', { password: PASSWORD });
+  assert.equal(ok.statusCode, 200, ok.body);
+  assert.match(ok.json().secret, /^[A-Z2-7]{32}$/);
+});
+
+test('item 58: an address the owner signed in from before is never held off by failures elsewhere; a new one can be', async () => {
+  ctx.clock.advance(15 * 60_000);
+  // The owner signed in from 10.7.2.1 before, in another browser.
+  assert.equal((await signIn(new Browser('10.7.2.1'))).statusCode, 200);
+  // Someone fails for the name from three addresses, again each time a delay ends, for an hour.
+  const end = ctx.clock.now().getTime() + 60 * 60_000;
+  let failures = 0;
+  for (let i = 0; ctx.clock.now().getTime() < end; i++) {
+    const r = await new Browser(`10.8.${i % 3}.1`).req('POST', '/api/v1/auth/login', { username: 'owner', password: `guess ${i}` });
+    if (r.statusCode === 401) failures++;
+    ctx.clock.advance(r.statusCode === 429 ? Number(r.headers['retry-after']) * 1000 : 1000);
+  }
+  assert.ok(failures >= 15, `${failures} failures`);
+  ctx.clock.advance(5 * 60_000);
+  assert.equal((await new Browser('10.8.9.9').req('POST', '/api/v1/auth/login', { username: 'owner', password: 'one more guess' })).statusCode, 401);
+  // A new browser, no device cookie, at the address the owner signed in from: straight in.
+  const home = await signIn(new Browser('10.7.2.1'));
+  assert.equal(home.statusCode, 200, home.body);
+  // A new browser at an address the owner never signed in from waits while the failures go on (README, D-219).
+  assert.equal((await new Browser('10.7.2.2').req('POST', '/api/v1/auth/login', { username: 'owner', password: PASSWORD })).statusCode, 429);
+  ctx.clock.advance(15 * 60_000);
 });

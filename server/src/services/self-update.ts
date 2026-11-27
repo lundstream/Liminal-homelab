@@ -5,7 +5,7 @@
 // made of values that already passed a strict pattern.
 import fs from 'node:fs';
 import path from 'node:path';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import type { AppContext } from '../context';
 import { jobs, targets } from '../db/schema';
 import { getSetting, getState, setSetting, setState } from './settings';
@@ -66,11 +66,12 @@ export function writeRequest(ctx: AppContext, name: 'check' | 'update' | 'identi
 }
 
 /** Why this installation cannot update itself, or null when it can. */
-export function unsupported(ctx: AppContext, id: Identity | null, guest: OwnGuest | null): string | null {
+export function unsupported(ctx: AppContext, id: Identity | null, guest: OwnGuest | null, looked = true): string | null {
   if (ctx.cfg.demo) return 'The demo does not update itself.';
   if (!id) return 'The updater is not installed on this machine: this installation was made before it existed, or it does not run in the VM the README sets up. Update by hand (docs/install.md, Update); the next update by hand installs the updater.';
   if (!id.productUuid) return 'This machine does not report an SMBIOS UUID, so the app cannot tell which VM it is. Update by hand.';
   if (!databaseIsLocal(ctx)) return 'The database is not in this VM, so a snapshot of the VM would not bring it back with the code. Update by hand, with a backup of the database first.';
+  if (!guest && !looked) return 'Press Find it in Proxmox: the app looks on its connected Proxmox nodes for the VM with this machine\'s SMBIOS UUID. Until it is found, the app offers no automatic update.';
   if (!guest) return 'No VM on a connected Proxmox node has this machine\'s SMBIOS UUID, so this installation is not a Proxmox guest the app can reach with its own token. It offers no automatic update; update by hand.';
   return null;
 }
@@ -112,16 +113,20 @@ export async function locateSelf(ctx: AppContext, userId: string | null): Promis
 export async function selfUpdateView(ctx: AppContext) {
   const identity = readIdentity(ctx);
   const guest = await getState<OwnGuest>(ctx, 'selfUpdate.guest');
+  // Written by every look for the VM ([] when it found no problem); null until the first.
+  const locateErrors = await getState<string[]>(ctx, 'selfUpdate.locateErrors');
   const confirmed = await getSetting(ctx, 'selfUpdate.confirmedRemote');
   const tags = readTags(ctx);
   const [active] = await ctx.db.select({ id: jobs.id, status: jobs.status }).from(jobs).where(and(eq(jobs.type, SELF_UPDATE), inArray(jobs.status, ACTIVE))).limit(1);
-  const [last] = await ctx.db.select({ id: jobs.id, status: jobs.status, summary: jobs.summary, finishedAt: jobs.finishedAt }).from(jobs).where(eq(jobs.type, SELF_UPDATE)).orderBy(jobs.createdAt).limit(50).then((r) => r.slice(-1));
+  // The newest (item 58: it was the last of the oldest fifty).
+  const [last] = await ctx.db.select({ id: jobs.id, status: jobs.status, summary: jobs.summary, finishedAt: jobs.finishedAt }).from(jobs).where(eq(jobs.type, SELF_UPDATE)).orderBy(desc(jobs.createdAt)).limit(1);
   return {
     running: { version: VERSION, commit: ctx.cfg.build.commit },
     identity,
     guest,
-    locateErrors: (await getState<string[]>(ctx, 'selfUpdate.locateErrors')) ?? [],
-    unsupported: unsupported(ctx, identity, guest),
+    locateErrors: locateErrors ?? [],
+    // Item 58: before anyone looked, the page said no VM had this machine's UUID; it now asks to look first.
+    unsupported: unsupported(ctx, identity, guest, locateErrors !== null),
     origin: identity?.origin ?? null,
     confirmedRemote: confirmed || null,
     confirmedIsOrigin: !!confirmed && confirmed === identity?.origin,
@@ -167,6 +172,11 @@ export async function startSelfUpdate(ctx: AppContext, userId: string, input: { 
   if (!offered || offered.commit !== input.commit) throw conflict('That version is not offered (look for versions again): only a verified tag of the confirmed address can be installed');
   const [busy] = await ctx.db.select({ id: jobs.id }).from(jobs).where(and(eq(jobs.type, SELF_UPDATE), inArray(jobs.status, ACTIVE))).limit(1);
   if (busy) throw conflict('An update of the app is already running');
+  // Item 58 (the review): a rollback brings back the database of the snapshot, so a job running beside the update
+  // would go back to an earlier step on a machine it had already changed. Refused while any job runs or waits.
+  const [{ n: others }] = await ctx.db.select({ n: sql<number>`count(*)::int` }).from(jobs)
+    .where(and(inArray(jobs.status, ['running', 'waiting']), isNotNull(jobs.startedAt)));
+  if (others > 0) throw conflict(`${others} ${others === 1 ? 'job is' : 'jobs are'} running: update the app when ${others === 1 ? 'it is' : 'they are'} done (Jobs).`);
   const [node] = await ctx.db.select().from(targets).where(eq(targets.id, guest!.targetId));
   if (!node) throw conflict('The Proxmox node of the app\'s VM is no longer a machine of the app; look for the VM again');
   const job = await createJob(ctx, {

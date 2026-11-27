@@ -24,11 +24,13 @@ credited in the release notes unless you prefer not to be named.
 ## Signing in
 
 Turn on the second factor (Settings, Account and segmentation): time-based one-time codes from any
-authenticator app, ten recovery codes shown once, and a code asked again before anything that adds
-or changes a connection, stores a secret or turns the second factor off. The app also keeps a list
-of signed-in sessions you can end, a sign-in log of every attempt (90 days), and slows down
-guessing with device cookies, so that failures from elsewhere can delay strangers but never lock
-out a browser you have signed in from. If the phone and the recovery codes are both lost, only the
+authenticator app (setting it up asks for the password), ten recovery codes shown once, and a code
+asked again before anything that adds or changes a connection, stores a secret, adds code to run on
+your machines, updates the app or turns the second factor off. The app also keeps a list of
+signed-in sessions you can end, a sign-in log of every attempt (90 days), and slows down guessing
+with device cookies, so that failures from elsewhere can delay strangers but never lock out a
+browser, or an address, you have signed in from before; a new browser on a new address can be held
+off while someone keeps guessing. A lost phone: a recovery code signs you in. If the phone and the recovery codes are both lost, only the
 machine's own console turns the second factor off (`node server/dist/cli.js disable-2fa <user>`,
 docs/troubleshooting.md). How each part works and what it does not cover: docs/trust-model.md,
 Signing in.

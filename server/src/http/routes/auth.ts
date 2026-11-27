@@ -14,7 +14,7 @@ import { Semaphore } from '../../lib/semaphore';
 import { FailureLimiter, SETUP_RULES, SIGN_IN_RULES, SignInThrottle, type ThrottleKeys } from '../../auth/ratelimit';
 import { DEMO_PASSWORD, DEMO_USER } from '../../demo/account';
 import { DEVICE_COOKIE, DEVICE_MAX_AGE_SECONDS, issueDeviceCookie, readDeviceCookie } from '../../auth/devices';
-import { finishSignIn, recordSignIn } from '../../auth/signin-log';
+import { finishSignIn, recordSignIn, signedInFromBefore } from '../../auth/signin-log';
 import { secondFactorState, verifySecondFactor } from '../../auth/second-factor';
 import type { SignInResult } from '../../db/schema';
 import { accountRoutes } from './account';
@@ -86,10 +86,15 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
     reply.setCookie(DEVICE_COOKIE, issueDeviceCookie(ctx.box, user.username, ctx.clock.now()), deviceCookieOpts);
   };
 
-  const keysFor = (req: FastifyRequest, typed: string): ThrottleKeys => {
+  const keysFor = async (req: FastifyRequest, typed: string): Promise<ThrottleKeys> => {
     const user = typed.trim().toLowerCase().slice(0, 64);
     const device = readDeviceCookie(ctx.box, req.cookies[DEVICE_COOKIE], ctx.clock.now());
-    return { ip: req.ip, user, device: device && device.user === user ? device.nonce : null };
+    if (device && device.user === user) return { ip: req.ip, user, device: device.nonce };
+    // Item 58: an address this user signed in from before (the sign-in log) is not delayed by failures for the
+    // name from other addresses; its own per-address limit stays. Not in the demo, where every visitor shares one
+    // account (and the name has no delay).
+    const known = !ctx.cfg.demo && (await signedInFromBefore(ctx, user, req.ip));
+    return { ip: req.ip, user, device: null, known };
   };
 
   app.get('/api/v1/auth/state', async (req) => {
@@ -147,12 +152,16 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
     },
   }, async (req, reply) => {
     const typed = req.body.username.slice(0, 64);
-    const keys = keysFor(req, typed);
+    const keys = await keysFor(req, typed);
     const limit = throttle.check(keys);
     if (!limit.allowed) {
       await logDelayed(req, typed, keys);
       refuse(reply, limit.retryAfterSeconds);
     }
+    // Item 58: the attempt counts as a failure before the password is checked, in the same tick as the check,
+    // so requests sent at the same moment cannot all pass it. A sign-in that completes clears it (signedIn); a
+    // right password still waiting for its code keeps it until the code is right.
+    const { limited } = throttle.fail(keys);
     const [user] = await ctx.db.select().from(users)
       .where(sql`lower(${users.username}) = lower(${req.body.username})`).limit(1);
     const ok = await hashSlots.run(() => verifyPassword(req.body.password, user?.passwordHash ?? '').then(async (r) => {
@@ -160,7 +169,6 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
       return r;
     }));
     if (!user || !ok) {
-      const { limited } = throttle.fail(keys);
       await log(req, typed, user?.id ?? null, user ? 'wrong_password' : 'unknown_user');
       await audit(ctx, { userId: user?.id ?? null, action: 'auth.login_failed', details: { username: typed, limited }, ip: req.ip });
       if (limited) ctx.log.warn('sign-in delayed after repeated failures', { ip: req.ip, trusted: limit.trusted });
@@ -199,16 +207,18 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
       await logDelayed(req, c.typed, c.keys);
       refuse(reply, limit.retryAfterSeconds);
     }
+    // Item 58: counted before the code is checked, in the same tick as the check: codes sent at the same moment
+    // each take a try, and the fifth closes the challenge for the ones still in flight. A right code clears the
+    // count (signedIn).
+    throttle.fail(c.keys);
+    c.wrong++;
+    const last = c.wrong >= CHALLENGE_TRIES;
+    if (last) challenges.delete(req.body.challenge);
     const how = await verifySecondFactor(ctx, c.userId, req.body.code);
     if (!how) {
-      throttle.fail(c.keys);
-      c.wrong++;
       await log(req, c.typed, c.userId, 'wrong_code');
       await audit(ctx, { userId: c.userId, action: 'auth.login_code_failed', ip: req.ip });
-      if (c.wrong >= CHALLENGE_TRIES) {
-        challenges.delete(req.body.challenge);
-        throw new HttpError(401, 'Wrong code, and too many of them: enter the password again.', { restart: true });
-      }
+      if (last) throw new HttpError(401, 'Wrong code, and too many of them: enter the password again.', { restart: true });
       throw new HttpError(401, 'Wrong code. Type the code your authenticator app shows now, or a recovery code.');
     }
     challenges.delete(req.body.challenge);

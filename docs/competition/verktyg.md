@@ -189,3 +189,27 @@ egen arbetskatalog med egna databaser och portar, och slogs sedan ihop med `next
 | `debian:bookworm` och `debian:trixie` (Docker, på arbetsstationen) | Installationstestet (`deploy/dev/install-test/run.sh`) på Debian 12 för första gången och på Debian 13 igen: installation, en tredje körning, säkerhetskopia, återläsning och uppdatering. |
 | gitleaks 8.24.3 (samma avbild, låst med digest) | Genomsökning av historiken på alla grenar vid avslutet, och en kontroll av att inget värde ur labbets hemliga filer finns i någon version av någon fil. |
 | En separat Claude Opus 5.5 som underagent | Granskningen i punkt 51, utan att se resonemanget bakom koden. |
+
+## Session 8: filmerna, inloggningen, självuppdateringen och den publika demon
+
+Session 8 lade inte till något bibliotek i appen. Koderna för den andra faktorn räknas med Nodes
+inbyggda `crypto` (HMAC enligt RFC 6238), QR koden ritas av en egen kodare (`server/src/lib/qr.ts`),
+och kantproxyn framför den publika demon är skriven i Node utan något bibliotek
+(`server/src/demo/edge.ts`). Punkterna 55 och 57 byggdes av två underagenter, var och en på en egen
+gren i en egen arbetskatalog med egna databaser och portar.
+
+| Verktyg eller program | Vad det användes till |
+| --- | --- |
+| `scripts/record-b.mjs` | Inspelningen av scenario B: grindens förberedelse, sedan en sida i headless Edge med en bild var 500:e millisekund och en tidslista, och kontrollen utifrån. |
+| Pillow 12.3.0 (Python, på arbetsstationen) med appens egna typsnitt (IBM Plex, `web/public/fonts/`) | `scripts/video/make-video.py` lägger ett band med bildtext, klockslag och hastighet under varje bild, efter planen `scripts/video/b8-plan.json`, och vägrar en plan med ett glapp eller ett tankstreck. |
+| ffmpeg 7.1.5 från Debian 13, i en lokal avbild (`FROM debian:trixie`, `apt-get install ffmpeg`) | Kodade filmerna till H.264 utan ljud. Byggd på arbetsstationen eftersom en färdig avbild från en tredje part inte fick hämtas; inget installerades i Windows. |
+| `scripts/stills-e.mjs` | Stillbilderna E-01 till E-09 för bidraget, ur labbet och demon. |
+| `scripts/check-ui.mjs` | Punkt 53: varje sida i båda temana vid 1360 och 390 pixlar, sökningen med bara tangentbordet, och laddtiderna, i utvecklingsappen, en ny installation, labbet och demon. |
+| `scripts/lab-c8.mjs` och `scripts/lab-morning.mjs` | Driver punkt 54 till 56 i labbet genom appens API och gränssnitt: den andra faktorn, felaktiga lösenord från en annan maskin, morgonbrevet och självuppdateringen. |
+| node-qrcode 1.5.4, en gång, ur ett annat projekts mapp på arbetsstationen | Femton hela QR koder att jämföra den egna kodaren med, bit för bit. Resultatet ligger som data i testerna; det är inget beroende. |
+| Git bundle över SSH, och taggar i labbets eget förråd | De två provversionerna av appen (en bra, en som fallerar med flit) till `lab-app`. Inga taggar gjordes på arbetsstationen eller på GitHub. |
+| systemd (en path unit) på appens virtuella maskin | Startar uppdateraren `deploy/self-update.sh` som root när appen lagt en begäran i sin inkorg. |
+| `docker-compose.public-demo.yml` och `scripts/public-demo-check.mjs` | Den publika demon på arbetsstationen bakom 127.0.0.1, och försöken att bryta sig ut ur den och missbruka den. Inget publicerades. |
+| `scripts/lib/replace-exact.mjs` | Ändringar i texter som byter exakt de rader som räknats upp, och vägrar om antalet träffar inte stämmer. |
+| Två underagenter (Claude Opus 5.5) | Byggde punkt 55 och punkt 57 på egna grenar. |
+| En separat Claude Opus 5.5 som granskare | Granskningen i punkt 58, utan att se resonemanget bakom koden, och en till som prövade påståendena i README och i filmernas bildtexter mot bevisen. |

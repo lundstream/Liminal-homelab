@@ -12,8 +12,8 @@ machine back by itself and holds back the update that broke it.
 *Recorded on a real Proxmox VE 9 node (the lab, [docs/lab.md](docs/lab.md)): a Debian 13 VM gets 126
 updates and a reboot, a health check that fails on purpose, and the app rolls the VM back to the
 snapshot it took first and checks it again. Sped up: one frame for every 4 seconds of a 4 minute job. The
-whole of such a run on video, from adding the check to Proxmox's task list, with captions in Swedish (86 seconds)
-and uncut (3 minutes): [docs/competition/video](docs/competition/video/).*
+whole of such a run on video, from adding the check to Proxmox's task list, uncut and with captions in Swedish:
+sped up to 86 seconds, and at twice the speed in 3 minutes: [docs/competition/video](docs/competition/video/).*
 
 ![The Status page on the same lab: one state per machine and why, problems first](docs/competition/screens/real/R45-status-dark.png)
 
@@ -112,9 +112,11 @@ itself from a version tag, and a version that failed its check rolled back by Pr
 Only against fakes so far: clusters and migration, Fedora and RHEL themselves (dnf ran on AlmaLinux),
 Windows Server 2019 and 2022, a domain with several domain controllers, mail through a public
 provider, Discord, hosted language models, Ubuntu's security notices in the vulnerability watch (only
-recorded answers), a Proxmox node whose API is down, the QR code scanned by a phone, a self-update
-when Proxmox does not answer, signed version tags, the public demo variant on a real server (it ran only
-on a workstation). Every check, with dates
+recorded answers), a Proxmox node whose API is down, the log analysis on a VM's journal, Windows event
+logs or a real node's task failures (the model was real, the logs were made up), the QR code scanned by a
+phone, a self-update when Proxmox does not answer, with the database outside the VM or in an installation
+that is not a Proxmox guest, signed version tags, the public demo variant on a real server (it ran only on
+a workstation). Every check, with dates
 and screenshots:
 [docs/verification-log.md](docs/verification-log.md). The app labels what is built but untried on its
 own overview.
@@ -138,13 +140,18 @@ until you confirm each one.
 ## Security model
 
 The app connects out; nothing on your machines connects to it. Each machine gets its own SSH key, the
-Proxmox token gets a role with only the privileges a snapshot, a backup and a rollback need, Windows
+Proxmox token gets a role with only the privileges a snapshot, a backup and a rollback need (and, in a
+cluster, a migration), Windows
 gets a local administrator and one helper task, and the backup server's token may only read. Every
 credential is sealed with a key that lives outside the database, the app is meant
 for one dedicated VM on your LAN, and every action is audited with who did it. Sign-in can ask for a
-second factor (codes from an authenticator app), which is asked again before the most dangerous actions;
-the signed-in sessions and every sign-in attempt are listed, and wrong passwords slow down strangers
-without keeping out a browser you signed in from. A lost phone is handled on the machine's console only. Zones keep credentials
+second factor (codes from an authenticator app); setting it up asks for the password. The code is asked
+again before anything that adds or changes a connection, stores a secret, adds code to run on your
+machines, updates the app or turns the second factor off. The signed-in sessions and every sign-in
+attempt are listed. Wrong passwords slow down strangers without keeping out a browser, or an address,
+you signed in from before; a new browser on an address you never signed in from can be held off for as
+long as someone keeps guessing your password. A lost phone: a recovery code signs you in, and with the
+codes lost too, the machine's own console turns the second factor off. Zones keep credentials
 apart if you want that. What a compromise of the app would expose, and why:
 [docs/trust-model.md](docs/trust-model.md). Found a security problem? Please report it privately:
 [SECURITY.md](SECURITY.md).

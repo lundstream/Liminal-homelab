@@ -179,6 +179,8 @@ registerJobType({
   type: SELF_UPDATE,
   title: 'Update of the app itself',
   steps: [preflight, safetyNet, handOver, update, health, afterRollback],
+  // Its rollback brings back the database of its snapshot: nothing else may run beside it (item 58).
+  exclusive: true,
   finish(memo, job) {
     const p = job.params as unknown as P;
     if (memo.rolledBack) {

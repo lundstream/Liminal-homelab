@@ -63,8 +63,8 @@ nothing.
 Each Linux or Windows target is matched to its VM or LXC container by IP address
 or host name. VMs report their addresses through the QEMU guest agent (install
 `qemu-guest-agent` in the guest and enable the agent in the VM's options);
-otherwise matching uses the name. If it does not match, set it by hand: Targets,
-the target, Edit, *Runs in Proxmox guest*. A guest without a link has no safety
+otherwise matching uses the name. If it does not match, set it by hand: Machines,
+the machine, Edit, *Runs in Proxmox guest*. A guest without a link has no safety
 net, and its patch jobs stop before changing anything.
 
 ## The node itself

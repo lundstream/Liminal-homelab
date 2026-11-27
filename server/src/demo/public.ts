@@ -3,7 +3,7 @@
 // demo needs on top: limits per address on sign-ins and job starts and a cap on the jobs running at
 // once, the container names a job may name, the reset timer, and a watch on the database so the app
 // starts the story again when its database was emptied under it. Only loaded when cfg.publicDemo is set.
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest, RouteOptions } from 'fastify';
 import type { AppContext, Clock } from '../context';
 import type { Config } from '../config';
@@ -109,7 +109,15 @@ export function installPublicDemo(app: FastifyInstance, ctx: AppContext): { rout
         if (n > mine.left) {
           tooMany(reply, mine.retryAfterSeconds, `The public demo starts at most ${starts.max} jobs from one address in ${starts.windowMs / 60_000} minutes${mine.left ? `; ${mine.left} more now` : ''}. Try again in ${minutes(mine.retryAfterSeconds)}.`);
         }
-        const [{ n: running }] = await ctx.db.select({ n: sql<number>`count(*)::int` }).from(jobs).where(inArray(jobs.status, RUNNING));
+        // Item 58 (the review): a job for the next window would hold a place for hours, past the reset, and
+        // nobody may cancel it here. The public demo starts jobs now only, and counts only jobs that are due.
+        if (key === 'POST /api/v1/jobs' && (req.body as { when?: string } | undefined)?.when === 'window') {
+          throw new HttpError(403, 'The public demo runs jobs now only: a job for the next maintenance window would hold a place that the other visitors need.');
+        }
+        const now = ctx.clock.now();
+        // Started jobs count (a waiting one is in the middle of its steps); a queued one only once it is due.
+        const [{ n: running }] = await ctx.db.select({ n: sql<number>`count(*)::int` }).from(jobs)
+          .where(and(inArray(jobs.status, RUNNING), or(inArray(jobs.status, ['running', 'waiting']), isNull(jobs.runAfter), lte(jobs.runAfter, now))));
         if (running + n > PUBLIC_DEMO_LIMITS.jobsAtOnce) {
           tooMany(reply, 30, `The public demo runs at most ${PUBLIC_DEMO_LIMITS.jobsAtOnce} jobs at once for all its visitors, and ${running} ${running === 1 ? 'is' : 'are'} running now. Try again in a minute.`);
         }

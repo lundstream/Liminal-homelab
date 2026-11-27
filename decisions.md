@@ -3071,3 +3071,64 @@ The failure cases were thought through and written down first (docs/self-update.
 - *Risk that stays*: a local user on the VM with uid 1000 (the first user the installer's Debian made, the container's
   user) can write the inbox; a request still installs only a verified tag of the confirmed origin, so the worst it can do
   is an update the owner could also start. The README's VM is dedicated to the app; nobody else should have a login on it.
+
+**D-219 Item 58: what the review of the session found, and how each was fixed.** A separate Claude Opus 5.5 read
+everything on `next` since main 7fb5d11 without the reasoning behind it, ran the tests against a database of its own and
+attacked the public demo on 127.0.0.1. It found one high, four medium and three low problems and a set of claims that
+were not true or not shown. Each was fixed with a test that fails on the code before it, or the claim was corrected.
+- *High: codes sent at the same moment got past every limit* (`/login/code`, `/step-up`, `/second-factor/enable`). The
+  handlers checked the limit, awaited the check of the code, and only then counted the failure, so every request in
+  flight passed the check: 61 codes at once on one challenge were all tested, and the right one, 46th, signed in. Now
+  every password and every code counts as a try before it is checked, in the same tick as the check (a right one clears
+  it), and the fifth try closes the challenge for the ones still in flight. A right password still waiting for its code
+  keeps its try until the code is right, so the password step cannot be used to reset the count between codes. The
+  password step had the same pattern since item 12 (on main); fixed the same way.
+- *Medium: the user name's delay could be held for good.* After the five free failures, each failure delays the name up
+  to five minutes; someone who fails again each time a delay ends keeps it delayed, and a refused attempt costs nothing.
+  The comment and D-216 said "at most five minutes, never longer" and "a delay nobody can turn into a lock-out". A
+  device cookie was never affected; now an address the user name signed in from before (the sign-in log, 90 days) is
+  not delayed by the name's count either, so a new browser at home gets in too. It keeps its per-address limit (five in
+  15 minutes): a first version gave it a device's budget instead, and the D-103 test caught that it then allowed more.
+  Its failures do not feed the name's count, and its success does not clear it. A new
+  browser on an address the owner never signed in from can still be held off while the guessing goes on: that is said
+  in the code, trust-model.md, SECURITY.md and both READMEs, with the way back (a known browser or address, or a restart
+  on the console). The alternative, no delay per name at all, gives guessing from many addresses free rein.
+- *Medium: in the public demo one request filled every job slot until the reset.* `when: 'window'` made jobs queued for
+  hours that counted toward the four at once, and visitors cannot cancel. The public demo now refuses `when` (it runs
+  jobs now only), and a queued job counts only once it is due.
+- *Medium: a self-update could start beside other jobs, and its rollback rewound the database under them.* A job type can
+  now run alone (`exclusive` in jobs/engine.ts; the self-update is one): it is refused while any job runs or waits; while
+  it is queued or running no other job starts and `createJob` refuses every new one (409, from any route or the planner);
+  a job made before and not started waits until it is done; a job that had started may still finish, so the two never
+  wait for each other.
+- *Medium (a design choice of D-216): step-up did not cover new code that runs as root.* A new script or script version
+  and a new software package or package version now ask for the code always, not only when they carry a secret. Running
+  what is there (Patch now, Run now, a schedule) stays daily work.
+- *Low: setting up the second factor needed no password*, so a stolen session could set its own authenticator and keep
+  the owner out until the console. Setup now asks for the password (Settings, Account: a dialog before the QR code), with
+  the same five tries in 15 minutes as the codes.
+- *Low: the updater followed links in its inbox as root* (`[ -f ]` and `cat`): a link to `/proc/kcore` would be copied,
+  a named pipe would block the unit for good. Now the request is renamed into a folder only root reaches, read only if it
+  is a plain file, and at most 4 KiB of it. `deploy/dev/self-update-test/run.sh` tries a link to `/proc/kcore`, a link to
+  a root-only file, a named pipe and a 64 MiB file in a Debian container; the old updater fails it at the first.
+- *Low: the database password was on a command line during a rollback* (`docker run -e "DATABASE_URL=..."`). It now goes
+  to Docker through its environment.
+- *Found while fixing*: looking for the app's own VM when none matched failed on the database (`setState` wrote SQL NULL
+  into a column that cannot hold it); `setState` now removes the row for null. Before anyone had looked, the page said no
+  VM had this machine's UUID; it now asks to look. The page's "last job" was the newest of the oldest fifty.
+- *Claims corrected*: a lost phone is not "handled on the console only" (a recovery code signs in; the console is for
+  both lost); "asked again before the most dangerous actions" now lists what; the first caption of the films said "an
+  update that goes wrong", but the update worked and the check built to fail failed, and the video README said
+  "nothing is arranged" of a scenario arranged to fail (both films rendered again from the same frames); the films were
+  said to play in Windows Media Player and on a phone, which nobody tried (now: what was tried); both films are uncut
+  and captioned, not one of each; two times in the evidence were a second off the job log; the token's role also holds
+  VM.Migrate (for clusters); the README's list of what ran only against fakes now has the log analysis on a VM's journal,
+  Windows event logs and a node's task failures, and the self-update with the database outside the VM or outside Proxmox.
+- *Checked and found sound by the reviewer*: TOTP against RFC 6238 with a constant-time compare and an atomic replay
+  guard, recovery codes, the challenge, the device cookie, the sessions ended where they should be, the step-up decided by
+  the matched route, the tripwire, the escaped-address fix, 27 spellings of the hidden routes with GET, HEAD and OPTIONS
+  in the public demo, the spoofed forwarding headers, the demo's container limits, the updater's request patterns, the
+  checkout by commit after the tag, descendant, version and signature checks, and the UUID check on every `self.*` change.
+- *Left for the owner*: the reviewer's own public demo containers on 127.0.0.1:8081 and its image, which the permission
+  system refused to let it remove (the final report has the two commands).
+

@@ -57,7 +57,8 @@ export function StepUpDialog() {
     }>
       <form onSubmit={submit}>
         <p className="small" style={{ marginTop: 0 }}>
-          This changes a connection, a secret or the second factor. Type the code your authenticator app shows now, or one of
+          This changes a connection, a secret, code that runs on your machines, the app itself or the second factor. Type the
+          code your authenticator app shows now, or one of
           your recovery codes. It then counts for 5 minutes in this browser.
         </p>
         <ErrorNote error={error} />

@@ -15,7 +15,7 @@ import { demoPacing, seedDemoHome } from '../providers/fake/demo-home';
 import { createExecutorRegistry } from '../executors/registry';
 import { CoreExecutor } from '../executors/core';
 import { jobs, pendingUpdates, settings, targets } from '../db/schema';
-import { JobRunner } from '../jobs/engine';
+import { JobRunner, createJob } from '../jobs/engine';
 import type { AppContext } from '../context';
 import { DEMO_PASSWORD, DEMO_USER, prepareDemoDatabase, seedDemo } from './seed';
 import { DEMO_ACTION_REFUSED, PUBLIC_DEMO_HIDDEN, PUBLIC_DEMO_REFUSED, demoAllowList, demoRefusal, publicDemoAllowList, publicDemoHiddenReads } from './policy';
@@ -281,6 +281,28 @@ test('at most 4 jobs at once for everyone, said clearly; when they end, a new on
   const many = await other.call('POST', '/api/v1/jobs', { type: 'patch', targetIds: await Promise.all(['files01', 'docker01', 'git01', 'web-lab', 'dns01'].map(targetId)), dryRun: true });
   assert.equal(many.statusCode, 429, many.body);
   assert.equal(await running(), 0, 'nothing of it was started');
+});
+
+test('item 58: a job for the next window is refused, and a queued job that is not due holds no place', async () => {
+  await drainAll();
+  const v = visitor('198.51.100.9');
+  await v.signIn();
+  const ids = await Promise.all(['files01', 'docker01', 'git01', 'dns01'].map(targetId));
+  // Found by the review: four jobs for the next window held all four places past the reset.
+  const later = await v.call('POST', '/api/v1/jobs', { type: 'patch', targetIds: ids, dryRun: true, when: 'window' });
+  assert.equal(later.statusCode, 403, later.body);
+  assert.match(later.json().error, /runs jobs now only/);
+  assert.equal(await running(), 0, 'nothing was queued');
+  // Four queued jobs that are not due (as an approval for its window leaves them) do not count.
+  const future = new Date(live.clock.now().getTime() + 6 * 3600_000);
+  for (const id of ids) {
+    const [t] = await live.db.select().from(targets).where(eq(targets.id, id));
+    await createJob(live, { type: 'patch', target: t, dryRun: true, trigger: 'manual', createdBy: null, runAfter: future });
+  }
+  const now = await v.call('POST', '/api/v1/jobs', { type: 'patch', targetIds: [await targetId('web-lab')], dryRun: true });
+  assert.equal(now.statusCode, 200, now.body);
+  await live.db.update(jobs).set({ status: 'cancelled' }).where(and(inArray(jobs.targetId, ids), eq(jobs.status, 'queued')));
+  await drainAll();
 });
 
 test('at most 10 job starts per address in 10 minutes; another address is not affected; the window ends', async () => {

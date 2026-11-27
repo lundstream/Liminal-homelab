@@ -1,6 +1,7 @@
 // Item 55: Settings, Account: the second factor, asking for it again (step-up), the signed-in sessions and
 // the sign-in log. In the demo (one shared account) the second factor and ending other sessions are refused
 // by the allow-list (demo/policy.ts), and nobody sees another visitor's address, browser or typed name.
+import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import type { AppContext } from '../../context';
 import { audit } from '../../lib/audit';
@@ -12,7 +13,13 @@ import {
 } from '../../auth/second-factor';
 import { STEP_UP_WINDOW_MS } from '../../auth/step-up';
 import { listSignIns, shortBrowser } from '../../auth/signin-log';
+import { verifyPassword } from '../../auth/password';
+import { users } from '../../db/schema';
+import { Semaphore } from '../../lib/semaphore';
 import { DEMO_USER } from '../../demo/account';
+
+// A password check costs a 128 MiB hash: one at a time here.
+const passwordSlot = new Semaphore(1);
 
 const codeBody = {
   type: 'object', required: ['code'], additionalProperties: false,
@@ -20,14 +27,19 @@ const codeBody = {
 } as const;
 
 export async function accountRoutes(app: FastifyInstance, ctx: AppContext) {
-  // Wrong codes from a signed-in session (setup, step-up): 5 per user in 15 minutes.
+  // Wrong codes and passwords from a signed-in session (setup, enable, step-up): 5 per user in 15 minutes.
   const codeLimit = new FailureLimiter(ctx.clock, { user: { max: 5, windowMs: 15 * 60_000 } });
-  const checkCode = (userId: string, reply: { header: (k: string, v: string) => unknown }) => {
+  /**
+   * Item 58: takes a try before the code is checked, in the same tick as the check, so codes sent at the same
+   * moment cannot all pass it; a right one clears the count.
+   */
+  const takeTry = (userId: string, reply: { header: (k: string, v: string) => unknown }, what = 'wrong codes') => {
     const c = codeLimit.check({ user: userId });
     if (!c.allowed) {
       reply.header('Retry-After', String(c.retryAfterSeconds));
-      throw new HttpError(429, `Too many wrong codes. Try again in ${Math.ceil(c.retryAfterSeconds / 60)} minute(s).`);
+      throw new HttpError(429, `Too many ${what}. Try again in ${Math.ceil(c.retryAfterSeconds / 60)} minute(s).`);
     }
+    codeLimit.fail({ user: userId });
   };
 
   // ---- the second factor ------------------------------------------------------------------------------
@@ -36,19 +48,32 @@ export async function accountRoutes(app: FastifyInstance, ctx: AppContext) {
     return { ...s, stepUpMinutes: STEP_UP_WINDOW_MS / 60_000 };
   });
 
-  /** A new secret, shown once: the QR code, the text and the URI. Switched on only by /enable. */
-  app.post('/api/v1/auth/second-factor/setup', async (req) => {
-    const start = await beginSetup(ctx, req.user!);
+  /**
+   * A new secret, shown once: the QR code, the text and the URI. Switched on only by /enable. Item 58: it asks
+   * for the password, as a password change does: whoever sets up the second factor decides who can sign in
+   * from then on, so a stolen session must not be enough.
+   */
+  app.post<{ Body: { password: string } }>('/api/v1/auth/second-factor/setup', {
+    schema: { body: { type: 'object', required: ['password'], additionalProperties: false, properties: { password: { type: 'string', maxLength: 1024 } } } },
+  }, async (req, reply) => {
+    const me = req.user!;
+    takeTry(me.id, reply, 'wrong passwords or codes');
+    const [row] = await ctx.db.select({ hash: users.passwordHash }).from(users).where(eq(users.id, me.id));
+    if (!row || !(await passwordSlot.run(() => verifyPassword(req.body.password, row.hash)))) {
+      await audit(ctx, { userId: me.id, action: 'auth.second_factor_setup_failed', ip: req.ip });
+      throw new HttpError(403, 'Wrong password. Type the password you sign in with.');
+    }
+    codeLimit.succeed({ user: me.id });
+    const start = await beginSetup(ctx, me);
     await audit(ctx, { userId: req.user!.id, action: 'auth.second_factor_setup', subjectType: 'user', subjectId: req.user!.id, ip: req.ip });
     return start;
   });
 
   app.post<{ Body: { code: string } }>('/api/v1/auth/second-factor/enable', { schema: { body: codeBody } }, async (req, reply) => {
     const me = req.user!;
-    checkCode(me.id, reply);
+    takeTry(me.id, reply);
     const codes = await confirmSetup(ctx, me.id, req.body.code);
     if (!codes) {
-      codeLimit.fail({ user: me.id });
       await audit(ctx, { userId: me.id, action: 'auth.second_factor_enable_failed', ip: req.ip });
       throw new HttpError(403, 'Wrong code. Type the six digits your authenticator app shows now for this account.');
     }
@@ -82,10 +107,9 @@ export async function accountRoutes(app: FastifyInstance, ctx: AppContext) {
   app.post<{ Body: { code: string } }>('/api/v1/auth/step-up', { schema: { body: codeBody } }, async (req, reply) => {
     const me = req.user!;
     if (!req.authSession?.secondFactor) throw new HttpError(409, 'The second factor is off: nothing to confirm');
-    checkCode(me.id, reply);
+    takeTry(me.id, reply);
     const how = await verifySecondFactor(ctx, me.id, req.body.code);
     if (!how) {
-      codeLimit.fail({ user: me.id });
       await audit(ctx, { userId: me.id, action: 'auth.step_up_failed', ip: req.ip });
       throw new HttpError(403, 'Wrong code. Type the code your authenticator app shows now, or a recovery code.');
     }

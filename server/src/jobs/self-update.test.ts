@@ -6,13 +6,13 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { createTestContext, type TestContext } from '../test/helpers';
 import { addFakeTarget, seedUser } from '../test/fixtures';
 import { seedDemoWorld } from '../providers/fake/world';
-import { jobs, jobSteps, safetyNets } from '../db/schema';
+import { jobs, jobSteps, safetyNets, settings } from '../db/schema';
 import { discoverAll } from '../services/inventory';
-import { JobRunner } from './engine';
+import { EXCLUSIVE_BUSY, JobRunner, createJob } from './engine';
 import './types';
 import { confirmRemote, locateSelf, requestCheck, selfUpdateView, startSelfUpdate } from '../services/self-update';
 import { selfAction, smbiosUuid } from '../providers/self-guest';
@@ -150,6 +150,56 @@ test('the rollback command refuses bad arguments and a VM that is not this machi
   assert.equal(await selfRollbackWith(['--hypervisor', pve.id, '--node', 'pve', '--vmid', '9001', '--snapshot', 'nope', '--uuid', UUID]), 1);
   assert.equal(await selfRollbackWith(['--hypervisor', pve.id, '--node', 'pve', '--vmid', '9002', '--snapshot', 'liminal_self_000000000000', '--uuid', UUID, '--reason', 'x']), 1);
   assert.ok(!ctx.world.selfRollbacks.some((r) => r.vmid === 9002));
+});
+
+test('item 58: the update runs alone: refused while a job runs, nothing is made beside it, and one made before waits', async () => {
+  ctx.cfg.build.commit = FROM;
+  answer('identity.json', { writtenAt: new Date().toISOString(), productUuid: UUID, origin: ORIGIN, commit: FROM, branch: 'main', version: '0.1.0', ips: [] });
+  answer('status.json', { at: new Date().toISOString(), state: 'idle' });
+  answer('tags.json', { checkedAt: new Date().toISOString(), error: null, origin: ORIGIN, current: { commit: FROM, version: '0.1.0' }, signers: false, tags: [
+    { tag: 'v0.1.1', commit: TO, date: '2026-11-27T09:00:00+01:00', signature: 'not-configured', offered: true, newer: true, descendant: true },
+  ] });
+  const web = await addFakeTarget(ctx, userId, 'linux', 'web-lab');
+  // A patch job that has started and waits (for a reboot, say): the update is refused.
+  const patch = await createJob(ctx, { type: 'patch', target: web, dryRun: true, trigger: 'manual', createdBy: userId });
+  await ctx.db.update(jobs).set({ status: 'waiting', startedAt: ctx.clock.now(), runAfter: new Date(ctx.clock.now().getTime() + 3600_000) }).where(eq(jobs.id, patch.id));
+  await assert.rejects(startSelfUpdate(ctx, userId, { tag: 'v0.1.1', commit: TO }), /1 job is running: update the app when it is done/);
+  await ctx.db.update(jobs).set({ status: 'succeeded', finishedAt: ctx.clock.now(), runAfter: null }).where(eq(jobs.id, patch.id));
+  // A job made before the update and not started yet, due in a minute.
+  const earlier = await createJob(ctx, { type: 'patch', target: web, dryRun: true, trigger: 'manual', createdBy: userId, runAfter: new Date(ctx.clock.now().getTime() + 60_000) });
+  const job = await startSelfUpdate(ctx, userId, { tag: 'v0.1.1', commit: TO });
+  // Nothing new beside it, from any route (createJob is where every job is made).
+  await assert.rejects(createJob(ctx, { type: 'patch', target: web, dryRun: true, trigger: 'manual', createdBy: userId }), (e: Error & { status?: number }) => e.status === 409 && e.message === EXCLUSIVE_BUSY);
+  // The earlier job does not start while the update runs, though it is due.
+  await drainUntil(job.id, (j) => !!(j.memo as Record<string, unknown>).requestedAt);
+  ctx.clock.advance(2 * 60_000);
+  await runner.drain();
+  assert.ok(ctx.clock.now().getTime() > earlier.runAfter!.getTime(), 'it is due');
+  const [held] = await ctx.db.select().from(jobs).where(eq(jobs.id, earlier.id));
+  assert.deepEqual([held.status, held.startedAt], ['queued', null]);
+  // The update finishes; then the earlier job runs.
+  answer('status.json', { at: new Date().toISOString(), state: 'updated', job: job.id, tag: 'v0.1.1', to: TO });
+  ctx.cfg.build.commit = TO;
+  beat();
+  const updated = await drainUntil(job.id, (j) => !['queued', 'running', 'waiting'].includes(j.status));
+  assert.equal(updated.status, 'succeeded');
+  // (Its own result does not matter here: web-lab has no guest in this test, so its preflight stops it.)
+  const after = await drainUntil(earlier.id, (j) => !['queued', 'running', 'waiting'].includes(j.status));
+  assert.ok(after.startedAt && after.startedAt.getTime() >= updated.finishedAt!.getTime(), 'it started after the update');
+  fs.rmSync(path.join(inbox(), 'update.request'), { force: true });
+  // The page names the newest self-update job (it named the last of the oldest fifty).
+  assert.equal((await selfUpdateView(ctx)).lastJob?.id, job.id);
+  ctx.cfg.build.commit = FROM;
+});
+
+test('item 58: before anyone looked for the VM, the page asks to look instead of saying there is none', async () => {
+  await ctx.db.delete(settings).where(inArray(settings.key, ['state:selfUpdate.guest', 'state:selfUpdate.locateErrors']));
+  assert.match(String((await selfUpdateView(ctx)).unsupported), /^Press Find it in Proxmox/);
+  ctx.world.cluster.guests.find((g) => g.vmid === 9001)!.uuid = OTHER.replace('0001', '0002');
+  assert.equal(await locateSelf(ctx, userId), null);
+  assert.match(String((await selfUpdateView(ctx)).unsupported), /^No VM on a connected Proxmox node has this machine's SMBIOS UUID/);
+  ctx.world.cluster.guests.find((g) => g.vmid === 9001)!.uuid = UUID;
+  assert.equal((await locateSelf(ctx, userId))?.vmid, 9001);
 });
 
 test('without the updater, or with the database outside the VM, the app offers no automatic update and says why', async () => {
