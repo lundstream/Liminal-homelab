@@ -155,7 +155,7 @@ export interface PendingUpdateRow {
   severity: string | null;
   data: { advisories?: string[]; cves?: string[]; title?: string | null };
   firstSeenAt: string;
-  /** Held back after a rollback (item 18b): this exact version is skipped until released. */
+  /** Held back after a rollback (item 18b): this version was part of a run that was rolled back, and is skipped until released. */
   heldAt: string | null;
   heldByJobId: string | null;
   /** Item 47: what a confirmed source says this update fixes; null when nothing is known. */

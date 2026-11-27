@@ -10,8 +10,8 @@ Code, som också körde testerna och verifieringen.
 Uppdragen finns ordagrant i repot och läses i den här ordningen: `docs/brief.md`,
 `docs/brief-amendment.md`, `docs/brief-continuation-1.md`,
 `docs/brief-continuation-2.md`, `docs/brief-continuation-3.md`, `docs/brief-continuation-4.md` och
-`docs/brief-continuation-5.md`, `docs/brief-continuation-6.md`, `docs/brief-continuation-7.md` och
-`docs/brief-continuation-8.md`.
+`docs/brief-continuation-5.md`, `docs/brief-continuation-6.md`, `docs/brief-continuation-7.md`,
+`docs/brief-continuation-8.md` och `docs/brief-continuation-9.md`.
 
 **Loggarna bakom tokenmätningen.** Antalet token i `tokens.md` räknas ur Claude Codes egna
 sessionsloggar på arbetsstationen. Claude Code raderar sina sessionsloggar efter 30 dagar som
@@ -39,7 +39,7 @@ Tiderna är svensk tid och kommer från commit-historiken.
 | 21.17 | b7412cc | Punkt 6: ringar, fördröjning, tidsgränser och underhållsfönster. |
 | 21.39 | 7ebe5f4 | Punkt 7: jobbmotorn och patchning av gäster: förkontroll, ögonblicksbild, installation, omstart, hälsokontroll och automatisk återställning; Windows-hjälparen. |
 | 21.45 | ea2c11c | Punkt 8: containeruppdateringar med sparad konfiguration och återställning. |
-| 23.00 | a51cb4e | Fortsättning 1 sparas. Punkt 18: standardring för nya containrar, spärr av exakt den version som rullades tillbaka, guide för första start, felsökningsinformation i jobbloggar. |
+| 23.00 | a51cb4e | Fortsättning 1 sparas. Punkt 18: standardring för nya containrar, spärr av de versioner som rullades tillbaka i stället för hela paketet, guide för första start, felsökningsinformation i jobbloggar. |
 | 23.16 | acb828c | Punkt 9: e-post vid händelser och en veckosammanfattning. |
 | 23.26 | 283eead | Punkt 11: översikten börjar med ett omdöme; funktioner som väntar märks "not in this version". |
 | 23.40 | f82a488 | Punkt 12: begränsning av inloggningsförsök, granskningslogg i gränssnittet, installations och backupskript, dokumentation. |
@@ -229,7 +229,9 @@ punkt har ett beslut i `decisions.md` eller en rad i verifieringsloggen.
   regeln för alla beroenden.
 * **"Försök inte igen efter en återställning" stoppade för mycket (D-087, punkt 18).**
   Den första lösningen spärrade hela paketet efter en återställning, även nyare
-  versioner. Nu spärras bara exakt den version som rullades tillbaka.
+  versioner. Nu spärras bara de versioner som ingick i körningen som rullades tillbaka,
+  och nyare versioner erbjuds som vanligt. Appen vet inte vilket paket i körningen som
+  orsakade felet, så alla versioner i den spärras.
 * **Dev-servrar som stal varandras arbete (CLAUDE.md, `scripts/dev-stop.ps1` från
   7ebe5f4).** På Windows lämnade det kvar `tsx watch`-processer när man dödade
   servern på dess port; flera tävlade sedan om migreringar och port. Ett eget
@@ -638,6 +640,49 @@ en rättning och ett test som hade fångat det, och körningen gjordes om från 
   ovan testades: appen försökte spara ett tomt svar i en kolumn som inte tar emot det. Rättat, med ett
   test.
 
+### Två granskningar utifrån (punkt 59 till 61, session 9)
+
+Den 27 november lät ägaren ChatGPT granska appen två gånger: gränssnittet utifrån skärmbilderna i
+repot, och koden på `main` vid 4d22fac utan att köra den. Granskningen av koden rapporterade tre fel.
+Varje påstående prövades med ett test innan något ändrades, och alla tre stämde.
+
+* **Ett containerjobb kunde starta utanför sitt underhållsfönster (D-220). Stämde, och värre än det
+  beskrevs.** Planeraren gjorde jobbet i containerns egen ring, men när jobbet godkändes "till nästa
+  fönster" letade appen upp Docker-värdens ring. En Docker-värd har aldrig någon egen ring, så varje
+  sådant jobb körde genast. Samma fel fanns för en maskin som flyttats ur sin ring, en ring som tagits
+  bort, ett schemalagt skripts jobb och "nästa fönster" på en maskin utan ring. Nu sparas ringen som
+  jobbet planerades i på jobbet självt och används vid godkännandet; finns inget fönster vägras "nästa
+  fönster" i stället för att jobbet körs genast.
+* **En återläsning av appens egen databas kunde förstöra en fungerande databas (D-221). Stämde.**
+  Skriptet stoppade appen och tog bort databasen innan säkerhetskopian lästs in. En kopia vars
+  innehållsförteckning gick att läsa men vars data var avklippt lämnade appen stoppad och utan data;
+  det visades i installationstestet med det gamla skriptet. Nu läses kopian in i en ny databas bredvid
+  medan appen kör, de två byter namn, och den gamla tas bort först när appens egen kontroll säger ok;
+  annars går appen tillbaka till den gamla. Provat på riktigt på labbets appmaskin med fem fall, efter en
+  ögonblicksbild som maskinen sedan återställdes till. Självuppdateringens återställning prövades mot
+  samma resonemang och höll: den tar aldrig bort databasen.
+* **Ett avbrutet jobb kunde skriva över ett jobb som redan startat (D-222). Stämde.** Avbrytningen
+  läste jobbets läge och skrev sedan "avbrutet" utan villkor. I ett test där avbrytningens skrivning
+  hölls tillbaka tills jobbet tagit sin ögonblicksbild och installerat uppdateringarna avbröts jobbet
+  ändå, och hälsokontrollen och återställningen hoppades över. Nu är varje lägesändring för ett jobb och
+  ett steg villkorad i samma SQL sats, och en avbrytning som kommer för sent säger att jobbet kör klart
+  med sin kontroll och sin återställning.
+* **Texterna lovade mer än appen vet.** Granskningen påpekade att alla 126 versioner i den inspelade
+  körningen spärrades efter återställningen, och att appen inte vet vilket paket som orsakade felet,
+  medan texterna sa att exakt den version som gick fel spärras. Appen, README och dokumenten säger nu
+  att versionerna i körningen spärras, att nyare erbjuds som vanligt och att appen inte vet vilket paket
+  det var; att en container rullas tillbaka till förra avbildningen och dess inställningar, men inte
+  data i volymer, står nu överallt där det beskrivs.
+
+Granskningen av gränssnittet gav jobbsidan högst betyg, eftersom den säger slutsatsen först och
+detaljerna när man vill. Samma princip infördes på statussidan, väggvyn, översikten och maskinsidan
+(punkt 60, D-223): en maskin som rullats tillbaka och klarat sin kontroll igen är frisk, och det sägs
+först; att en uppdatering rullades tillbaka sägs efter. Långa skäl blev en kort mening med hela texten
+ett klick bort, och väggvyn visar bara korta meningar med större text. Nattemat fick lite mer skillnad
+mellan bakgrund, paneler och den svagare texten, dialogen med väntande uppdateringar blev nästan lika
+bred som sidan, planen samlar dagar utan något planerat på en rad, och certifikatsidan visar
+utgångsdatum, namn och utfärdare först med de tekniska detaljerna under en rubrik man öppnar.
+
 ## Vad som fortfarande bara är provat mot låtsasvärlden
 
 Den fullständiga och ärliga listan finns i `docs/verification-log.md`. Efter session 4 hade alla
@@ -663,8 +708,10 @@ Windows. Session 8 lade till, på riktigt: hela scenario B på film; planen för
 underhållsfönster där planeraren gjorde det planen visade; morgonbrevet; en andra faktor med koder
 uträknade som en autentiseringsapp gör, frågan om koden före en farlig handling, och fel lösenord från
 en annan maskin i labbet som inte stängde ute ägarens webbläsare; och att appen uppdaterar sig själv
-från en versionstagg, en gång bra och en gång tillbakarullad av Proxmox. Det som fortfarande bara är
-provat mot låtsasvärlden:
+från en versionstagg, en gång bra och en gång tillbakarullad av Proxmox. Session 9 lade till, på riktigt:
+återläsningen av appens egen databas på labbets appmaskin, med fem fall (en avklippt kopia, en kopia från en
+nyare version, en kopia som appen inte kan starta på, en återläsning som avbryts och en bra kopia), med en
+ögonblicksbild före och maskinen återställd efteråt. Det som fortfarande bara är provat mot låtsasvärlden:
 
 * Proxmox: kluster, och en Proxmox VE-nod vars API inte svarar (backupserverns gjorde det på riktigt).
 * Flera domänkontrollanter i samma domän.
@@ -685,6 +732,10 @@ provat mot låtsasvärlden:
   bara i testerna.
 * Den publika demon på en riktig server, bakom en riktig proxy med TLS och nåbar från internet: den
   kördes bara på arbetsstationen, bakom 127.0.0.1.
+* Rättelserna av session 9 för fönster och samtidighet: att ett godkänt jobb väntar på fönstret i den
+  ring det planerades i, och att två som skriver samtidigt aldrig båda vinner. De är visade i testerna,
+  med låtsasmaskiner och med kapplöpningar som framkallas med flit; i labbet körde bara grinden, som
+  inte prövar dem särskilt.
 
 Appens översikt nämner de flesta av dem under "Built, not yet tried on a real machine". Etiketten "Verified
 only against fakes" på enskilda Windowsvägar togs bort när de vägarna kördes på riktigt.

@@ -45,8 +45,9 @@ sudo, the package manager, free space and systemd.
    units, plus your own checks (Machines, Checks: a URL that must answer, a port,
    a command).
 6. On failure: rollback to the snapshot or backup, a second health check, and
-   the versions that failed are held back (an apt pin or a dnf exclude) until you
-   release them. Newer versions are offered as usual.
+   every version that was part of the failed run is held back (an apt pin or a
+   dnf exclude) until you release it. The app does not know which package caused
+   the failure, so it holds them all. Newer versions are offered as usual.
 
 ## LXC containers
 

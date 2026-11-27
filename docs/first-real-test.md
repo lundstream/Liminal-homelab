@@ -315,16 +315,19 @@ update rolled back".
 **Capture:** the finished job page (the failed health check, the rollback and the
 check after it, one under the other); the mail; Proxmox's Tasks list with the
 rollback; then on the Overview the target's update count: the update is pending
-again and marked *held back*. The **Status** page (since 27 November) also
-says why, on the VM's row: *Rolled back by Patch: <name> after the health check failed:
-Command test /var/lib/dpkg/status -ot /var/tmp/before-patch: exit 1, expected 0; healthy
-again*, with a link to the job; its **Open the wall view** shows the same in large type.
+again and marked *held back*. The **Status** page says, on the VM's row, first how it is
+now: *Healthy*; then, marked *Last job*: *An update was rolled back after the health check
+failed; it passed its check again*, with *details* for the check itself (*Command test
+/var/lib/dpkg/status -ot /var/tmp/before-patch: exit 1, expected 0*) and a link to the job,
+and the versions held back. Its **Open the wall view** lists the VM as healthy, with the
+rollback and its time beside its name.
 
 ### 4. Afterwards
 
-- The exact version that was rolled back is held: no automatic job tries it again;
-  a newer version would be offered. To try it again: the target's updates on the
-  Overview, **Offer again**.
+- Every version that was part of the run is held (126 in this scenario): the app
+  does not know which package made the check fail, so no automatic job tries any
+  of them again; a newer version would be offered. To try them again: the
+  target's updates on the Overview, **Offer again** (or **Offer all N again**).
 - Remove the check: the target's row, **Checks**, **Remove**.
 - In the VM: `sudo rm /var/tmp/before-patch` and
   `sudo systemctl start apt-daily.timer apt-daily-upgrade.timer`. Starting them runs the

@@ -91,7 +91,7 @@ export async function computeStatus(ctx: AppContext): Promise<Status> {
     items.push({
       key: 'rolled_back', severity: 'warning', link: healthyAgain.length === 1 ? `/jobs/${healthyAgain[0].id}` : '/jobs',
       title: `${plural(each(healthyAgain).length, 'machine')} healthy again after ${healthyAgain.length === 1 ? 'an update was' : `${healthyAgain.length} updates were`} rolled back this week`,
-      detail: `${names(each(healthyAgain))}. The safety net was restored and the health check passed; the versions that failed are held back.`,
+      detail: `${names(each(healthyAgain))}. The safety net was restored and the health check passed. The versions that were part of the failed run are held back, since which of them made the check fail is not known; newer versions are offered as usual.`,
     });
   }
   const failed = recent.filter((j) => (j.status === 'failed' || j.status === 'stopped') && !later(j));

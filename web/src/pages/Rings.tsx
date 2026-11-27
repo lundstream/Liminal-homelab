@@ -74,7 +74,7 @@ export function PolicyBadge({ e }: { e: Evaluation }) {
     case 'overdue':
       return <Badge kind="bad">overdue</Badge>;
     case 'held':
-      return <Badge kind="bad" title="The only pending versions failed and were rolled back; they are skipped until released under its updates, and newer versions are offered as usual">held back</Badge>;
+      return <Badge kind="bad" title="The only pending versions were part of a run that was rolled back (which of them made it fail is not known); they are skipped until released under its updates, and newer versions are offered as usual">held back</Badge>;
   }
 }
 
