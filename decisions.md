@@ -3158,6 +3158,37 @@ button is disabled then, but a page loaded earlier or a direct call got through)
   taken out of its ring, a deleted ring, the API on a machine in no ring, the claim after the window; 5 of 6 failed, the
   sixth states that a host has no ring) and one in `services/schedules.test.ts` (a window schedule's job).
 
+**D-221 Item 59b: a restore never removes the working database before its replacement works; the claim was true.**
+The review said `deploy/restore.sh` read the archive's table of contents, stopped the app and dropped the database, so
+a dump that then failed to load left no database and the app stopped. True: the old script did exactly that, under
+`set -e`, so it also ended without starting the app again. Its health check after a good restore accepted any answer
+of the API (the health route always says 200; only its `selfCheck` says whether the app works). And a dump made by a
+newer version loaded without complaint: the older code then ran on a schema it did not know, and its own check said ok,
+because it only compared "migrations applied" against "migrations this version has" in one direction.
+- The restore loads the dump into a new database next to the working one while the app keeps running. A dump that does
+  not load, a dump without the app's migration table, and a dump whose newest migration is newer than the newest the
+  running code knows (read from the app's image, else the checkout) are refused there; nothing has changed.
+- Only then the app stops, the two databases swap names (`ALTER DATABASE ... RENAME`, after ending every connection),
+  and the app starts on the restored one. The script waits for the app's own check to say "ok" (up to 4 minutes). Then
+  the old database is dropped. When the check does not pass, the app is stopped, the old database put back, the app
+  started and checked again, and the script says what the check said and that the backup was not restored.
+- An EXIT trap does the same going back when the script fails or is interrupted (INT, TERM, HUP) after the swap. A left
+  `liminal_before_restore` (a power cut during the swap) makes the next restore refuse and say how to look at it, since
+  it may be the only copy of the data from before; a left half-loaded copy is simply made again.
+- `selfCheck` says "failing: the database is from a newer version" when more migrations are applied than the code has,
+  so the restore's check, the self-update's check from outside and the Status page all see it.
+- Why rename, not load into `liminal` after a dump of it: the swap takes a moment and never leaves a state without a
+  complete database; the cost is room for a second copy while the restore runs (the database is a few MB).
+- The self-update's rollback (item 56) was checked against the same reasoning and holds: it never drops or replaces the
+  database. The snapshot of the whole VM, database included, is taken before anything changes; on a failed check the VM
+  goes back to it. The rollback command of the previous version reads the newer database without migrating it (it was
+  built so in item 56); if it cannot ask Proxmox, the snapshot is kept and named, and `update.sh` made a backup first.
+  A database outside the VM is refused by the self-update's preflight.
+- Tests that fail on main 4d22fac: `deploy/dev/install-test/restore-checks.sh` (in the install test: a truncated dump
+  whose table of contents still reads, a dump from a newer version, a dump the app cannot start on, a restore
+  interrupted after the swap, a good backup; each time which data the app runs on, its own check, and which databases
+  are left) and `services/health.test.ts` (the newer schema).
+
 **D-222 Item 59c: every change of a job's or step's state is conditional on the state it expects; the claim was true.**
 The review said a cancel could overwrite a job the runner had just claimed and skip the steps it was working on. True:
 `cancelJob` read the status, checked it, then wrote `cancelled` and skipped every pending step without a condition. A
