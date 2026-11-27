@@ -36,6 +36,22 @@ export async function launch({ width = 1280, height = 900, colorScheme = 'light'
     '--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`,
     '--no-first-run', '--no-default-browser-check', '--disable-gpu', `--window-size=${width},${height}`, ...args, 'about:blank',
   ], { stdio: 'ignore' });
+  const killTree = () => {
+    if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(proc.pid), '/T', '/F'], { stdio: 'ignore' });
+    else proc.kill();
+  };
+  // When the script ends without close() (an error thrown on the way), the browser goes with it: in item 51
+  // 43 headless browsers were still running from such runs after close() itself had been fixed. Killing the
+  // started process's tree leaves Edge's other processes running (tried: 14 were left), so on Windows every
+  // Edge process whose command line names this run's own profile folder is stopped, and nothing else.
+  const onExit = () => {
+    if (process.platform !== 'win32') return killTree();
+    const name = path.basename(profile).replace(/'/g, '');
+    spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-Command',
+      `Get-CimInstance Win32_Process -Filter "Name = 'msedge.exe' OR Name = 'chrome.exe'" | Where-Object { $_.CommandLine -like '*${name}*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`,
+    ], { stdio: 'ignore', timeout: 20_000 });
+  };
+  process.once('exit', onExit);
 
   let wsUrl;
   for (let i = 0; i < 50 && !wsUrl; i++) {
@@ -166,8 +182,8 @@ export async function launch({ width = 1280, height = 900, colorScheme = 'light'
         await sleep(500);
         try { bws.close(); } catch { /* ignore */ }
       } catch { /* already gone */ }
-      if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(proc.pid), '/T', '/F'], { stdio: 'ignore' });
-      else proc.kill();
+      killTree();
+      process.off('exit', onExit);
       await sleep(300);
       try { fs.rmSync(profile, { recursive: true, force: true }); } catch { /* locked; leave it */ }
     },

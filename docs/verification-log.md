@@ -224,6 +224,21 @@ made and removed: docs/lab.md, D-212.
   that still held the containers of a failed run; Docker started them and made `/etc/liminal/secret.key` a
   folder; on a new volume it passed (the test, not the app). Found: its check after the install asked `/api/health`, which has answered
   404 since every route moved to `/api/v1` (item 15, D-112), so the test could not have passed since 20 November. Fixed.
+- **Real, the release gate** on `next` (df2f6f6, `gate c7-close`, 27 November 06:24 to 06:29 Swedish time):
+  **passed**: "Rolled back after a failed health check; healthy again", Proxmox tasks `qmsnapshot`, `qmrollback`,
+  `qmstart` by `liminal@pve` OK; from outside kernel 6.12.41, libc6 2.41-12, openssh-server 1:10.0p1-7, 125
+  upgradable, marker check 0; 126 held, then offered again; afterwards the apt timers still disabled and inactive
+  (D-195) (`gate-c7-close-*`). `next` merged into `main` with a merge commit (7a23a32), pushed.
+- **Real, gitleaks 8.24.3** (pinned by digest) over every branch: 49 findings, all of the harmless classes in
+  docs/going-public.md; none of the values in the lab's secret files found in any version of any file or commit
+  message.
+- **The lab left for scenario B**: `main` deployed to lab-app; lab-linux and lab-win rolled back to their
+  `before-test`, collected through the app (126 and 5 updates pending, none held), then fresh `before-test`
+  snapshots on all three (lab-app last). No target in a ring, no backup server, the internet modules off with no
+  address confirmed.
+- **Found at the close**: 43 headless browsers from runs that had ended with an error before closing them
+  (`scripts/lib/cdp.mjs` had been fixed for the normal path in item 45). Stopped by their own profile folder; the
+  driver now stops its browser when the script exits, tried with a script that fails on purpose (none left).
 
 ## 2026-11-26 and 27, brief continuation 6: items 35 to 43 on the lab (branch next)
 

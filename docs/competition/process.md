@@ -158,6 +158,28 @@ grenen `next`, och varje punkt kördes på riktigt i labbet där det gick.
 | 01.26 till 01.33 | 5ca2cb6, a00965e | Grinden kördes på `next` med rättningarna och gick igenom: återställd och frisk, kontrollerat utifrån. `next` slogs ihop med `main` med en merge-commit. Historiken genomsöktes med gitleaks: inget hemligt, och inget värde ur labbets hemliga filer i någon commit. |
 | 01.35 till 01.44 | | Labbet lämnades redo för ägarens inspelning av scenario B: `main` på `lab-app`, `lab-pbs` med allt som hörde till den borttaget, inga ringar med medlemmar, modulerna som hämtar från internet avstängda, och färska ögonblicksbilder `before-test` på alla tre maskinerna. |
 
+### Session 7: 27 november 2026 från kl. 02.01: demon, README, inventeringen och avslutet före inlämningen
+
+Repot skulle bli publikt runt den 28 november, så uppdraget (`docs/brief-continuation-7.md`) satte
+det en främling ser och kan pröva på fem minuter först, och sa att allt ska vara sant. Allt byggdes
+på grenen `next`. För första gången byggde en andra Claude Opus 5.5 två av punkterna samtidigt,
+som underagenter på egna grenar i egna arbetskataloger med egna databaser, medan huvudsessionen
+körde de andra i labbet.
+
+| Tid | Commit | Vad som hände |
+| --- | --- | --- |
+| 02.01 till 02.35 | d8344a2, ed3ef76 | Punkt 44: en demo som startas med ett kommando. Samma app med en miljövariabel: inga riktiga leverantörer, en spärr som stoppar allt nätverk utom databasen, bara de ändringar som stannar i det påhittade hemmet, och en historia som spelas upp av den riktiga jobbmotorn med klockan ställd bakåt. Byggd på 22 sekunder, igång på 6 till 7. |
+| 02.35 till 02.56 | 3cb7084 | Punkt 45: README på engelska och svenska för en främling, med en rörlig bild av en riktig återställning, fångad varannan sekund medan grinden körde scenario B i labbet. |
+| 02.56 till 03.10 | 2c651d9, 3d2d253 | Punkt 46: installationsguiden prövad som en främling på en ny Debiangäst. Första varvet 4 minuter 25 sekunder med tre luckor i texten; andra varvet med rättad text 2 minuter 16 sekunder utan någon rättelse. |
+| 03.10 till 03.58 | 05c15ed till 074acc1 | Punkt 47: vilka CVE de väntande uppdateringarna rättar, från Debians tracker och Microsofts uppdateringsguide. I labbet rättar 95 av 126 uppdateringar på `lab-linux` 7 987 CVE, sju av dem kända att utnyttjas; på `lab-win` rättar en KB-uppdatering 628. En ring kan låta de kända gå före väntetiden. |
+| 02.40 till 04.10 | 1f9ea97, a6d2c32, 280d904 | Punkt 50, byggd av en underagent från 02.40 till 03.31 och prövad i labbet efter sammanslagningen: bevakning av certifikat som snart går ut. I labbet ett certifikat som gick ut om tio dagar: "9 days left", en rad på översikten, statussidan och ett mejl. |
+| 04.10 till 05.49 | d78e217, 359ffed, b302eb4 | Punkt 48: det som bara var provat mot låtsasvärlden kördes på riktigt där labbet räckte till: PowerShellskript med en hemlighet och ett som rullades tillbaka, att känna igen en installation med registervärde eller kommando, Ubuntu och AlmaLinux med en bra patchning och en återställning var, en gäst utan ögonblicksbilder återställd från en Proxmox Backup Server, och statusfallen. Allt som skapades togs bort igen. |
+| 03.59 till 05.49 | a4c11d0, f2d4500, 13059bc, b302eb4 | Punkt 49, byggd av en underagent från 03.59 till 04.54 och körd i labbet efter sammanslagningen: vad som är installerat var, läst ur dpkg, rpm och registret i Windows, med historik och vad som ändrats utanför appen. I labbet stämde antalen med det som lästes utifrån på alla tre maskinerna, och appens egna ändringar skildes från rotens. |
+| 05.46 till 06.02 | | Punkt 51: en separat granskare läste allt som sessionen lagt till, utan resonemanget bakom, och hittade två medelallvarliga fel, ett lågt till medel och fyra låga (D-213). |
+| 06.02 till 06.24 | df2f6f6 | Alla sju rättades, vart och ett med ett test som fallerar på den gamla koden. Demon byggdes om och prövades i webbläsaren. Installationstestet kördes för första gången på Debian 12 och igen på Debian 13 och gick igenom på båda, efter att dess egen kontroll rättats. |
+| 06.24 till 06.31 | 7a23a32 | Grinden på `next`: scenario B i labbet återställt och friskt, kontrollerat utifrån, apt-tidtagarna kvar avstängda. `next` slogs ihop med `main` med en merge-commit. gitleaks över alla grenar: 49 fynd, alla av kända ofarliga slag; inget värde ur labbets hemliga filer i någon commit. |
+| 06.37 till 06.39 | | Labbet lämnades redo för ägarens inspelning av scenario B: `main` på `lab-app`, `lab-linux` och `lab-win` återställda och insamlade, inga ringar med medlemmar, modulerna som hämtar från internet avstängda, och färska ögonblicksbilder `before-test` på alla tre maskinerna. |
+
 ## Det som gick fel
 
 Riktiga problem, hur de upptäcktes och hur de löstes. Inget här är påhittat; varje
@@ -499,6 +521,52 @@ en rättning och ett test som hade fångat det, och körningen gjordes om från 
   de kortades, och en dag med många händelser kunde tränga undan nya aviseringar till ntfy och
   Discord.
 
+### Under sessionen före inlämningen (punkt 44 till 51, session 7)
+
+* **Demon startade inte första gången (D-206).** Spärren som stoppar allt nätverk utom databasen
+  stoppade också den DNS-fråga Fastify gör om sin egen lyssnaradress `0.0.0.0`. Nu frågar en
+  IP-adress eller localhost ingen DNS-server, och ett test lyssnar genom spärren.
+* **Översikten i demon bad besökaren ställa in e-post och lovade en skanning som aldrig kommer.** Båda
+  passar nu demon.
+* **Ungefär 150 kvarlämnade webbläsare (D-207).** Testverktygen hade lämnat headless Edge kvar med
+  öppna felsökningsportar, och en körning styrde en gammal sida i labbet. Verktyget stänger nu sina
+  webbläsare och väljer en ledig port; senare städades ytterligare drygt tusen gamla processer bort.
+* **Översikten nämnde samma maskin fyra gånger** när den rullats tillbaka fyra gånger. Nu står det
+  "lab-linux (4 times)", med ett test.
+* **Tre luckor i installationsguiden (D-208).** Prövad som en främling på en ny gäst saknade texten
+  fältet Name i formulären, `sudo -i` och vägen till provkörningen. Andra varvet med rättad text gick
+  på 2 minuter 16 sekunder utan någon rättelse.
+* **En kärnuppdatering visade exakt 5 000 CVE (D-209).** En gräns i värden kapade listan; Debians fil
+  har 7 577 för den. Gränsen höjdes, med ett test.
+* **Labbets skript skrev över incheckade skärmbilder, två gånger.** Bilderna återställdes, och skriptet
+  vägrar nu ett namn som redan är incheckat.
+* **Fel port i ett felmeddelande (D-212).** När backupservern stoppades sa appen att anslutningen
+  nekades på "API-porten (standard 8006)", som är Proxmox VE:s; backupservern lyssnar på 8007. Nu
+  står porten som frågades och produktens egen standard, med ett test.
+* **Testerna fastnade (D-211).** Underagenten som byggde inventeringen hittade att fyra samtidiga
+  insamlingar kunde vänta på varandra i all evighet, eftersom en uppslagning bad om en andra
+  databasanslutning inne i en låst transaktion. Rättat, med ett test som kör åtta samtidigt.
+* **Ett ord som bröts mitt itu på en telefon.** "amd64" blev "amd6" och "4" i inventeringens detaljvy
+  vid 390 pixlar i labbet; rättat och kontrollerat igen.
+* **Labbets egna hinder, inte appens.** Proxmox ville att Ubuntus avbild hette `.qcow2`,
+  AlmaLinux kontrollsummefil hade ett annat format än väntat, och AlmaLinux gästagent vägrar köra
+  kommandon, så gästens värdnyckel lades i dess startdata i stället för att läsas genom agenten.
+* **Granskaren hittade sju fel (D-213).** De två medelallvarliga: demons formulär för scheman kunde
+  inte spara, eftersom förhandsvisningen saknades i listan över det som är tillåtet i demon, och
+  inventeringen kunde räkna appens egen installation som en ändring utanför appen när den började
+  medan en insamling pågick. Ett lågt till medel: ett paket eller en utgåva med namnet
+  `constructor` stoppade sårbarhetsuppgifterna för alla maskiner. De fyra låga: demon ändrade en
+  databas innan den vägrade den, spärren täckte inte hela DNS och kom efter biblioteken, läsaren av
+  stora JSON-filer saknade gräns för nästling och för allt den sparar, och tre påståenden i README.
+  Alla rättades med tester.
+* **Installationstestet kunde inte ha gått igenom sedan den 20 november.** Dess egen kontroll frågade
+  fortfarande efter `/api/health`, men alla adresser flyttades till `/api/v1` i punkt 15. Hittat när
+  testet kördes på Debian 12 för att pröva ett påstående i README; rättat, och nu går det igenom på
+  Debian 12 och 13.
+* **43 webbläsare till var kvar vid avslutet.** De kom från körningar som slutade med ett fel innan
+  de hann stänga sin webbläsare. Nu stängs webbläsaren också när skriptet avslutas, prövat med ett
+  skript som fallerar med flit.
+
 ## Vad som fortfarande bara är provat mot låtsasvärlden
 
 Den fullständiga och ärliga listan finns i `docs/verification-log.md`. Efter session 4 hade alla
@@ -512,21 +580,28 @@ hämtningar från NVD och CISA; och rapporter som en riktig språkmodell skrev, 
 behållen. Session 6 lade till, på riktigt: statussidan med fyra olika skäl; appens skanning av sin
 egen avbild; säkerhetskopiornas status lästa från en riktig Proxmox Backup Server, med en riktig
 säkerhetskopia och verifiering; statusflödena från GitHub och Cloudflare; och ntfy som kanal för
-en riktig händelse. Det som fortfarande bara är provat mot låtsasvärlden:
+en riktig händelse. Session 7 lade till, på riktigt: vilka CVE väntande uppdateringar rättar,
+från Debians tracker och Microsofts uppdateringsguide; certifikat som snart går ut; PowerShellskript
+genom hjälparen med en hemlighet, och ett som fallerade och rullades tillbaka; att känna igen en
+installation med ett registervärde eller ett kommando; paketinstallationer på Linux med en riktig
+ögonblicksbild; Ubuntu 24.04 med apt och AlmaLinux 9 med dnf, med en bra patchning och en
+återställning var; Proxmox Backup Server som lagring för skyddsnätet, med en riktig återläsning av
+en gäst som inte kan ta ögonblicksbilder; en säkerhetskopia som inte klarade kontrollen och en
+backupserver som inte svarar; och vad som är installerat var, läst ur dpkg, rpm och registret i
+Windows. Det som fortfarande bara är provat mot låtsasvärlden:
 
-* Proxmox: kluster, och Proxmox Backup Server som lagring för appens skyddsnät (servern i labbet
-  lästes bara av statussidan; skyddsnätets backup gick till en vanlig katalog på värden).
+* Proxmox: kluster, och en Proxmox VE-nod vars API inte svarar (backupserverns gjorde det på riktigt).
+* Flera domänkontrollanter i samma domän.
 * Discord som kanal: bara mot låtsade svar i testerna; inget skickades till Discord.
 * En statussida från Statuspage som ägaren lägger till själv: bara mot en låtsasserver; GitHub och
   Cloudflare hämtades på riktigt.
-* Windows: PowerShell-skript genom hjälparen, att känna igen en installation med ett
-  registervärde eller ett kommando, händelseloggar i logganalysen, och Windows Server 2019
-  och 2022 (labbet körde 2025).
-* Linux: dnf (labbet körde Debian), paketinstallationer från programvarumodulen med en
-  riktig ögonblicksbild, och Ubuntu.
+* Ubuntus säkerhetsmeddelanden i sårbarhetsbevakningen: bara mot inspelade svar, eftersom ingen
+  Ubuntugäst fanns i labbet när modulen kördes.
+* Windows: händelseloggar i logganalysen, och Windows Server 2019 och 2022 (labbet körde 2025).
+* Linux: Fedora och RHEL själva (dnf kördes på AlmaLinux 9).
 * Rapporterna och loggmodulen med en språkmodell som tjänst på internet (OpenAI-kompatibel
   eller Anthropic): bara mot låtsasservrar i testerna, ingen nyckel har använts.
 * E-post bara mot en e-postfångare, aldrig mot en riktig brevlåda.
 
-Det är därför etiketterna "Verified only against fakes" finns kvar i gränssnittet för
-just de vägarna, och bara för dem.
+Appens översikt nämner de flesta av dem under "Built, not yet tried on a real machine". Etiketten "Verified
+only against fakes" på enskilda Windowsvägar togs bort när de vägarna kördes på riktigt.
