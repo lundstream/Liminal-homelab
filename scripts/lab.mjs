@@ -145,7 +145,15 @@ export async function open(page, p, landmark) {
 /** Saves the whole page (or the open dialog) as docs/competition/screens/real/<name>.png. */
 /** Shots and texts of a second app VM (item 46) carry its name: a real shot of the first is never overwritten. */
 const TAG = process.env.LIMINAL_LAB_TAG ? `${process.env.LIMINAL_LAB_TAG}-` : '';
-const ownName = (name) => (APP === 'lab-app' || name.startsWith(`${APP}-`) ? name : `${APP}-${TAG}${name}`);
+const ownName0 = (name) => (APP === 'lab-app' || name.startsWith(`${APP}-`) ? name : `${APP}-${TAG}${name}`);
+// A shot already committed is never overwritten (item 48: lab-nosnap's shots of item 29 were, once): a new name instead.
+const committed = (file) => spawnSync('git', ['ls-files', '--error-unmatch', file], { cwd: REPO, stdio: 'ignore' }).status === 0;
+const ownName = (name) => {
+  const n = ownName0(name);
+  if (!['png', 'txt'].some((ext) => committed(path.join(SHOTS, `${n}.${ext}`)))) return n;
+  say(`${n} is a committed shot: saving as ${n}-c7`);
+  return `${n}-c7`;
+};
 export async function shot(page, name, { full = true, dir = SHOTS } = {}) {
   name = ownName(name);
   const { width, height } = page.size;

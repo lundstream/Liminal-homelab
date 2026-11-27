@@ -1,0 +1,16 @@
+Connection test: lab-ubuntu
+✕
+Connected. Connected to Docker 29.1.3
+Next step: Put targets and containers in a ring. 3 target(s) and 1 container(s) have no ring, so they are never patched automatically.
+Assign rings
+✓
+passed
+	SSH	Host key SHA256:i9Hv5FkNfJmZ7CutubH2lMe3+CYcpNuuQRT+N34vSLk
+✓
+passed
+	Docker API	Docker 29.1.3 (API 1.52) via forwarded socket
+✓
+passed
+	List containers	1 container(s)
+Test again
+Close

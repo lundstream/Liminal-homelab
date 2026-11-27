@@ -1,0 +1,68 @@
+Preflight: lab-nosnap
+✕
+
+Reads only: nothing is installed, started, snapshotted or changed on lab-nosnap or its hypervisor. It checks what the first real patch job will need, and says what to change where it is not there yet.
+
+Ready
+Ready for a patch job (1 warning). Nothing was changed on the target.
+CONNECTION
+✓
+passed
+	SSH	Signed in as liminal; host key SHA256:nbmc2oCEAMRH5TBDoDWIFjmv/2qpc47P0GoEg5OKyQE
+✓
+passed
+	Operating system	Debian GNU/Linux 13 (trixie), kernel 6.12.41+deb13-cloud-amd64
+✓
+passed
+	Package manager	apt
+✓
+passed
+	Root access	Passwordless sudo works
+✓
+passed
+	systemd	Running
+READY TO PATCH
+✓
+passed
+	sudo for the patch commands	Allowed without a password: sh, apt-get, systemctl, systemd-run, journalctl
+✓
+passed
+	Package manager free	No package operation running, no lock held
+✓
+passed
+	Free space on /	2764 MB free, 1024 MB needed
+✓
+passed
+	Reboot possible	systemctl reboot (kvm)
+✓
+passed
+	Token privileges for the guest	VM.Audit, VM.Snapshot, VM.Snapshot.Rollback, VM.Backup, VM.PowerMgmt on /vms/9023
+✓
+passed
+	Token privileges on the node	Sys.Audit on /nodes/pve-p1
+!
+warning
+	Snapshot possible	No: a disk of this guest is on storage that cannot snapshot (for example LVM-thick or raw on a directory). A verified backup will be the safety net instead (slower; restoring it replaces the whole guest).
+Change: Move the guest's disks to storage that can snapshot (LVM-thin, ZFS, Ceph RBD, or qcow2 on a directory): in Proxmox, VM 9023 on pve-p1 > Hardware > the disk > Disk Action > Move Storage.
+
+✓
+passed
+	Free space on lab-nosnap	27 GiB free of 47 GiB (dir); the guest's disks there: 4.0 GiB
+✓
+passed
+	Backup storage	lab-pbs (pbs): 13 GiB free; the guest's disks are 4.0 GiB before compression; this backup is the safety net
+✓
+passed
+	Token privileges on lab-pbs	Datastore.AllocateSpace, Datastore.Audit on /storage/lab-pbs
+✓
+passed
+	Token privileges to restore	The backup can be restored over the guest (bridge access included)
+✓
+passed
+	QEMU guest agent	Answers: snapshots and backups freeze the file systems first, and the guest IP can be read
+
+Checked Nov 27, 2026, 05:08 AM.
+
+Next: dry run
+Run again
+Close

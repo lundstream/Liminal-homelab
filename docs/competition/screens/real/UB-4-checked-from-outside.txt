@@ -1,0 +1,8 @@
+Scenario B on lab-ubuntu (2026-11-27T03:56:30.663Z)
+Job 40e0c02a-83f7-4cb9-8ff4-b8eca64f3c11: rolled_back: Rolled back after a failed health check; healthy again
+Proxmox task qmsnapshot by liminal@pve: OK
+Proxmox task qmrollback by liminal@pve: OK
+Proxmox task qmstart by liminal@pve: OK
+lab-ubuntu: 6.8.0-137-generic
+lab-ubuntu: marker check 0
+In the app: 190 pending, 190 held back

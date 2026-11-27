@@ -13,6 +13,7 @@
 //   node scripts/lab-c7.mjs remove-from <package> <schedule> <shot>   "Remove from…", dry run, Run now
 import fs from 'node:fs';
 import path from 'node:path';
+import * as lab from './lab.mjs';
 import { browser, signIn, open, say, sleep, get, apiLogin, waitJob, job, logText, shot, dialogText, winPs, jobIdFromUrl } from './lab.mjs';
 
 // The made-up secret of scenario W, searched for on the VM afterwards (like scenario D's).
@@ -318,6 +319,63 @@ async function removeFrom(pkgName, scheduleName, shotName, target = 'lab-win') {
   return runNow(scheduleName, shotName, dj.id);
 }
 
+/**
+ * Item 48b: scenario B (docs/first-real-test.md) on any Linux guest of the lab: a marker, a check that
+ * fails once the package database changed, preflight, dry run, Patch now, then checked from outside;
+ * afterwards the check, the marker and the holds go. `db` is the package database the check compares.
+ */
+async function bScenario(name, vmid, prefix, db) {
+  const started = Math.floor(Date.now() / 1000);
+  const check = `test ${db} -ot /var/tmp/before-patch`;
+  await lab.testRow(name);
+  await lab.collect(name);
+  if ((await lab.updates(name)).some((u) => u.heldAt)) await lab.releaseAll(name);
+  lab.ssh(name, 'sudo touch /var/tmp/before-patch');
+  const before = lab.ssh(name, `${check}; echo $?`);
+  if (before !== '0') throw new Error(`the marker check printed ${before} before the job, expected 0`);
+  await lab.checkRemove(name);
+  await lab.checkAdd(name, '0', check, `${prefix}-0-check`);
+  await lab.preflight(name, `${prefix}-1-preflight`);
+  const dj = await lab.dry(name, `${prefix}-2-dry-run`);
+  if (dj.status !== 'succeeded') throw new Error(`the dry run ended ${dj.status}: ${dj.summary}`);
+  const j = await lab.patch(name, `${prefix}-3-rolled-back`);
+  const tasks = JSON.parse(lab.root(`pvesh get /nodes/pve-p1/tasks --vmid ${vmid} --limit 20 --output-format json`))
+    .filter((t) => t.starttime >= started).reverse().map((t) => `${t.type} by ${t.user}: ${t.status}`);
+  const inside = lab.ssh(name, `uname -r; ${check}; echo "marker check $?"`);
+  const ups = await lab.updates(name);
+  const lines = [`Scenario B on ${name} (${new Date().toISOString()})`, `Job ${j.id}: ${j.status}: ${j.summary}`,
+    ...tasks.map((t) => `Proxmox task ${t}`), ...inside.split('\n').map((l) => `${name}: ${l}`), `In the app: ${ups.length} pending, ${ups.filter((u) => u.heldAt).length} held back`];
+  lab.saveText(`${prefix}-4-checked-from-outside`, lines.join('\n'));
+  say(`\n${lines.join('\n')}`);
+  await lab.checkRemove(name);
+  lab.ssh(name, 'sudo rm -f /var/tmp/before-patch');
+  await lab.releaseAll(name);
+  return j;
+}
+
+/**
+ * docs/setup-linux.md step 2 for a target that exists already: its credential's public key, limited to
+ * the app VM, put in place line by line as root (as the lab script's `linux` does for a new target).
+ */
+async function installKey(name, from = '192.168.1.220') {
+  await apiLogin();
+  const t = await lab.targetByName(name);
+  const cred = (await get('/api/v1/credentials')).credentials.find((c) => c.id === t.credentialId);
+  const pub = cred?.publicInfo?.publicKey;
+  if (!pub?.startsWith('ssh-ed25519 ')) throw new Error(`no public key for ${name}`);
+  const lines = [
+    'id liminal >/dev/null 2>&1 || useradd -m -s /bin/bash liminal',
+    'install -d -m 700 -o liminal -g liminal /home/liminal/.ssh',
+    `echo 'from="${from}" ${pub}' > /home/liminal/.ssh/authorized_keys`,
+    'chown liminal:liminal /home/liminal/.ssh/authorized_keys',
+    'chmod 600 /home/liminal/.ssh/authorized_keys',
+    "echo 'liminal ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/liminal",
+    'chmod 440 /etc/sudoers.d/liminal',
+  ];
+  const out = lab.ssh(name, 'sudo bash -s 2>&1; true', `${lines.join('\n')}\n`);
+  say(`key of ${name} installed${out ? `: ${out}` : ''}`);
+}
+
 const [cmd, ...rest] = process.argv.slice(2);
 const commands = {
   'w-script': wScript,
@@ -329,6 +387,9 @@ const commands = {
   'run-now': () => runNow(rest[0], rest[1]),
   'remove-from': () => removeFrom(rest[0], rest[1], rest[2], rest[3]),
   'linux-package': () => linuxPackage(rest[0], rest[1], rest[2]),
+  // b-scenario <target> <vmid> <shot prefix> <package database file>
+  'b-scenario': () => bScenario(rest[0], rest[1], rest[2], rest[3]),
+  'install-key': () => installKey(rest[0], rest[1]),
 };
 if (!commands[cmd]) {
   console.error(`usage: node scripts/lab-c7.mjs <${Object.keys(commands).join('|')}> ...`);

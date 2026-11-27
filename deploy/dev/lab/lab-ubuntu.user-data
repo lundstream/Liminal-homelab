@@ -1,0 +1,24 @@
+#cloud-config
+# Item 48b (docs/lab.md): lab-ubuntu, Ubuntu 24.04 from the cloud image of 2026-08-14, NOT upgraded, so
+# real updates are pending. Nothing installs updates on its own between the runs: the apt timers and
+# unattended-upgrades are off (as on lab-linux). make-seed.sh replaces __NAME__ and __LAB_ADMIN_KEY__.
+hostname: __NAME__
+timezone: Europe/Stockholm
+users:
+  - name: labadmin
+    gecos: Lab admin (builds the lab; not used by the app)
+    groups: [sudo]
+    shell: /bin/bash
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    lock_passwd: true
+    ssh_authorized_keys:
+      - __LAB_ADMIN_KEY__
+ssh_pwauth: false
+package_update: true
+package_upgrade: false
+packages:
+  - qemu-guest-agent
+runcmd:
+  - systemctl enable --now qemu-guest-agent
+  - systemctl disable --now apt-daily.timer apt-daily-upgrade.timer unattended-upgrades.service
+  - touch /etc/cloud/cloud-init.disabled

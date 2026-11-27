@@ -1,0 +1,22 @@
+Connection test: lab-ubuntu
+✕
+Connected. Connected to lab-ubuntu
+Next step: Put targets and containers in a ring. 3 target(s) and 0 container(s) have no ring, so they are never patched automatically.
+Assign rings
+✓
+passed
+	SSH	Signed in as liminal; host key SHA256:i9Hv5FkNfJmZ7CutubH2lMe3+CYcpNuuQRT+N34vSLk
+✓
+passed
+	Operating system	Ubuntu 24.04.4 LTS, kernel 6.8.0-137-generic
+✓
+passed
+	Package manager	apt
+✓
+passed
+	Root access	Passwordless sudo works
+✓
+passed
+	systemd	Running
+Test again
+Close

@@ -47,7 +47,9 @@ export function connectPinned(opts: ProxmoxApiOptions): Promise<tls.TLSSocket> {
     const onError = (err: NodeJS.ErrnoException) => {
       socket.destroy();
       if (err.code === 'ENOTFOUND' || err.code === 'EAI_AGAIN') reject(new ProxmoxApiError('dns', `Host name could not be resolved (${err.message})`));
-      else if (err.code === 'ECONNREFUSED') reject(new ProxmoxApiError('tcp', 'Connection refused on the API port (default 8006)'));
+      // The port that was asked, and the product's own default (found on the lab in item 48: a stopped backup
+      // server was said to refuse "the API port (default 8006)", Proxmox VE's, while it listens on 8007).
+      else if (err.code === 'ECONNREFUSED') reject(new ProxmoxApiError('tcp', `Connection refused on port ${opts.port} (${opts.product === 'pbs' ? "the backup server's API, by default 8007" : 'the Proxmox VE API, by default 8006'})`));
       else if (err.code === 'ETIMEDOUT' || err.code === 'EHOSTUNREACH') reject(new ProxmoxApiError('timeout', 'Timed out connecting to the API'));
       else reject(new ProxmoxApiError('tcp', err.message));
     };
