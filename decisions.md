@@ -2721,3 +2721,51 @@ from changes outside it.**
   images, the token secrets and host key on the workstation; in the app the targets, the script, the packages and
   the schedules of the item, and Settings, Backups. lab-linux went back to its `before-test` (item 49), which also
   took away libncurses6, left by the `sl` test.
+
+**D-213 Item 51: a second reading of this session's work, and what it changed.** A separate reviewer agent
+read everything on `next` since main (076b2ba..b302eb4) without the reasoning behind it, with the demo, the
+fetching from the internet, the connections to addresses the owner types and every README claim first. It
+edited nothing and ran no test. Each finding was checked against the code before it was fixed, and each fix
+has a test that fails on the old code.
+- *Medium: a visitor could not make a schedule in the demo.* The schedule form saves only after its preview,
+  and `POST /api/v1/schedules/preview` was not on the demo's allow-list: the form said "Switched off in the
+  demo", which was not true. The preview only reads; it is on the list now, and a test makes a script and a
+  schedule as the form does.
+- *Medium: the inventory took the start of a collection as the moment the list was read.* An install that
+  began a few seconds into an hourly collection, before the list was read, showed as a change outside the app.
+  `syncInstalled` now gets both ends: a job that started before the answer came back may explain a change, and
+  a job counts as seen through only if it ended before the collection began. Both lean towards the app's own
+  jobs; the stored times are unchanged, so no migration. A patch job was already safe (it collects first, and a
+  reading older than the stored one is ignored).
+- *Low to medium: a name like `constructor` stopped the fixes for every machine.* A source package, a release
+  codename or a package in a notice named like an Object method found Object's own function, and one TypeError
+  ended the round before anything was annotated. Lookups now read own keys only (`Object.hasOwn`), the caches are
+  maps without a prototype, and one update the data cannot answer for is left out with an error instead of the
+  round.
+- *Low: the demo migrated a database before refusing it.* A newer demo pointed at a real installation's
+  database changed its schema and only then refused, and an installation whose setup never finished counted as
+  empty. `prepareDemoDatabase` now decides before any migration: only a database without any table, or one with
+  the demo's marker; anything else is refused and left exactly as it was.
+- *Low: the guard was not below every library, as D-206 and its own comment said.* The resolver family of
+  `dns` (resolve*, reverse, lookupService, the Resolver objects and the promise versions) asked DNS servers
+  without the guard, and libraries that keep a built-in function when they load (ssh2 keeps `spawn` and
+  `execFile`) held the unguarded one, because the guard came in `main()`. All of `dns` is refused now, and
+  `demo/early.ts`, the first import of `index.ts`, installs the guard before any library is evaluated. Nothing
+  of it was reachable in the demo (no real provider, a mail recorder), but the promise is now what the code
+  does. Its comment names what it still does not cover: native code that opens sockets by itself (ssh2's
+  optional crypto helpers open none) and worker threads (the app starts none).
+- *Low: the streaming JSON reader had no limit on nesting or on the kept values together.* 128 MB of `[[[[`
+  made one frame each, and a source could have the app keep up to the whole answer. Now at most 512 levels, a
+  key of at most 64 KB, and the kept values at most 96 MB and 500 000 together.
+- *Low: README claims.* "Debian 12 or 13": no install had run on 12; the install test then ran on Debian 12
+  (bookworm) and 13 (trixie), and both ended "ALL INSTALL CHECKS PASSED" (install, a third run that keeps the key, certificate and .env, backup and restore, update). Running it found that its own check still asked the old
+  `/api/health` (every route moved to `/api/v1` in item 15, D-112, after the test was written in item 12, so it could not have passed since): fixed. The demo's
+  commands fail from Git Bash on Windows (Compose 5 refuses a build in a `/c/...` folder): both READMEs now say
+  to use PowerShell. Ubuntu's notices in the vulnerability watch were missing from the list of what ran only
+  against fakes (the overview already named them): added in both.
+- *Checked and found sound by the reviewer*: only `LIMINAL_DEMO=1` from the process turns the demo on; no real
+  provider in it; the backups, the self-scan and certificates left out; the port bound to 127.0.0.1; every new
+  route under `/api/v1` behind the session and the `X-Liminal` header; the fetching only after each address is
+  confirmed, with no redirect to another origin, timeouts and size limits; the certificate reader sending
+  nothing after the handshake and refusing ranges, subnets, URLs and wildcards; the inventory parsers' limits
+  and parameterised SQL; no product name in new UI text and colours only as tokens.

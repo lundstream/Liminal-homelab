@@ -43,6 +43,9 @@ const ALLOWED = new Set([
   'POST /api/v1/scripts',
   'PATCH /api/v1/scripts/:id',
   'POST /api/v1/scripts/:id/versions',
+  // The preview only reads (which machines, the next runs); the form cannot save without it (found by
+  // the review in item 51: a visitor could make a script but never a schedule).
+  'POST /api/v1/schedules/preview',
   'POST /api/v1/schedules',
   'PUT /api/v1/schedules/:id',
   'DELETE /api/v1/schedules/:id',

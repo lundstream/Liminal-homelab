@@ -207,6 +207,24 @@ made and removed: docs/lab.md, D-212.
   ntfy share ran for real in item 42), an expired certificate's second notification, a backup server's
   certificate (no backup server on the lab during item 50).
 
+### Item 51: the review, the gate and the close
+
+- **The review** (a separate agent, D-213): two medium findings, one low to medium and four low, each checked
+  against the code first and fixed with a test that fails on the old code (verified for the fixes in
+  `fixes.ts` and `installed.ts` by running the new test against the file from before; the demo, guard and
+  JSON tests fail without their fix by construction).
+- **Real, the demo image** after the fixes (27 November, PowerShell): `docker compose -f docker-compose.demo.yml
+  up --build -d`, answering 13.7 s after the command with the layers cached; its log "demo database fresh";
+  every page in both themes at 1360 and 390 px with the demo label, no console errors, no sideways scroll; *Patch
+  now* on web-lab: "Rolled back: web-lab is back in its earlier state and healthy" after 26 s.
+- **Real, the install test** (`deploy/dev/install-test/run.sh`, a privileged container, the repository with the
+  fixes mounted): on `debian:trixie` and on `debian:bookworm` (Debian 12, never tried before) both "ALL
+  INSTALL CHECKS PASSED": Docker 29.10.1 from Docker's repository, the install, a third run that keeps the key,
+  certificate and .env, a backup, a change, a restore, the update. The first Debian 12 run reused a Docker volume
+  that still held the containers of a failed run; Docker started them and made `/etc/liminal/secret.key` a
+  folder; on a new volume it passed (the test, not the app). Found: its check after the install asked `/api/health`, which has answered
+  404 since every route moved to `/api/v1` (item 15, D-112), so the test could not have passed since 20 November. Fixed.
+
 ## 2026-11-26 and 27, brief continuation 6: items 35 to 43 on the lab (branch next)
 
 The same lab host and guests (docs/lab.md). The app ran on lab-app from `next`, deployed with

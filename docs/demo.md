@@ -60,15 +60,17 @@ overview.
   backup server, module addresses, a certificate address, a restart, a new password. Such a button
   answers "Switched off in the demo". The certificate watch reads nothing in the demo: its pretend
   node has no certificate, and its background check is left out.
-- **It makes no outside connection.** At start the app installs a guard under every library:
-  a socket to anything but its own database, a DNS lookup of any other name, a UDP socket or a new
-  program is refused. Building the image does download (the base images, the npm packages); the
+- **It makes no outside connection.** Before any library is loaded the app installs a guard: a
+  socket to anything but its own database, a DNS lookup of any other name or any other DNS query, a
+  UDP socket or a new program is refused. Building the image does download (the base images, the npm packages); the
   running demo does not. The image scan is pretend (the demo starts no Trivy), and the app's scan of
   its own image is not in the demo.
 - **It cannot be turned on in a normal installation.** Only the environment variable
   `LIMINAL_DEMO=1` at start turns it on (the demo image has it built in); no setting in the app can.
-  It refuses a database that holds a real installation (any user, target or credential it did not
-  make), and a normal start refuses the demo's database.
+  It uses only an empty database or one it made itself, and decides that before it changes anything:
+  a database with any table it did not make (a real installation, also one whose setup never finished,
+  or another program's) is refused and left exactly as it was. A normal start refuses the demo's
+  database.
 - **It answers only on this computer** (127.0.0.1). To show it to others on your network:
   `LIMINAL_DEMO_BIND=0.0.0.0 docker compose -f docker-compose.demo.yml up --build`. Another port:
   `LIMINAL_DEMO_PORT=8090` (in PowerShell set them with `$env:NAME = "value"` first).
@@ -104,5 +106,6 @@ workstation the demo image takes 412 MB and the Postgres image 434 MB on disk.
 - **Port 8080 is taken**: `LIMINAL_DEMO_PORT=8090 docker compose -f docker-compose.demo.yml up --build`,
   then <http://localhost:8090/> (in PowerShell: `$env:LIMINAL_DEMO_PORT = "8090"` first, then the command
   without the prefix). Tried from a fresh clone: it answered on 8090 only.
-- **"The demo never uses a real database"**: the app was given a database that holds a real
-  installation. The compose file gives the demo its own; do not point `DATABASE_URL` elsewhere.
+- **"The demo never uses a real database"**: the app was given a database that is not empty and that
+  the demo did not make. Nothing in it was changed. The compose file gives the demo its own; do not
+  point `DATABASE_URL` elsewhere.

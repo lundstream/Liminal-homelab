@@ -213,8 +213,14 @@ export interface SyncResult {
  * Stores one machine's installed list from a collection: the first list is the baseline (nothing in
  * it counts as a change); after that, what changed since the last list, each change explained by a job
  * of the app or counted as outside it. A list that could not be read keeps the last one as it was.
+ *
+ * `now` is when the collection began and `readAt` when its answer came back: the list was read somewhere
+ * in between. A job that started before `readAt` may have changed what the list shows, so it may explain
+ * a change; a job is settled (never again a candidate) only if its change ended before `now`. Both lean
+ * towards the app's own jobs (found by the review in item 51: an install that began a few seconds into an
+ * hourly collection was shown as a change outside the app).
  */
-export async function syncInstalled(ctx: AppContext, target: { id: string; kind: TargetKind }, list: InstalledList, now: Date): Promise<SyncResult> {
+export async function syncInstalled(ctx: AppContext, target: { id: string; kind: TargetKind }, list: InstalledList, now: Date, readAt: Date = now): Promise<SyncResult> {
   const row = (p: InstalledPackage) => ({
     targetId: target.id, name: p.name, arch: p.arch ?? '', version: p.version ?? '', source: p.source ?? null, publisher: p.publisher ?? null, installedOn: p.installedOn ?? null, firstSeenAt: now,
   });
@@ -246,9 +252,9 @@ export async function syncInstalled(ctx: AppContext, target: { id: string; kind:
     const changes = diffInstalled(current, list.packages, { truncated: list.truncated });
     // A job whose change had ended when the last list was read was seen through by it: never again.
     const settled = new Set(scan.settledJobIds ?? []);
-    const all = await appJobsBetween(tx, target.id, scan.collectedAt, now);
+    const all = await appJobsBetween(tx, target.id, scan.collectedAt, readAt);
     const candidates = changes.length ? all.filter((j) => !settled.has(j.id)) : [];
-    const settledNow = all.filter((j) => j.end !== null).map((j) => j.id);
+    const settledNow = all.filter((j) => j.end !== null && j.end.getTime() <= now.getTime()).map((j) => j.id);
     const explained = changes.map((c) => ({ c, by: explainChange(c, candidates, platform) }));
     const byKey = new Map(list.packages.map((p) => [`${p.name}\u0000${p.arch}\u0000${p.version}`, p]));
     for (const { c } of explained) {

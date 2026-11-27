@@ -8,7 +8,7 @@ import { eq } from 'drizzle-orm';
 import { createTestContext, type TestContext } from '../test/helpers';
 import { addFakeTarget, seedUser } from '../test/fixtures';
 import { seedDemoWorld } from '../providers/fake/world';
-import { installedChanges, installedPackages, installedScans, jobs, pendingUpdates, updateFixes } from '../db/schema';
+import { installedChanges, installedPackages, installedScans, jobSteps, jobs, pendingUpdates, updateFixes } from '../db/schema';
 import { discoverAll } from './inventory';
 import { collectAllStates, collectTargetState } from './state';
 import { getTargetRow, type TargetRow } from './targets';
@@ -301,6 +301,27 @@ test('two collections of one machine at once store a change once; a reading olde
   const r = await syncInstalled(ctx, dc01, { ...list, packages: list.packages.filter((p) => p.name !== 'Contoso Agent') }, new Date(t1.getTime() - 5 * 60_000));
   assert.deepEqual(r, { baseline: false, changes: 0, outside: 0, error: null });
   assert.equal((await changesOf(dc01)).length, before + 1);
+});
+
+test('an install that starts while a collection runs, before the list is read, is the app\'s (review, item 51)', async () => {
+  await collect(pbs);
+  ctx.clock.advance(60 * 60_000);
+  const start = ctx.clock.now();
+  const at = (s: number) => new Date(start.getTime() + s * 1000);
+  // The hourly collection begins at `start`; an install's apply step runs from 10 s to 25 s; the list,
+  // read after it, has the new package; the collection's answer comes back at 40 s.
+  const [j] = await ctx.db.insert(jobs).values({
+    type: 'software.package', status: 'succeeded', targetId: pbs.id, zoneId: pbs.zoneId, executor: 'core', trigger: 'manual',
+    startedAt: at(5), finishedAt: at(30), params: { name: 'htop' }, memo: { touches: { kind: 'package', op: 'install', name: 'htop', version: null } },
+  }).returning();
+  await ctx.db.insert(jobSteps).values({ jobId: j.id, seq: 1, key: 'apply', title: 'Install htop', status: 'succeeded', startedAt: at(10), finishedAt: at(25) });
+  const rows = await ctx.db.select().from(installedPackages).where(eq(installedPackages.targetId, pbs.id));
+  const list = { source: 'dpkg' as const, truncated: false, error: null, packages: [...rows.map((r) => ({ name: r.name, version: r.version, arch: r.arch })), { name: 'htop', version: '3.4.1-5', arch: 'amd64' }] };
+  await syncInstalled(ctx, pbs, list, start, at(40));
+  const [c] = (await changesOf(pbs)).slice(-1);
+  assert.deepEqual([c.name, c.byApp, c.jobId, c.why], ['htop', true, j.id, 'install of htop']);
+  // Its change ended after the collection began, so it is not settled: the next reading may still credit it.
+  assert.ok(!((await scanOf(pbs)).settledJobIds ?? []).includes(j.id));
 });
 
 test('more collections at once than the database pool has connections: none waits for a connection it holds (found here)', async () => {

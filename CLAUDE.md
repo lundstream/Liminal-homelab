@@ -87,7 +87,7 @@ docker-compose.dev.yml  dev Postgres only (port 5435)
 | Real SMTP test | `LIMINAL_IT_SMTP=1 npm test` (needs mailpit) |
 | Real model test (log analysis) | `LIMINAL_IT_OLLAMA=http://<server>:11434 LIMINAL_IT_OLLAMA_MODEL=<a model already on it> npm test` (one analysis of a synthetic digest; never pulls a model). The owner's LAN Ollama is at 192.168.1.100 |
 | Log analysis in the dev UI | Settings, Modules, switch on, restart `npm run dev`; Logs, set the backend, switch a demo machine on, *Collect now*. Switch the module off again afterwards so a dev run does not call the backend on its own |
-| Install test (fresh Debian 13) | `docker volume create liminal-install-test-docker` then `docker run --rm --privileged -v liminal-install-test-docker:/var/lib/docker -v <repo>:/src:ro debian:trixie bash /src/deploy/dev/install-test/run.sh` (installs Docker, the app, re-runs, backup, restore, update; ends with `ALL INSTALL CHECKS PASSED`; remove the volume afterwards) |
+| Install test (fresh Debian 12 or 13) | `docker volume create liminal-install-test-docker` then `docker run --rm --privileged -v liminal-install-test-docker:/var/lib/docker -v <repo>:/src:ro debian:trixie bash /src/deploy/dev/install-test/run.sh` (`debian:bookworm` for Debian 12; installs Docker, the app, re-runs, backup, restore, update; ends with `ALL INSTALL CHECKS PASSED`; use a new volume each time and remove it afterwards: one left by a failed run restarts its containers) |
 | Windows helper functions on this workstation (read only, no elevation) | `powershell -NoProfile -ExecutionPolicy Bypass -File deploy\dev\helper-check.ps1` (and with `pwsh`): dot-sources runner.ps1 and runs its checksum, safe extraction and winget lookup in a temp folder; installs nothing, creates no task, runs nothing as SYSTEM |
 | Shell lint | `docker run --rm -v <repo>:/mnt -w /mnt koalaman/shellcheck:v0.10.0 -x deploy/*.sh` |
 | UI check in a real browser | `scripts/lib/cdp.mjs` (headless Edge driver: `launch()`, `goto`, `fill(label, value)`, `click(text)`, `screenshot`) |
@@ -227,7 +227,10 @@ machines. Put it in a repo-root `.env` file or the environment.
 - Item 44, the demo (D-206): only `LIMINAL_DEMO=1` in the process environment turns it on (the demo image
   has it built in); never add a setting for it. In the demo the provider registry has no real provider, the
   targets service refuses non-`fake:` addresses, `demo/guard.ts` refuses every socket but the database's,
-  DNS of other names, UDP and child processes, and `demo/policy.ts` is an allow-list: a new mutating route is
+  DNS of other names and every other DNS query, UDP and child processes (installed by `demo/early.ts`, which
+  must stay the first import of `index.ts`, so no library keeps an unguarded function), the demo decides on
+  its database before any migration (`prepareDemoDatabase`: only an empty one or its own), and
+  `demo/policy.ts` is an allow-list: a new mutating route is
   refused in the demo until it is listed there, so list it only if it stays inside the pretend home. The
   story is played by the real job engine on a clock set back (`demo/seed.ts`); never insert job rows by
   hand. A visitor's jobs keep a tenth of each wait (`RunnerOptions.waitScale`).

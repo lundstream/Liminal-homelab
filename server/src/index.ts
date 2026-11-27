@@ -1,3 +1,5 @@
+// First of all: in the demo this installs the network guard before any library below is evaluated.
+import { earlyGuard, reportDemoRefusals } from './demo/early';
 import { loadConfig, loadSecretKey, VERSION } from './config';
 import { createDb, runMigrations, closeDb } from './db';
 import { SecretBox } from './lib/secretbox';
@@ -34,18 +36,24 @@ async function main() {
   // Item 44 (D-206): in the demo, before anything connects, every outside connection is refused;
   // only the demo's own database stays reachable.
   if (cfg.demo) {
-    installNetworkGuard([databaseEndpoint(cfg.databaseUrl)], (what) => log.warn('demo: refused an outside connection', { what }));
+    // Installed by demo/early.ts before the other modules loaded; only the reporting is set here.
+    if (!earlyGuard) installNetworkGuard([databaseEndpoint(cfg.databaseUrl)]);
+    reportDemoRefusals((what) => log.warn('demo: refused an outside connection', { what }));
     log.warn('DEMO MODE: a pretend home on fake providers; no real machine can be added or reached');
   }
 
   const key = loadSecretKey(cfg);
   const db = createDb(cfg.databaseUrl);
   await waitForDb(db, log);
-  await runMigrations(db);
+  // The demo uses only an empty database or one it made (emptied at each start), and decides that before
+  // any migration, so a database it refuses is left exactly as it was; a normal start refuses the demo's.
+  if (cfg.demo) {
+    log.info(`demo database ${await prepareDemoDatabase(db)}`);
+  } else {
+    await runMigrations(db);
+    await refuseDemoDatabase(db);
+  }
   log.info('database migrations applied');
-  // The demo uses only a database it made (emptied at each start); a normal start refuses that one.
-  if (cfg.demo) log.info(`demo database ${await prepareDemoDatabase(db)}`);
-  else await refuseDemoDatabase(db);
 
   const providers = createProviderRegistry({ fakes: cfg.demo ? 'demo' : cfg.devFakes ? 'by-address' : 'off' });
   if (cfg.demo && providers.world) {

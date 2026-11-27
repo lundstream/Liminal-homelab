@@ -6,6 +6,11 @@
 
 export type JsonPath = Array<string | number>;
 
+// Limits against a hostile or wrong answer (found by the review in item 51: 128 MB of "[[[[" made one
+// frame each, and the kept values had no limit together). The real sources nest fewer than ten levels.
+const MAX_NESTING = 512;
+const MAX_KEY_CHARS = 64 * 1024;
+
 type Frame = { type: 'o'; key: string | null; state: 'key' | 'colon' | 'value' | 'comma' } | { type: 'a'; index: number; state: 'value' | 'comma' };
 
 export class JsonSelector {
@@ -20,6 +25,7 @@ export class JsonSelector {
   private capture: { depth: number; path: JsonPath; parts: string[] } | null = null;
   private captureFrom = -1;
   private count = 0;
+  private keptChars = 0;
 
   constructor(
     private readonly select: (path: JsonPath) => boolean,
@@ -27,7 +33,19 @@ export class JsonSelector {
     private readonly maxValueChars = 64 * 1024 * 1024,
     /** Values deeper than this are never selected, so their paths are never built (speed). */
     private readonly maxDepth = Number.POSITIVE_INFINITY,
+    /** All kept values together, as text, and how many: past either the answer is refused. */
+    private readonly maxKeptChars = 96 * 1024 * 1024,
+    private readonly maxValues = 500_000,
   ) {}
+
+  /** Hands out one complete value, within the limits for all of them together. */
+  private emit(path: JsonPath, text: string) {
+    this.keptChars += text.length;
+    this.count++;
+    if (this.keptChars > this.maxKeptChars) throw new Error('JSON: the selected values are too large together');
+    if (this.count > this.maxValues) throw new Error('JSON: too many selected values');
+    this.onValue(path, JSON.parse(text));
+  }
 
   /** How many values were handed out. */
   get selected(): number {
@@ -62,8 +80,7 @@ export class JsonSelector {
       const path = this.capture.path;
       this.capture = null;
       this.captureFrom = -1;
-      this.count++;
-      this.onValue(path, JSON.parse(text));
+      this.emit(path, text);
     }
   }
 
@@ -107,7 +124,7 @@ export class JsonSelector {
           }
           continue;
         }
-        if (this.stringIsKey) this.keyRaw += chunk[i];
+        if (this.stringIsKey && (this.keyRaw += chunk[i]).length > MAX_KEY_CHARS) throw new Error('JSON: a key is too long');
         continue;
       }
       if (this.inPrimitive) {
@@ -159,6 +176,7 @@ export class JsonSelector {
         continue;
       }
       if (!this.expectsValue()) throw new Error(`JSON: unexpected character at ${i}`);
+      if ((c === 123 || c === 91) && this.stack.length >= MAX_NESTING) throw new Error(`JSON: nested deeper than ${MAX_NESTING} levels`);
       this.startValue(chunk, i);
       if (c === 123) this.stack.push({ type: 'o', key: null, state: 'key' });
       else if (c === 91) this.stack.push({ type: 'a', index: 0, state: 'value' });
@@ -187,8 +205,7 @@ export class JsonSelector {
         const text = parts.join('');
         const path = this.capture.path;
         this.capture = null;
-        this.count++;
-        this.onValue(path, JSON.parse(text));
+        this.emit(path, text);
       }
       if (!this.stack.length) this.rootDone = true;
     }

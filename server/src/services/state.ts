@@ -97,13 +97,15 @@ export async function collectTargetState(ctx: AppContext, row: TargetRow, opts: 
   }
 
   // Item 49: the installed list goes to its own tables, with what changed; target_states stays small.
+  // It was read somewhere between `now` and this moment (syncInstalled uses both ends).
+  const readAt = ctx.clock.now();
   const { installed, ...rest } = state;
   state = rest;
   await ctx.db.insert(targetStates).values({ targetId: row.id, attemptedAt: now, ok: true, error: null, state, collectedAt: now, failingSince: null })
     .onConflictDoUpdate({ target: targetStates.targetId, set: { attemptedAt: now, ok: true, error: null, state, collectedAt: now, failingSince: null } });
   if (installed) {
     try {
-      await syncInstalled(ctx, row, installed, now);
+      await syncInstalled(ctx, row, installed, now, readAt);
     } catch (err) {
       // The installed list never makes a collection fail: the updates above are what jobs need.
       ctx.log.warn('storing the installed list failed', { err: errorMessage(err), target: row.name });

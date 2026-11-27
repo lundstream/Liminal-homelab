@@ -29,7 +29,8 @@ docker compose -f docker-compose.demo.yml up --build
 Open <http://localhost:8080/> and sign in as `demo`, password `demo`. On *Targets*, press *Patch*
 on `web-lab`, then *Patch now*, and watch its update fail the health check and roll back. Every page
 says it is the demo; it cannot be pointed at a real machine and answers only on your own computer.
-What is in it and what it refuses: [docs/demo.md](docs/demo.md).
+On Windows, run the commands in PowerShell: from Git Bash, Docker Compose refuses to build in a
+`/c/...` folder. What is in it and what it refuses: [docs/demo.md](docs/demo.md).
 
 ## Install it for real
 
@@ -95,7 +96,8 @@ is installed where, read from dpkg, rpm and the Windows registry.
 
 Only against fakes so far: clusters and migration, Fedora and RHEL themselves (dnf ran on AlmaLinux),
 Windows Server 2019 and 2022, a domain with several domain controllers, mail through a public
-provider, Discord, hosted language models, a Proxmox node whose API is down. Every check, with dates
+provider, Discord, hosted language models, Ubuntu's security notices in the vulnerability watch (only
+recorded answers), a Proxmox node whose API is down. Every check, with dates
 and screenshots:
 [docs/verification-log.md](docs/verification-log.md). The app labels what is built but untried on its
 own overview.

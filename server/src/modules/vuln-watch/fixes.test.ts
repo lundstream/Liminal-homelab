@@ -22,7 +22,8 @@ import { machineStatus } from '../../services/machine-status';
 import { createRing, evaluateAll, setTargetRing, updateRing } from '../../services/rings';
 import { timing, vulnWatch } from './index';
 import { compareDebian } from './dpkg-version';
-import { debianFixed, parseUbuntuNotices } from './fixes';
+import { debianFixed, fixesFor, parseUbuntuNotices, type DebianCache, type UbuntuCache } from './fixes';
+import type { ModuleMachineUpdates } from '../api';
 import type { TargetRow } from '../../services/targets';
 
 const fixture = (name: string) => fs.readFileSync(path.join(import.meta.dirname, 'fixtures', name), 'utf8');
@@ -144,6 +145,35 @@ test('the parsers keep only what a source says: resolved fixes in a release, bin
   assert.equal(n[1].packages.libxi6, '2:1.8.1-1ubuntu0.1');
   assert.equal(n[0].packages.binutils, '2.42-4ubuntu2.11', 'a binary package with the version that fixes it');
   assert.equal(n[0].cves.length, 19);
+});
+
+test('names like constructor or __proto__ from a machine or a source find nothing and stop nothing (review, item 51)', () => {
+  const machine = (os: { id: string; codename: string }, updates: Array<Record<string, unknown>>) => ({
+    targetId: 't', targetName: 'x', kind: 'linux', os: { ...os, version: '13' }, packageManager: 'apt', collectedAt: null, updates,
+  }) as unknown as ModuleMachineUpdates;
+  const update = (name: string, source?: string) => ({
+    id: name, name, currentVersion: '1.0-1', newVersion: '1.0-2', cves: [], ...(source ? { source: { name: source, version: '1.0-2', currentVersion: '1.0-1' } } : {}),
+  });
+  const debian: DebianCache = JSON.parse('{"fetchedAt":"2026-11-27T00:00:00Z","lastModified":null,"releases":{"trixie":{"openssl":[["CVE-2026-0001","1.0-2"]]}}}');
+  const ubuntu: Record<string, UbuntuCache> = JSON.parse('{"noble":{"fetchedAt":"2026-11-27T00:00:00Z","notices":[{"id":"USN-1-1","published":"2026-11-01T00:00:00Z","packages":{"libxi6":"1.0-2"},"cves":["CVE-2026-0002"]}]}}');
+  const data = { debian, ubuntu, msrc: [] };
+  const deb = machine({ id: 'debian', codename: 'trixie' }, []);
+  for (const name of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
+    assert.equal(fixesFor(deb, update('x', name) as never, data), null, `a source package named ${name}`);
+    assert.equal(fixesFor(machine({ id: 'debian', codename: name }, []), update('libssl3t64', 'openssl') as never, data), null, `a release named ${name}`);
+    assert.equal(fixesFor(machine({ id: 'ubuntu', codename: name }, []), update('libxi6') as never, data), null, `an Ubuntu release named ${name}`);
+    assert.deepEqual(fixesFor(machine({ id: 'ubuntu', codename: 'noble' }, []), update(name) as never, data)?.cves, [], `an Ubuntu package named ${name}`);
+  }
+  // The real names still work beside them.
+  assert.deepEqual(fixesFor(deb, update('libssl3t64', 'openssl') as never, data)?.cves, ['CVE-2026-0001']);
+  assert.deepEqual(fixesFor(machine({ id: 'ubuntu', codename: 'noble' }, []), update('libxi6') as never, data)?.cves, ['CVE-2026-0002']);
+  // A notice that names a package "__proto__" keeps it as a name and changes no prototype.
+  const notices = parseUbuntuNotices(JSON.stringify({ notices: [{ id: 'USN-2-1', published: '2026-11-02T00:00:00', cves_ids: ['CVE-2026-0003'], release_packages: { noble: [{ name: '__proto__', version: '1.0-2' }, { name: 'libxi6', version: '1.0-2' }] } }] }), 'noble');
+  assert.deepEqual(Object.keys(notices[0].packages).sort(), ['__proto__', 'libxi6']);
+  assert.equal(Object.getPrototypeOf(notices[0].packages), null);
+  assert.equal(({} as Record<string, unknown>).version, undefined, 'no prototype was touched');
+  // The tracker's entries for a release named like an Object method are not found either.
+  assert.deepEqual(debianFixed({ 'CVE-2026-0004': { releases: { trixie: { status: 'resolved', fixed_version: '1.0-2' } } } }, 'constructor'), []);
 });
 
 test('nothing is fetched for the fixes until each source is confirmed', async () => {

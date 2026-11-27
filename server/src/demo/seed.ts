@@ -3,12 +3,12 @@
 // pretend home is added through the same services the UI uses, and the history (patches that went
 // well, a rollback, the versions it held back, an approval) is made by the real job engine against
 // the fake providers, on a clock set back in time. Nothing is written into the job tables by hand.
-import { count, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import type { AppContext, Clock } from '../context';
 import type { Config } from '../config';
 import type { Db } from '../db';
 import { runMigrations } from '../db';
-import { credentials, healthChecks, inventoryItems, jobs, rings, targets, users } from '../db/schema';
+import { healthChecks, inventoryItems, jobs, rings, users } from '../db/schema';
 import type { SecretBox } from '../lib/secretbox';
 import type { Logger } from '../lib/log';
 import type { MailTransport } from '../lib/smtp';
@@ -61,20 +61,29 @@ export const demoMailer: MailTransport = {
 };
 
 /**
- * Before the demo touches its database: a database it made before is emptied and used again; an
- * empty one is used; anything else (a user, a target or a credential that the demo did not make)
- * is a real installation, and the demo refuses to start.
+ * Before the demo touches its database, and before any migration: a database it made before (its
+ * marker) is emptied and used again; an empty one (no table at all) is migrated and used; anything
+ * else is refused untouched: a real installation, even one whose setup never finished, or another
+ * program's database. Found by the review in item 51: the migrations used to run first, so a newer
+ * demo pointed at a real database changed its schema before refusing it, and a real installation
+ * without a user yet counted as empty.
  */
 export async function prepareDemoDatabase(db: Db): Promise<'fresh' | 'reset'> {
-  if (await getState<unknown>({ db }, MARKER)) {
-    await db.$client.query('DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public; DROP SCHEMA IF EXISTS drizzle CASCADE;');
+  const q = db.$client;
+  const hasSettings = (await q.query<{ ok: boolean }>(`SELECT to_regclass('public.settings') IS NOT NULL AS ok`)).rows[0].ok;
+  const marked = hasSettings && ((await q.query('SELECT 1 FROM public.settings WHERE key = $1', [`state:${MARKER}`])).rowCount ?? 0) > 0;
+  if (marked) {
+    await q.query('DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public; DROP SCHEMA IF EXISTS drizzle CASCADE;');
     await runMigrations(db);
     return 'reset';
   }
-  const n = async (t: typeof users | typeof targets | typeof credentials) => Number((await db.select({ n: count() }).from(t))[0].n);
-  if ((await n(users)) + (await n(targets)) + (await n(credentials)) > 0) {
-    throw new Error('LIMINAL_DEMO=1, but this database holds a real installation (users, targets or credentials the demo did not make). The demo never uses a real database: start it with docker-compose.demo.yml, which gives it one of its own.');
+  const tables = Number((await q.query<{ n: string }>(
+    `SELECT count(*) AS n FROM information_schema.tables WHERE table_schema NOT IN ('pg_catalog', 'information_schema')`,
+  )).rows[0].n);
+  if (tables > 0) {
+    throw new Error('LIMINAL_DEMO=1, but this database is not empty and the demo did not make it: it holds a real installation or another program\'s tables, and was left as it was. The demo never uses a real database: start it with docker-compose.demo.yml, which gives it one of its own.');
   }
+  await runMigrations(db);
   return 'fresh';
 }
 

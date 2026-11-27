@@ -31,7 +31,9 @@ docker compose -f docker-compose.demo.yml up --build
 Öppna <http://localhost:8080/> och logga in som `demo` med lösenordet `demo`. Tryck på *Patch* vid
 `web-lab` under *Targets*, sedan *Patch now*, och se uppdateringen fallera hälsokontrollen och rullas
 tillbaka. Varje sida säger att det är demon; den kan inte riktas mot en riktig maskin och svarar bara
-på din egen dator. Vad som finns i den och vad den vägrar: [docs/demo.md](docs/demo.md) (på engelska).
+på din egen dator. På Windows kör du kommandona i PowerShell: från Git Bash vägrar Docker Compose
+att bygga i en mapp som heter `/c/...`. Vad som finns i den och vad den vägrar:
+[docs/demo.md](docs/demo.md) (på engelska).
 
 ## Installera på riktigt
 
@@ -102,7 +104,8 @@ till för hand; vad som är installerat var, läst ur dpkg, rpm och registret i 
 
 Hittills bara mot attrapper: kluster och migrering, Fedora och RHEL själva (dnf kördes på AlmaLinux),
 Windows Server 2019 och 2022, en domän med flera domänkontrollanter, e-post genom en publik leverantör,
-Discord, språkmodeller i molnet, en Proxmoxnod vars API inte svarar. Varje kontroll, med datum och
+Discord, språkmodeller i molnet, Ubuntus säkerhetsmeddelanden i sårbarhetsbevakningen (bara inspelade
+svar), en Proxmoxnod vars API inte svarar. Varje kontroll, med datum och
 skärmbilder: [docs/verification-log.md](docs/verification-log.md). Appen märker själv på sin översikt
 det som är byggt men inte provat.
 

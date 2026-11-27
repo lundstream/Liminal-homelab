@@ -67,3 +67,20 @@ test('a stream of bytes split inside multi-byte characters, and the size limit',
   assert.deepEqual(got, DOC['ke\\y "odd"']);
   await assert.rejects(selectJson(stream(100), () => true, () => undefined, 50), /larger than/);
 });
+
+test('limits against a hostile answer: nesting, a huge key, and the kept values together (review, item 51)', () => {
+  const run = (text: string, select: (p: JsonPath) => boolean, limits: { chars?: number; values?: number } = {}) => {
+    const sel = new JsonSelector(select, () => undefined, 1024 * 1024, Number.POSITIVE_INFINITY, limits.chars, limits.values);
+    sel.write(text);
+    sel.end();
+    return sel.selected;
+  };
+  assert.throws(() => run('['.repeat(100_000), () => false), /nested deeper than 512 levels/);
+  assert.equal(run(`${'['.repeat(400)}${']'.repeat(400)}`, () => false), 0, 'deep but within the limit');
+  assert.throws(() => run(`{"${'k'.repeat(70_000)}":1}`, () => false), /a key is too long/);
+  const many = JSON.stringify({ v: Array.from({ length: 50 }, (_, i) => ({ i, pad: 'x'.repeat(100) })) });
+  const element = (p: JsonPath) => p.length === 2 && p[0] === 'v';
+  assert.equal(run(many, element), 50);
+  assert.throws(() => run(many, element, { values: 10 }), /too many selected values/);
+  assert.throws(() => run(many, element, { chars: 1000 }), /too large together/);
+});

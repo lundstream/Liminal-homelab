@@ -1,7 +1,10 @@
 // Item 44 (D-206): in the demo the process may open exactly one kind of connection, to its own
 // database. Everything else (a TCP or TLS socket, fetch, an SSH session, a DNS lookup of another
-// name, a UDP socket, a child process) is refused here, below every library, so no code path of the
-// app can reach a real machine or the internet from the demo, whatever a route or module does.
+// name or any other DNS query, a UDP socket, a child process) is refused here. demo/early.ts installs
+// it before any other module of the app is evaluated, so a library that keeps a reference to one of
+// these functions keeps the guarded one. What it does not cover: native code that opens sockets by
+// itself (the only native add-ons among the app's libraries are ssh2's optional crypto helpers, which
+// open none) and worker threads (the app starts none).
 import net from 'node:net';
 import dns from 'node:dns';
 import dgram from 'node:dgram';
@@ -83,6 +86,32 @@ export function installNetworkGuard(allowed: AllowedEndpoint[], onRefuse: (what:
     throw refusal(`DNS lookup of ${hostname}`);
   };
 
+  // The resolver family asks DNS servers itself (c-ares, with sockets of its own that bypass the dgram
+  // module): every one of them is refused, by callback, promise or Resolver object alike (found by the
+  // review in item 51: only lookup was guarded). The database's name goes through lookup, never these.
+  const resolvers = ['resolve', 'resolve4', 'resolve6', 'resolveAny', 'resolveCaa', 'resolveCname', 'resolveMx', 'resolveNaptr', 'resolveNs', 'resolvePtr', 'resolveSoa', 'resolveSrv', 'resolveTlsa', 'resolveTxt', 'reverse', 'lookupService'];
+  const replaced: Array<[Record<string, unknown>, string, unknown]> = [];
+  const replace = (o: Record<string, unknown>, k: string, fn: unknown) => {
+    if (typeof o[k] !== 'function') return;
+    replaced.push([o, k, o[k]]);
+    o[k] = fn;
+  };
+  for (const k of resolvers) {
+    const byCallback = (name: unknown, ...rest: unknown[]) => {
+      const cb = rest.find((r) => typeof r === 'function') as ((e: Error) => void) | undefined;
+      const err = refusal(`DNS ${k} of ${String(name)}`);
+      if (cb) process.nextTick(() => cb(err));
+      else throw err;
+    };
+    const byPromise = async (name: unknown) => {
+      throw refusal(`DNS ${k} of ${String(name)}`);
+    };
+    replace(dns as unknown as Record<string, unknown>, k, byCallback);
+    replace(dns.Resolver.prototype as unknown as Record<string, unknown>, k, byCallback);
+    replace(dns.promises as unknown as Record<string, unknown>, k, byPromise);
+    replace(dns.promises.Resolver.prototype as unknown as Record<string, unknown>, k, byPromise);
+  }
+
   const realCreateSocket = dgram.createSocket;
   (dgram as unknown as { createSocket: unknown }).createSocket = () => {
     throw refusal('a UDP socket');
@@ -105,6 +134,7 @@ export function installNetworkGuard(allowed: AllowedEndpoint[], onRefuse: (what:
     (dns.promises as unknown as { lookup: unknown }).lookup = realPromiseLookup;
     (dgram as unknown as { createSocket: unknown }).createSocket = realCreateSocket;
     for (const k of spawners) cp[k] = realSpawners[k];
+    for (const [o, k, fn] of replaced.reverse()) o[k] = fn;
     syncBuiltinESMExports();
   };
 }

@@ -12,6 +12,16 @@ const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const CVE = /^CVE-\d{4}-\d{4,}$/;
 
+/**
+ * A key's own value, never an inherited one. Package names and codenames come from the machines and
+ * the sources: "constructor" or "toString" must not find Object's methods, and "__proto__" must not
+ * reach a prototype (found by the review in item 51: one such name stopped every machine's fixes).
+ */
+const own = <T>(o: Record<string, T> | null | undefined, k: string | null | undefined): T | undefined =>
+  (o && k != null && Object.hasOwn(o, k) ? o[k] : undefined);
+/** A map for names from outside: no prototype, so no key is special. */
+const dict = <T>(): Record<string, T> => Object.create(null) as Record<string, T>;
+
 export const DEBIAN_PATH = '/tracker/data/json';
 export const MSRC_UPDATES_PATH = '/cvrf/v3.0/updates';
 export const msrcDocPath = (id: string) => `/cvrf/v3.0/cvrf/${encodeURIComponent(id)}`;
@@ -74,7 +84,7 @@ export async function refreshFixes(d: FixesDeps): Promise<FixesResult> {
   const kev = (await d.kev()) ?? new Set<string>();
   const fixes: ModuleUpdateFix[] = [];
   const debian = (await api.store.get<DebianCache>('fixes', 'debian'))?.data ?? null;
-  const ubuntu: Record<string, UbuntuCache> = {};
+  const ubuntu = dict<UbuntuCache>();
   for (const m of ubuntuMachines) {
     const c = (await api.store.get<UbuntuCache>('fixes', `ubuntu-${m.os!.codename}`))?.data;
     if (c) ubuntu[m.os!.codename!] = c;
@@ -82,7 +92,13 @@ export async function refreshFixes(d: FixesDeps): Promise<FixesResult> {
   const msrc = (await api.store.find<MsrcDoc>('msrc')).map((x) => x.data);
   for (const m of withUpdates) {
     for (const u of m.updates) {
-      const found = fixesFor(m, u, { debian, ubuntu, msrc });
+      // One update the data cannot answer for is left out, never the whole round.
+      let found: ReturnType<typeof fixesFor> = null;
+      try {
+        found = fixesFor(m, u, { debian, ubuntu, msrc });
+      } catch (err) {
+        r.errors.push(`${m.targetName}: ${u.name}: ${(err as Error).message}`);
+      }
       if (!found) continue;
       const k = found.cves.filter((c) => kev.has(c));
       fixes.push({ pendingUpdateId: u.id, cves: found.cves, kev: k, source: found.source, fetchedAt: found.fetchedAt });
@@ -104,22 +120,25 @@ type Update = ModuleMachineUpdates['updates'][number];
 export function fixesFor(m: ModuleMachineUpdates, u: Update, data: { debian: DebianCache | null; ubuntu: Record<string, UbuntuCache>; msrc: MsrcDoc[] }): { cves: string[]; source: string; fetchedAt: string } | null {
   const between = (fixed: string, from: string | null, to: string | null) => !!from && !!to && compareDebian(fixed, from) > 0 && compareDebian(fixed, to) <= 0;
   if (m.os?.id === 'debian' && m.os.codename && data.debian) {
-    const rel = data.debian.releases[m.os.codename];
-    if (!rel || !u.source || !(u.source.name in rel)) return null;
-    const cves = rel[u.source.name].filter(([, fixed]) => between(fixed, u.source!.currentVersion, u.source!.version)).map(([c]) => c);
+    const entries = own(own(data.debian.releases, m.os.codename), u.source?.name);
+    if (!u.source || !Array.isArray(entries)) return null;
+    const cves = entries.filter(([, fixed]) => between(fixed, u.source!.currentVersion, u.source!.version)).map(([c]) => c);
     return { cves: [...new Set(cves)].sort(), source: FIX_SOURCES.debian, fetchedAt: data.debian.fetchedAt };
   }
-  if (m.os?.id === 'ubuntu' && m.os.codename && data.ubuntu[m.os.codename]) {
-    const c = data.ubuntu[m.os.codename];
-    const cves = c.notices.filter((n) => n.packages[u.name] && between(n.packages[u.name], u.currentVersion, u.newVersion)).flatMap((n) => n.cves);
+  const c = m.os?.id === 'ubuntu' ? own(data.ubuntu, m.os.codename) : undefined;
+  if (c) {
+    const cves = c.notices.filter((n) => {
+      const fixed = own(n.packages, u.name);
+      return typeof fixed === 'string' && between(fixed, u.currentVersion, u.newVersion);
+    }).flatMap((n) => n.cves);
     return { cves: [...new Set(cves)].sort(), source: FIX_SOURCES.ubuntu, fetchedAt: c.fetchedAt };
   }
   if (m.kind === 'windows') {
     const kb = /^KB(\d{6,8})$/.exec(u.name)?.[1];
-    const fromMsrc = kb ? data.msrc.filter((doc) => doc.kbs[kb]) : [];
-    const own = u.cves.filter((c) => CVE.test(c));
-    if (!fromMsrc.length && !own.length) return data.msrc.length && kb ? { cves: [], source: FIX_SOURCES.msrc, fetchedAt: newestFetch(data.msrc) } : null;
-    const cves = [...new Set([...fromMsrc.flatMap((doc) => doc.kbs[kb!]), ...own])].sort();
+    const fromMsrc = kb ? data.msrc.filter((doc) => Array.isArray(own(doc.kbs, kb))) : [];
+    const listed = u.cves.filter((x) => CVE.test(x));
+    if (!fromMsrc.length && !listed.length) return data.msrc.length && kb ? { cves: [], source: FIX_SOURCES.msrc, fetchedAt: newestFetch(data.msrc) } : null;
+    const cves = [...new Set([...fromMsrc.flatMap((doc) => own(doc.kbs, kb) ?? []), ...listed])].sort();
     return { cves, source: fromMsrc.length ? FIX_SOURCES.msrc : FIX_SOURCES.windows, fetchedAt: fromMsrc.length ? newestFetch(fromMsrc) : (m.collectedAt ?? new Date(0).toISOString()) };
   }
   return null;
@@ -134,7 +153,7 @@ async function refreshDebian(d: FixesDeps, machines: ModuleMachineUpdates[], r: 
   const wanted = new Set(machines.flatMap((m) => m.updates.map((u) => u.source?.name).filter((x): x is string => !!x)));
   const releases = new Set(machines.map((m) => m.os!.codename!));
   const cached = (await api.store.get<DebianCache>('fixes', 'debian'))?.data ?? null;
-  const covered = cached && [...releases].every((rel) => cached.releases[rel]) && [...wanted].every((p) => [...releases].some((rel) => p in (cached.releases[rel] ?? {})));
+  const covered = cached && [...releases].every((rel) => own(cached.releases, rel)) && [...wanted].every((p) => [...releases].some((rel) => own(own(cached.releases, rel), p) !== undefined));
   if (cached && covered && api.now().getTime() - Date.parse(cached.fetchedAt) < 20 * HOUR) return;
   await d.spaced('debian');
   const res = await api.http.jsonValues('debian', {
@@ -151,8 +170,8 @@ async function refreshDebian(d: FixesDeps, machines: ModuleMachineUpdates[], r: 
     return;
   }
   if (res.status !== 200) throw new Error(`the tracker answered ${res.status}`);
-  const out: DebianCache = { fetchedAt: api.now().toISOString(), lastModified: res.headers['last-modified'] ?? null, releases: {} };
-  for (const rel of releases) out.releases[rel] = {};
+  const out: DebianCache = { fetchedAt: api.now().toISOString(), lastModified: res.headers['last-modified'] ?? null, releases: dict() };
+  for (const rel of releases) out.releases[rel] = dict();
   for (const { path, value } of res.values) {
     const pkg = String(path[0]);
     for (const rel of releases) out.releases[rel][pkg] = debianFixed(value, rel);
@@ -169,7 +188,7 @@ export function debianFixed(entries: unknown, release: string): Array<[string, s
   const out: Array<[string, string]> = [];
   for (const [id, e] of Object.entries(entries as Record<string, unknown>)) {
     if (!CVE.test(id) || !e || typeof e !== 'object') continue;
-    const rel = (e as { releases?: Record<string, { status?: unknown; fixed_version?: unknown }> }).releases?.[release];
+    const rel = own((e as { releases?: Record<string, { status?: unknown; fixed_version?: unknown }> }).releases, release);
     const fixed = typeof rel?.fixed_version === 'string' ? rel.fixed_version : '';
     // "0" means the release was never affected: nothing to fix by an update.
     if (rel?.status === 'resolved' && fixed && fixed !== '0' && fixed.length < 120) out.push([id, fixed]);
@@ -220,7 +239,7 @@ export function parseUbuntuNotices(text: string, release: string): UbuntuNotice[
     const published = typeof n.published === 'string' ? n.published : '';
     if (!/^USN-\d+-\d+$/.test(id) || Number.isNaN(Date.parse(published))) continue;
     const pkgs = (n.release_packages as Record<string, unknown> | undefined)?.[release];
-    const packages: Record<string, string> = {};
+    const packages = dict<string>();
     if (Array.isArray(pkgs)) {
       for (const p of pkgs as Array<Record<string, unknown>>) {
         if (p.is_source === true || typeof p.name !== 'string' || typeof p.version !== 'string') continue;
@@ -254,7 +273,7 @@ async function refreshMsrc(d: FixesDeps, machines: ModuleMachineUpdates[], r: Fi
       select: (p) => p.length === 2 && p[0] === 'Vulnerability', maxDepth: 2, maxBytes: 128 * 1024 * 1024, timeoutMs: 5 * 60_000,
     });
     if (res.status !== 200) throw new Error(`the update guide answered ${res.status} for ${doc.id}`);
-    const kbs: Record<string, string[]> = {};
+    const kbs = dict<string[]>();
     for (const { value } of res.values) {
       const v = value as { CVE?: unknown; Remediations?: Array<{ Description?: { Value?: unknown } }> };
       if (typeof v.CVE !== 'string' || !CVE.test(v.CVE)) continue;

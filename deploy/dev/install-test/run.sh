@@ -32,7 +32,7 @@ log "checks after install"
 ls -la /etc/liminal /etc/liminal/tls
 stat -c '%n %U:%G %a' /etc/liminal/secret.key /etc/liminal/tls/key.pem /etc/liminal/tls/cert.pem
 cat .env | sed 's/POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=<set>/'
-curl -fsSk https://127.0.0.1/api/health; echo
+curl -fsSk https://127.0.0.1/api/v1/health; echo
 docker compose ps --format '{{.Service}} {{.State}} {{.Status}}'
 
 log "third run: idempotent, keeps key, certificate and .env"

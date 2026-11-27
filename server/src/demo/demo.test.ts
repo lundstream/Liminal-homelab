@@ -36,11 +36,33 @@ let registry: ProviderRegistry;
 let app: FastifyInstance;
 let cookie = '';
 // What the database checks said before the demo made its story (the tests share one database).
-const early: { fresh?: string; real?: Error; notMarked?: boolean; usersLeft?: number } = {};
+const early: {
+  fresh?: string; real?: Error; notMarked?: boolean; usersLeft?: number; unfinished?: Error; other?: Error; otherTables?: string[]; migrationsBefore?: number; migrationsAfter?: number;
+} = {};
+
+const emptyDatabase = (c: TestContext) => c.db.$client.query('DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public; DROP SCHEMA IF EXISTS drizzle CASCADE;');
+const tablesOf = async (c: TestContext) => (await c.db.$client.query<{ t: string }>(
+  `SELECT table_schema || '.' || table_name AS t FROM information_schema.tables WHERE table_schema NOT IN ('pg_catalog', 'information_schema') ORDER BY 1`,
+)).rows.map((r) => r.t);
 
 before(async () => {
   ctx = await createTestContext({ demo: true, devFakes: false });
+  // Another program's database (one table of its own): refused, and no table of the app's added to it.
+  await emptyDatabase(ctx);
+  await ctx.db.$client.query('CREATE TABLE public.other_app (x int)');
+  early.other = await prepareDemoDatabase(ctx.db).then(() => undefined, (e: Error) => e);
+  early.otherTables = await tablesOf(ctx);
+  // An empty database: the demo migrates it and uses it.
+  await emptyDatabase(ctx);
   early.fresh = await prepareDemoDatabase(ctx.db);
+  // A real installation whose setup never finished (the schema, no user yet): refused, not migrated again.
+  early.migrationsBefore = Number((await ctx.db.$client.query('SELECT count(*) AS n FROM drizzle.__drizzle_migrations')).rows[0].n);
+  await ctx.db.$client.query('DELETE FROM drizzle.__drizzle_migrations WHERE id = (SELECT max(id) FROM drizzle.__drizzle_migrations)');
+  early.unfinished = await prepareDemoDatabase(ctx.db).then(() => undefined, (e: Error) => e);
+  early.migrationsAfter = Number((await ctx.db.$client.query('SELECT count(*) AS n FROM drizzle.__drizzle_migrations')).rows[0].n);
+  await emptyDatabase(ctx);
+  await prepareDemoDatabase(ctx.db);
+  // And one with a user.
   const [owner] = await ctx.db.insert(users).values({ username: 'owner', passwordHash: 'x' }).returning();
   early.real = await prepareDemoDatabase(ctx.db).then(() => undefined, (e: Error) => e);
   early.usersLeft = (await ctx.db.select().from(users)).length;
@@ -79,6 +101,11 @@ test('the demo refuses a database that holds a real installation, and a normal s
   assert.equal(early.fresh, 'fresh', 'an empty database is fine');
   assert.match(String(early.real?.message), /holds a real installation/);
   assert.equal(early.usersLeft, 1, 'nothing was removed');
+  // Found by the review in item 51: refused before any migration, so a refused database keeps its schema.
+  assert.match(String(early.unfinished?.message), /holds a real installation/, 'an installation without a user is not empty');
+  assert.equal(early.migrationsAfter, (early.migrationsBefore ?? 0) - 1, 'the missing migration was not applied');
+  assert.match(String(early.other?.message), /another program's tables/);
+  assert.deepEqual(early.otherTables, ['public.other_app'], 'another program\'s database got no table of the app');
   assert.equal(early.notMarked, true, 'a normal start accepts a database the demo never made');
   // This test's database was made by the demo: a normal start refuses it.
   assert.ok(await getState(ctx, 'demo.database'));
@@ -205,6 +232,21 @@ test('the demo cannot be pointed at a real machine: connections, mail, models, c
   assert.equal((await call('POST', `/api/v1/targets/${(await target('files01')).id}/preflight`)).statusCode, 200);
 });
 
+test('a visitor can make a script and schedule it on a pretend machine, as the form does: preview, then save', async () => {
+  const sc = await call('POST', '/api/v1/scripts', { name: 'demo-hello', language: 'sh', body: 'echo hello', expectedExitCodes: [0], timeoutSeconds: 60 });
+  assert.equal(sc.statusCode, 200, sc.body);
+  const what = { kind: 'script', itemId: sc.json().id, version: 1, op: 'run' };
+  const targeting = { kind: 'targets', ids: [(await target('files01')).id] };
+  const p = await call('POST', '/api/v1/schedules/preview', { what, targeting, timing: { kind: 'manual' } });
+  assert.equal(p.statusCode, 200, p.body);
+  const ids = p.json().resolution.included.map((t: { id: string }) => t.id);
+  assert.equal(ids.length, 1);
+  const s = await call('POST', '/api/v1/schedules', { name: 'demo hello', what, targeting, timing: { kind: 'manual' }, confirmedTargetIds: ids });
+  assert.equal(s.statusCode, 200, s.body);
+  const listed = (await call('GET', '/api/v1/schedules')).json();
+  assert.ok((listed.schedules ?? listed).some((x: { name: string }) => x.name === 'demo hello'));
+});
+
 test('every route on the allow-list exists, and the sign-in page names the demo account', async () => {
   for (const entry of demoAllowList()) {
     const [method, url] = entry.split(' ');
@@ -249,6 +291,15 @@ test('the network guard lets only the database through: sockets, fetch, DNS and 
     const lookup = await new Promise<Error | null>((resolve) => dns.lookup('example.com', (e) => resolve(e)));
     assert.match(String(lookup?.message), /DNS lookup of example.com/);
     await assert.rejects(dns.promises.lookup('example.com'), /DNS lookup of example.com/);
+    // The resolver family asks DNS servers by itself (found by the review in item 51): refused in every form.
+    const viaCallback = await new Promise<Error | null>((resolve) => dns.resolve4('example.com', (e) => resolve(e)));
+    assert.match(String(viaCallback?.message), /DNS resolve4 of example.com/);
+    await assert.rejects(dns.promises.resolveMx('example.com'), /DNS resolveMx of example.com/);
+    await assert.rejects(new dns.promises.Resolver().resolveTxt('example.com'), /DNS resolveTxt of example.com/);
+    const viaResolver = await new Promise<Error | null>((resolve) => new dns.Resolver().resolve('example.com', (e) => resolve(e)));
+    assert.match(String(viaResolver?.message), new RegExp(DEMO_REFUSED));
+    const service = await new Promise<Error | null>((resolve) => dns.lookupService('192.0.2.1', 22, (e) => resolve(e)));
+    assert.match(String(service?.message), /DNS lookupService/);
     assert.throws(() => childProcess.spawn('trivy', ['--version']), /starting a program/);
     assert.throws(() => spawn('ssh', ['host']), /starting a program/, 'named imports see the guard too');
     // The app still listens on all addresses (found when the demo first started: 0.0.0.0 goes through lookup).
