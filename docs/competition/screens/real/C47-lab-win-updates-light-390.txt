@@ -1,0 +1,27 @@
+Pending updates: lab-win
+✕
+System
+Microsoft Windows Server 2025 Standard Evaluation (build 26100.32230)
+Support
+Windows Server 2025 is supported until 2034-11-14
+Last install
+Jan 1, 1601, 12:00 AM
+1 pending update fixes a known exploited vulnerability (CVE-2026-111497, in CISA's catalogue). 2 updates here fix 647 known CVEs, according to Microsoft Security Update Guide, fetched Nov 27, 2026, 03:33 AM. Updates without a CVE here are not known to be safe: no source named one for them.
+PACKAGE / UPDATE	CURRENT	NEW	SECURITY	FIRST SEEN
+KB5131080
+2026-11 Security Update (KB5131080) (26100.33822)
+known exploited: CVE-2026-111497 fixes 628 CVEs (CVE-2026-100223, CVE-2026-102200, CVE-2026-102219, …)
+	–	KB5131080	security	1 d ago
+KB5127690
+2026-10 .NET Framework Security Update (KB5127690)
+fixes 19 CVEs (CVE-2026-102869, CVE-2026-108398, CVE-2026-58280, …)
+	–	KB5127690	security	1 d ago
+KB5007651
+Update for Windows Security platform - KB5007651 (Version 10.0.29680.1000) - Current Channel (Broad)
+	–	KB5007651	–	1 d ago
+KB890830
+Windows Malicious Software Removal Tool x64 - v5.147 (KB890830)
+	–	KB890830	–	1 d ago
+Collected 14 min ago
+Collect now
+Close

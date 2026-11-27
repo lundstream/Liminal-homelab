@@ -1,0 +1,25 @@
+#cloud-config
+# Item 48b (docs/lab.md): lab-dnf, AlmaLinux 9.8 from the GenericCloud image of 2026-08-10, NOT upgraded,
+# so real dnf updates are pending. Nothing refreshes or installs on its own between the runs
+# (dnf-makecache.timer off; dnf-automatic is not installed). make-seed.sh replaces __NAME__ and
+# __LAB_ADMIN_KEY__.
+hostname: __NAME__
+timezone: Europe/Stockholm
+users:
+  - name: labadmin
+    gecos: Lab admin (builds the lab; not used by the app)
+    groups: [wheel]
+    shell: /bin/bash
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    lock_passwd: true
+    ssh_authorized_keys:
+      - __LAB_ADMIN_KEY__
+ssh_pwauth: false
+package_update: false
+package_upgrade: false
+packages:
+  - qemu-guest-agent
+runcmd:
+  - systemctl enable --now qemu-guest-agent
+  - systemctl disable --now dnf-makecache.timer
+  - touch /etc/cloud/cloud-init.disabled

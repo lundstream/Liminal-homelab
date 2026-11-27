@@ -1,0 +1,51 @@
+{
+ "DocumentTitle": {
+  "Value": "October 2026 Security Updates"
+ },
+ "Vulnerability": [
+  {
+   "CVE": "CVE-2026-102869",
+   "Title": {
+    "Value": ".NET and Visual Studio Elevation of Privilege Vulnerability"
+   },
+   "Remediations": [
+    {
+     "Description": {
+      "Value": "5127690"
+     },
+     "Type": 2,
+     "SubType": "Security Update"
+    },
+    {
+     "Description": {
+      "Value": "Release Notes"
+     },
+     "Type": 2,
+     "SubType": "Security Update"
+    }
+   ]
+  },
+  {
+   "CVE": "CVE-2026-108398",
+   "Title": {
+    "Value": ".NET Framework Security Feature Bypass Vulnerability"
+   },
+   "Remediations": [
+    {
+     "Description": {
+      "Value": "5127690"
+     },
+     "Type": 2,
+     "SubType": "Security Update"
+    },
+    {
+     "Description": {
+      "Value": "5126868"
+     },
+     "Type": 2,
+     "SubType": "Security Update"
+    }
+   ]
+  }
+ ]
+}

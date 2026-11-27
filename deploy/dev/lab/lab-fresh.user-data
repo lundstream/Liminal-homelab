@@ -1,0 +1,24 @@
+#cloud-config
+# Item 46 (docs/lab.md): lab-fresh, a plain Debian 13 VM on which the install guide is tried as a
+# stranger would. Nothing is prepared for the app: only the lab admin (to type the guide's commands,
+# as root through sudo) and the QEMU guest agent (so the lab reads its address without scanning).
+# make-seed.sh replaces __NAME__ and __LAB_ADMIN_KEY__.
+hostname: __NAME__
+timezone: Europe/Stockholm
+users:
+  - name: labadmin
+    gecos: Lab admin (types the guide's commands; not used by the app)
+    groups: [sudo]
+    shell: /bin/bash
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    lock_passwd: true
+    ssh_authorized_keys:
+      - __LAB_ADMIN_KEY__
+ssh_pwauth: false
+package_update: true
+package_upgrade: false
+packages:
+  - qemu-guest-agent
+runcmd:
+  - systemctl enable --now qemu-guest-agent
+  - touch /etc/cloud/cloud-init.disabled

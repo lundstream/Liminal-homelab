@@ -1,0 +1,329 @@
+Pending updates: lab-linux
+✕
+System
+Debian GNU/Linux 13 (trixie), kernel 6.12.41+deb13-cloud-amd64
+Support
+Debian 13 (trixie) is supported until 2030-06-30
+2 pending updates fix a known exploited vulnerability (CVE-2025-39682, CVE-2025-39964, CVE-2026-111497, CVE-2026-31431, CVE-2026-46300, CVE-2026-53266, CVE-2026-53362, in CISA's catalogue). 95 updates here fix 7987 known CVEs, according to Debian security tracker, fetched Nov 27, 2026, 03:33 AM. Updates without a CVE here are not known to be safe: no source named one for them.
+PACKAGE / UPDATE	CURRENT	NEW	SECURITY	FIRST SEEN
+libbrotli1
+known exploited: CVE-2026-111497 fixes CVE-2026-111497
+	1.1.0-2+b7	1.1.0-2+deb13u1	security	1 d ago
+linux-image-cloud-amd64
+known exploited: CVE-2025-39682, CVE-2025-39964, CVE-2026-31431, CVE-2026-46300, CVE-2026-53266, CVE-2026-53362 fixes 7577 CVEs (CVE-2024-14027, CVE-2024-36331, CVE-2024-52560, …)
+	6.12.41-1	6.12.118-1	security	1 d ago
+apt
+fixes CVE-2026-109518
+	3.0.3	3.0.4	security	1 d ago
+apt-utils
+fixes CVE-2026-109518
+	3.0.3	3.0.4	security	1 d ago
+bind9-host
+fixes 41 CVEs (CVE-2025-13878, CVE-2025-40778, CVE-2025-40780, …)
+	1:9.20.11-4	1:9.20.30-1~deb13u1	security	1 d ago
+bind9-libs
+fixes 41 CVEs (CVE-2025-13878, CVE-2025-40778, CVE-2025-40780, …)
+	1:9.20.11-4	1:9.20.30-1~deb13u1	security	1 d ago
+bsdextrautils
+fixes 7 CVEs (CVE-2025-14104, CVE-2026-13595, CVE-2026-27456, …)
+	2.41-5	2.41.5-0+deb13u1	security	1 d ago
+bsdutils
+fixes 7 CVEs (CVE-2025-14104, CVE-2026-13595, CVE-2026-27456, …)
+	1:2.41-5	1:2.41.5-0+deb13u1	security	1 d ago
+curl
+fixes 21 CVEs (CVE-2025-10148, CVE-2025-11563, CVE-2025-13034, …)
+	8.14.1-2	8.14.1-2+deb13u7	security	1 d ago
+dhcpcd-base
+fixes 6 CVEs (CVE-2025-70102, CVE-2026-14258, CVE-2026-56113, …)
+	1:10.1.0-11	1:10.1.0-11+deb13u5	–	1 d ago
+dpkg
+fixes CVE-2026-2219
+	1.22.21	1.22.22	–	1 d ago
+eject
+fixes 7 CVEs (CVE-2025-14104, CVE-2026-13595, CVE-2026-27456, …)
+	2.41-5	2.41.5-0+deb13u1	security	1 d ago
+fdisk
+fixes 7 CVEs (CVE-2025-14104, CVE-2026-13595, CVE-2026-27456, …)
+	2.41-5	2.41.5-0+deb13u1	security	1 d ago
+grub-common
+fixes 7 CVEs (CVE-2025-54770, CVE-2025-54771, CVE-2025-61661, …)
+	2.12-9	2.12-9+deb13u4	–	1 d ago
+grub-efi-amd64-bin
+fixes 7 CVEs (CVE-2025-54770, CVE-2025-54771, CVE-2025-61661, …)
+	2.12-9	2.12-9+deb13u4	–	1 d ago
+grub-efi-amd64-unsigned
+fixes 7 CVEs (CVE-2025-54770, CVE-2025-54771, CVE-2025-61661, …)
+	2.12-9	2.12-9+deb13u4	–	1 d ago
+grub-pc-bin
+fixes 7 CVEs (CVE-2025-54770, CVE-2025-54771, CVE-2025-61661, …)
+	2.12-9	2.12-9+deb13u4	–	1 d ago
+grub2-common
+fixes 7 CVEs (CVE-2025-54770, CVE-2025-54771, CVE-2025-61661, …)
+	2.12-9	2.12-9+deb13u4	–	1 d ago
+gzip
+fixes 2 CVEs (CVE-2026-41991, CVE-2026-41992)
+	1.13-1	1.13-1+deb13u1	–	1 d ago
+libapt-pkg7.0
+fixes CVE-2026-109518
+	3.0.3	3.0.4	security	1 d ago
+libblkid1
+fixes 7 CVEs (CVE-2025-14104, CVE-2026-13595, CVE-2026-27456, …)
+	2.41-5	2.41.5-0+deb13u1	security	1 d ago
+libc-bin
+fixes 22 CVEs (CVE-2025-15281, CVE-2026-0861, CVE-2026-0915, …)
+	2.41-12	2.41-12+deb13u5	–	1 d ago
+libc-l10n
+fixes 22 CVEs (CVE-2025-15281, CVE-2026-0861, CVE-2026-0915, …)
+	2.41-12	2.41-12+deb13u5	–	1 d ago
+libc6
+fixes 22 CVEs (CVE-2025-15281, CVE-2026-0861, CVE-2026-0915, …)
+	2.41-12	2.41-12+deb13u5	–	1 d ago
+libcap2
+fixes CVE-2026-4878
+	1:2.75-10+b1	1:2.75-10+deb13u1+b3	–	1 d ago
+libcap2-bin
+fixes CVE-2026-4878
+	1:2.75-10+b1	1:2.75-10+deb13u1+b3	–	1 d ago
+libcurl4t64
+fixes 21 CVEs (CVE-2025-10148, CVE-2025-11563, CVE-2025-13034, …)
+	8.14.1-2	8.14.1-2+deb13u7	security	1 d ago
+libexpat1
+fixes 28 CVEs (CVE-2025-59375, CVE-2026-102633, CVE-2026-24515, …)
+	2.7.1-2	2.9.0-1~deb13u1	security	1 d ago
+libfdisk1
+fixes 7 CVEs (CVE-2025-14104, CVE-2026-13595, CVE-2026-27456, …)
+	2.41-5	2.41.5-0+deb13u1	security	1 d ago
+libfreetype6
+fixes 2 CVEs (CVE-2026-23865, CVE-2026-95512)
+	2.13.3+dfsg-1	2.13.3+dfsg-1+deb13u2	–	1 d ago
+libglib2.0-0t64
+fixes 17 CVEs (CVE-2025-13601, CVE-2025-14087, CVE-2025-14512, …)
+	2.84.3-1	2.84.4-3~deb13u5	–	1 d ago
+libgnutls30t64
+fixes 15 CVEs (CVE-2025-14831, CVE-2025-9820, CVE-2026-33845, …)
+	3.8.9-3	3.8.9-3+deb13u4	security	1 d ago
+libgssapi-krb5-2
+fixes 20 CVEs (CVE-2026-107364, CVE-2026-107884, CVE-2026-111423, …)
+	1.21.3-5	1.21.3-5+deb13u2	security	1 d ago
+libk5crypto3
+fixes 20 CVEs (CVE-2026-107364, CVE-2026-107884, CVE-2026-111423, …)
+	1.21.3-5	1.21.3-5+deb13u2	security	1 d ago
+libkrb5-3
+fixes 20 CVEs (CVE-2026-107364, CVE-2026-107884, CVE-2026-111423, …)
+	1.21.3-5	1.21.3-5+deb13u2	security	1 d ago
+libkrb5support0
+fixes 20 CVEs (CVE-2026-107364, CVE-2026-107884, CVE-2026-111423, …)
+	1.21.3-5	1.21.3-5+deb13u2	security	1 d ago
+liblastlog2-2
+fixes 7 CVEs (CVE-2025-14104, CVE-2026-13595, CVE-2026-27456, …)
+	2.41-5	2.41.5-0+deb13u1	security	1 d ago
+liblzma5
+fixes CVE-2026-34743
+	5.8.1-1	5.8.1-1+deb13u2	security	1 d ago
+libmount1
+fixes 7 CVEs (CVE-2025-14104, CVE-2026-13595, CVE-2026-27456, …)
+	2.41-5	2.41.5-0+deb13u1	security	1 d ago
+libnghttp2-14
+fixes 2 CVEs (CVE-2026-27135, CVE-2026-58055)
+	1.64.0-1.1	1.64.0-1.1+deb13u2	–	1 d ago
+libnss-myhostname
+fixes 4 CVEs (CVE-2026-29111, CVE-2026-40225, CVE-2026-40226, …)
+	257.7-1	257.13-1~deb13u1	–	1 d ago
+libnss-resolve
+fixes 4 CVEs (CVE-2026-29111, CVE-2026-40225, CVE-2026-40226, …)
+	257.7-1	257.13-1~deb13u1	–	1 d ago
+libpam-systemd
+fixes 4 CVEs (CVE-2026-29111, CVE-2026-40225, CVE-2026-40226, …)
+	257.7-1	257.13-1~deb13u1	–	1 d ago
+libpcre2-8-0
+fixes 9 CVEs (CVE-2025-58050, CVE-2026-103111, CVE-2026-86145, …)
+	10.45-1	10.46-1~deb13u3	security	1 d ago
+libpng16-16t64
+fixes 12 CVEs (CVE-2025-64505, CVE-2025-64506, CVE-2025-64720, …)
+	1.6.48-1	1.6.48-1+deb13u6	security	1 d ago
+libpython3.13-minimal
+fixes 30 CVEs (CVE-2025-11468, CVE-2025-12084, CVE-2025-13462, …)
+	3.13.5-2	3.13.5-2+deb13u5	–	1 d ago
+libpython3.13-stdlib
+fixes 30 CVEs (CVE-2025-11468, CVE-2025-12084, CVE-2025-13462, …)
+	3.13.5-2	3.13.5-2+deb13u5	–	1 d ago
+libsmartcols1
+fixes 7 CVEs (CVE-2025-14104, CVE-2026-13595, CVE-2026-27456, …)
+	2.41-5	2.41.5-0+deb13u1	security	1 d ago
+libsodium23
+fixes CVE-2025-69277
+	1.0.18-1+b2	1.0.18-1+deb13u1	security	1 d ago
+libsqlite3-0
+fixes 3 CVEs (CVE-2025-7709, CVE-2026-11822, CVE-2026-11824)
+	3.46.1-7	3.46.1-7+deb13u2	–	1 d ago
+libssh2-1t64
+fixes 10 CVEs (CVE-2025-15661, CVE-2026-55199, CVE-2026-55200, …)
+	1.11.1-1	1.11.1-1+deb13u2	–	1 d ago
+libssl3t64
+fixes 60 CVEs (CVE-2025-11187, CVE-2025-15467, CVE-2025-15468, …)
+	3.5.1-1	3.5.9-1~deb13u1	–	1 d ago
+libsystemd-shared
+fixes 4 CVEs (CVE-2026-29111, CVE-2026-40225, CVE-2026-40226, …)
+	257.7-1	257.13-1~deb13u1	–	1 d ago
+libsystemd0
+fixes 4 CVEs (CVE-2026-29111, CVE-2026-40225, CVE-2026-40226, …)
+	257.7-1	257.13-1~deb13u1	–	1 d ago
+libtasn1-6
+fixes CVE-2025-13151
+	4.20.0-2	4.20.0-2+deb13u1	–	1 d ago
+libudev1
+fixes 4 CVEs (CVE-2026-29111, CVE-2026-40225, CVE-2026-40226, …)
+	257.7-1	257.13-1~deb13u1	–	1 d ago
+libuuid1
+fixes 7 CVEs (CVE-2025-14104, CVE-2026-13595, CVE-2026-27456, …)
+	2.41-5	2.41.5-0+deb13u1	security	1 d ago
+libxml2
+fixes 6 CVEs (CVE-2025-8732, CVE-2025-9714, CVE-2026-0989, …)
+	2.12.7+dfsg+really2.9.14-2.1	2.12.7+dfsg+really2.9.14-2.1+deb13u3	–	1 d ago
+libzstd1
+fixes CVE-2026-124851
+	1.5.7+dfsg-1	1.5.7+dfsg-1+deb13u1	security	1 d ago
+locales
+fixes 22 CVEs (CVE-2025-15281, CVE-2026-0861, CVE-2026-0915, …)
+	2.41-12	2.41-12+deb13u5	–	1 d ago
+login
+fixes 7 CVEs (CVE-2025-14104, CVE-2026-13595, CVE-2026-27456, …)
+	1:4.16.0-2+really2.41-5	1:4.16.0-2+really2.41.5-0+deb13u1	security	1 d ago
+login.defs
+fixes CVE-2026-135901
+	1:4.17.4-2	1:4.17.4-2+deb13u1	security	1 d ago
+mount
+fixes 7 CVEs (CVE-2025-14104, CVE-2026-13595, CVE-2026-27456, …)
+	2.41-5	2.41.5-0+deb13u1	security	1 d ago
+nano
+fixes 2 CVEs (CVE-2026-6842, CVE-2026-6843)
+	8.4-1	8.4-1+deb13u1	–	1 d ago
+openssh-client
+fixes 8 CVEs (CVE-2025-61984, CVE-2025-61985, CVE-2026-3497, …)
+	1:10.0p1-7	1:10.0p1-7+deb13u4	–	1 d ago
+openssh-server
+fixes 8 CVEs (CVE-2025-61984, CVE-2025-61985, CVE-2026-3497, …)
+	1:10.0p1-7	1:10.0p1-7+deb13u4	–	1 d ago
+openssh-sftp-server
+fixes 8 CVEs (CVE-2025-61984, CVE-2025-61985, CVE-2026-3497, …)
+	1:10.0p1-7	1:10.0p1-7+deb13u4	–	1 d ago
+openssl
+fixes 60 CVEs (CVE-2025-11187, CVE-2025-15467, CVE-2025-15468, …)
+	3.5.1-1	3.5.9-1~deb13u1	–	1 d ago
+openssl-provider-legacy
+fixes 60 CVEs (CVE-2025-11187, CVE-2025-15467, CVE-2025-15468, …)
+	3.5.1-1	3.5.9-1~deb13u1	–	1 d ago
+passwd
+fixes CVE-2026-135901
+	1:4.17.4-2	1:4.17.4-2+deb13u1	security	1 d ago
+perl-base
+fixes 14 CVEs (CVE-2025-15649, CVE-2026-12087, CVE-2026-13221, …)
+	5.40.1-6	5.40.1-6+deb13u1	–	1 d ago
+python3-cryptography
+fixes CVE-2026-26007
+	43.0.0-3	43.0.0-3+deb13u1	–	1 d ago
+python3-idna
+fixes CVE-2026-45409
+	3.10-1	3.10-1+deb13u1	–	1 d ago
+python3-jwt
+fixes CVE-2026-32597
+	2.10.1-2	2.10.1-2+deb13u1	security	1 d ago
+python3-requests
+fixes CVE-2024-47081
+	2.32.3+dfsg-5	2.32.3+dfsg-5+deb13u1	–	1 d ago
+python3-urllib3
+fixes 3 CVEs (CVE-2025-66418, CVE-2026-21441, CVE-2026-44431)
+	2.3.0-3	2.3.0-3+deb13u2	security	1 d ago
+python3.13
+fixes 30 CVEs (CVE-2025-11468, CVE-2025-12084, CVE-2025-13462, …)
+	3.13.5-2	3.13.5-2+deb13u5	–	1 d ago
+python3.13-minimal
+fixes 30 CVEs (CVE-2025-11468, CVE-2025-12084, CVE-2025-13462, …)
+	3.13.5-2	3.13.5-2+deb13u5	–	1 d ago
+sed
+fixes CVE-2026-5958
+	4.9-2	4.9-2+deb13u1	–	1 d ago
+socat
+fixes CVE-2026-56123
+	1.8.0.3-1	1.8.0.3-1+deb13u1	–	1 d ago
+sudo
+fixes 2 CVEs (CVE-2026-35535, CVE-2026-96512)
+	1.9.16p2-3	1.9.16p2-3+deb13u5	–	1 d ago
+systemd
+fixes 4 CVEs (CVE-2026-29111, CVE-2026-40225, CVE-2026-40226, …)
+	257.7-1	257.13-1~deb13u1	–	1 d ago
+systemd-resolved
+fixes 4 CVEs (CVE-2026-29111, CVE-2026-40225, CVE-2026-40226, …)
+	257.7-1	257.13-1~deb13u1	–	1 d ago
+systemd-sysv
+fixes 4 CVEs (CVE-2026-29111, CVE-2026-40225, CVE-2026-40226, …)
+	257.7-1	257.13-1~deb13u1	–	1 d ago
+systemd-timesyncd
+fixes 4 CVEs (CVE-2026-29111, CVE-2026-40225, CVE-2026-40226, …)
+	257.7-1	257.13-1~deb13u1	–	1 d ago
+udev
+fixes 4 CVEs (CVE-2026-29111, CVE-2026-40225, CVE-2026-40226, …)
+	257.7-1	257.13-1~deb13u1	–	1 d ago
+util-linux
+fixes 7 CVEs (CVE-2025-14104, CVE-2026-13595, CVE-2026-27456, …)
+	2.41-5	2.41.5-0+deb13u1	security	1 d ago
+uuid-runtime
+fixes 7 CVEs (CVE-2025-14104, CVE-2026-13595, CVE-2026-27456, …)
+	2.41-5	2.41.5-0+deb13u1	security	1 d ago
+vim
+fixes 40 CVEs (CVE-2025-53905, CVE-2025-53906, CVE-2026-25749, …)
+	2:9.1.1230-2	2:9.1.1230-2+deb13u2	security	1 d ago
+vim-common
+fixes 40 CVEs (CVE-2025-53905, CVE-2025-53906, CVE-2026-25749, …)
+	2:9.1.1230-2	2:9.1.1230-2+deb13u2	security	1 d ago
+vim-runtime
+fixes 40 CVEs (CVE-2025-53905, CVE-2025-53906, CVE-2026-25749, …)
+	2:9.1.1230-2	2:9.1.1230-2+deb13u2	security	1 d ago
+vim-tiny
+fixes 40 CVEs (CVE-2025-53905, CVE-2025-53906, CVE-2026-25749, …)
+	2:9.1.1230-2	2:9.1.1230-2+deb13u2	security	1 d ago
+xz-utils
+fixes CVE-2026-34743
+	5.8.1-1	5.8.1-1+deb13u2	security	1 d ago
+zlib1g
+fixes 2 CVEs (CVE-2026-27171, CVE-2026-85091)
+	1:1.3.dfsg+really1.3.1-1+b1	1:1.3.dfsg+really1.3.1-1+deb13u1	security	1 d ago
+zstd
+fixes CVE-2026-124851
+	1.5.7+dfsg-1	1.5.7+dfsg-1+deb13u1	security	1 d ago
+base-files	13.8	13.8+deb13u8	–	1 d ago
+bash	5.2.37-2+b5	5.2.37-2+b10	–	1 d ago
+ca-certificates	20250419	20250419+deb13u1	security	1 d ago
+cloud-init	25.1.4-1	25.1.4-1+deb13u1	–	1 d ago
+distro-info-data	0.66	0.66+deb13u2	–	1 d ago
+e2fsprogs	1.47.2-3+b3	1.47.2-3+b12	–	1 d ago
+ethtool	1:6.14.1-1	1:6.14.2-1	–	1 d ago
+grub-efi-amd64-signed	1+2.12+9	1+2.12+9+deb13u4	–	1 d ago
+init	1.68	1.69~deb13u1	–	1 d ago
+init-system-helpers	1.68	1.69~deb13u1	–	1 d ago
+initramfs-tools	0.148.3	0.148.4	–	1 d ago
+initramfs-tools-bin	0.148.3	0.148.4	–	1 d ago
+initramfs-tools-core	0.148.3	0.148.4	–	1 d ago
+libaudit-common	1:4.0.2-2	1:4.0.2-2+deb13u1	–	1 d ago
+libaudit1	1:4.0.2-2+b2	1:4.0.2-2+deb13u1	–	1 d ago
+libcom-err2	1.47.2-3+b3	1.47.2-3+b12	–	1 d ago
+libefiboot1t64	38-3.1+b1	38-3.1+deb13u1	–	1 d ago
+libefivar1t64	38-3.1+b1	38-3.1+deb13u1	–	1 d ago
+libext2fs2t64	1.47.2-3+b3	1.47.2-3+b12	–	1 d ago
+libss2	1.47.2-3+b3	1.47.2-3+b12	–	1 d ago
+libwtmpdb0	0.73.0-3	0.73.0-3+deb13u1	–	1 d ago
+linux-base	4.12	4.12.1	–	1 d ago
+linux-image-6.12.118+deb13-cloud-amd64
+new package pulled in by the upgrade
+	–	6.12.118-1	security	1 d ago
+linux-sysctl-defaults	4.12	4.12.1	–	1 d ago
+logsave	1.47.2-3+b3	1.47.2-3+b12	–	1 d ago
+shim-helpers-amd64-signed	1+15.8+1	1+16.1+2~deb13u1	–	1 d ago
+shim-signed	1.47+15.8-1	1.51~1+deb13u1+16.1-2~deb13u1	–	1 d ago
+shim-signed-common	1.47+15.8-1	1.51~1+deb13u1+16.1-2~deb13u1	–	1 d ago
+shim-unsigned	15.8-1	16.1-2~deb13u1	–	1 d ago
+sqv	1.3.0-3	1.3.0-3+b2	–	1 d ago
+tzdata	2025b-4	2026f-0+deb13u1	–	1 d ago
+Collected 13 min ago
+Collect now
+Close

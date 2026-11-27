@@ -19,6 +19,212 @@ How to repeat it: `scripts/verify-dev.mjs` drives the running dev API over HTTP
 (`linux`, `docker`, `compose`, `stop`, `mail`, `logs-on`, `logs`, `log <job id>`),
 and `scripts/read-mailpit.mjs <since>` prints the mails mailpit received.
 
+## 2026-11-27 and 28, brief continuation 7: items 44 to 51 (branch next)
+
+### Item 44: the demo
+
+The demo is the app against the fake providers by design, so "real" here means the real image, the
+real browser and Docker on the owner's workstation; no lab machine is involved.
+
+- **Real, on the workstation**: `docker compose -f docker-compose.demo.yml build --no-cache` from
+  PowerShell: 22 s with the base images present; `up -d` until `/api/v1/auth/state` answered: 6.6 s and
+  6.2 s (database included); the app listens on 127.0.0.1:8080 only (`Get-NetTCPConnection`). The
+  first start **failed**: the guard refused the DNS lookup Fastify makes of its listen address
+  `0.0.0.0` (fixed: IP literals and localhost ask no DNS server; a test listens through the guard). From
+  Git Bash with a `/c/...` path Compose 5 refused the build ("additional privileges requested"); from
+  PowerShell or `cd "C:/..."` it builds (docs/demo.md says so).
+- **Real browser** (headless Edge, `scripts/demo-check.mjs`): the sign-in page names the account and
+  fills it in; *Patch now* on web-lab clicked on the Targets page: "Rolled back: web-lab is back in its
+  earlier state and healthy" after 20 s (26 s with the page's polling). Every page (overview, status, jobs,
+  schedules, findings, rings, targets, portals, settings, the wall view, a rolled-back job, the sign-in
+  page) in both themes at 1360 and 390 px: the demo label on each, no console errors, no sideways scroll.
+  Found there: the overview asked the visitor to set up mail and promised a scan of the app's own image
+  that the demo never runs; both now fit the demo.
+- **The images**: the default target still has Trivy, no `LIMINAL_DEMO` and runs as `node`; the demo
+  image has no Trivy and `LIMINAL_DEMO=1`.
+- **Tests** (`server/src/demo/demo.test.ts`, against the test database): only the environment turns it on;
+  a database with a real user is refused and left as it was, and a normal start refuses the demo's; the
+  story (three good patches, a container update, git01 rolled back with its versions held, dc01 approved
+  and done and a new approval waiting, app01 past its deadline); Patch now through the HTTP API rolls
+  web-lab back and patches docker01; 14 kinds of change refused with the demo's words (targets, editing an
+  address, credentials, trust, mail, the model, channels, backups, modules and their addresses, restart,
+  password, general settings), and the service itself refuses a real address; the guard refuses a raw
+  socket, fetch over http and https, DNS and child processes (named imports too) while the database
+  still connects.
+
+### Item 45: the README
+
+- **Real**: scenario B again through the gate on `next` (ed3ef76, `gate c7-frames`, the item 44 Dockerfile
+  deployed to lab-app with the README's update): **passed**: "Rolled back after a failed health check;
+  healthy again"; Proxmox tasks `qmsnapshot`, `qmrollback`, `qmstart` by `liminal@pve` OK; from outside kernel
+  6.12.41, libc6 2.41-12, 125 upgradable, marker check 0; 126 held, then offered again. The job page captured
+  every 2 s in the night theme (121 frames), made into `B7-rollback-night.gif`; the Status page right after
+  (`R45-*`).
+- **Real, as a stranger**: the README's demo commands from a fresh clone from GitHub (branch `next`) with
+  `LIMINAL_DEMO_PORT=8090`, from PowerShell: built and answered on 127.0.0.1:8090 only; *Patch* on web-lab
+  (rolled back in 26 s) and on docker01 (2 updates, healthy, 6 s) in headless Edge at `http://localhost:8090`.
+  Every link in README.md, README.sv.md, docs/install.md and docs/demo.md followed (`scripts/check-links.mjs`).
+- **Found**: the overview's rollback line named lab-linux four times (now "lab-linux (4 times)", tested); the
+  first browser run against the clone showed console errors from the lab's address, because the test
+  tooling had left about 150 headless Edge browsers serving their debugging ports and the run had picked one
+  of those ports. Fixed in `scripts/lib/cdp.mjs`; the leftovers stopped by process id. Earlier browser
+  checks in this log were not affected in their results that we know of: their landmarks and texts were the
+  expected pages, but a console error from another page could have been counted against them.
+
+### Item 46: the install guide as a stranger
+
+- **Real**, on `lab-fresh` (VMID 9020, a new Debian 13.8 VM, removed afterwards; D-208): the README's commands
+  as root, the code from a bundle of `next` (the repository is private; the only step that differed), then
+  setup-proxmox.md and setup-linux.md as written, the preflight and a dry run on lab-linux. Round 1: worked,
+  4 min 25 s; three gaps in the text fixed (the forms' *Name*, `sudo -i`, *Next: dry run*). Round 2 from a
+  clean snapshot with the fixed text: 2 min 16 s, no correction (`lab-fresh-*`, `lab-fresh-r2-*`). The
+  printed TLS fingerprint matched the certificate; the node's fingerprint matched the guide's `openssl`
+  line; lab-linux linked to its VM by itself; the preflight "Ready"; the dry run "preflight passed; the plan
+  is ready".
+- **Lab state, not the guide**: the Proxmox user, role and token and lab-linux's `liminal` user existed,
+  so their create commands answered "already exists".
+
+### Item 47: known vulnerabilities in the pending updates
+
+- **Real, from the workstation**: one fetch of each source before building on it (27 November): Debian's
+  tracker JSON (200, 92.9 MB, no redirect, Last-Modified), Ubuntu's notices for noble (200, 214 KB, 1730
+  notices in all), Microsoft's update list (200, 55 KB) and its documents 2026-Nov (20.8 MB) and 2026-Oct
+  (32.2 MB). The fixtures of the tests are cut from these answers.
+- **Real, on lab-app** (`next` at 0e56771 and after): the Linux collection of lab-linux now records the
+  source package of each update (bind9-host from bind9; bash's binNMU 5.2.37-2+b10 from source 5.2.37-2). The
+  module switched on, CISA's, Debian's and Microsoft's addresses confirmed on its page (`C47-1`), *Fetch now*:
+  Debian's file read and kept for the pending source packages within seconds, the app's container at 68 MB
+  afterwards. lab-linux: 95 of 126 updates fix 7987 known CVEs, 7 of them known exploited
+  (linux-image-cloud-amd64: CVE-2025-39682, CVE-2025-39964, CVE-2026-31431, CVE-2026-46300, CVE-2026-53266,
+  CVE-2026-53362; libbrotli1: CVE-2026-111497). lab-win: KB5131080 fixes 628 CVEs (CVE-2026-111497 known
+  exploited), KB5127690 19; KB5007651 and KB890830 nothing known. Shown on the update lists, the overview, the
+  Findings page and the Status page (`C47-*`); every page in both themes at 1360 and 390 px: no console
+  errors, no sideways scroll.
+- **Found there**: the kernel update showed exactly 5000 CVEs, a cap in the host; counted again from the
+  workstation's copy of the file: 7577. Fixed with a test (0e56771); after it the lab showed 7577. Also the
+  summary's grammar and a badge that did not wrap on a phone.
+- **Real, the fast track**: the ring "Lab nightly" in approval mode, 7 waiting days, a window open, lab-linux its
+  member (its updates first seen 2 days before): nothing due; with *Known exploited first* on (`C47-2`) the
+  planner made a job at 02:52:30 UTC awaiting approval, its due updates exactly libbrotli1 and
+  linux-image-cloud-amd64 (`params.knownExploited`; `C47-approval-job-*`). The job was cancelled, lab-linux taken
+  out of the ring, the ring set back (automatic, 0 days, 22:20), every address unconfirmed and the module off.
+- **Only against recorded answers**: Ubuntu (no Ubuntu guest on the lab during item 47), the 304 of
+  If-Modified-Since and a changed monthly document (`modules/vuln-watch/fixes.test.ts`).
+
+### Item 48: fakes made real on the lab
+
+All on 27 November, Swedish time, with lab-app on `next` (a6d2c32) unless said otherwise; each guest added
+through the target form with its own key and its host key compared from inside before it was trusted;
+the app as `liminal@pve` and the `liminal` user, root only to build, break and check from outside. What was
+made and removed: docs/lab.md, D-212.
+
+- **Real, PowerShell on Windows** (lab-win, `W-*`): the helper 1.1.3 installed and verified (04:12); the script
+  `scenario-w` v1, scheduled for a time a few minutes ahead with a secret: "scenario-w v1 exited 0; healthy".
+  Then a search as root through the guest agent of `C:\ProgramData`, `C:\Windows\Temp`, `C:\Users` and the
+  PowerShell event logs for the secret's value (built at run time, so the pattern was on no command line):
+  **no file and no event held it**. v2 exits 3: "Rolled back after scenario-w: exit 3, expected 0; healthy
+  again", the snapshot `qmsnapshot`, `qmrollback`, `qmstart` by `liminal@pve`, v2's marker gone afterwards.
+- **Real, detection by registry value and by command** (lab-win, zip packages with a PowerShell install and
+  removal): registry: "Installed ... (HKLM\SOFTWARE\ScenarioW value Version is '1')", again "Already installed
+  ...; nothing to do", removed "(... does not exist)"; command: installed "(the detection command exited 0)",
+  again "Nothing to do", removed "(exited 1)". Each with a dry run first and a snapshot as the safety net.
+- **Real, a Linux package install** (lab-linux, `L-1-sl-*`): `sl` installed in 4 s and removed in 4 s, each
+  behind a real snapshot. Its dependency libncurses6 stayed (apt does not remove it); the rollback by hand in
+  item 49 took it away, and the app counted that as outside it.
+- **Real, Ubuntu with apt** (VM 9021 `lab-ubuntu`, Ubuntu 24.04.4 from the dated cloud image of 14 August 2026,
+  190 updates): preflight, dry run, "Installed 190 updates, rebooted; healthy" (`U-*`); from the snapshot
+  `before-test` again, scenario B (`UB-*`): "Rolled back after a failed health check; healthy again", from
+  outside: kernel 6.8.0-137, marker check 0, 190 held.
+- **Real, AlmaLinux with dnf** (VM 9022 `lab-dnf`, AlmaLinux 9.8 to 9.9, 183 updates): "Installed 183 updates,
+  rebooted; healthy" (`R-*`); scenario B (`RB-*`): rolled back, healthy, `qmsnapshot`, `qmrollback`, `qmstart`
+  by `liminal@pve`, kernel 5.14.0-687.36.1.el9_8 again, 183 held.
+- **Real, a guest that cannot snapshot, with a backup server** (VM 9023 `lab-nosnap`, Debian 13.0, its disk raw
+  on a directory storage; VM 9010 `lab-pbs`, Proxmox Backup Server 4.2 for the lab only, its storage `lab-pbs`
+  and the setting *Backup storage for guests that cannot snapshot* = `lab-pbs`): the preflight said "a backup to
+  lab-pbs will be taken and verified"; scenario B (`NB-*`): "Rolled back after a failed health check; healthy
+  again", tasks `vzdump`, `qmstop`, `qmrestore`, `qmstart` by `liminal@pve`, all OK, from outside the old kernel
+  and marker check 0; then a good patch with the backup as its safety net: "Installed 126 updates, rebooted;
+  healthy" (`N-5`).
+- **Real, the status cases**: a container stopped by root on lab-ubuntu as a Docker host (`docker stop web`):
+  "Not running in Docker: Exited (0)" on the Status page (`S48-status-container-stopped-*`); a missed deadline,
+  lab-linux in a ring whose deadline counted from the day its updates were first seen (25 November, so it had
+  passed in real time, D-185): "Past its patch deadline: 126 updates should have been installed by now"
+  (`S48-*-past-deadline-*`); an approval: the Status reason of item 47's approval job (`C47-status`); Settings,
+  Backups reading lab-pbs with `liminal@pbs`'s DatastoreAudit token (`B48-1` to `B48-4`), then root damaged one
+  chunk of lab-nosnap's backup inside lab-pbs and ran a verify: "Backup failed verify" (`B48-5`); root stopped
+  `proxmox-backup-proxy`: "The backup server cannot be read" on the overview and the Status page (`B48-6`,
+  `B48-7-*`), and *Read now* again after the restart: read.
+- **Found there and fixed**: a stopped backup server was said to refuse "the API port (default 8006)", Proxmox
+  VE's; the message now names the port asked and the product's default, 8007 (a test, 359ffed). `scripts/lab.mjs`
+  overwrote a committed screenshot of item 29 (restored; it now refuses and adds a suffix). Two more were
+  setup trouble, not the app: Proxmox wanted the Ubuntu image named `.qcow2`, and AlmaLinux's guest agent
+  refuses `guest-exec`, so lab-dnf got its host key in its seed instead of reading it through the agent.
+- **Still only against fakes**: Fedora and RHEL themselves (dnf ran on AlmaLinux), Windows Server 2019 and 2022,
+  clusters, a Proxmox VE node whose API is down.
+
+### Item 49: what is installed where
+
+- **Real, on the lab** (`next` 359ffed, then 13059bc for a phone fix; 27 November, 05:27 to 05:45 Swedish time):
+  the first collection read lab-linux from dpkg (324), lab-win from the registry (4) and lab-dnf from rpm (387);
+  from outside the same counts (`dpkg-query` with the same filter, `rpm -qa | wc -l`, the registry read through the
+  guest agent: Edge, WebView2, the compatibility database, the VirtIO tools) (`I49-01`). The libssl3t64 detail
+  showed lab-linux's pending update with "fixes 60 CVEs", the source and the fetch time of item 47's data (`I49-02`).
+- **Real, outside the app**: `apt-get install tree` as root on lab-linux, then a collection: "tree added, outside
+  the app" (`I49-03`); removed: "removed". The same with a test uninstall entry made in lab-win's registry ("Lab
+  test entry added", then "removed") and `dnf install tree` on lab-dnf ("added, outside the app").
+- **Real, the app's own changes**: 7-Zip installed and removed on lab-win by winget through the Software module
+  (`I49-04`, `I49-05`): "added, the app: install of 7-Zip (job)", then "removed, the app: removal of 7-Zip". A
+  good patch of lab-linux (`I49-06`, 126 updates): all 126 changes (125 versions and the new kernel) "the app:
+  patch" with its job, none outside. A good patch of lab-dnf (`I49-07`, 183 updates):
+  193 changes, all the app's with its job (175 versions, 17 added, 11 of them marked "needed by the upgrade", 1
+  removed); only root's `tree` stays outside.
+- **Real, a rollback by hand**: root rolled lab-linux back to `before-test`: 125 versions back and 2 removed (the
+  kernel and libncurses6), all outside the app, which is right: the app did not do it.
+- **The page on the lab** in both themes at 1360 px (`I49-search-*`, `I49-changes-*`, `I49-machines-*`) and at
+  390 px (`I49-*-390-*`): no sideways scroll. **Found**: the name's detail broke "amd64" and the source package
+  mid-word in a narrow column at 390 px (`I49-detail-390-*`); fixed (`I49b-detail-390-*`).
+- **Only against fixtures and fakes**: a list cut at its limit, a machine whose list cannot be read, a Proxmox node
+  with an SSH key, a Windows patch changing a Microsoft program.
+
+### Item 50: certificates about to expire
+
+- **Against real TLS servers on 127.0.0.1** (the branch's own tests and a browser check by the agent that built
+  it, D-210): self-signed and CA-issued certificates over real handshakes, a server that completes its side
+  and receives zero bytes of application data, a refused port, a server that speaks no TLS, one that offers
+  only TLS 1.1, one that never answers; Settings, Certificates, the overview, the Status page and the wall in
+  both themes at 1360 and 390 px.
+- **Real, on the lab** (`next` a6d2c32): on lab-app a certificate made with `openssl req -x509 -days 10`, served
+  by `openssl s_server` on port 8444, added in Settings, Certificates through the form: "9 days left",
+  Dec 7 2026, issuer and names as made, the SHA-256 as `openssl x509` printed it. Beside it pve-p1's API
+  certificate (713 days, PVE Cluster Manager CA) and lab-app's own file (823 days), fingerprints as in
+  docs/lab.md. The overview: "1 certificate expires in fewer than 21 days"; the Status page's Certificates
+  section; the event `certificate_expiring`, mailed to the lab catcher at the next round ("certificate expires
+  in 9 days", `C50-mail-certificate-expiring`). The test server's log: a completed TLS 1.3 handshake, then the
+  close; no application data. Both pages in both themes at 1360 and 390 px (`C50-*`): no console errors, no
+  sideways scroll. Then the address removed in the page (the overview line gone), the server and its files
+  removed from lab-app.
+- **Only against fakes**: ntfy and Discord delivery of the certificate events (the channels code that mail and
+  ntfy share ran for real in item 42), an expired certificate's second notification, a backup server's
+  certificate (no backup server on the lab during item 50).
+
+### Item 51: the review, the gate and the close
+
+- **The review** (a separate agent, D-213): two medium findings, one low to medium and four low, each checked
+  against the code first and fixed with a test that fails on the old code (verified for the fixes in
+  `fixes.ts` and `installed.ts` by running the new test against the file from before; the demo, guard and
+  JSON tests fail without their fix by construction).
+- **Real, the demo image** after the fixes (27 November, PowerShell): `docker compose -f docker-compose.demo.yml
+  up --build -d`, answering 13.7 s after the command with the layers cached; its log "demo database fresh";
+  every page in both themes at 1360 and 390 px with the demo label, no console errors, no sideways scroll; *Patch
+  now* on web-lab: "Rolled back: web-lab is back in its earlier state and healthy" after 26 s.
+- **Real, the install test** (`deploy/dev/install-test/run.sh`, a privileged container, the repository with the
+  fixes mounted): on `debian:trixie` and on `debian:bookworm` (Debian 12, never tried before) both "ALL
+  INSTALL CHECKS PASSED": Docker 29.10.1 from Docker's repository, the install, a third run that keeps the key,
+  certificate and .env, a backup, a change, a restore, the update. The first Debian 12 run reused a Docker volume
+  that still held the containers of a failed run; Docker started them and made `/etc/liminal/secret.key` a
+  folder; on a new volume it passed (the test, not the app). Found: its check after the install asked `/api/health`, which has answered
+  404 since every route moved to `/api/v1` (item 15, D-112), so the test could not have passed since 20 November. Fixed.
+
 ## 2026-11-26 and 27, brief continuation 6: items 35 to 43 on the lab (branch next)
 
 The same lab host and guests (docs/lab.md). The app ran on lab-app from `next`, deployed with

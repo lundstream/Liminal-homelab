@@ -31,6 +31,9 @@ export const IMMEDIATE: Record<string, string> = {
   // Item 16: a scheduled run that did not happen should reach the owner.
   schedule_missed: 'scheduled runs missed',
   schedule_failed: 'schedules that could not run',
+  // Item 50: once per certificate and stage (services/certificates.ts).
+  certificate_expiring: 'certificates about to expire',
+  certificate_expired: 'certificates expired',
 };
 /** Mailed at once only when the owner turns it on; otherwise in the weekly mail. */
 export const FAILURES: Record<string, string> = {

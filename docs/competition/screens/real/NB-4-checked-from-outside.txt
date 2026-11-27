@@ -1,0 +1,9 @@
+Scenario B on lab-nosnap (2026-11-27T04:13:36.215Z)
+Job a9221078-ecd5-41b6-9071-318b75b46d97: rolled_back: Rolled back after a failed health check; healthy again
+Proxmox task vzdump by liminal@pve: OK
+Proxmox task qmstop by liminal@pve: OK
+Proxmox task qmrestore by liminal@pve: OK
+Proxmox task qmstart by liminal@pve: OK
+lab-nosnap: 6.12.41+deb13-cloud-amd64
+lab-nosnap: marker check 0
+In the app: 126 pending, 126 held back

@@ -118,15 +118,15 @@ const nvdCalls = () => calls.filter((c) => c.url.startsWith('/rest/json/cves/2.0
 
 test('Settings, Modules shows the addresses it needs before it is switched on', async () => {
   const m = (await call('GET', '/api/v1/modules')).json().modules.find((x: { manifest: { id: string } }) => x.manifest.id === 'vuln-watch');
-  assert.deepEqual(m.manifest.network.map((n: { name: string; url: string }) => `${n.name} ${n.url}`), ['nvd https://services.nvd.nist.gov', 'kev https://www.cisa.gov']);
+  assert.deepEqual(m.manifest.network.map((n: { name: string; url: string }) => `${n.name} ${n.url}`), ['nvd https://services.nvd.nist.gov', 'kev https://www.cisa.gov', 'debian https://security-tracker.debian.org', 'ubuntu https://ubuntu.com', 'msrc https://api.msrc.microsoft.com']);
   assert.ok(m.manifest.network.every((n: { purpose: string }) => n.purpose.length > 40), 'each says what it fetches');
-  assert.deepEqual(m.manifest.permissions, ['findings.read', 'findings.rate', 'targets.read', 'net.endpoints', 'ui.overview']);
+  assert.deepEqual(m.manifest.permissions, ['findings.read', 'findings.rate', 'targets.read', 'net.endpoints', 'ui.overview', 'updates.read', 'updates.annotate']);
   assert.deepEqual(m.pages, [{ path: '', title: 'Vulnerabilities', nav: true }]);
 });
 
 test('nothing is fetched until the owner confirms a source', async () => {
   const s = (await call('GET', `${MOD}/sources`)).json();
-  assert.deepEqual(s.sources.map((x: { name: string; confirmed: unknown }) => [x.name, x.confirmed]), [['nvd', null], ['kev', null]]);
+  assert.deepEqual(s.sources.map((x: { name: string; confirmed: unknown }) => [x.name, x.confirmed]), [['nvd', null], ['kev', null], ['debian', null], ['ubuntu', null], ['msrc', null]]);
   assert.equal((await call('POST', `${MOD}/refresh`)).statusCode, 400);
   await fetchTask().run(ctx);
   assert.equal(calls.length, 0, 'not one request');

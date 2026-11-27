@@ -1,0 +1,1192 @@
+Liminal Homelab: job log
+Job:      4b239619-565a-4489-95d6-0a06ba8320d3
+Type:     Patch (patch), dry run
+Target:   lab-dnf (linux, 192.168.1.184)
+Zone:     00000000-0000-4000-8000-000000000001, executor core
+Trigger:  manual
+Status:   succeeded
+Created:  2026-11-27T03:53:23.531Z
+Started:  2026-11-27T03:56:26.357Z
+Finished: 2026-11-27T03:56:29.355Z
+Summary:  Dry run: preflight passed; the plan is ready
+
+Plan:
+{
+  "apply": "Non-interactive full upgrade (apt-get dist-upgrade or dnf upgrade) as a transient unit",
+  "checks": [
+    {
+      "ok": true,
+      "name": "Reachable",
+      "detail": "SSH works"
+    },
+    {
+      "ok": true,
+      "name": "Free space on /",
+      "detail": "10109 MB free, 1024 MB needed"
+    },
+    {
+      "ok": true,
+      "name": "Free space on /boot",
+      "detail": "817 MB free, 150 MB needed"
+    },
+    {
+      "ok": true,
+      "name": "Package manager",
+      "detail": "dnf"
+    },
+    {
+      "ok": true,
+      "name": "Root access",
+      "detail": "root or passwordless sudo"
+    },
+    {
+      "ok": true,
+      "name": "No package operation running",
+      "detail": "idle"
+    },
+    {
+      "ok": true,
+      "name": "Safety net",
+      "detail": "Snapshot of qemu 9022 on pve-p1 is possible"
+    },
+    {
+      "ok": true,
+      "name": "Node free",
+      "detail": "No other job on pve-p1"
+    }
+  ],
+  "health": [
+    "reachable",
+    "services that ran before still run (enabled ones on Linux; on Windows automatic ones that start with the machine)"
+  ],
+  "reboot": "Only if the updates require it; then wait for the target to come back",
+  "target": "lab-dnf",
+  "updates": [
+    {
+      "to": "2.37.4-28.el9_9.1",
+      "from": null,
+      "name": "libsmartcols",
+      "security": true
+    },
+    {
+      "to": "0.10.4-19.el9_8",
+      "from": null,
+      "name": "libssh",
+      "security": true
+    },
+    {
+      "to": "0.10.4-19.el9_8",
+      "from": null,
+      "name": "libssh-config",
+      "security": true
+    },
+    {
+      "to": "2.9.9-3.el9",
+      "from": null,
+      "name": "libsss_certmap",
+      "security": true
+    },
+    {
+      "to": "2.9.9-3.el9",
+      "from": null,
+      "name": "libsss_idmap",
+      "security": true
+    },
+    {
+      "to": "2.9.9-3.el9",
+      "from": null,
+      "name": "libsss_nss_idmap",
+      "security": true
+    },
+    {
+      "to": "2.9.9-3.el9",
+      "from": null,
+      "name": "libsss_sudo",
+      "security": true
+    },
+    {
+      "to": "11.5.0-17.el9_9.alma.1",
+      "from": null,
+      "name": "libstdc++",
+      "security": true
+    },
+    {
+      "to": "2.4.4-1.el9",
+      "from": null,
+      "name": "libtalloc",
+      "security": false
+    },
+    {
+      "to": "1.4.15-1.el9",
+      "from": null,
+      "name": "libtdb",
+      "security": false
+    },
+    {
+      "to": "2.37.4-28.el9_9.1",
+      "from": null,
+      "name": "libuuid",
+      "security": true
+    },
+    {
+      "to": "2.9.13-18.el9_9.1",
+      "from": null,
+      "name": "libxml2",
+      "security": true
+    },
+    {
+      "to": "0.3.28-1.el9",
+      "from": null,
+      "name": "libxmlb",
+      "security": false
+    },
+    {
+      "to": "0.9.32-1.el9",
+      "from": null,
+      "name": "lmdb-libs",
+      "security": false
+    },
+    {
+      "to": "0.32-8.el9",
+      "from": null,
+      "name": "lsscsi",
+      "security": false
+    },
+    {
+      "to": "4:20260812-1.el9",
+      "from": null,
+      "name": "microcode_ctl",
+      "security": true
+    },
+    {
+      "to": "2:0.7.2-6.el9_9",
+      "from": null,
+      "name": "mokutil",
+      "security": false
+    },
+    {
+      "to": "1:2.5.4-45.el9",
+      "from": null,
+      "name": "nfs-utils",
+      "security": false
+    },
+    {
+      "to": "2.6.13-1.el9",
+      "from": null,
+      "name": "openldap",
+      "security": false
+    },
+    {
+      "to": "9.9p1-17.el9_9.alma.1",
+      "from": null,
+      "name": "openssh",
+      "security": true
+    },
+    {
+      "to": "9.9p1-17.el9_9.alma.1",
+      "from": null,
+      "name": "openssh-clients",
+      "security": true
+    },
+    {
+      "to": "9.9p1-17.el9_9.alma.1",
+      "from": null,
+      "name": "openssh-server",
+      "security": true
+    },
+    {
+      "to": "1:3.5.9-1.el9_9",
+      "from": null,
+      "name": "openssl",
+      "security": true
+    },
+    {
+      "to": "1:3.5.9-1.el9_9",
+      "from": null,
+      "name": "openssl-fips-provider",
+      "security": false
+    },
+    {
+      "to": "1:3.5.9-1.el9_9",
+      "from": null,
+      "name": "openssl-libs",
+      "security": true
+    },
+    {
+      "to": "1.5.1-29.el9",
+      "from": null,
+      "name": "pam",
+      "security": true
+    },
+    {
+      "to": "3.7.0-8.el9",
+      "from": null,
+      "name": "pciutils",
+      "security": false
+    },
+    {
+      "to": "3.7.0-8.el9",
+      "from": null,
+      "name": "pciutils-libs",
+      "security": false
+    },
+    {
+      "to": "10.40-7.el9_8",
+      "from": null,
+      "name": "pcre2",
+      "security": true
+    },
+    {
+      "to": "10.40-7.el9_8",
+      "from": null,
+      "name": "pcre2-syntax",
+      "security": true
+    },
+    {
+      "to": "3.6-9.el9",
+      "from": null,
+      "name": "policycoreutils",
+      "security": false
+    },
+    {
+      "to": "0.117-16.el9",
+      "from": null,
+      "name": "polkit",
+      "security": true
+    },
+    {
+      "to": "0.117-16.el9",
+      "from": null,
+      "name": "polkit-libs",
+      "security": true
+    },
+    {
+      "to": "3.3.17-15.el9",
+      "from": null,
+      "name": "procps-ng",
+      "security": false
+    },
+    {
+      "to": "3.9.25-16.el9_9",
+      "from": null,
+      "name": "python3",
+      "security": true
+    },
+    {
+      "to": "3.1.5-9.el9",
+      "from": null,
+      "name": "python3-audit",
+      "security": false
+    },
+    {
+      "to": "4.14.0-37.el9.alma.1",
+      "from": null,
+      "name": "python3-dnf",
+      "security": false
+    },
+    {
+      "to": "4.3.0-27.el9",
+      "from": null,
+      "name": "python3-dnf-plugins-core",
+      "security": false
+    },
+    {
+      "to": "0.69.0-20.el9.alma.1",
+      "from": null,
+      "name": "python3-hawkey",
+      "security": false
+    },
+    {
+      "to": "2.10-8.el9_8",
+      "from": null,
+      "name": "python3-idna",
+      "security": true
+    },
+    {
+      "to": "0.69.0-20.el9.alma.1",
+      "from": null,
+      "name": "python3-libdnf",
+      "security": false
+    },
+    {
+      "to": "3.9.25-16.el9_9",
+      "from": null,
+      "name": "python3-libs",
+      "security": true
+    },
+    {
+      "to": "3.6-4.el9",
+      "from": null,
+      "name": "python3-libselinux",
+      "security": false
+    },
+    {
+      "to": "3.1.1-5.el9_9.1",
+      "from": null,
+      "name": "python3-oauthlib",
+      "security": true
+    },
+    {
+      "to": "3.6-9.el9",
+      "from": null,
+      "name": "python3-policycoreutils",
+      "security": false
+    },
+    {
+      "to": "4.16.1.3-43.el9_9",
+      "from": null,
+      "name": "python3-rpm",
+      "security": true
+    },
+    {
+      "to": "1.26.5-8.el9_8.2",
+      "from": null,
+      "name": "python3-urllib3",
+      "security": true
+    },
+    {
+      "to": "1.2.6-7.el9_9.1",
+      "from": null,
+      "name": "rpcbind",
+      "security": true
+    },
+    {
+      "to": "4.16.1.3-43.el9_9",
+      "from": null,
+      "name": "rpm",
+      "security": true
+    },
+    {
+      "to": "4.16.1.3-43.el9_9",
+      "from": null,
+      "name": "rpm-build-libs",
+      "security": true
+    },
+    {
+      "to": "4.16.1.3-43.el9_9",
+      "from": null,
+      "name": "rpm-libs",
+      "security": true
+    },
+    {
+      "to": "4.16.1.3-43.el9_9",
+      "from": null,
+      "name": "rpm-plugin-audit",
+      "security": true
+    },
+    {
+      "to": "4.16.1.3-43.el9_9",
+      "from": null,
+      "name": "rpm-plugin-selinux",
+      "security": true
+    },
+    {
+      "to": "4.16.1.3-43.el9_9",
+      "from": null,
+      "name": "rpm-sign-libs",
+      "security": true
+    },
+    {
+      "to": "3.2.7-4.el9_9",
+      "from": null,
+      "name": "rsync",
+      "security": true
+    },
+    {
+      "to": "8.2604.0-4.el9_9.1",
+      "from": null,
+      "name": "rsyslog",
+      "security": true
+    },
+    {
+      "to": "38.1.86-1.el9",
+      "from": null,
+      "name": "selinux-policy",
+      "security": false
+    },
+    {
+      "to": "38.1.86-1.el9",
+      "from": null,
+      "name": "selinux-policy-targeted",
+      "security": false
+    },
+    {
+      "to": "1.47-12.el9",
+      "from": null,
+      "name": "sg3_utils",
+      "security": false
+    },
+    {
+      "to": "1.47-12.el9",
+      "from": null,
+      "name": "sg3_utils-libs",
+      "security": false
+    },
+    {
+      "to": "2:4.9-17.el9",
+      "from": null,
+      "name": "shadow-utils",
+      "security": false
+    },
+    {
+      "to": "3.34.1-11.el9_8",
+      "from": null,
+      "name": "sqlite-libs",
+      "security": true
+    },
+    {
+      "to": "2.9.9-3.el9",
+      "from": null,
+      "name": "sssd-client",
+      "security": true
+    },
+    {
+      "to": "2.9.9-3.el9",
+      "from": null,
+      "name": "sssd-common",
+      "security": true
+    },
+    {
+      "to": "2.9.9-3.el9",
+      "from": null,
+      "name": "sssd-kcm",
+      "security": true
+    },
+    {
+      "to": "2.9.9-3.el9",
+      "from": null,
+      "name": "sssd-nfs-idmap",
+      "security": true
+    },
+    {
+      "to": "1.9.17p2-4.el9_9.3",
+      "from": null,
+      "name": "sudo",
+      "security": true
+    },
+    {
+      "to": "252-79.el9_9.1.alma.1",
+      "from": null,
+      "name": "systemd",
+      "security": false
+    },
+    {
+      "to": "252-79.el9_9.1.alma.1",
+      "from": null,
+      "name": "systemd-libs",
+      "security": false
+    },
+    {
+      "to": "252-79.el9_9.1.alma.1",
+      "from": null,
+      "name": "systemd-pam",
+      "security": false
+    },
+    {
+      "to": "252-79.el9_9.1.alma.1",
+      "from": null,
+      "name": "systemd-rpm-macros",
+      "security": false
+    },
+    {
+      "to": "252-79.el9_9.1.alma.1",
+      "from": null,
+      "name": "systemd-udev",
+      "security": false
+    },
+    {
+      "to": "2:1.34-13.el9_8",
+      "from": null,
+      "name": "tar",
+      "security": true
+    },
+    {
+      "to": "2.28.0-1.el9",
+      "from": null,
+      "name": "tuned",
+      "security": false
+    },
+    {
+      "to": "2026f-1.el9_9",
+      "from": null,
+      "name": "tzdata",
+      "security": false
+    },
+    {
+      "to": "2.37.4-28.el9_9.1",
+      "from": null,
+      "name": "util-linux",
+      "security": true
+    },
+    {
+      "to": "2.37.4-28.el9_9.1",
+      "from": null,
+      "name": "util-linux-core",
+      "security": true
+    },
+    {
+      "to": "2:8.2.2637-44.el9_9",
+      "from": null,
+      "name": "vim-minimal",
+      "security": true
+    },
+    {
+      "to": "6.4.0-10.el9_9",
+      "from": null,
+      "name": "xfsprogs",
+      "security": true
+    },
+    {
+      "to": "5.2.5-8.el9_9.1",
+      "from": null,
+      "name": "xz",
+      "security": true
+    },
+    {
+      "to": "5.2.5-8.el9_9.1",
+      "from": null,
+      "name": "xz-libs",
+      "security": true
+    },
+    {
+      "to": "4.14.0-37.el9.alma.1",
+      "from": null,
+      "name": "yum",
+      "security": false
+    },
+    {
+      "to": "1:2.06-126.el9_8.alma.1",
+      "from": null,
+      "name": "grub2-tools",
+      "security": false
+    },
+    {
+      "to": "1:2.06-134.el9.alma.1",
+      "from": null,
+      "name": "grub2-tools-efi",
+      "security": false
+    },
+    {
+      "to": "1:2.06-134.el9.alma.1",
+      "from": null,
+      "name": "grub2-tools-extra",
+      "security": false
+    },
+    {
+      "to": "8.2510.0-2.el9",
+      "from": null,
+      "name": "rsyslog-logrotate",
+      "security": true
+    },
+    {
+      "to": "1:1.54.4-3.el9",
+      "from": null,
+      "name": "NetworkManager",
+      "security": true
+    },
+    {
+      "to": "1:1.54.4-3.el9",
+      "from": null,
+      "name": "NetworkManager-libnm",
+      "security": true
+    },
+    {
+      "to": "1:1.54.4-3.el9",
+      "from": null,
+      "name": "NetworkManager-team",
+      "security": true
+    },
+    {
+      "to": "1:1.54.4-3.el9",
+      "from": null,
+      "name": "NetworkManager-tui",
+      "security": true
+    },
+    {
+      "to": "2.4.0-2.el9",
+      "from": null,
+      "name": "acl",
+      "security": false
+    },
+    {
+      "to": "9.9-1.el9",
+      "from": null,
+      "name": "almalinux-gpg-keys",
+      "security": false
+    },
+    {
+      "to": "9.9-1.el9",
+      "from": null,
+      "name": "almalinux-release",
+      "security": false
+    },
+    {
+      "to": "9.9-1.el9",
+      "from": null,
+      "name": "almalinux-repos",
+      "security": false
+    },
+    {
+      "to": "2.6.0-2.el9",
+      "from": null,
+      "name": "attr",
+      "security": true
+    },
+    {
+      "to": "3.1.5-9.el9",
+      "from": null,
+      "name": "audit",
+      "security": false
+    },
+    {
+      "to": "3.1.5-9.el9",
+      "from": null,
+      "name": "audit-libs",
+      "security": false
+    },
+    {
+      "to": "1.2.7-1.el9",
+      "from": null,
+      "name": "authselect",
+      "security": false
+    },
+    {
+      "to": "1.2.7-1.el9",
+      "from": null,
+      "name": "authselect-libs",
+      "security": false
+    },
+    {
+      "to": "2026.2.92_v9.0.319-90.3.el9_8",
+      "from": null,
+      "name": "ca-certificates",
+      "security": true
+    },
+    {
+      "to": "8.32-43.el9",
+      "from": null,
+      "name": "coreutils",
+      "security": true
+    },
+    {
+      "to": "8.32-43.el9",
+      "from": null,
+      "name": "coreutils-common",
+      "security": true
+    },
+    {
+      "to": "20260714-1.git65b74f7.el9",
+      "from": null,
+      "name": "crypto-policies",
+      "security": false
+    },
+    {
+      "to": "20260714-1.git65b74f7.el9",
+      "from": null,
+      "name": "crypto-policies-scripts",
+      "security": false
+    },
+    {
+      "to": "2.8.6-2.el9",
+      "from": null,
+      "name": "cryptsetup-libs",
+      "security": false
+    },
+    {
+      "to": "7.76.1-44.el9_9.1",
+      "from": null,
+      "name": "curl",
+      "security": true
+    },
+    {
+      "to": "1:1.12.20-10.el9",
+      "from": null,
+      "name": "dbus",
+      "security": false
+    },
+    {
+      "to": "28-10.el9_9",
+      "from": null,
+      "name": "dbus-broker",
+      "security": true
+    },
+    {
+      "to": "1:1.12.20-10.el9",
+      "from": null,
+      "name": "dbus-common",
+      "security": false
+    },
+    {
+      "to": "1:1.12.20-10.el9",
+      "from": null,
+      "name": "dbus-libs",
+      "security": false
+    },
+    {
+      "to": "9:1.02.207-6.el9",
+      "from": null,
+      "name": "device-mapper",
+      "security": false
+    },
+    {
+      "to": "9:1.02.207-6.el9",
+      "from": null,
+      "name": "device-mapper-libs",
+      "security": false
+    },
+    {
+      "to": "12:4.4.2-22.b1.el9_9.1",
+      "from": null,
+      "name": "dhcp-client",
+      "security": true
+    },
+    {
+      "to": "12:4.4.2-22.b1.el9_9.1",
+      "from": null,
+      "name": "dhcp-common",
+      "security": true
+    },
+    {
+      "to": "4.14.0-37.el9.alma.1",
+      "from": null,
+      "name": "dnf",
+      "security": false
+    },
+    {
+      "to": "4.14.0-37.el9.alma.1",
+      "from": null,
+      "name": "dnf-data",
+      "security": false
+    },
+    {
+      "to": "4.3.0-27.el9",
+      "from": null,
+      "name": "dnf-plugins-core",
+      "security": false
+    },
+    {
+      "to": "057-126.git20260813.el9",
+      "from": null,
+      "name": "dracut",
+      "security": true
+    },
+    {
+      "to": "057-126.git20260813.el9",
+      "from": null,
+      "name": "dracut-config-generic",
+      "security": true
+    },
+    {
+      "to": "057-126.git20260813.el9",
+      "from": null,
+      "name": "dracut-network",
+      "security": true
+    },
+    {
+      "to": "057-126.git20260813.el9",
+      "from": null,
+      "name": "dracut-squash",
+      "security": true
+    },
+    {
+      "to": "0.195-1.el9.alma.1",
+      "from": null,
+      "name": "elfutils-debuginfod-client",
+      "security": false
+    },
+    {
+      "to": "0.195-1.el9.alma.1",
+      "from": null,
+      "name": "elfutils-default-yama-scope",
+      "security": false
+    },
+    {
+      "to": "0.195-1.el9.alma.1",
+      "from": null,
+      "name": "elfutils-libelf",
+      "security": false
+    },
+    {
+      "to": "0.195-1.el9.alma.1",
+      "from": null,
+      "name": "elfutils-libs",
+      "security": false
+    },
+    {
+      "to": "2:6.19-1.el9",
+      "from": null,
+      "name": "ethtool",
+      "security": false
+    },
+    {
+      "to": "2.5.0-9.el9_9.8",
+      "from": null,
+      "name": "expat",
+      "security": true
+    },
+    {
+      "to": "5.39-19.el9",
+      "from": null,
+      "name": "file",
+      "security": false
+    },
+    {
+      "to": "5.39-19.el9",
+      "from": null,
+      "name": "file-libs",
+      "security": false
+    },
+    {
+      "to": "2.1.6-1.el9.alma.2",
+      "from": null,
+      "name": "fwupd",
+      "security": false
+    },
+    {
+      "to": "5.1.0-7.el9",
+      "from": null,
+      "name": "gawk",
+      "security": true
+    },
+    {
+      "to": "2.68.4-29.el9_9.1",
+      "from": null,
+      "name": "glib2",
+      "security": true
+    },
+    {
+      "to": "2.34-290.el9_9",
+      "from": null,
+      "name": "glibc",
+      "security": true
+    },
+    {
+      "to": "2.34-290.el9_9",
+      "from": null,
+      "name": "glibc-common",
+      "security": true
+    },
+    {
+      "to": "2.34-290.el9_9",
+      "from": null,
+      "name": "glibc-langpack-en",
+      "security": true
+    },
+    {
+      "to": "3.8.10-9.el9_8",
+      "from": null,
+      "name": "gnutls",
+      "security": false
+    },
+    {
+      "to": "1:2.06-134.el9.alma.1",
+      "from": null,
+      "name": "grub2-common",
+      "security": false
+    },
+    {
+      "to": "1:2.06-134.el9.alma.1",
+      "from": null,
+      "name": "grub2-efi-x64",
+      "security": false
+    },
+    {
+      "to": "1:2.06-134.el9.alma.1",
+      "from": null,
+      "name": "grub2-pc",
+      "security": false
+    },
+    {
+      "to": "1:2.06-134.el9.alma.1",
+      "from": null,
+      "name": "grub2-pc-modules",
+      "security": false
+    },
+    {
+      "to": "1:2.06-134.el9.alma.1",
+      "from": null,
+      "name": "grub2-tools",
+      "security": false
+    },
+    {
+      "to": "1:2.06-134.el9.alma.1",
+      "from": null,
+      "name": "grub2-tools-minimal",
+      "security": false
+    },
+    {
+      "to": "1.12-2.el9_8",
+      "from": null,
+      "name": "gzip",
+      "security": true
+    },
+    {
+      "to": "0.348-9.24.el9",
+      "from": null,
+      "name": "hwdata",
+      "security": false
+    },
+    {
+      "to": "1.6.2-4.el9",
+      "from": null,
+      "name": "ima-evm-utils",
+      "security": false
+    },
+    {
+      "to": "10.11.9-2.el9",
+      "from": null,
+      "name": "initscripts-rename-device",
+      "security": false
+    },
+    {
+      "to": "6.17.0-3.el9",
+      "from": null,
+      "name": "iproute",
+      "security": false
+    },
+    {
+      "to": "6.17.0-3.el9",
+      "from": null,
+      "name": "iproute-tc",
+      "security": false
+    },
+    {
+      "to": "1.6-21.el9_9",
+      "from": null,
+      "name": "jq",
+      "security": true
+    },
+    {
+      "to": "2.4.0-12.el9_8",
+      "from": null,
+      "name": "kbd",
+      "security": true
+    },
+    {
+      "to": "2.4.0-12.el9_8",
+      "from": null,
+      "name": "kbd-legacy",
+      "security": true
+    },
+    {
+      "to": "2.4.0-12.el9_8",
+      "from": null,
+      "name": "kbd-misc",
+      "security": true
+    },
+    {
+      "to": "5.14.0-741.27.1.el9_9",
+      "from": null,
+      "name": "kernel",
+      "security": true
+    },
+    {
+      "to": "5.14.0-741.27.1.el9_9",
+      "from": null,
+      "name": "kernel-core",
+      "security": true
+    },
+    {
+      "to": "5.14.0-741.27.1.el9_9",
+      "from": null,
+      "name": "kernel-modules",
+      "security": true
+    },
+    {
+      "to": "5.14.0-741.27.1.el9_9",
+      "from": null,
+      "name": "kernel-modules-core",
+      "security": true
+    },
+    {
+      "to": "5.14.0-741.27.1.el9_9",
+      "from": null,
+      "name": "kernel-tools",
+      "security": true
+    },
+    {
+      "to": "5.14.0-741.27.1.el9_9",
+      "from": null,
+      "name": "kernel-tools-libs",
+      "security": true
+    },
+    {
+      "to": "2.0.29-18.el9",
+      "from": null,
+      "name": "kexec-tools",
+      "security": false
+    },
+    {
+      "to": "0.8.7-47.el9",
+      "from": null,
+      "name": "kpartx",
+      "security": false
+    },
+    {
+      "to": "1.21.1-10.el9_9.2",
+      "from": null,
+      "name": "krb5-libs",
+      "security": true
+    },
+    {
+      "to": "2.4.0-2.el9",
+      "from": null,
+      "name": "libacl",
+      "security": false
+    },
+    {
+      "to": "3.5.3-11.el9_8",
+      "from": null,
+      "name": "libarchive",
+      "security": true
+    },
+    {
+      "to": "2.6.0-2.el9",
+      "from": null,
+      "name": "libattr",
+      "security": true
+    },
+    {
+      "to": "2.37.4-28.el9_9.1",
+      "from": null,
+      "name": "libblkid",
+      "security": true
+    },
+    {
+      "to": "1.0.9-10.el9_8.1",
+      "from": null,
+      "name": "libbrotli",
+      "security": true
+    },
+    {
+      "to": "7.76.1-44.el9_9.1",
+      "from": null,
+      "name": "libcurl",
+      "security": true
+    },
+    {
+      "to": "0.69.0-20.el9.alma.1",
+      "from": null,
+      "name": "libdnf",
+      "security": false
+    },
+    {
+      "to": "2.1.13-1.el9_8",
+      "from": null,
+      "name": "libevent",
+      "security": true
+    },
+    {
+      "to": "2.37.4-28.el9_9.1",
+      "from": null,
+      "name": "libfdisk",
+      "security": true
+    },
+    {
+      "to": "11.5.0-17.el9_9.alma.1",
+      "from": null,
+      "name": "libgcc",
+      "security": true
+    },
+    {
+      "to": "11.5.0-17.el9_9.alma.1",
+      "from": null,
+      "name": "libgomp",
+      "security": true
+    },
+    {
+      "to": "61.0-3.el9",
+      "from": null,
+      "name": "libibverbs",
+      "security": false
+    },
+    {
+      "to": "1.4.0-3.el9_9",
+      "from": null,
+      "name": "libkcapi",
+      "security": true
+    },
+    {
+      "to": "1.4.0-3.el9_9",
+      "from": null,
+      "name": "libkcapi-hmaccalc",
+      "security": true
+    },
+    {
+      "to": "4.24.5-2.el9",
+      "from": null,
+      "name": "libldb",
+      "security": false
+    },
+    {
+      "to": "2.37.4-28.el9_9.1",
+      "from": null,
+      "name": "libmount",
+      "security": true
+    },
+    {
+      "to": "1:2.5.4-45.el9",
+      "from": null,
+      "name": "libnfsidmap",
+      "security": false
+    },
+    {
+      "to": "1.43.0-8.el9",
+      "from": null,
+      "name": "libnghttp2",
+      "security": true
+    },
+    {
+      "to": "14:1.10.0-4.el9_9.2",
+      "from": null,
+      "name": "libpcap",
+      "security": true
+    },
+    {
+      "to": "2.5.6-1.el9",
+      "from": null,
+      "name": "libseccomp",
+      "security": false
+    },
+    {
+      "to": "3.6-4.el9",
+      "from": null,
+      "name": "libselinux",
+      "security": false
+    },
+    {
+      "to": "3.6-4.el9",
+      "from": null,
+      "name": "libselinux-utils",
+      "security": false
+    }
+  ],
+  "heldBack": [],
+  "onFailure": "Roll back to the safety net, start the guest, check again, notify the owner",
+  "safetyNet": "Proxmox snapshot of qemu 9022 on pve-p1 without RAM state; if the storage cannot snapshot, a verified backup instead; kept 24 h after success"
+}
+
+Steps:
+  1. Preflight: succeeded, 2026-11-27T03:56:26.364Z to 2026-11-27T03:56:29.340Z
+  2. Safety net: skipped
+  3. Apply updates: skipped
+  4. Reboot: skipped
+  5. Health check: skipped
+  6. Roll back: skipped
+  7. Health check after rollback: skipped
+  8. Clean up: skipped
+
+Log:
+2026-11-27T03:56:26.372Z INFO  [step 1 Preflight] Preflight (zone Default, executor core)
+2026-11-27T03:56:26.796Z INFO  [step 1 Preflight] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9022/feature feature=snapshot
+2026-11-27T03:56:26.816Z INFO  [step 1 Preflight] Proxmox API: HTTP 200
+2026-11-27T03:56:26.819Z INFO  [step 1 Preflight] Collecting the pending updates now (never collected before)
+2026-11-27T03:56:29.330Z INFO  [step 1 Preflight] ok: Reachable: SSH works
+2026-11-27T03:56:29.331Z INFO  [step 1 Preflight] ok: Free space on /: 10109 MB free, 1024 MB needed
+2026-11-27T03:56:29.332Z INFO  [step 1 Preflight] ok: Free space on /boot: 817 MB free, 150 MB needed
+2026-11-27T03:56:29.333Z INFO  [step 1 Preflight] ok: Package manager: dnf
+2026-11-27T03:56:29.334Z INFO  [step 1 Preflight] ok: Root access: root or passwordless sudo
+2026-11-27T03:56:29.335Z INFO  [step 1 Preflight] ok: No package operation running: idle
+2026-11-27T03:56:29.335Z INFO  [step 1 Preflight] ok: Safety net: Snapshot of qemu 9022 on pve-p1 is possible
+2026-11-27T03:56:29.336Z INFO  [step 1 Preflight] ok: Node free: No other job on pve-p1
+2026-11-27T03:56:29.356Z INFO  [job] Job succeeded: Dry run: preflight passed; the plan is ready

@@ -1,0 +1,22 @@
+Connection test: lab-dnf
+✕
+Connected. Connected to lab-dnf
+Next step: Put targets and containers in a ring. 4 target(s) and 0 container(s) have no ring, so they are never patched automatically.
+Assign rings
+✓
+passed
+	SSH	Signed in as liminal; host key SHA256:yO3qjGR7Q70+wFx0MpQ7MMFyJrT8zo1PWeWzCxzn5GU
+✓
+passed
+	Operating system	AlmaLinux 9.8 (Olive Jaguar), kernel 5.14.0-687.36.1.el9_8.x86_64
+✓
+passed
+	Package manager	dnf
+✓
+passed
+	Root access	Passwordless sudo works
+✓
+passed
+	systemd	Running
+Test again
+Close

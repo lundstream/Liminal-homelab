@@ -66,6 +66,7 @@ export async function createTestContext(overrides: Partial<Config> = {}, extraEx
     webDir: null,
     tls: null,
     devFakes: true,
+    demo: false,
     disableBackground: true,
     trivyPath: 'trivy',
     trivyCacheDir: path.join(dataDir, 'trivy-cache'),

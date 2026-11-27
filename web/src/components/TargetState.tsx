@@ -102,6 +102,7 @@ function UpdatesDialog({ target, summary, onClose, onChanged }: { target: Target
           {s.packageManager === 'wua' && (<><dt>Last install</dt><dd>{formatDate(s.lastInstallAt)}</dd></>)}
         </dl>
       )}
+      <FixesSummary updates={list.data?.updates ?? []} />
       <div className="table-wrap">
         <table className="small">
           <thead>
@@ -114,12 +115,20 @@ function UpdatesDialog({ target, summary, onClose, onChanged }: { target: Target
             </tr>
           </thead>
           <tbody>
-            {list.data?.updates.map((u) => (
+            {byKnownExploited(list.data?.updates ?? []).map((u) => (
               <tr key={u.id}>
                 <td>
                   <span style={{ fontWeight: 550 }}>{u.name}</span>
                   {u.data.title && <div className="faint">{u.data.title}</div>}
-                  {u.data.cves && u.data.cves.length > 0 && <div className="faint mono">{u.data.cves.join(', ')}</div>}
+                  {!u.fixes && u.data.cves && u.data.cves.length > 0 && <div className="faint mono wrap-anywhere">{u.data.cves.join(', ')}</div>}
+                  {u.fixes && u.fixes.cves.length > 0 && (
+                    <div className="small" style={{ marginTop: 2 }}>
+                      {u.fixes.kev.length > 0 && <><Badge kind="bad" title="In CISA's catalogue of known exploited vulnerabilities">known exploited</Badge> <span className="wrap-anywhere" style={{ color: 'var(--bad)' }}>{u.fixes.kev.join(', ')}</span>{' '}</>}
+                      <span className="faint wrap-anywhere" title={`${u.fixes.source}, fetched ${formatDate(u.fixes.fetchedAt)}`}>
+                        fixes {u.fixes.cves.length === 1 ? u.fixes.cves[0] : `${u.fixes.cves.length} CVEs (${u.fixes.cves.slice(0, 3).join(', ')}${u.fixes.cves.length > 3 ? ', …' : ''})`}
+                      </span>
+                    </div>
+                  )}
                 </td>
                 <td className="mono">{short(u.currentVersion)}</td>
                 <td className="mono">
@@ -147,3 +156,31 @@ function UpdatesDialog({ target, summary, onClose, onChanged }: { target: Target
 }
 
 const short = (v: string | null) => (!v ? '–' : v.startsWith('sha256:') ? v.slice(7, 19) : v);
+
+/** Item 47: the updates that fix a known exploited vulnerability first, then those with known CVEs, then the rest as listed. */
+function byKnownExploited(list: PendingUpdateRow[]): PendingUpdateRow[] {
+  const rank = (u: PendingUpdateRow) => (u.fixes?.kev.length ? 2 : u.fixes?.cves.length ? 1 : 0);
+  return [...list].sort((a, b) => rank(b) - rank(a));
+}
+
+/**
+ * Item 47: what is known about the CVEs these updates fix, from which source and when. It never
+ * says the machine is free of vulnerabilities: only what a source says the waiting updates fix.
+ */
+function FixesSummary({ updates }: { updates: PendingUpdateRow[] }) {
+  const withFixes = updates.filter((u) => u.fixes && u.fixes.cves.length);
+  if (!withFixes.length) return null;
+  const cves = new Set(withFixes.flatMap((u) => u.fixes!.cves));
+  const kev = [...new Set(withFixes.flatMap((u) => u.fixes!.kev))].sort();
+  const kevUpdates = withFixes.filter((u) => u.fixes!.kev.length);
+  const sources = [...new Set(withFixes.map((u) => u.fixes!.source))];
+  const oldest = withFixes.map((u) => u.fixes!.fetchedAt).sort()[0];
+  return (
+    <div className={`alert ${kev.length ? 'bad' : 'info'}`}>
+      {kev.length > 0
+        ? <><strong>{kevUpdates.length === 1 ? '1 pending update fixes' : `${kevUpdates.length} pending updates fix`} a known exploited vulnerability</strong> ({kev.join(', ')}, in CISA's catalogue). </>
+        : null}
+      {withFixes.length === 1 ? '1 update' : `${withFixes.length} updates`} here fix {cves.size === 1 ? '1 known CVE' : `${cves.size} known CVEs`}. Source: {sources.join(', ')}, fetched {formatDate(oldest)}. Updates without a CVE here are not known to be safe: no source named one for them.
+    </div>
+  );
+}

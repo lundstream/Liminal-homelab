@@ -84,10 +84,11 @@ Installer package folder, since it is not on the path for SYSTEM). After a resta
 machine it starts Windows Update again, but never an interrupted script or install. A
 machine with helper 1.0.0 keeps patching; scripts and installs need 1.1.0 or later, and the
 preflight says so; winget installs need 1.1.3 (it puts winget's framework packages on its
-PATH, without which winget cannot start as SYSTEM). Zip installs with a file rule and winget
-installs ran for real on Windows Server 2025 (docs/verification-log.md); **PowerShell scripts
-and detection by registry value or command have only been tested against fakes so far**: try
-them on one machine first (docs/first-real-test.md, scenario E).
+PATH, without which winget cannot start as SYSTEM). Zip installs with a file rule, winget
+installs, PowerShell scripts on a schedule with a secret (a failing one rolled back) and
+detection by registry value or command ran for real on Windows Server 2025
+(docs/verification-log.md, items 25 to 27 and 48). Windows Server 2019 and 2022 have not: try
+a new kind of job on one machine first (docs/first-real-test.md, scenario E).
 
 To deploy the helper by hand or by GPO instead, copy `deploy/windows/helper/` from
 the repository and run, as an administrator:

@@ -45,6 +45,7 @@ addresses only the lab's and the ones section 2 lists.
 | `scenario-d-secret-4711` | `scripts/lab.mjs`, `decisions.md`, `docs/verification-log.md` | 3451f5d (25 Nov) | no: the made-up secret of scenario D, which the test proved never leaks |
 | `tok-SECRET-1234` | `server/src/services/schedules.test.ts` | 38166e8 (25 Nov) | no: a test value |
 | An OpenSSH private-key header | `server/src/jobs/diagnostics.test.ts` | a51cb4e (20 Nov) | no: a three-line stub without key material, testing the redaction |
+| Three private keys of test certificates (`long.key`, `expiring.key`, `expired.key`) | `server/src/test/tls/` | item 50 (27 Nov) | no: test material made by `make-fixtures.sh` for the certificate watch's tests against local TLS servers; they protect nothing and sign nothing outside the tests |
 
 No `.pem`, `.key`, `.env`, `id_*` or `.dev/` file was ever committed, and no file was ever
 deleted from the history. Every Proxmox token secret in the repository is synthetic

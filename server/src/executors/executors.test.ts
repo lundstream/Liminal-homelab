@@ -164,6 +164,14 @@ test('nothing outside the executors imports providers, transports or decrypted c
         if (rel === 'index.ts') continue;
         const text = fs.readFileSync(p, 'utf8');
         const imports = [...text.matchAll(/from\s+'([^']+)'/g)].map((m) => m[1]);
+        // demo/ is the demo's composition root (item 44): the fake world and the registry, never a
+        // real provider or a transport (D-206).
+        if (rel.startsWith('demo/')) {
+          for (const imp of imports) {
+            if (/\/transport\//.test(imp) || /\/providers\/(linux|windows|docker|proxmox|common|.*inventory)/.test(imp)) offenders.push(`${rel} imports ${imp}`);
+          }
+          continue;
+        }
         for (const imp of imports) {
           // Shared contract types (providers/types) and pure helpers are fine.
           if (/\/transport\//.test(imp)) offenders.push(`${rel} imports ${imp}`);

@@ -44,6 +44,19 @@ export async function ring(name, mode, delay, deadline, start, hours, shotName) 
     await page.click(mode === 'approve' ? 'Approve: ask first, then patch in the window' : 'Automatic: patch in the window');
     await page.fill('Starts at', start);
     await page.fill('Length (hours)', String(hours));
+    // Item 47: LIMINAL_FASTKEV=on|off sets "Known exploited first" through its checkbox.
+    if (process.env.LIMINAL_FASTKEV) {
+      const want = process.env.LIMINAL_FASTKEV === 'on';
+      const r = await page.evaluate(`(() => {
+        const label = [...document.querySelectorAll('.modal label.check')].find((l) => l.textContent.includes('Known exploited first'));
+        const box = label && label.querySelector('input[type=checkbox]');
+        if (!box) return 'no checkbox';
+        if (box.checked !== ${want}) box.click();
+        return box.checked ? 'on' : 'off';
+      })()`);
+      say(`Known exploited first: ${r}`);
+      await sleep(300);
+    }
     if (shotName) await shot(page, shotName);
     await page.click('Save', { within: '.modal' });
     await page.waitFor('!document.querySelector(".modal")', 15_000);
@@ -342,6 +355,32 @@ export async function vulnConfirm() {
     await page.waitText('Fetch now', 10_000);
     await page.click('Fetch now');
     say('both sources confirmed in the page; fetch started');
+  } finally { await page.close(); }
+}
+
+/** Item 47: confirm only the sources whose address contains one of `hosts`, in the page, then Fetch now. */
+export async function vulnConfirmSome(hosts, shotName) {
+  const page = await browser({ height: 1400 });
+  try {
+    await signIn(page);
+    await open(page, '/m/vuln-watch', 'Sources');
+    await sleep(1000);
+    for (const h of hosts) {
+      const r = await page.evaluate(`(() => {
+        const li = [...document.querySelectorAll('.vw-sources li')].find((x) => x.querySelector('strong')?.textContent.includes(${JSON.stringify(h)}));
+        const b = li && [...li.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Confirm this address');
+        if (!li) return 'no such source';
+        if (!b) return 'already confirmed';
+        b.click();
+        return 'confirmed';
+      })()`);
+      say(`${h}: ${r}`);
+      await sleep(1500);
+    }
+    if (shotName) await shot(page, shotName);
+    await page.waitText('Fetch now', 10_000);
+    await page.click('Fetch now');
+    say('fetch started');
   } finally { await page.close(); }
 }
 
@@ -646,6 +685,8 @@ const commands = {
   'rollback-run': () => backupRun(rest[0], rest[1], rest[2]),
   'collect-any': () => collectAny(rest[0]),
   'vuln-confirm': vulnConfirm,
+  // vuln-confirm-some <shot> <host>...: only these sources (item 47).
+  'vuln-confirm-some': () => vulnConfirmSome(rest.slice(1), rest[0]),
   'vuln-stop': vulnStop,
   'module-off': () => moduleOff(rest.join(' ')),
   'identity-check': async () => { if ((await identityCheck(rest[0], rest.slice(1))).length) process.exitCode = 1; },

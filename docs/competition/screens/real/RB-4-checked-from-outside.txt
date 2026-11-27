@@ -1,0 +1,8 @@
+Scenario B on lab-dnf (2026-11-27T04:08:12.004Z)
+Job eaa1da37-adc9-49ca-945a-972f92b3b690: rolled_back: Rolled back after a failed health check; healthy again
+Proxmox task qmsnapshot by liminal@pve: OK
+Proxmox task qmrollback by liminal@pve: OK
+Proxmox task qmstart by liminal@pve: OK
+lab-dnf: 5.14.0-687.36.1.el9_8.x86_64
+lab-dnf: marker check 0
+In the app: 183 pending, 183 held back

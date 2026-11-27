@@ -66,6 +66,14 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 40 | 41 | A page of admin portals | done |
 | 41 | 42 | Notifications beyond mail: ntfy and Discord | done |
 | 42 | 43 | Close: review, gate, merge, docs, lab left ready | done |
+| 43 | 44 | A demo anyone can start with one command (brief continuation 7) | done |
+| 44 | 45 | The repository as a stranger meets it: README.md and README.sv.md | done |
+| 45 | 46 | The install guide, tried as a stranger on a fresh lab guest | done |
+| 46 | 47 | Which known vulnerabilities are waiting on my machines | done |
+| 47 | 48 | Turn "only against fakes" into "real", where the lab allows it | done |
+| 48 | 49 | What is installed where: a read-only software inventory | done |
+| 49 | 50 | Certificates that are about to expire | done |
+| 50 | 51 | Close: review, gate, merge, docs, tokens, lab left ready, final report | not started |
 | – | 10 | Proxmox host patching | on hold, waiting for real-machine test |
 
 ## 1. Skeleton and continuity files: done
@@ -597,6 +605,73 @@ address by the owner (the vulnerability watch's pattern, D-188).
   passed on `next` (c2e3f1c) and `next` was merged into main (a00965e); gitleaks over all branches: only
   the known harmless classes; the Swedish texts, the lab docs and the token count updated; the lab left for
   the owner with lab-pbs removed and a fresh `before-test` on all three VMs (D-205).
+
+### 44 to 51. A demo, the README, the install as a stranger, CVEs, real runs, inventory, certificates (brief continuation 7)
+The repository becomes public around 28 November and people who vote may open it and try the app, so
+what a stranger sees and can try in five minutes comes first, then features; everything claimed must
+have been shown to work. Work on `next` (fast-forwarded to main 076b2ba), reaching main only through the
+gate in item 51. Every internet fetch follows the vulnerability watch's pattern (D-188) and uses only
+official, documented, keyless sources checked by their documentation and one real fetch.
+
+- **44. A demo anyone can start with one command: done.** `docker compose -f docker-compose.demo.yml up
+  --build`, http://localhost:8080, `demo` / `demo` (docs/demo.md, D-206). The Dockerfile's stage `demo` (no
+  Trivy, `LIMINAL_DEMO=1` built in), Postgres in memory; the pretend home on the test fakes; its history
+  played at every start by the real job engine on a clock set back 20 days (three good patches, a container
+  update, git01 rolled back and held, dc01 approved, a new approval waiting, app01 past its deadline);
+  web-lab fails its check and rolls back in about 20 s when a visitor presses *Patch now*. No real provider in
+  the process, a guard under every library (only the database), an allow-list of actions, env only, a real
+  database refused, localhost only, a fixed label on every page. Measured: built in 22 s without cache, ready
+  6 to 7 s after `up`; every page in both themes at 1360 and 390 px in headless Edge.
+- **45. README.md and README.sv.md for a stranger: done.** Two sentences, a moving picture of a real
+  rollback (scenario B run again through the gate on `next` with frames in the night theme: passed, 61
+  frames, 1.7 MB), a real Status page, the demo command, the install in four steps, undo by kind of machine,
+  real versus fakes, modules, security, licence, contributing, made by an AI model under a person's
+  direction (D-207). The rest of the old README is docs/install.md. Every link followed
+  (`scripts/check-links.mjs`); the demo commands followed from a fresh clone from GitHub on port 8090. Found:
+  the overview named a machine once per rollback (fixed, a test), and about 150 headless browsers left by the
+  test tooling, one of which a run drove by mistake (cdp.mjs fixed).
+- **46. The install guide, tried as a stranger: done.** `lab-fresh` (VMID 9020, Debian 13.8), only the README
+  and its guides, as root through `sudo -i`; the code from a bundle over SSH (the repository is private).
+  Round 1, 4 min 25 s to a finished dry run on lab-linux: the forms' *Name*, `sudo -i` and the dry run's path
+  were missing from the text (fixed, 2c651d9). Round 2 from a clean snapshot, 2 min 16 s, no correction.
+  lab-fresh removed, lab-linux reset (D-208).
+- **47. Known vulnerabilities waiting on my machines: done.** The vulnerability watch reads Debian's tracker
+  (streamed, only the source packages pending here), Ubuntu's notices and Microsoft's update guide, each from a
+  confirmed address, and tells the core which CVEs each pending update fixes and which CISA lists as known
+  exploited; shown on the machine, the overview, Findings and Status; a ring's *Known exploited first* (off by
+  default) lets them skip the waiting days (D-209). Real on the lab: lab-linux 95 of 126 updates fix 7987 CVEs,
+  7 known exploited (the kernel and libbrotli); lab-win KB5131080 628 CVEs (1 known exploited), KB5127690 19;
+  the planner made an approval job for the two known exploited fixes in a 7-day ring (cancelled). Found: a cap
+  that cut the kernel's 7577 CVEs to 5000 (fixed). Left off, nothing confirmed. Ubuntu only against recorded
+  answers (no Ubuntu guest yet; item 48 adds one).
+- **48. Fakes made real where the lab allows: done.** On lab-win a PowerShell script on a schedule with a
+  secret (the secret in no file or event on the VM) and a failing version rolled back by a snapshot; zip
+  packages detected by a registry value and by a command; on lab-linux a package installed and removed. New
+  guests from official cloud images: Ubuntu 24.04 (apt) and AlmaLinux 9 (dnf), each a good patch and scenario B
+  rolled back; a guest that cannot snapshot rolled back from a lab-only Proxmox Backup Server and then patched
+  with a backup as its safety net. The status cases made for real: a stopped container, a missed deadline, an
+  approval, a failed verify, a backup server that does not answer. Found: the refusal message named Proxmox VE's
+  port for the backup server (fixed, a test). The labels and the READMEs' fakes list changed only for what ran;
+  everything created removed (docs/lab.md, D-212).
+- **49. A read-only software inventory: done.** The installed packages and programs per machine, read with
+  the state collection (dpkg, rpm, the Windows registry's uninstall entries; winget not asked, and said so),
+  stored with history (migration 0019), the app's own changes told from changes outside it, the Installed page
+  (`/installed`) with search, versions that differ, changes outside the app, and each package's pending update
+  and the CVEs it fixes; docs/inventory.md (D-211). Built on its own branch by a second agent and merged
+  (f2d4500). Real on the lab: lab-linux (dpkg), lab-win (registry) and lab-dnf (rpm), counts equal to the ones
+  read from outside; root's changes outside the app and the app's own (a winget install and removal, patches)
+  told apart; a rollback by hand counted as outside. Found: a word broken mid-way at 390 px (fixed).
+- **50. Certificates about to expire: done.** Settings, Certificates watches each Proxmox node's API, the backup
+  server, the app's own certificate file and the host:port addresses the owner adds (never a range, a subnet or
+  a URL; nothing discovered); a TLS handshake that reads the certificate and sends nothing else, every 6 hours
+  and on *Check now*; days left, expiry, issuer, names, self-signed, fingerprint; a failed read keeps the last
+  good certificate. Fewer days than the owner's number (21) is an overview line, a Status reason or a row in the
+  Status page's Certificates section, and one notification per certificate and stage. Built on its own branch
+  by a second agent and merged (a6d2c32). Real on the lab: a 10-day certificate made on lab-app, "9 days left",
+  the overview line, the Status section and the mail; pve-p1's and the app's own read beside it; the test
+  server saw a handshake and nothing else (D-210).
+- **51. Close: not started.** Review by a separate agent, the gate, merge, gitleaks, the Swedish texts, the
+  token count, the lab left for scenario B, the final report.
 
 ### 9. Notifications and the weekly report: done
 - Mail settings under Settings: SMTP host, port, security (TLS, STARTTLS, none),

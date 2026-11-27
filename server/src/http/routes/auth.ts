@@ -11,6 +11,7 @@ import {
 import { HttpError, badRequest } from '../errors';
 import { Semaphore } from '../../lib/semaphore';
 import { FailureLimiter, LOGIN_RULES, SETUP_RULES } from '../../auth/ratelimit';
+import { DEMO_PASSWORD, DEMO_USER } from '../../demo/account';
 
 // Password hashing is memory-hard (128 MiB each); cap concurrent hashes.
 const hashSlots = new Semaphore(2);
@@ -35,7 +36,8 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
 
   app.get('/api/v1/auth/state', async (req) => {
     const setupRequired = (await userCount(ctx.db)) === 0;
-    return { setupRequired, user: req.user };
+    // Item 44: the demo says so on every page, and its sign-in page names the one demo account.
+    return { setupRequired, user: req.user, demo: ctx.cfg.demo ? { username: DEMO_USER, password: DEMO_PASSWORD } : null };
   });
 
   app.post<{ Body: { token: string; username: string; password: string } }>('/api/v1/auth/setup', {

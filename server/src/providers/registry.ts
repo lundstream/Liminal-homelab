@@ -12,8 +12,12 @@ export interface ProviderRegistry {
   readonly world: FakeWorld | null;
 }
 
-export function createProviderRegistry(opts: { fakes: 'off' | 'by-address' | 'always'; world?: FakeWorld }): ProviderRegistry {
-  const real: Record<TargetKind, Provider> = {
+/**
+ * `demo` (item 44, D-206): every target is a fake one and no real provider exists in the process,
+ * so nothing in the demo can reach a real machine through a provider.
+ */
+export function createProviderRegistry(opts: { fakes: 'off' | 'by-address' | 'always' | 'demo'; world?: FakeWorld }): ProviderRegistry {
+  const real: Record<TargetKind, Provider> | null = opts.fakes === 'demo' ? null : {
     linux: new LinuxProvider(),
     windows: new WindowsProvider(),
     docker: new DockerProvider(),
@@ -31,8 +35,9 @@ export function createProviderRegistry(opts: { fakes: 'off' | 'by-address' | 'al
   return {
     world,
     get(target) {
-      if (fakes && (opts.fakes === 'always' || target.address.startsWith('fake:'))) return fakes[target.kind];
+      if (fakes && (opts.fakes === 'always' || opts.fakes === 'demo' || target.address.startsWith('fake:'))) return fakes[target.kind];
       if (target.address.startsWith('fake:')) throw new Error('Fake targets are only available in development (LIMINAL_DEV_FAKES=1)');
+      if (!real) throw new Error('The demo has no real providers');
       return real[target.kind];
     },
   };

@@ -119,6 +119,11 @@ export interface PendingUpdate {
   advisories?: string[];
   cves?: string[];
   title?: string | null;
+  /**
+   * Item 47: the source package and its versions (apt), so a security tracker keyed by source
+   * (Debian's) can say which CVEs this update fixes. `currentVersion` is the installed one's.
+   */
+  source?: { name: string; version: string | null; currentVersion: string | null } | null;
 }
 
 export interface OsInfo {
@@ -188,7 +193,40 @@ export interface TargetState {
   refreshedAt?: string | null;
   /** Set when registries were asked for digests in this collection. */
   registryCheckedAt?: string | null;
+  /**
+   * Item 49: what is installed, read in the same collection (dpkg or rpm on Linux, the registry's
+   * uninstall entries on Windows). The core keeps it in its own tables, never in `target_states`.
+   * Absent for targets that have no such list (Docker hosts).
+   */
+  installed?: InstalledList | null;
 }
+
+/** Item 49: one installed package (Linux) or program (Windows). */
+export interface InstalledPackage {
+  name: string;
+  version: string;
+  /** dpkg or rpm architecture ("amd64", "noarch"); on Windows the registry view ("x64", "x86"). '' when none. */
+  arch: string;
+  /** Linux: the source package, when it differs from the name. */
+  source?: string | null;
+  /** Windows: the entry's Publisher. */
+  publisher?: string | null;
+  /** Windows: the entry's InstallDate as YYYY-MM-DD, when it has a readable one. */
+  installedOn?: string | null;
+}
+
+export interface InstalledList {
+  /** Where it was read: dpkg-query, rpm, or the Windows registry's uninstall entries. */
+  source: 'dpkg' | 'rpm' | 'registry';
+  packages: InstalledPackage[];
+  /** The list hit the limit or the output was cut: it is incomplete, so nothing is taken as removed. */
+  truncated: boolean;
+  /** Reading the list failed: the last list is kept as it was. */
+  error: string | null;
+}
+
+/** Item 49: the most entries kept per machine (a Debian server has about 400 to 1500). */
+export const MAX_INSTALLED = 20_000;
 
 // ---------------------------------------------------------------------------
 // Logs (item 13)

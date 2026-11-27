@@ -1,0 +1,116 @@
+Liminal Homelab: job log
+Job:      d71aaf65-0a16-4428-b376-f336ed3c7323
+Type:     Software package (software.package)
+Target:   lab-linux (linux, 192.168.1.219)
+Zone:     00000000-0000-4000-8000-000000000001, executor core
+Trigger:  schedule
+Status:   succeeded
+Created:  2026-11-27T03:32:08.871Z
+Started:  2026-11-27T03:32:10.955Z
+Finished: 2026-11-27T03:32:18.560Z
+Summary:  Removed sl in 4 s; healthy
+
+Plan:
+{
+  "apply": "Remove the package sl",
+  "state": "sl 5.02-1+b1 is installed",
+  "action": {
+    "what": "Remove the package sl",
+    "runsAs": "root (sudo), detached",
+    "command": "export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a && apt-get remove -y -q sl",
+    "timeout": "1800 s"
+  },
+  "checks": [
+    {
+      "ok": true,
+      "name": "Reachable",
+      "detail": "SSH works"
+    },
+    {
+      "ok": true,
+      "name": "Free space on /",
+      "detail": "18174 MB free, 1024 MB needed"
+    },
+    {
+      "ok": true,
+      "name": "Package manager",
+      "detail": "apt"
+    },
+    {
+      "ok": true,
+      "name": "Root access",
+      "detail": "root or passwordless sudo"
+    },
+    {
+      "ok": true,
+      "name": "No package operation running",
+      "detail": "idle"
+    },
+    {
+      "ok": true,
+      "name": "Safety net",
+      "detail": "Snapshot of qemu 9002 on pve-p1 is possible"
+    }
+  ],
+  "health": [
+    "reachable",
+    "services that ran before still run (enabled ones on Linux; on Windows automatic ones that start with the machine)"
+  ],
+  "target": "lab-linux",
+  "onFailure": "Roll back to the safety net, start the guest, check again, notify the owner",
+  "safetyNet": "Proxmox snapshot of qemu 9002 on pve-p1 without RAM state; if the storage cannot snapshot, a verified backup instead; kept 24 h after success",
+  "nothingToDo": null
+}
+
+Steps:
+  1. Preflight: succeeded, 2026-11-27T03:32:10.958Z to 2026-11-27T03:32:11.592Z
+  2. Safety net: succeeded, 2026-11-27T03:32:11.594Z to 2026-11-27T03:32:13.676Z
+  3. Remove sl: succeeded, 2026-11-27T03:32:13.677Z to 2026-11-27T03:32:18.278Z
+  4. Health check: succeeded, 2026-11-27T03:32:18.281Z to 2026-11-27T03:32:18.548Z
+  5. Roll back: skipped
+  6. Health check after rollback: skipped
+  7. Clean up: succeeded, 2026-11-27T03:32:18.553Z to 2026-11-27T03:32:18.558Z
+
+Log:
+2026-11-27T03:32:10.961Z INFO  [step 1 Preflight] Preflight (zone Default, executor core)
+2026-11-27T03:32:11.312Z INFO  [step 1 Preflight] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9002/feature feature=snapshot
+2026-11-27T03:32:11.322Z INFO  [step 1 Preflight] Proxmox API: HTTP 200
+2026-11-27T03:32:11.584Z INFO  [step 1 Preflight] ok: Reachable: SSH works
+2026-11-27T03:32:11.586Z INFO  [step 1 Preflight] ok: Free space on /: 18174 MB free, 1024 MB needed
+2026-11-27T03:32:11.587Z INFO  [step 1 Preflight] ok: Package manager: apt
+2026-11-27T03:32:11.588Z INFO  [step 1 Preflight] ok: Root access: root or passwordless sudo
+2026-11-27T03:32:11.588Z INFO  [step 1 Preflight] ok: No package operation running: idle
+2026-11-27T03:32:11.589Z INFO  [step 1 Preflight] ok: Safety net: Snapshot of qemu 9002 on pve-p1 is possible
+2026-11-27T03:32:11.596Z INFO  [step 2 Safety net] Safety net (zone Default, executor core)
+2026-11-27T03:32:11.599Z INFO  [step 2 Safety net] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9002/feature feature=snapshot
+2026-11-27T03:32:11.607Z INFO  [step 2 Safety net] Proxmox API: HTTP 200
+2026-11-27T03:32:11.608Z INFO  [step 2 Safety net] Creating snapshot liminal_d71aaf650a16 of qemu 9002 on pve-p1 (without RAM state)
+2026-11-27T03:32:11.609Z INFO  [step 2 Safety net] Proxmox API: POST /api2/json/nodes/pve-p1/qemu/9002/snapshot snapname=liminal_d71aaf650a16 description=Safety net for job d71aaf65-0a16-4428-b376-f336ed3c7323. Deleted automatically after its retention period. vmstate=0
+2026-11-27T03:32:11.624Z INFO  [step 2 Safety net] Proxmox API: HTTP 200
+2026-11-27T03:32:13.641Z INFO  [step 2 Safety net] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9002/snapshot
+2026-11-27T03:32:13.669Z INFO  [step 2 Safety net] Proxmox API: HTTP 200
+2026-11-27T03:32:13.670Z INFO  [step 2 Safety net] Snapshot liminal_d71aaf650a16 verified
+2026-11-27T03:32:13.680Z INFO  [step 3 Remove sl] Remove sl (zone Default, executor core)
+2026-11-27T03:32:13.934Z INFO  [step 3 Remove sl] Running as root: export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a && apt-get remove -y -q sl
+2026-11-27T03:32:14.244Z INFO  [step 3 Remove sl] Started on the target (key d71aaf650a164428-action)
+2026-11-27T03:32:14.503Z INFO  [step 3 Remove sl] Reading package lists...
+    Building dependency tree...
+    Reading state information...
+2026-11-27T03:32:17.760Z INFO  [step 3 Remove sl] The following package was automatically installed and is no longer required:
+      libncurses6
+    Use 'apt autoremove' to remove it.
+    The following packages will be REMOVED:
+      sl
+    0 upgraded, 0 newly installed, 1 to remove and 125 not upgraded.
+    After this operation, 61.4 kB disk space will be freed.
+    (Reading database ... 20657 files and directories currently installed.)
+    Removing sl (5.02-1+b1) ...
+    Processing triggers for man-db (2.13.1-1) ...
+2026-11-27T03:32:18.275Z INFO  [step 3 Remove sl] Checked afterwards: sl is not installed
+2026-11-27T03:32:18.284Z INFO  [step 4 Health check] Health check (zone Default, executor core)
+2026-11-27T03:32:18.542Z INFO  [step 4 Health check] ok: Reachable: SSH works
+2026-11-27T03:32:18.545Z INFO  [step 4 Health check] ok: Services: 7 enabled services that ran before still run
+2026-11-27T03:32:18.546Z INFO  [step 4 Health check] ok: Failed units: no new failed units
+2026-11-27T03:32:18.556Z INFO  [step 7 Clean up] Clean up (zone Default, executor core)
+2026-11-27T03:32:18.557Z INFO  [step 7 Clean up] The safety net is kept for 24 hours, then deleted
+2026-11-27T03:32:18.561Z INFO  [job] Job succeeded: Removed sl in 4 s; healthy

@@ -1,0 +1,2678 @@
+Liminal Homelab: job log
+Job:      681bcead-761a-41bd-a412-6e5d106b77cf
+Type:     Patch (patch)
+Target:   lab-dnf (linux, 192.168.1.184)
+Zone:     00000000-0000-4000-8000-000000000001, executor core
+Trigger:  manual
+Status:   succeeded
+Created:  2026-11-27T03:56:37.154Z
+Started:  2026-11-27T03:56:41.358Z
+Finished: 2026-11-27T04:00:24.639Z
+Summary:  Installed 183 updates, rebooted; healthy
+
+Plan:
+{
+  "apply": "Non-interactive full upgrade (apt-get dist-upgrade or dnf upgrade) as a transient unit",
+  "checks": [
+    {
+      "ok": true,
+      "name": "Reachable",
+      "detail": "SSH works"
+    },
+    {
+      "ok": true,
+      "name": "Free space on /",
+      "detail": "10109 MB free, 1024 MB needed"
+    },
+    {
+      "ok": true,
+      "name": "Free space on /boot",
+      "detail": "817 MB free, 150 MB needed"
+    },
+    {
+      "ok": true,
+      "name": "Package manager",
+      "detail": "dnf"
+    },
+    {
+      "ok": true,
+      "name": "Root access",
+      "detail": "root or passwordless sudo"
+    },
+    {
+      "ok": true,
+      "name": "No package operation running",
+      "detail": "idle"
+    },
+    {
+      "ok": true,
+      "name": "Safety net",
+      "detail": "Snapshot of qemu 9022 on pve-p1 is possible"
+    },
+    {
+      "ok": true,
+      "name": "Node free",
+      "detail": "No other job on pve-p1"
+    }
+  ],
+  "health": [
+    "reachable",
+    "services that ran before still run (enabled ones on Linux; on Windows automatic ones that start with the machine)"
+  ],
+  "reboot": "Only if the updates require it; then wait for the target to come back",
+  "target": "lab-dnf",
+  "updates": [
+    {
+      "to": "2.37.4-28.el9_9.1",
+      "from": null,
+      "name": "libsmartcols",
+      "security": true
+    },
+    {
+      "to": "0.10.4-19.el9_8",
+      "from": null,
+      "name": "libssh",
+      "security": true
+    },
+    {
+      "to": "1.6.2-4.el9",
+      "from": null,
+      "name": "ima-evm-utils",
+      "security": false
+    },
+    {
+      "to": "10.11.9-2.el9",
+      "from": null,
+      "name": "initscripts-rename-device",
+      "security": false
+    },
+    {
+      "to": "6.17.0-3.el9",
+      "from": null,
+      "name": "iproute",
+      "security": false
+    },
+    {
+      "to": "6.17.0-3.el9",
+      "from": null,
+      "name": "iproute-tc",
+      "security": false
+    },
+    {
+      "to": "4.16.1.3-43.el9_9",
+      "from": null,
+      "name": "python3-rpm",
+      "security": true
+    },
+    {
+      "to": "1.26.5-8.el9_8.2",
+      "from": null,
+      "name": "python3-urllib3",
+      "security": true
+    },
+    {
+      "to": "252-79.el9_9.1.alma.1",
+      "from": null,
+      "name": "systemd",
+      "security": false
+    },
+    {
+      "to": "252-79.el9_9.1.alma.1",
+      "from": null,
+      "name": "systemd-libs",
+      "security": false
+    },
+    {
+      "to": "252-79.el9_9.1.alma.1",
+      "from": null,
+      "name": "systemd-pam",
+      "security": false
+    },
+    {
+      "to": "252-79.el9_9.1.alma.1",
+      "from": null,
+      "name": "systemd-rpm-macros",
+      "security": false
+    },
+    {
+      "to": "252-79.el9_9.1.alma.1",
+      "from": null,
+      "name": "systemd-udev",
+      "security": false
+    },
+    {
+      "to": "8.32-43.el9",
+      "from": null,
+      "name": "coreutils",
+      "security": true
+    },
+    {
+      "to": "8.32-43.el9",
+      "from": null,
+      "name": "coreutils-common",
+      "security": true
+    },
+    {
+      "to": "20260714-1.git65b74f7.el9",
+      "from": null,
+      "name": "crypto-policies",
+      "security": false
+    },
+    {
+      "to": "20260714-1.git65b74f7.el9",
+      "from": null,
+      "name": "crypto-policies-scripts",
+      "security": false
+    },
+    {
+      "to": "2.8.6-2.el9",
+      "from": null,
+      "name": "cryptsetup-libs",
+      "security": false
+    },
+    {
+      "to": "7.76.1-44.el9_9.1",
+      "from": null,
+      "name": "curl",
+      "security": true
+    },
+    {
+      "to": "1:1.12.20-10.el9",
+      "from": null,
+      "name": "dbus",
+      "security": false
+    },
+    {
+      "to": "28-10.el9_9",
+      "from": null,
+      "name": "dbus-broker",
+      "security": true
+    },
+    {
+      "to": "1:1.12.20-10.el9",
+      "from": null,
+      "name": "dbus-common",
+      "security": false
+    },
+    {
+      "to": "1:1.12.20-10.el9",
+      "from": null,
+      "name": "dbus-libs",
+      "security": false
+    },
+    {
+      "to": "9:1.02.207-6.el9",
+      "from": null,
+      "name": "device-mapper",
+      "security": false
+    },
+    {
+      "to": "057-126.git20260813.el9",
+      "from": null,
+      "name": "dracut-squash",
+      "security": true
+    },
+    {
+      "to": "0.195-1.el9.alma.1",
+      "from": null,
+      "name": "elfutils-debuginfod-client",
+      "security": false
+    },
+    {
+      "to": "0.195-1.el9.alma.1",
+      "from": null,
+      "name": "elfutils-default-yama-scope",
+      "security": false
+    },
+    {
+      "to": "0.195-1.el9.alma.1",
+      "from": null,
+      "name": "elfutils-libelf",
+      "security": false
+    },
+    {
+      "to": "0.195-1.el9.alma.1",
+      "from": null,
+      "name": "elfutils-libs",
+      "security": false
+    },
+    {
+      "to": "2:6.19-1.el9",
+      "from": null,
+      "name": "ethtool",
+      "security": false
+    },
+    {
+      "to": "2.5.0-9.el9_9.8",
+      "from": null,
+      "name": "expat",
+      "security": true
+    },
+    {
+      "to": "5.39-19.el9",
+      "from": null,
+      "name": "file",
+      "security": false
+    },
+    {
+      "to": "5.39-19.el9",
+      "from": null,
+      "name": "file-libs",
+      "security": false
+    },
+    {
+      "to": "2.1.6-1.el9.alma.2",
+      "from": null,
+      "name": "fwupd",
+      "security": false
+    },
+    {
+      "to": "5.1.0-7.el9",
+      "from": null,
+      "name": "gawk",
+      "security": true
+    },
+    {
+      "to": "2.68.4-29.el9_9.1",
+      "from": null,
+      "name": "glib2",
+      "security": true
+    },
+    {
+      "to": "2.34-290.el9_9",
+      "from": null,
+      "name": "glibc",
+      "security": true
+    },
+    {
+      "to": "2.34-290.el9_9",
+      "from": null,
+      "name": "glibc-common",
+      "security": true
+    },
+    {
+      "to": "2.6.13-1.el9",
+      "from": null,
+      "name": "openldap",
+      "security": false
+    },
+    {
+      "to": "2:4.9-17.el9",
+      "from": null,
+      "name": "shadow-utils",
+      "security": false
+    },
+    {
+      "to": "3.34.1-11.el9_8",
+      "from": null,
+      "name": "sqlite-libs",
+      "security": true
+    },
+    {
+      "to": "2.9.9-3.el9",
+      "from": null,
+      "name": "sssd-client",
+      "security": true
+    },
+    {
+      "to": "2.9.9-3.el9",
+      "from": null,
+      "name": "sssd-common",
+      "security": true
+    },
+    {
+      "to": "2.9.9-3.el9",
+      "from": null,
+      "name": "sssd-kcm",
+      "security": true
+    },
+    {
+      "to": "2.9.9-3.el9",
+      "from": null,
+      "name": "sssd-nfs-idmap",
+      "security": true
+    },
+    {
+      "to": "1.9.17p2-4.el9_9.3",
+      "from": null,
+      "name": "sudo",
+      "security": true
+    },
+    {
+      "to": "2:1.34-13.el9_8",
+      "from": null,
+      "name": "tar",
+      "security": true
+    },
+    {
+      "to": "2.28.0-1.el9",
+      "from": null,
+      "name": "tuned",
+      "security": false
+    },
+    {
+      "to": "2026f-1.el9_9",
+      "from": null,
+      "name": "tzdata",
+      "security": false
+    },
+    {
+      "to": "2.37.4-28.el9_9.1",
+      "from": null,
+      "name": "util-linux",
+      "security": true
+    },
+    {
+      "to": "2.37.4-28.el9_9.1",
+      "from": null,
+      "name": "util-linux-core",
+      "security": true
+    },
+    {
+      "to": "2:8.2.2637-44.el9_9",
+      "from": null,
+      "name": "vim-minimal",
+      "security": true
+    },
+    {
+      "to": "6.4.0-10.el9_9",
+      "from": null,
+      "name": "xfsprogs",
+      "security": true
+    },
+    {
+      "to": "5.2.5-8.el9_9.1",
+      "from": null,
+      "name": "xz",
+      "security": true
+    },
+    {
+      "to": "5.2.5-8.el9_9.1",
+      "from": null,
+      "name": "xz-libs",
+      "security": true
+    },
+    {
+      "to": "4.14.0-37.el9.alma.1",
+      "from": null,
+      "name": "yum",
+      "security": false
+    },
+    {
+      "to": "1:2.06-126.el9_8.alma.1",
+      "from": null,
+      "name": "grub2-tools",
+      "security": false
+    },
+    {
+      "to": "1:2.06-134.el9.alma.1",
+      "from": null,
+      "name": "grub2-tools-efi",
+      "security": false
+    },
+    {
+      "to": "1:2.06-134.el9.alma.1",
+      "from": null,
+      "name": "grub2-tools-extra",
+      "security": false
+    },
+    {
+      "to": "8.2510.0-2.el9",
+      "from": null,
+      "name": "rsyslog-logrotate",
+      "security": true
+    },
+    {
+      "to": "2.34-290.el9_9",
+      "from": null,
+      "name": "glibc-langpack-en",
+      "security": true
+    },
+    {
+      "to": "3.8.10-9.el9_8",
+      "from": null,
+      "name": "gnutls",
+      "security": false
+    },
+    {
+      "to": "1:2.06-134.el9.alma.1",
+      "from": null,
+      "name": "grub2-common",
+      "security": false
+    },
+    {
+      "to": "3.1.5-9.el9",
+      "from": null,
+      "name": "audit-libs",
+      "security": false
+    },
+    {
+      "to": "1.2.7-1.el9",
+      "from": null,
+      "name": "authselect",
+      "security": false
+    },
+    {
+      "to": "1.2.7-1.el9",
+      "from": null,
+      "name": "authselect-libs",
+      "security": false
+    },
+    {
+      "to": "2026.2.92_v9.0.319-90.3.el9_8",
+      "from": null,
+      "name": "ca-certificates",
+      "security": true
+    },
+    {
+      "to": "1:2.06-134.el9.alma.1",
+      "from": null,
+      "name": "grub2-efi-x64",
+      "security": false
+    },
+    {
+      "to": "1:1.54.4-3.el9",
+      "from": null,
+      "name": "NetworkManager",
+      "security": true
+    },
+    {
+      "to": "1:1.54.4-3.el9",
+      "from": null,
+      "name": "NetworkManager-libnm",
+      "security": true
+    },
+    {
+      "to": "1:1.54.4-3.el9",
+      "from": null,
+      "name": "NetworkManager-team",
+      "security": true
+    },
+    {
+      "to": "1:1.54.4-3.el9",
+      "from": null,
+      "name": "NetworkManager-tui",
+      "security": true
+    },
+    {
+      "to": "2.4.0-2.el9",
+      "from": null,
+      "name": "acl",
+      "security": false
+    },
+    {
+      "to": "9.9-1.el9",
+      "from": null,
+      "name": "almalinux-gpg-keys",
+      "security": false
+    },
+    {
+      "to": "9.9-1.el9",
+      "from": null,
+      "name": "almalinux-release",
+      "security": false
+    },
+    {
+      "to": "9.9-1.el9",
+      "from": null,
+      "name": "almalinux-repos",
+      "security": false
+    },
+    {
+      "to": "2.6.0-2.el9",
+      "from": null,
+      "name": "attr",
+      "security": true
+    },
+    {
+      "to": "3.1.5-9.el9",
+      "from": null,
+      "name": "audit",
+      "security": false
+    },
+    {
+      "to": "9:1.02.207-6.el9",
+      "from": null,
+      "name": "device-mapper-libs",
+      "security": false
+    },
+    {
+      "to": "12:4.4.2-22.b1.el9_9.1",
+      "from": null,
+      "name": "dhcp-client",
+      "security": true
+    },
+    {
+      "to": "12:4.4.2-22.b1.el9_9.1",
+      "from": null,
+      "name": "dhcp-common",
+      "security": true
+    },
+    {
+      "to": "4.14.0-37.el9.alma.1",
+      "from": null,
+      "name": "dnf",
+      "security": false
+    },
+    {
+      "to": "4.14.0-37.el9.alma.1",
+      "from": null,
+      "name": "dnf-data",
+      "security": false
+    },
+    {
+      "to": "4.3.0-27.el9",
+      "from": null,
+      "name": "dnf-plugins-core",
+      "security": false
+    },
+    {
+      "to": "057-126.git20260813.el9",
+      "from": null,
+      "name": "dracut",
+      "security": true
+    },
+    {
+      "to": "057-126.git20260813.el9",
+      "from": null,
+      "name": "dracut-config-generic",
+      "security": true
+    },
+    {
+      "to": "057-126.git20260813.el9",
+      "from": null,
+      "name": "dracut-network",
+      "security": true
+    },
+    {
+      "to": "5.14.0-741.27.1.el9_9",
+      "from": null,
+      "name": "kernel",
+      "security": true
+    },
+    {
+      "to": "5.14.0-741.27.1.el9_9",
+      "from": null,
+      "name": "kernel-core",
+      "security": true
+    },
+    {
+      "to": "5.14.0-741.27.1.el9_9",
+      "from": null,
+      "name": "kernel-modules",
+      "security": true
+    },
+    {
+      "to": "5.14.0-741.27.1.el9_9",
+      "from": null,
+      "name": "kernel-modules-core",
+      "security": true
+    },
+    {
+      "to": "5.14.0-741.27.1.el9_9",
+      "from": null,
+      "name": "kernel-tools",
+      "security": true
+    },
+    {
+      "to": "5.14.0-741.27.1.el9_9",
+      "from": null,
+      "name": "kernel-tools-libs",
+      "security": true
+    },
+    {
+      "to": "2.0.29-18.el9",
+      "from": null,
+      "name": "kexec-tools",
+      "security": false
+    },
+    {
+      "to": "0.8.7-47.el9",
+      "from": null,
+      "name": "kpartx",
+      "security": false
+    },
+    {
+      "to": "1.21.1-10.el9_9.2",
+      "from": null,
+      "name": "krb5-libs",
+      "security": true
+    },
+    {
+      "to": "2.4.0-2.el9",
+      "from": null,
+      "name": "libacl",
+      "security": false
+    },
+    {
+      "to": "3.5.3-11.el9_8",
+      "from": null,
+      "name": "libarchive",
+      "security": true
+    },
+    {
+      "to": "2.6.0-2.el9",
+      "from": null,
+      "name": "libattr",
+      "security": true
+    },
+    {
+      "to": "1:2.06-134.el9.alma.1",
+      "from": null,
+      "name": "grub2-pc",
+      "security": false
+    },
+    {
+      "to": "1:2.06-134.el9.alma.1",
+      "from": null,
+      "name": "grub2-pc-modules",
+      "security": false
+    },
+    {
+      "to": "1:2.06-134.el9.alma.1",
+      "from": null,
+      "name": "grub2-tools",
+      "security": false
+    },
+    {
+      "to": "1:2.06-134.el9.alma.1",
+      "from": null,
+      "name": "grub2-tools-minimal",
+      "security": false
+    },
+    {
+      "to": "1.12-2.el9_8",
+      "from": null,
+      "name": "gzip",
+      "security": true
+    },
+    {
+      "to": "0.348-9.24.el9",
+      "from": null,
+      "name": "hwdata",
+      "security": false
+    },
+    {
+      "to": "1.6-21.el9_9",
+      "from": null,
+      "name": "jq",
+      "security": true
+    },
+    {
+      "to": "2.4.0-12.el9_8",
+      "from": null,
+      "name": "kbd",
+      "security": true
+    },
+    {
+      "to": "2.4.0-12.el9_8",
+      "from": null,
+      "name": "kbd-legacy",
+      "security": true
+    },
+    {
+      "to": "2.4.0-12.el9_8",
+      "from": null,
+      "name": "kbd-misc",
+      "security": true
+    },
+    {
+      "to": "2.37.4-28.el9_9.1",
+      "from": null,
+      "name": "libblkid",
+      "security": true
+    },
+    {
+      "to": "1.0.9-10.el9_8.1",
+      "from": null,
+      "name": "libbrotli",
+      "security": true
+    },
+    {
+      "to": "7.76.1-44.el9_9.1",
+      "from": null,
+      "name": "libcurl",
+      "security": true
+    },
+    {
+      "to": "0.69.0-20.el9.alma.1",
+      "from": null,
+      "name": "libdnf",
+      "security": false
+    },
+    {
+      "to": "2.1.13-1.el9_8",
+      "from": null,
+      "name": "libevent",
+      "security": true
+    },
+    {
+      "to": "2.37.4-28.el9_9.1",
+      "from": null,
+      "name": "libfdisk",
+      "security": true
+    },
+    {
+      "to": "11.5.0-17.el9_9.alma.1",
+      "from": null,
+      "name": "libgcc",
+      "security": true
+    },
+    {
+      "to": "11.5.0-17.el9_9.alma.1",
+      "from": null,
+      "name": "libgomp",
+      "security": true
+    },
+    {
+      "to": "61.0-3.el9",
+      "from": null,
+      "name": "libibverbs",
+      "security": false
+    },
+    {
+      "to": "1.4.0-3.el9_9",
+      "from": null,
+      "name": "libkcapi",
+      "security": true
+    },
+    {
+      "to": "1.4.0-3.el9_9",
+      "from": null,
+      "name": "libkcapi-hmaccalc",
+      "security": true
+    },
+    {
+      "to": "4.24.5-2.el9",
+      "from": null,
+      "name": "libldb",
+      "security": false
+    },
+    {
+      "to": "2.37.4-28.el9_9.1",
+      "from": null,
+      "name": "libmount",
+      "security": true
+    },
+    {
+      "to": "1:2.5.4-45.el9",
+      "from": null,
+      "name": "libnfsidmap",
+      "security": false
+    },
+    {
+      "to": "1.43.0-8.el9",
+      "from": null,
+      "name": "libnghttp2",
+      "security": true
+    },
+    {
+      "to": "14:1.10.0-4.el9_9.2",
+      "from": null,
+      "name": "libpcap",
+      "security": true
+    },
+    {
+      "to": "2.5.6-1.el9",
+      "from": null,
+      "name": "libseccomp",
+      "security": false
+    },
+    {
+      "to": "3.6-4.el9",
+      "from": null,
+      "name": "libselinux",
+      "security": false
+    },
+    {
+      "to": "3.6-4.el9",
+      "from": null,
+      "name": "libselinux-utils",
+      "security": false
+    },
+    {
+      "to": "0.10.4-19.el9_8",
+      "from": null,
+      "name": "libssh-config",
+      "security": true
+    },
+    {
+      "to": "2.9.9-3.el9",
+      "from": null,
+      "name": "libsss_certmap",
+      "security": true
+    },
+    {
+      "to": "2.9.9-3.el9",
+      "from": null,
+      "name": "libsss_idmap",
+      "security": true
+    },
+    {
+      "to": "2.9.9-3.el9",
+      "from": null,
+      "name": "libsss_nss_idmap",
+      "security": true
+    },
+    {
+      "to": "2.9.9-3.el9",
+      "from": null,
+      "name": "libsss_sudo",
+      "security": true
+    },
+    {
+      "to": "11.5.0-17.el9_9.alma.1",
+      "from": null,
+      "name": "libstdc++",
+      "security": true
+    },
+    {
+      "to": "2.4.4-1.el9",
+      "from": null,
+      "name": "libtalloc",
+      "security": false
+    },
+    {
+      "to": "1.4.15-1.el9",
+      "from": null,
+      "name": "libtdb",
+      "security": false
+    },
+    {
+      "to": "2.37.4-28.el9_9.1",
+      "from": null,
+      "name": "libuuid",
+      "security": true
+    },
+    {
+      "to": "2.9.13-18.el9_9.1",
+      "from": null,
+      "name": "libxml2",
+      "security": true
+    },
+    {
+      "to": "0.3.28-1.el9",
+      "from": null,
+      "name": "libxmlb",
+      "security": false
+    },
+    {
+      "to": "0.9.32-1.el9",
+      "from": null,
+      "name": "lmdb-libs",
+      "security": false
+    },
+    {
+      "to": "0.32-8.el9",
+      "from": null,
+      "name": "lsscsi",
+      "security": false
+    },
+    {
+      "to": "4:20260812-1.el9",
+      "from": null,
+      "name": "microcode_ctl",
+      "security": true
+    },
+    {
+      "to": "2:0.7.2-6.el9_9",
+      "from": null,
+      "name": "mokutil",
+      "security": false
+    },
+    {
+      "to": "1:2.5.4-45.el9",
+      "from": null,
+      "name": "nfs-utils",
+      "security": false
+    },
+    {
+      "to": "9.9p1-17.el9_9.alma.1",
+      "from": null,
+      "name": "openssh",
+      "security": true
+    },
+    {
+      "to": "9.9p1-17.el9_9.alma.1",
+      "from": null,
+      "name": "openssh-clients",
+      "security": true
+    },
+    {
+      "to": "9.9p1-17.el9_9.alma.1",
+      "from": null,
+      "name": "openssh-server",
+      "security": true
+    },
+    {
+      "to": "1:3.5.9-1.el9_9",
+      "from": null,
+      "name": "openssl",
+      "security": true
+    },
+    {
+      "to": "1:3.5.9-1.el9_9",
+      "from": null,
+      "name": "openssl-fips-provider",
+      "security": false
+    },
+    {
+      "to": "1:3.5.9-1.el9_9",
+      "from": null,
+      "name": "openssl-libs",
+      "security": true
+    },
+    {
+      "to": "1.5.1-29.el9",
+      "from": null,
+      "name": "pam",
+      "security": true
+    },
+    {
+      "to": "3.7.0-8.el9",
+      "from": null,
+      "name": "pciutils",
+      "security": false
+    },
+    {
+      "to": "3.7.0-8.el9",
+      "from": null,
+      "name": "pciutils-libs",
+      "security": false
+    },
+    {
+      "to": "10.40-7.el9_8",
+      "from": null,
+      "name": "pcre2",
+      "security": true
+    },
+    {
+      "to": "10.40-7.el9_8",
+      "from": null,
+      "name": "pcre2-syntax",
+      "security": true
+    },
+    {
+      "to": "3.6-9.el9",
+      "from": null,
+      "name": "policycoreutils",
+      "security": false
+    },
+    {
+      "to": "0.117-16.el9",
+      "from": null,
+      "name": "polkit",
+      "security": true
+    },
+    {
+      "to": "0.117-16.el9",
+      "from": null,
+      "name": "polkit-libs",
+      "security": true
+    },
+    {
+      "to": "3.3.17-15.el9",
+      "from": null,
+      "name": "procps-ng",
+      "security": false
+    },
+    {
+      "to": "3.9.25-16.el9_9",
+      "from": null,
+      "name": "python3",
+      "security": true
+    },
+    {
+      "to": "3.1.5-9.el9",
+      "from": null,
+      "name": "python3-audit",
+      "security": false
+    },
+    {
+      "to": "4.14.0-37.el9.alma.1",
+      "from": null,
+      "name": "python3-dnf",
+      "security": false
+    },
+    {
+      "to": "4.3.0-27.el9",
+      "from": null,
+      "name": "python3-dnf-plugins-core",
+      "security": false
+    },
+    {
+      "to": "0.69.0-20.el9.alma.1",
+      "from": null,
+      "name": "python3-hawkey",
+      "security": false
+    },
+    {
+      "to": "2.10-8.el9_8",
+      "from": null,
+      "name": "python3-idna",
+      "security": true
+    },
+    {
+      "to": "0.69.0-20.el9.alma.1",
+      "from": null,
+      "name": "python3-libdnf",
+      "security": false
+    },
+    {
+      "to": "3.9.25-16.el9_9",
+      "from": null,
+      "name": "python3-libs",
+      "security": true
+    },
+    {
+      "to": "3.6-4.el9",
+      "from": null,
+      "name": "python3-libselinux",
+      "security": false
+    },
+    {
+      "to": "3.1.1-5.el9_9.1",
+      "from": null,
+      "name": "python3-oauthlib",
+      "security": true
+    },
+    {
+      "to": "3.6-9.el9",
+      "from": null,
+      "name": "python3-policycoreutils",
+      "security": false
+    },
+    {
+      "to": "1.2.6-7.el9_9.1",
+      "from": null,
+      "name": "rpcbind",
+      "security": true
+    },
+    {
+      "to": "4.16.1.3-43.el9_9",
+      "from": null,
+      "name": "rpm",
+      "security": true
+    },
+    {
+      "to": "4.16.1.3-43.el9_9",
+      "from": null,
+      "name": "rpm-build-libs",
+      "security": true
+    },
+    {
+      "to": "4.16.1.3-43.el9_9",
+      "from": null,
+      "name": "rpm-libs",
+      "security": true
+    },
+    {
+      "to": "4.16.1.3-43.el9_9",
+      "from": null,
+      "name": "rpm-plugin-audit",
+      "security": true
+    },
+    {
+      "to": "4.16.1.3-43.el9_9",
+      "from": null,
+      "name": "rpm-plugin-selinux",
+      "security": true
+    },
+    {
+      "to": "4.16.1.3-43.el9_9",
+      "from": null,
+      "name": "rpm-sign-libs",
+      "security": true
+    },
+    {
+      "to": "3.2.7-4.el9_9",
+      "from": null,
+      "name": "rsync",
+      "security": true
+    },
+    {
+      "to": "8.2604.0-4.el9_9.1",
+      "from": null,
+      "name": "rsyslog",
+      "security": true
+    },
+    {
+      "to": "38.1.86-1.el9",
+      "from": null,
+      "name": "selinux-policy",
+      "security": false
+    },
+    {
+      "to": "38.1.86-1.el9",
+      "from": null,
+      "name": "selinux-policy-targeted",
+      "security": false
+    },
+    {
+      "to": "1.47-12.el9",
+      "from": null,
+      "name": "sg3_utils",
+      "security": false
+    },
+    {
+      "to": "1.47-12.el9",
+      "from": null,
+      "name": "sg3_utils-libs",
+      "security": false
+    }
+  ],
+  "heldBack": [],
+  "onFailure": "Roll back to the safety net, start the guest, check again, notify the owner",
+  "safetyNet": "Proxmox snapshot of qemu 9022 on pve-p1 without RAM state; if the storage cannot snapshot, a verified backup instead; kept 24 h after success"
+}
+
+Steps:
+  1. Preflight: succeeded, 2026-11-27T03:56:41.371Z to 2026-11-27T03:56:43.147Z
+  2. Safety net: succeeded, 2026-11-27T03:56:43.149Z to 2026-11-27T03:56:45.222Z
+  3. Apply updates: succeeded, 2026-11-27T03:56:45.224Z to 2026-11-27T03:59:49.314Z
+  4. Reboot: succeeded (attempts: 2), 2026-11-27T03:59:49.317Z to 2026-11-27T04:00:21.752Z
+  5. Health check: succeeded, 2026-11-27T04:00:21.754Z to 2026-11-27T04:00:22.001Z
+  6. Roll back: skipped
+  7. Health check after rollback: skipped
+  8. Clean up: succeeded, 2026-11-27T04:00:22.007Z to 2026-11-27T04:00:24.637Z
+
+Log:
+2026-11-27T03:56:41.375Z INFO  [step 1 Preflight] Preflight (zone Default, executor core)
+2026-11-27T03:56:41.809Z INFO  [step 1 Preflight] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9022/feature feature=snapshot
+2026-11-27T03:56:41.830Z INFO  [step 1 Preflight] Proxmox API: HTTP 200
+2026-11-27T03:56:41.832Z INFO  [step 1 Preflight] Collecting the pending updates now (last collected 0 min ago)
+2026-11-27T03:56:43.137Z INFO  [step 1 Preflight] ok: Reachable: SSH works
+2026-11-27T03:56:43.138Z INFO  [step 1 Preflight] ok: Free space on /: 10109 MB free, 1024 MB needed
+2026-11-27T03:56:43.139Z INFO  [step 1 Preflight] ok: Free space on /boot: 817 MB free, 150 MB needed
+2026-11-27T03:56:43.140Z INFO  [step 1 Preflight] ok: Package manager: dnf
+2026-11-27T03:56:43.141Z INFO  [step 1 Preflight] ok: Root access: root or passwordless sudo
+2026-11-27T03:56:43.141Z INFO  [step 1 Preflight] ok: No package operation running: idle
+2026-11-27T03:56:43.142Z INFO  [step 1 Preflight] ok: Safety net: Snapshot of qemu 9022 on pve-p1 is possible
+2026-11-27T03:56:43.143Z INFO  [step 1 Preflight] ok: Node free: No other job on pve-p1
+2026-11-27T03:56:43.152Z INFO  [step 2 Safety net] Safety net (zone Default, executor core)
+2026-11-27T03:56:43.154Z INFO  [step 2 Safety net] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9022/feature feature=snapshot
+2026-11-27T03:56:43.162Z INFO  [step 2 Safety net] Proxmox API: HTTP 200
+2026-11-27T03:56:43.163Z INFO  [step 2 Safety net] Creating snapshot liminal_681bcead761a of qemu 9022 on pve-p1 (without RAM state)
+2026-11-27T03:56:43.164Z INFO  [step 2 Safety net] Proxmox API: POST /api2/json/nodes/pve-p1/qemu/9022/snapshot snapname=liminal_681bcead761a description=Safety net for job 681bcead-761a-41bd-a412-6e5d106b77cf. Deleted automatically after its retention period. vmstate=0
+2026-11-27T03:56:43.178Z INFO  [step 2 Safety net] Proxmox API: HTTP 200
+2026-11-27T03:56:45.195Z INFO  [step 2 Safety net] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9022/snapshot
+2026-11-27T03:56:45.215Z INFO  [step 2 Safety net] Proxmox API: HTTP 200
+2026-11-27T03:56:45.217Z INFO  [step 2 Safety net] Snapshot liminal_681bcead761a verified
+2026-11-27T03:56:45.227Z INFO  [step 3 Apply updates] Apply updates (zone Default, executor core)
+2026-11-27T03:56:45.229Z INFO  [step 3 Apply updates] Running: dnf -y upgrade --refresh
+2026-11-27T03:56:45.516Z INFO  [step 3 Apply updates] Started on the target (key 681bcead761a41bd-apply)
+2026-11-27T03:56:49.017Z INFO  [step 3 Apply updates] AlmaLinux 9 - AppStream                          11 kB/s | 4.2 kB     00:00
+    AlmaLinux 9 - BaseOS                             10 kB/s | 3.8 kB     00:00
+    AlmaLinux 9 - Extras                            8.7 kB/s | 3.3 kB     00:00
+    Dependencies resolved.
+    ================================================================================
+     Package                     Arch   Version                     Repo       Size
+    ================================================================================
+    Installing:
+     kernel                      x86_64 5.14.0-741.27.1.el9_9       baseos    878 k
+     kernel-core                 x86_64 5.14.0-741.27.1.el9_9       baseos     17 M
+     kernel-modules              x86_64 5.14.0-741.27.1.el9_9       baseos     40 M
+     kernel-modules-core         x86_64 5.14.0-741.27.1.el9_9       baseos     31 M
+    Upgrading:
+     NetworkManager              x86_64 1:1.54.4-3.el9              baseos    2.4 M
+     NetworkManager-libnm        x86_64 1:1.54.4-3.el9              baseos    1.9 M
+     NetworkManager-team         x86_64 1:1.54.4-3.el9              baseos     34 k
+     NetworkManager-tui          x86_64 1:1.54.4-3.el9              baseos    245 k
+     acl                         x86_64 2.4.0-2.el9                 baseos     74 k
+     almalinux-gpg-keys          x86_64 9.9-1.el9                   baseos    9.8 k
+     almalinux-release           x86_64 9.9-1.el9                   baseos     20 k
+     almalinux-repos             x86_64 9.9-1.el9                   baseos    9.9 k
+     attr                        x86_64 2.6.0-2.el9                 baseos     62 k
+     audit                       x86_64 3.1.5-9.el9                 baseos    253 k
+     audit-libs                  x86_64 3.1.5-9.el9                 baseos    120 k
+     authselect                  x86_64 1.2.7-1.el9                 baseos    226 k
+     authselect-libs             x86_64 1.2.7-1.el9                 baseos    279 k
+     ca-certificates             noarch 2026.2.92_v9.0.319-90.3.el9_8
+                                                                    baseos    954 k
+     coreutils                   x86_64 8.32-43.el9                 baseos    1.1 M
+     coreutils-common            x86_64 8.32-43.el9                 baseos    2.0 M
+     crypto-policies             noarch 20260714-1.git65b74f7.el9   baseos     56 k
+     crypto-policies-scripts     noarch 20260714-1.git65b74f7.el9   baseos     88 k
+     cryptsetup-libs             x86_64 2.8.6-2.el9                 baseos    563 k
+     curl                        x86_64 7.76.1-44.el9_9.1           baseos    294 k
+     dbus                        x86_64 1:1.12.20-10.el9            baseos    6.5 k
+     dbus-broker                 x86_64 28-10.el9_9                 baseos    169 k
+     dbus-common                 noarch 1:1.12.20-10.el9            baseos     13 k
+     dbus-libs                   x86_64 1:1.12.20-10.el9            baseos    151 k
+     device-mapper               x86_64 9:1.02.207-6.el9            baseos    138 k
+     device-mapper-libs          x86_64 9:1.02.207-6.el9            baseos    179 k
+     dhcp-client                 x86_64 12:4.4.2-22.b1.el9_9.1      baseos    787 k
+     dhcp-common                 noarch 12:4.4.2-22.b1.el9_9.1      baseos    128 k
+     dnf                         noarch 4.14.0-37.el9.alma.1        baseos    466 k
+     dnf-data                    noarch 4.14.0-37.el9.alma.1        baseos     35 k
+     dnf-plugins-core            noarch 4.3.0-27.el9                baseos     35 k
+     dracut                      x86_64 057-126.git20260813.el9     baseos    385 k
+     dracut-config-generic       x86_64 057-126.git20260813.el9     baseos     10 k
+     dracut-network              x86_64 057-126.git20260813.el9     baseos     68 k
+     dracut-squash               x86_64 057-126.git20260813.el9     baseos     12 k
+     elfutils-debuginfod-client  x86_64 0.195-1.el9.alma.1          baseos     43 k
+     elfutils-default-yama-scope noarch 0.195-1.el9.alma.1          baseos    9.0 k
+     elfutils-libelf             x86_64 0.195-1.el9.alma.1          baseos    205 k
+     elfutils-libs               x86_64 0.195-1.el9.alma.1          baseos    269 k
+     ethtool                     x86_64 2:6.19-1.el9                baseos    335 k
+     expat                       x86_64 2.5.0-9.el9_9.8             baseos    123 k
+     file                        x86_64 5.39-19.el9                 baseos     48 k
+     file-libs                   x86_64 5.39-19.el9                 baseos    587 k
+     fwupd                       x86_64 2.1.6-1.el9.alma.2          baseos    3.4 M
+     gawk                        x86_64 5.1.0-7.el9                 baseos    995 k
+     glib2                       x86_64 2.68.4-29.el9_9.1           baseos    2.6 M
+     glibc                       x86_64 2.34-290.el9_9              baseos    2.0 M
+     glibc-common                x86_64 2.34-290.el9_9              baseos    300 k
+     glibc-langpack-en           x86_64 2.34-290.el9_9              baseos    557 k
+     gnutls                      x86_64 3.8.10-9.el9_8              baseos    1.4 M
+     grub2-common                noarch 1:2.06-134.el9.alma.1       baseos    913 k
+     grub2-efi-x64               x86_64 1:2.06-134.el9.alma.1       baseos    1.3 M
+     grub2-pc                    x86_64 1:2.06-134.el9.alma.1       baseos     15 k
+     grub2-pc-modules            noarch 1:2.06-134.el9.alma.1       baseos    996 k
+     grub2-tools                 x86_64 1:2.06-134.el9.alma.1       baseos    1.9 M
+     grub2-tools-minimal         x86_64 1:2.06-134.el9.alma.1       baseos    687 k
+     gzip                        x86_64 1.12-2.el9_8                baseos    156 k
+     hwdata                      noarch 0.348-9.24.el9              baseos    1.7 M
+     ima-evm-utils               x86_64 1.6.2-4.el9                 baseos     70 k
+     initscripts-rename-device   x86_64 10.11.9-2.el9               baseos     13 k
+     iproute                     x86_64 6.17.0-3.el9                baseos    838 k
+     iproute-tc                  x86_64 6.17.0-3.el9                baseos    441 k
+     jq                          x86_64 1.6-21.el9_9                baseos    186 k
+     kbd                         x86_64 2.4.0-12.el9_8              baseos    383 k
+     kbd-legacy                  noarch 2.4.0-12.el9_8              baseos    502 k
+     kbd-misc                    noarch 2.4.0-12.el9_8              baseos    1.5 M
+     kernel-tools                x86_64 5.14.0-741.27.1.el9_9       baseos    1.1 M
+     kernel-tools-libs           x86_64 5.14.0-741.27.1.el9_9       baseos    890 k
+     kexec-tools                 x86_64 2.0.29-18.el9               baseos    481 k
+     kpartx                      x86_64 0.8.7-47.el9                baseos     49 k
+     krb5-libs                   x86_64 1.21.1-10.el9_9.2           baseos    759 k
+     libacl                      x86_64 2.4.0-2.el9                 baseos     24 k
+     libarchive                  x86_64 3.5.3-11.el9_8              baseos    387 k
+     libattr                     x86_64 2.6.0-2.el9                 baseos     17 k
+     libblkid                    x86_64 2.37.4-28.el9_9.1           baseos    105 k
+     libbrotli                   x86_64 1.0.9-10.el9_8.1            baseos    312 k
+     libcurl                     x86_64 7.76.1-44.el9_9.1           baseos    286 k
+     libdnf                      x86_64 0.69.0-20.el9.alma.1        baseos    653 k
+     libevent                    x86_64 2.1.13-1.el9_8              baseos    261 k
+     libfdisk                    x86_64 2.37.4-28.el9_9.1           baseos    151 k
+     libgcc                      x86_64 11.5.0-17.el9_9.alma.1      baseos     82 k
+     libgomp                     x86_64 11.5.0-17.el9_9.alma.1      baseos    254 k
+     libibverbs                  x86_64 61.0-3.el9                  baseos    463 k
+     libkcapi                    x86_64 1.4.0-3.el9_9               baseos     45 k
+     libkcapi-hmaccalc           x86_64 1.4.0-3.el9_9               baseos     23 k
+     libldb                      x86_64 4.24.5-2.el9                baseos    181 k
+     libmount                    x86_64 2.37.4-28.el9_9.1           baseos    134 k
+     libnfsidmap                 x86_64 1:2.5.4-45.el9              baseos     60 k
+     libnghttp2                  x86_64 1.43.0-8.el9                baseos     72 k
+     libpcap                     x86_64 14:1.10.0-4.el9_9.2         baseos    171 k
+     libseccomp                  x86_64 2.5.6-1.el9                 baseos     69 k
+     libselinux                  x86_64 3.6-4.el9                   baseos     84 k
+     libselinux-utils            x86_64 3.6-4.el9                   baseos    161 k
+     libsmartcols                x86_64 2.37.4-28.el9_9.1           baseos     60 k
+     libssh                      x86_64 0.10.4-19.el9_8             baseos    214 k
+     libssh-config               noarch 0.10.4-19.el9_8             baseos    8.2 k
+     libsss_certmap              x86_64 2.9.9-3.el9                 baseos     87 k
+     libsss_idmap                x86_64 2.9.9-3.el9                 baseos     38 k
+     libsss_nss_idmap            x86_64 2.9.9-3.el9                 baseos     42 k
+     libsss_sudo                 x86_64 2.9.9-3.el9                 baseos     31 k
+     libstdc++                   x86_64 11.5.0-17.el9_9.alma.1      baseos    736 k
+     libtalloc                   x86_64 2.4.4-1.el9                 baseos     33 k
+     libtdb                      x86_64 1.4.15-1.el9                baseos     53 k
+     libuuid                     x86_64 2.37.4-28.el9_9.1           baseos     26 k
+     libxml2                     x86_64 2.9.13-18.el9_9.1           baseos    747 k
+     libxmlb                     x86_64 0.3.28-1.el9                baseos    113 k
+     lmdb-libs                   x86_64 0.9.32-1.el9                baseos     58 k
+     lsscsi                      x86_64 0.32-8.el9                  baseos     66 k
+     microcode_ctl               noarch 4:20260812-1.el9            baseos     15 M
+     mokutil                     x86_64 2:0.7.2-6.el9_9             baseos     47 k
+     nfs-utils                   x86_64 1:2.5.4-45.el9              baseos    434 k
+     openldap                    x86_64 2.6.13-1.el9                baseos    266 k
+     openssh                     x86_64 9.9p1-17.el9_9.alma.1       baseos    423 k
+     openssh-clients             x86_64 9.9p1-17.el9_9.alma.1       baseos    771 k
+     openssh-server              x86_64 9.9p1-17.el9_9.alma.1       baseos    547 k
+     openssl                     x86_64 1:3.5.9-1.el9_9             baseos    1.4 M
+     openssl-fips-provider       x86_64 1:3.5.9-1.el9_9             baseos    816 k
+     openssl-libs                x86_64 1:3.5.9-1.el9_9             baseos    2.3 M
+     pam                         x86_64 1.5.1-29.el9                baseos    544 k
+     pciutils                    x86_64 3.7.0-8.el9                 baseos     92 k
+     pciutils-libs               x86_64 3.7.0-8.el9                 baseos     40 k
+     pcre2                       x86_64 10.40-7.el9_8               baseos    233 k
+     pcre2-syntax                noarch 10.40-7.el9_8               baseos    140 k
+     policycoreutils             x86_64 3.6-9.el9                   baseos    205 k
+     polkit                      x86_64 0.117-16.el9                baseos    145 k
+     polkit-libs                 x86_64 0.117-16.el9                baseos    8.3 M
+     procps-ng                   x86_64 3.3.17-15.el9               baseos    329 k
+     python3                     x86_64 3.9.25-16.el9_9             baseos     24 k
+     python3-audit               x86_64 3.1.5-9.el9                 appstream  82 k
+     python3-dnf                 noarch 4.14.0-37.el9.alma.1        baseos    413 k
+     python3-dnf-plugins-core    noarch 4.3.0-27.el9                baseos    245 k
+     python3-hawkey              x86_64 0.69.0-20.el9.alma.1        baseos    101 k
+     python3-idna                noarch 2.10-8.el9_8                baseos     97 k
+     python3-libdnf              x86_64 0.69.0-20.el9.alma.1        baseos    784 k
+     python3-libs                x86_64 3.9.25-16.el9_9             baseos    7.5 M
+     python3-libselinux          x86_64 3.6-4.el9                   appstream 186 k
+     python3-oauthlib            noarch 3.1.1-5.el9_9.1             appstream 173 k
+     python3-policycoreutils     noarch 3.6-9.el9                   appstream 2.0 M
+     python3-rpm                 x86_64 4.16.1.3-43.el9_9           baseos     63 k
+     python3-urllib3             noarch 1.26.5-8.el9_8.2            baseos    192 k
+     rpcbind                     x86_64 1.2.6-7.el9_9.1             baseos     55 k
+     rpm                         x86_64 4.16.1.3-43.el9_9           baseos    482 k
+     rpm-build-libs              x86_64 4.16.1.3-43.el9_9           baseos     87 k
+     rpm-libs                    x86_64 4.16.1.3-43.el9_9           baseos    306 k
+     rpm-plugin-audit            x86_64 4.16.1.3-43.el9_9           baseos     13 k
+     rpm-plugin-selinux          x86_64 4.16.1.3-43.el9_9           baseos     14 k
+     rpm-sign-libs               x86_64 4.16.1.3-43.el9_9           baseos     18 k
+     rsync                       x86_64 3.2.7-4.el9_9               baseos    452 k
+     rsyslog                     x86_64 8.2604.0-4.el9_9.1          appstream 885 k
+         replacing  rsyslog-logrotate.x86_64 8.2510.0-2.el9
+     selinux-policy              noarch 38.1.86-1.el9               baseos     41 k
+     selinux-policy-targeted     noarch 38.1.86-1.el9               baseos    6.6 M
+     sg3_utils                   x86_64 1.47-12.el9                 baseos    936 k
+     sg3_utils-libs              x86_64 1.47-12.el9                 baseos    101 k
+     shadow-utils                x86_64 2:4.9-17.el9                baseos    1.1 M
+     sqlite-libs                 x86_64 3.34.1-11.el9_8             baseos    643 k
+     sssd-client                 x86_64 2.9.9-3.el9                 baseos    152 k
+     sssd-common                 x86_64 2.9.9-3.el9                 baseos    1.6 M
+     sssd-kcm                    x86_64 2.9.9-3.el9                 baseos    106 k
+     sssd-nfs-idmap              x86_64 2.9.9-3.el9                 baseos     36 k
+     sudo                        x86_64 1.9.17p2-4.el9_9.3          baseos    1.3 M
+     systemd                     x86_64 252-79.el9_9.1.alma.1       baseos    4.0 M
+     systemd-libs                x86_64 252-79.el9_9.1.alma.1       baseos    640 k
+     systemd-pam                 x86_64 252-79.el9_9.1.alma.1       baseos    247 k
+     systemd-rpm-macros          noarch 252-79.el9_9.1.alma.1       baseos     35 k
+     systemd-udev                x86_64 252-79.el9_9.1.alma.1       baseos    1.9 M
+     tar                         x86_64 2:1.34-13.el9_8             baseos    878 k
+     tuned                       noarch 2.28.0-1.el9                baseos    379 k
+     tzdata                      noarch 2026f-1.el9_9               baseos    500 k
+     util-linux                  x86_64 2.37.4-28.el9_9.1           baseos    2.2 M
+     util-linux-core             x86_64 2.37.4-28.el9_9.1           baseos    431 k
+     vim-minimal                 x86_64 2:8.2.2637-44.el9_9         baseos    674 k
+     xfsprogs                    x86_64 6.4.0-10.el9_9              baseos    1.1 M
+     xz                          x86_64 5.2.5-8.el9_9.1             baseos    213 k
+     xz-libs                     x86_64 5.2.5-8.el9_9.1             baseos     91 k
+     yum                         noarch 4.14.0-37.el9.alma.1        baseos     89 k
+    Installing dependencies:
+2026-11-27T03:56:49.030Z INFO  [step 3 Apply updates]  freetype                    x86_64 2.10.4-10.el9_5             baseos    385 k
+     graphite2                   x86_64 1.3.14-9.el9                baseos     94 k
+     grub2-tools-efi             x86_64 1:2.06-134.el9.alma.1       baseos    620 k
+     grub2-tools-extra           x86_64 1:2.06-134.el9.alma.1       baseos    934 k
+     harfbuzz                    x86_64 2.7.4-10.el9                baseos    623 k
+     iw                          x86_64 6.17-1.el9                  baseos    124 k
+     libicu                      x86_64 67.1-10.el9_6               baseos    9.6 M
+     libpng                      x86_64 2:1.6.37-17.el9             baseos    116 k
+     samba-common                noarch 4.24.5-2.el9                baseos    180 k
+     samba-core-libs             x86_64 4.24.5-2.el9                baseos    486 k
+     samba-ndr-libs              x86_64 4.24.5-2.el9                baseos    1.2 M
+    Installing weak dependencies:
+     gawk-all-langpacks          x86_64 5.1.0-7.el9                 appstream 206 k
+     rpm-plugin-systemd-inhibit  x86_64 4.16.1.3-43.el9_9           appstream  14 k
+    Transaction Summary
+    ================================================================================
+    Install   17 Packages
+    Upgrade  175 Packages
+    Total download size: 223 M
+    Downloading Packages:
+    (1/192): rpm-plugin-systemd-inhibit-4.16.1.3-43 196 kB/s |  14 kB     00:00
+    (2/192): graphite2-1.3.14-9.el9.x86_64.rpm      1.2 MB/s |  94 kB     00:00
+    (3/192): gawk-all-langpacks-5.1.0-7.el9.x86_64. 1.3 MB/s | 206 kB     00:00
+    (4/192): freetype-2.10.4-10.el9_5.x86_64.rpm    1.9 MB/s | 385 kB     00:00
+    (5/192): grub2-tools-efi-2.06-134.el9.alma.1.x8 2.6 MB/s | 620 kB     00:00
+    (6/192): harfbuzz-2.7.4-10.el9.x86_64.rpm       3.1 MB/s | 623 kB     00:00
+    (7/192): grub2-tools-extra-2.06-134.el9.alma.1. 3.7 MB/s | 934 kB     00:00
+    (8/192): iw-6.17-1.el9.x86_64.rpm               1.0 MB/s | 124 kB     00:00
+    (9/192): kernel-5.14.0-741.27.1.el9_9.x86_64.rp 2.9 MB/s | 878 kB     00:00
+2026-11-27T03:56:52.274Z INFO  [step 3 Apply updates] (10/192): kernel-core-5.14.0-741.27.1.el9_9.x86 4.3 MB/s |  17 MB     00:04
+2026-11-27T03:56:55.522Z INFO  [step 3 Apply updates] (11/192): libicu-67.1-10.el9_6.x86_64.rpm       3.0 MB/s | 9.6 MB     00:03
+    (12/192): libpng-1.6.37-17.el9.x86_64.rpm       844 kB/s | 116 kB     00:00
+2026-11-27T03:56:58.769Z INFO  [step 3 Apply updates] (13/192): samba-common-4.24.5-2.el9.noarch.rpm  1.0 MB/s | 180 kB     00:00
+    (14/192): samba-core-libs-4.24.5-2.el9.x86_64.r 2.0 MB/s | 486 kB     00:00
+    (15/192): samba-ndr-libs-4.24.5-2.el9.x86_64.rp 2.2 MB/s | 1.2 MB     00:00
+    (16/192): python3-audit-3.1.5-9.el9.x86_64.rpm  781 kB/s |  82 kB     00:00
+    (17/192): kernel-modules-core-5.14.0-741.27.1.e 3.7 MB/s |  31 MB     00:08
+    (18/192): python3-libselinux-3.6-4.el9.x86_64.r 1.6 MB/s | 186 kB     00:00
+    (19/192): python3-oauthlib-3.1.1-5.el9_9.1.noar 1.1 MB/s | 173 kB     00:00
+    (20/192): rsyslog-8.2604.0-4.el9_9.1.x86_64.rpm 2.5 MB/s | 885 kB     00:00
+    (21/192): python3-policycoreutils-3.6-9.el9.noa 2.0 MB/s | 2.0 MB     00:01
+    (22/192): kernel-modules-5.14.0-741.27.1.el9_9. 4.2 MB/s |  40 MB     00:09
+    (23/192): NetworkManager-team-1.54.4-3.el9.x86_ 1.3 MB/s |  34 kB     00:00
+    (24/192): NetworkManager-1.54.4-3.el9.x86_64.rp 3.3 MB/s | 2.4 MB     00:00
+    (25/192): NetworkManager-tui-1.54.4-3.el9.x86_6 4.2 MB/s | 245 kB     00:00
+    (26/192): almalinux-gpg-keys-9.9-1.el9.x86_64.r 458 kB/s | 9.8 kB     00:00
+    (27/192): acl-2.4.0-2.el9.x86_64.rpm            1.3 MB/s |  74 kB     00:00
+    (28/192): almalinux-release-9.9-1.el9.x86_64.rp 927 kB/s |  20 kB     00:00
+    (29/192): almalinux-repos-9.9-1.el9.x86_64.rpm  422 kB/s | 9.9 kB     00:00
+    (30/192): attr-2.6.0-2.el9.x86_64.rpm           1.4 MB/s |  62 kB     00:00
+    (31/192): audit-libs-3.1.5-9.el9.x86_64.rpm     2.6 MB/s | 120 kB     00:00
+    (32/192): audit-3.1.5-9.el9.x86_64.rpm          2.8 MB/s | 253 kB     00:00
+    (33/192): authselect-1.2.7-1.el9.x86_64.rpm     2.6 MB/s | 226 kB     00:00
+    (34/192): authselect-libs-1.2.7-1.el9.x86_64.rp 3.1 MB/s | 279 kB     00:00
+    (35/192): NetworkManager-libnm-1.54.4-3.el9.x86 3.0 MB/s | 1.9 MB     00:00
+    (36/192): ca-certificates-2026.2.92_v9.0.319-90 4.9 MB/s | 954 kB     00:00
+    (37/192): crypto-policies-20260714-1.git65b74f7 800 kB/s |  56 kB     00:00
+    (38/192): coreutils-8.32-43.el9.x86_64.rpm      3.4 MB/s | 1.1 MB     00:00
+    (39/192): crypto-policies-scripts-20260714-1.gi 1.0 MB/s |  88 kB     00:00
+    (40/192): curl-7.76.1-44.el9_9.1.x86_64.rpm     1.9 MB/s | 294 kB     00:00
+    (41/192): cryptsetup-libs-2.8.6-2.el9.x86_64.rp 3.1 MB/s | 563 kB     00:00
+    (42/192): dbus-1.12.20-10.el9.x86_64.rpm        300 kB/s | 6.5 kB     00:00
+    (43/192): dbus-common-1.12.20-10.el9.noarch.rpm 535 kB/s |  13 kB     00:00
+    (44/192): dbus-broker-28-10.el9_9.x86_64.rpm    3.1 MB/s | 169 kB     00:00
+    (45/192): coreutils-common-8.32-43.el9.x86_64.r 5.0 MB/s | 2.0 MB     00:00
+    (46/192): dbus-libs-1.12.20-10.el9.x86_64.rpm   3.3 MB/s | 151 kB     00:00
+    (47/192): device-mapper-1.02.207-6.el9.x86_64.r 3.1 MB/s | 138 kB     00:00
+2026-11-27T03:57:02.011Z INFO  [step 3 Apply updates] (48/192): device-mapper-libs-1.02.207-6.el9.x86 3.5 MB/s | 179 kB     00:00
+    (49/192): dhcp-common-4.4.2-22.b1.el9_9.1.noarc 2.6 MB/s | 128 kB     00:00
+    (50/192): dnf-4.14.0-37.el9.alma.1.noarch.rpm   3.8 MB/s | 466 kB     00:00
+    (51/192): dhcp-client-4.4.2-22.b1.el9_9.1.x86_6 4.8 MB/s | 787 kB     00:00
+    (52/192): dnf-plugins-core-4.3.0-27.el9.noarch. 1.4 MB/s |  35 kB     00:00
+    (53/192): dracut-config-generic-057-126.git2026 254 kB/s |  10 kB     00:00
+    (54/192): dracut-network-057-126.git20260813.el 2.1 MB/s |  68 kB     00:00
+    (55/192): dracut-057-126.git20260813.el9.x86_64 3.8 MB/s | 385 kB     00:00
+    (56/192): dracut-squash-057-126.git20260813.el9 557 kB/s |  12 kB     00:00
+    (57/192): elfutils-debuginfod-client-0.195-1.el 1.7 MB/s |  43 kB     00:00
+    (58/192): elfutils-default-yama-scope-0.195-1.e 464 kB/s | 9.0 kB     00:00
+    (59/192): elfutils-libelf-0.195-1.el9.alma.1.x8 3.9 MB/s | 205 kB     00:00
+    (60/192): elfutils-libs-0.195-1.el9.alma.1.x86_ 4.3 MB/s | 269 kB     00:00
+    (61/192): dnf-data-4.14.0-37.el9.alma.1.noarch. 115 kB/s |  35 kB     00:00
+    (62/192): ethtool-6.19-1.el9.x86_64.rpm         4.9 MB/s | 335 kB     00:00
+    (63/192): expat-2.5.0-9.el9_9.8.x86_64.rpm      2.3 MB/s | 123 kB     00:00
+    (64/192): file-5.39-19.el9.x86_64.rpm           1.1 MB/s |  48 kB     00:00
+    (65/192): file-libs-5.39-19.el9.x86_64.rpm      2.9 MB/s | 587 kB     00:00
+    (66/192): gawk-5.1.0-7.el9.x86_64.rpm           1.7 MB/s | 995 kB     00:00
+    (67/192): glib2-2.68.4-29.el9_9.1.x86_64.rpm    4.7 MB/s | 2.6 MB     00:00
+    (68/192): fwupd-2.1.6-1.el9.alma.2.x86_64.rpm   4.5 MB/s | 3.4 MB     00:00
+    (69/192): glibc-common-2.34-290.el9_9.x86_64.rp 4.5 MB/s | 300 kB     00:00
+    (70/192): glibc-langpack-en-2.34-290.el9_9.x86_ 2.2 MB/s | 557 kB     00:00
+    (71/192): gnutls-3.8.10-9.el9_8.x86_64.rpm      4.4 MB/s | 1.4 MB     00:00
+    (72/192): glibc-2.34-290.el9_9.x86_64.rpm       3.5 MB/s | 2.0 MB     00:00
+    (73/192): grub2-pc-2.06-134.el9.alma.1.x86_64.r 566 kB/s |  15 kB     00:00
+    (74/192): grub2-common-2.06-134.el9.alma.1.noar 3.3 MB/s | 913 kB     00:00
+    (75/192): grub2-efi-x64-2.06-134.el9.alma.1.x86 4.6 MB/s | 1.3 MB     00:00
+    (76/192): grub2-pc-modules-2.06-134.el9.alma.1. 3.4 MB/s | 996 kB     00:00
+    (77/192): gzip-1.12-2.el9_8.x86_64.rpm          745 kB/s | 156 kB     00:00
+    (78/192): grub2-tools-minimal-2.06-134.el9.alma 2.3 MB/s | 687 kB     00:00
+    (79/192): grub2-tools-2.06-134.el9.alma.1.x86_6 4.4 MB/s | 1.9 MB     00:00
+    (80/192): ima-evm-utils-1.6.2-4.el9.x86_64.rpm  2.3 MB/s |  70 kB     00:00
+    (81/192): initscripts-rename-device-10.11.9-2.e 566 kB/s |  13 kB     00:00
+    (82/192): iproute-tc-6.17.0-3.el9.x86_64.rpm    2.7 MB/s | 441 kB     00:00
+    (83/192): iproute-6.17.0-3.el9.x86_64.rpm       4.5 MB/s | 838 kB     00:00
+    (84/192): jq-1.6-21.el9_9.x86_64.rpm            2.9 MB/s | 186 kB     00:00
+    (85/192): kbd-2.4.0-12.el9_8.x86_64.rpm         3.3 MB/s | 383 kB     00:00
+    (86/192): kbd-legacy-2.4.0-12.el9_8.noarch.rpm  3.2 MB/s | 502 kB     00:00
+    (87/192): hwdata-0.348-9.24.el9.noarch.rpm      3.6 MB/s | 1.7 MB     00:00
+    (88/192): kbd-misc-2.4.0-12.el9_8.noarch.rpm    4.0 MB/s | 1.5 MB     00:00
+    (89/192): kernel-tools-5.14.0-741.27.1.el9_9.x8 3.9 MB/s | 1.1 MB     00:00
+    (90/192): kernel-tools-libs-5.14.0-741.27.1.el9 3.3 MB/s | 890 kB     00:00
+    (91/192): kpartx-0.8.7-47.el9.x86_64.rpm        880 kB/s |  49 kB     00:00
+    (92/192): libacl-2.4.0-2.el9.x86_64.rpm         619 kB/s |  24 kB     00:00
+    (93/192): kexec-tools-2.0.29-18.el9.x86_64.rpm  3.6 MB/s | 481 kB     00:00
+    (94/192): libattr-2.6.0-2.el9.x86_64.rpm        616 kB/s |  17 kB     00:00
+    (95/192): libblkid-2.37.4-28.el9_9.1.x86_64.rpm 2.8 MB/s | 105 kB     00:00
+    (96/192): krb5-libs-1.21.1-10.el9_9.2.x86_64.rp 4.0 MB/s | 759 kB     00:00
+    (97/192): libcurl-7.76.1-44.el9_9.1.x86_64.rpm  1.5 MB/s | 286 kB     00:00
+2026-11-27T03:57:05.252Z INFO  [step 3 Apply updates] (98/192): libdnf-0.69.0-20.el9.alma.1.x86_64.rp 4.2 MB/s | 653 kB     00:00
+    (99/192): libbrotli-1.0.9-10.el9_8.1.x86_64.rpm 817 kB/s | 312 kB     00:00
+    (100/192): libevent-2.1.13-1.el9_8.x86_64.rpm   2.3 MB/s | 261 kB     00:00
+    (101/192): libfdisk-2.37.4-28.el9_9.1.x86_64.rp 2.0 MB/s | 151 kB     00:00
+    (102/192): libarchive-3.5.3-11.el9_8.x86_64.rpm 674 kB/s | 387 kB     00:00
+    (103/192): libgomp-11.5.0-17.el9_9.alma.1.x86_6 5.5 MB/s | 254 kB     00:00
+    (104/192): libkcapi-1.4.0-3.el9_9.x86_64.rpm    661 kB/s |  45 kB     00:00
+    (105/192): libkcapi-hmaccalc-1.4.0-3.el9_9.x86_ 1.0 MB/s |  23 kB     00:00
+    (106/192): libldb-4.24.5-2.el9.x86_64.rpm       4.6 MB/s | 181 kB     00:00
+    (107/192): libmount-2.37.4-28.el9_9.1.x86_64.rp 3.4 MB/s | 134 kB     00:00
+    (108/192): libgcc-11.5.0-17.el9_9.alma.1.x86_64 375 kB/s |  82 kB     00:00
+    (109/192): libnghttp2-1.43.0-8.el9.x86_64.rpm   2.4 MB/s |  72 kB     00:00
+    (110/192): libibverbs-61.0-3.el9.x86_64.rpm     2.0 MB/s | 463 kB     00:00
+    (111/192): libnfsidmap-2.5.4-45.el9.x86_64.rpm  1.4 MB/s |  60 kB     00:00
+    (112/192): libseccomp-2.5.6-1.el9.x86_64.rpm    2.0 MB/s |  69 kB     00:00
+    (113/192): libselinux-3.6-4.el9.x86_64.rpm      2.5 MB/s |  84 kB     00:00
+    (114/192): libpcap-1.10.0-4.el9_9.2.x86_64.rpm  1.5 MB/s | 171 kB     00:00
+    (115/192): libselinux-utils-3.6-4.el9.x86_64.rp 2.2 MB/s | 161 kB     00:00
+    (116/192): libsmartcols-2.37.4-28.el9_9.1.x86_6 691 kB/s |  60 kB     00:00
+    (117/192): libssh-config-0.10.4-19.el9_8.noarch 168 kB/s | 8.2 kB     00:00
+    (118/192): libsss_idmap-2.9.9-3.el9.x86_64.rpm  1.5 MB/s |  38 kB     00:00
+    (119/192): libsss_certmap-2.9.9-3.el9.x86_64.rp 1.5 MB/s |  87 kB     00:00
+    (120/192): libsss_nss_idmap-2.9.9-3.el9.x86_64. 1.6 MB/s |  42 kB     00:00
+    (121/192): libsss_sudo-2.9.9-3.el9.x86_64.rpm   1.2 MB/s |  31 kB     00:00
+    (122/192): libtalloc-2.4.4-1.el9.x86_64.rpm     1.2 MB/s |  33 kB     00:00
+    (123/192): libtdb-1.4.15-1.el9.x86_64.rpm       1.5 MB/s |  53 kB     00:00
+    (124/192): libuuid-2.37.4-28.el9_9.1.x86_64.rpm 794 kB/s |  26 kB     00:00
+    (125/192): libstdc++-11.5.0-17.el9_9.alma.1.x86 6.9 MB/s | 736 kB     00:00
+    (126/192): libxmlb-0.3.28-1.el9.x86_64.rpm      2.9 MB/s | 113 kB     00:00
+    (127/192): libssh-0.10.4-19.el9_8.x86_64.rpm    843 kB/s | 214 kB     00:00
+    (128/192): lmdb-libs-0.9.32-1.el9.x86_64.rpm    2.1 MB/s |  58 kB     00:00
+    (129/192): libxml2-2.9.13-18.el9_9.1.x86_64.rpm 4.2 MB/s | 747 kB     00:00
+    (130/192): lsscsi-0.32-8.el9.x86_64.rpm         540 kB/s |  66 kB     00:00
+    (131/192): mokutil-0.7.2-6.el9_9.x86_64.rpm     992 kB/s |  47 kB     00:00
+    (132/192): openldap-2.6.13-1.el9.x86_64.rpm     1.4 MB/s | 266 kB     00:00
+    (133/192): openssh-9.9p1-17.el9_9.alma.1.x86_64 2.1 MB/s | 423 kB     00:00
+    (134/192): nfs-utils-2.5.4-45.el9.x86_64.rpm    897 kB/s | 434 kB     00:00
+    (135/192): openssh-clients-9.9p1-17.el9_9.alma. 2.4 MB/s | 771 kB     00:00
+    (136/192): openssl-3.5.9-1.el9_9.x86_64.rpm     2.8 MB/s | 1.4 MB     00:00
+    (137/192): openssh-server-9.9p1-17.el9_9.alma.1 636 kB/s | 547 kB     00:00
+    (138/192): openssl-fips-provider-3.5.9-1.el9_9. 2.5 MB/s | 816 kB     00:00
+    (139/192): pam-1.5.1-29.el9.x86_64.rpm          2.3 MB/s | 544 kB     00:00
+    (140/192): microcode_ctl-20260812-1.el9.noarch. 7.8 MB/s |  15 MB     00:01
+    (141/192): pciutils-3.7.0-8.el9.x86_64.rpm      1.2 MB/s |  92 kB     00:00
+    (142/192): pciutils-libs-3.7.0-8.el9.x86_64.rpm 1.6 MB/s |  40 kB     00:00
+    (143/192): pcre2-syntax-10.40-7.el9_8.noarch.rp 1.9 MB/s | 140 kB     00:00
+    (144/192): pcre2-10.40-7.el9_8.x86_64.rpm       1.6 MB/s | 233 kB     00:00
+    (145/192): polkit-0.117-16.el9.x86_64.rpm       1.6 MB/s | 145 kB     00:00
+    (146/192): policycoreutils-3.6-9.el9.x86_64.rpm 1.4 MB/s | 205 kB     00:00
+    (147/192): procps-ng-3.3.17-15.el9.x86_64.rpm   3.9 MB/s | 329 kB     00:00
+    (148/192): python3-3.9.25-16.el9_9.x86_64.rpm   1.0 MB/s |  24 kB     00:00
+2026-11-27T03:57:08.505Z INFO  [step 3 Apply updates] (149/192): python3-dnf-4.14.0-37.el9.alma.1.noa 2.5 MB/s | 413 kB     00:00
+    (150/192): openssl-libs-3.5.9-1.el9_9.x86_64.rp 2.2 MB/s | 2.3 MB     00:01
+    (151/192): python3-hawkey-0.69.0-20.el9.alma.1. 2.0 MB/s | 101 kB     00:00
+    (152/192): python3-dnf-plugins-core-4.3.0-27.el 2.7 MB/s | 245 kB     00:00
+    (153/192): python3-idna-2.10-8.el9_8.noarch.rpm 679 kB/s |  97 kB     00:00
+    (154/192): python3-libdnf-0.69.0-20.el9.alma.1. 3.7 MB/s | 784 kB     00:00
+    (155/192): python3-rpm-4.16.1.3-43.el9_9.x86_64 645 kB/s |  63 kB     00:00
+    (156/192): python3-urllib3-1.26.5-8.el9_8.2.noa 1.6 MB/s | 192 kB     00:00
+    (157/192): rpcbind-1.2.6-7.el9_9.1.x86_64.rpm   408 kB/s |  55 kB     00:00
+    (158/192): rpm-4.16.1.3-43.el9_9.x86_64.rpm     1.8 MB/s | 482 kB     00:00
+    (159/192): rpm-build-libs-4.16.1.3-43.el9_9.x86 1.2 MB/s |  87 kB     00:00
+    (160/192): rpm-libs-4.16.1.3-43.el9_9.x86_64.rp 1.7 MB/s | 306 kB     00:00
+    (161/192): rpm-plugin-audit-4.16.1.3-43.el9_9.x 527 kB/s |  13 kB     00:00
+    (162/192): rpm-plugin-selinux-4.16.1.3-43.el9_9 582 kB/s |  14 kB     00:00
+    (163/192): rpm-sign-libs-4.16.1.3-43.el9_9.x86_ 712 kB/s |  18 kB     00:00
+    (164/192): polkit-libs-0.117-16.el9.x86_64.rpm  4.8 MB/s | 8.3 MB     00:01
+    (165/192): rsync-3.2.7-4.el9_9.x86_64.rpm       2.1 MB/s | 452 kB     00:00
+    (166/192): selinux-policy-38.1.86-1.el9.noarch. 1.0 MB/s |  41 kB     00:00
+    (167/192): sg3_utils-1.47-12.el9.x86_64.rpm     3.8 MB/s | 936 kB     00:00
+    (168/192): sg3_utils-libs-1.47-12.el9.x86_64.rp 2.4 MB/s | 101 kB     00:00
+    (169/192): python3-libs-3.9.25-16.el9_9.x86_64. 4.1 MB/s | 7.5 MB     00:01
+    (170/192): shadow-utils-4.9-17.el9.x86_64.rpm   4.0 MB/s | 1.1 MB     00:00
+    (171/192): sssd-client-2.9.9-3.el9.x86_64.rpm   2.7 MB/s | 152 kB     00:00
+    (172/192): sqlite-libs-3.34.1-11.el9_8.x86_64.r 2.6 MB/s | 643 kB     00:00
+    (173/192): sssd-kcm-2.9.9-3.el9.x86_64.rpm      2.0 MB/s | 106 kB     00:00
+    (174/192): sssd-nfs-idmap-2.9.9-3.el9.x86_64.rp 602 kB/s |  36 kB     00:00
+    (175/192): sudo-1.9.17p2-4.el9_9.3.x86_64.rpm   4.5 MB/s | 1.3 MB     00:00
+    (176/192): sssd-common-2.9.9-3.el9.x86_64.rpm   2.7 MB/s | 1.6 MB     00:00
+    (177/192): systemd-libs-252-79.el9_9.1.alma.1.x 2.0 MB/s | 640 kB     00:00
+    (178/192): selinux-policy-targeted-38.1.86-1.el 4.0 MB/s | 6.6 MB     00:01
+    (179/192): systemd-pam-252-79.el9_9.1.alma.1.x8 2.4 MB/s | 247 kB     00:00
+    (180/192): systemd-rpm-macros-252-79.el9_9.1.al 1.4 MB/s |  35 kB     00:00
+2026-11-27T03:57:11.754Z INFO  [step 3 Apply updates] (181/192): tar-1.34-13.el9_8.x86_64.rpm         3.3 MB/s | 878 kB     00:00
+    (182/192): tuned-2.28.0-1.el9.noarch.rpm        1.9 MB/s | 379 kB     00:00
+    (183/192): tzdata-2026f-1.el9_9.noarch.rpm      3.5 MB/s | 500 kB     00:00
+    (184/192): systemd-252-79.el9_9.1.alma.1.x86_64 3.9 MB/s | 4.0 MB     00:01
+    (185/192): systemd-udev-252-79.el9_9.1.alma.1.x 3.0 MB/s | 1.9 MB     00:00
+    (186/192): util-linux-core-2.37.4-28.el9_9.1.x8 4.1 MB/s | 431 kB     00:00
+    (187/192): xfsprogs-6.4.0-10.el9_9.x86_64.rpm   4.3 MB/s | 1.1 MB     00:00
+    (188/192): vim-minimal-8.2.2637-44.el9_9.x86_64 1.9 MB/s | 674 kB     00:00
+    (189/192): xz-libs-5.2.5-8.el9_9.1.x86_64.rpm   1.8 MB/s |  91 kB     00:00
+    (190/192): xz-5.2.5-8.el9_9.1.x86_64.rpm        3.5 MB/s | 213 kB     00:00
+    (191/192): yum-4.14.0-37.el9.alma.1.noarch.rpm  1.2 MB/s |  89 kB     00:00
+    (192/192): util-linux-2.37.4-28.el9_9.1.x86_64. 3.7 MB/s | 2.2 MB     00:00
+    --------------------------------------------------------------------------------
+    Total                                           9.9 MB/s | 223 MB     00:22
+2026-11-27T03:57:15.005Z INFO  [step 3 Apply updates] Running transaction check
+    Transaction check succeeded.
+    Running transaction test
+2026-11-27T03:57:18.303Z INFO  [step 3 Apply updates] Transaction test succeeded.
+    Running transaction
+2026-11-27T03:57:21.634Z INFO  [step 3 Apply updates]   Running scriptlet: selinux-policy-targeted-38.1.86-1.el9.noarch           1/1
+      Preparing        :                                                        1/1
+      Upgrading        : crypto-policies-20260714-1.git65b74f7.el9.noarch     1/368
+      Running scriptlet: crypto-policies-20260714-1.git65b74f7.el9.noarch     1/368
+      Upgrading        : tzdata-2026f-1.el9_9.noarch                          2/368
+      Upgrading        : glibc-common-2.34-290.el9_9.x86_64                   3/368
+      Upgrading        : glibc-langpack-en-2.34-290.el9_9.x86_64              4/368
+      Upgrading        : libgcc-11.5.0-17.el9_9.alma.1.x86_64                 5/368
+      Running scriptlet: libgcc-11.5.0-17.el9_9.alma.1.x86_64                 5/368
+      Running scriptlet: glibc-2.34-290.el9_9.x86_64                          6/368
+      Upgrading        : glibc-2.34-290.el9_9.x86_64                          6/368
+      Running scriptlet: glibc-2.34-290.el9_9.x86_64                          6/368
+      Upgrading        : xz-libs-5.2.5-8.el9_9.1.x86_64                       7/368
+      Upgrading        : audit-libs-3.1.5-9.el9.x86_64                        8/368
+      Upgrading        : libacl-2.4.0-2.el9.x86_64                            9/368
+      Upgrading        : libuuid-2.37.4-28.el9_9.1.x86_64                    10/368
+      Upgrading        : sqlite-libs-3.34.1-11.el9_8.x86_64                  11/368
+2026-11-27T03:57:24.888Z INFO  [step 3 Apply updates]   Upgrading        : libstdc++-11.5.0-17.el9_9.alma.1.x86_64             12/368
+      Upgrading        : elfutils-libelf-0.195-1.el9.alma.1.x86_64           13/368
+      Upgrading        : libtalloc-2.4.4-1.el9.x86_64                        14/368
+      Upgrading        : gnutls-3.8.10-9.el9_8.x86_64                        15/368
+      Upgrading        : expat-2.5.0-9.el9_9.8.x86_64                        16/368
+      Upgrading        : libsmartcols-2.37.4-28.el9_9.1.x86_64               17/368
+      Upgrading        : libtdb-1.4.15-1.el9.x86_64                          18/368
+      Upgrading        : libattr-2.6.0-2.el9.x86_64                          19/368
+      Upgrading        : libxml2-2.9.13-18.el9_9.1.x86_64                    20/368
+      Upgrading        : ethtool-2:6.19-1.el9.x86_64                         21/368
+      Upgrading        : file-libs-5.39-19.el9.x86_64                        22/368
+      Upgrading        : file-5.39-19.el9.x86_64                             23/368
+      Upgrading        : jq-1.6-21.el9_9.x86_64                              24/368
+      Upgrading        : libbrotli-1.0.9-10.el9_8.1.x86_64                   25/368
+      Upgrading        : libsss_idmap-2.9.9-3.el9.x86_64                     26/368
+      Upgrading        : pciutils-libs-3.7.0-8.el9.x86_64                    27/368
+      Upgrading        : attr-2.6.0-2.el9.x86_64                             28/368
+      Installing       : graphite2-1.3.14-9.el9.x86_64                       29/368
+      Installing       : libicu-67.1-10.el9_6.x86_64                         30/368
+      Upgrading        : acl-2.4.0-2.el9.x86_64                              31/368
+      Upgrading        : xz-5.2.5-8.el9_9.1.x86_64                           32/368
+      Installing       : iw-6.17-1.el9.x86_64                                33/368
+      Installing       : libpng-2:1.6.37-17.el9.x86_64                       34/368
+      Upgrading        : kernel-tools-libs-5.14.0-741.27.1.el9_9.x86_64      35/368
+      Running scriptlet: kernel-tools-libs-5.14.0-741.27.1.el9_9.x86_64      35/368
+      Upgrading        : libgomp-11.5.0-17.el9_9.alma.1.x86_64               36/368
+      Upgrading        : libibverbs-61.0-3.el9.x86_64                        37/368
+      Upgrading        : libnghttp2-1.43.0-8.el9.x86_64                      38/368
+      Upgrading        : libseccomp-2.5.6-1.el9.x86_64                       39/368
+      Upgrading        : libsss_nss_idmap-2.9.9-3.el9.x86_64                 40/368
+      Upgrading        : libsss_sudo-2.9.9-3.el9.x86_64                      41/368
+      Upgrading        : lmdb-libs-0.9.32-1.el9.x86_64                       42/368
+      Upgrading        : libldb-4.24.5-2.el9.x86_64                          43/368
+      Upgrading        : sg3_utils-libs-1.47-12.el9.x86_64                   44/368
+      Upgrading        : systemd-rpm-macros-252-79.el9_9.1.alma.1.noarch     45/368
+      Upgrading        : pcre2-syntax-10.40-7.el9_8.noarch                   46/368
+      Upgrading        : pcre2-10.40-7.el9_8.x86_64                          47/368
+2026-11-27T03:57:31.403Z INFO  [step 3 Apply updates]   Running scriptlet: pcre2-10.40-7.el9_8.x86_64                          47/368
+      Upgrading        : libselinux-3.6-4.el9.x86_64                         48/368
+      Running scriptlet: libselinux-3.6-4.el9.x86_64                         48/368
+      Upgrading        : shadow-utils-2:4.9-17.el9.x86_64                    49/368
+      Upgrading        : iproute-6.17.0-3.el9.x86_64                         50/368
+      Upgrading        : libselinux-utils-3.6-4.el9.x86_64                   51/368
+      Upgrading        : libssh-config-0.10.4-19.el9_8.noarch                52/368
+      Upgrading        : kbd-misc-2.4.0-12.el9_8.noarch                      53/368
+      Upgrading        : kbd-legacy-2.4.0-12.el9_8.noarch                    54/368
+      Upgrading        : hwdata-0.348-9.24.el9.noarch                        55/368
+      Upgrading        : dnf-data-4.14.0-37.el9.alma.1.noarch                56/368
+      Upgrading        : dhcp-common-12:4.4.2-22.b1.el9_9.1.noarch           57/368
+      Upgrading        : coreutils-common-8.32-43.el9.x86_64                 58/368
+      Upgrading        : openssl-fips-provider-1:3.5.9-1.el9_9.x86_64        59/368
+      Upgrading        : openssl-libs-1:3.5.9-1.el9_9.x86_64                 60/368
+      Upgrading        : coreutils-8.32-43.el9.x86_64                        61/368
+      Running scriptlet: ca-certificates-2026.2.92_v9.0.319-90.3.el9_8.no    62/368
+      Upgrading        : ca-certificates-2026.2.92_v9.0.319-90.3.el9_8.no    62/368
+      Running scriptlet: ca-certificates-2026.2.92_v9.0.319-90.3.el9_8.no    62/368
+      Upgrading        : systemd-libs-252-79.el9_9.1.alma.1.x86_64           63/368
+      Running scriptlet: systemd-libs-252-79.el9_9.1.alma.1.x86_64           63/368
+      Upgrading        : libblkid-2.37.4-28.el9_9.1.x86_64                   64/368
+      Running scriptlet: libblkid-2.37.4-28.el9_9.1.x86_64                   64/368
+      Upgrading        : libmount-2.37.4-28.el9_9.1.x86_64                   65/368
+      Upgrading        : glib2-2.68.4-29.el9_9.1.x86_64                      66/368
+      Upgrading        : util-linux-core-2.37.4-28.el9_9.1.x86_64            67/368
+      Running scriptlet: util-linux-core-2.37.4-28.el9_9.1.x86_64            67/368
+      Upgrading        : libfdisk-2.37.4-28.el9_9.1.x86_64                   68/368
+2026-11-27T03:57:34.687Z INFO  [step 3 Apply updates]   Upgrading        : python3-3.9.25-16.el9_9.x86_64                      69/368
+      Upgrading        : python3-libs-3.9.25-16.el9_9.x86_64                 70/368
+      Upgrading        : NetworkManager-libnm-1:1.54.4-3.el9.x86_64          71/368
+      Upgrading        : polkit-libs-0.117-16.el9.x86_64                     72/368
+      Upgrading        : dbus-libs-1:1.12.20-10.el9.x86_64                   73/368
+      Upgrading        : libevent-2.1.13-1.el9_8.x86_64                      74/368
+      Upgrading        : openldap-2.6.13-1.el9.x86_64                        75/368
+      Upgrading        : python3-audit-3.1.5-9.el9.x86_64                    76/368
+      Upgrading        : python3-libselinux-3.6-4.el9.x86_64                 77/368
+      Upgrading        : kernel-tools-5.14.0-741.27.1.el9_9.x86_64           78/368
+      Running scriptlet: kernel-tools-5.14.0-741.27.1.el9_9.x86_64           78/368
+      Upgrading        : python3-idna-2.10-8.el9_8.noarch                    79/368
+      Installing       : harfbuzz-2.7.4-10.el9.x86_64                        80/368
+      Installing       : freetype-2.10.4-10.el9_5.x86_64                     81/368
+      Upgrading        : libxmlb-0.3.28-1.el9.x86_64                         82/368
+      Upgrading        : procps-ng-3.3.17-15.el9.x86_64                      83/368
+      Upgrading        : gzip-1.12-2.el9_8.x86_64                            84/368
+      Upgrading        : openssl-1:3.5.9-1.el9_9.x86_64                      85/368
+      Upgrading        : pam-1.5.1-29.el9.x86_64                             86/368
+      Running scriptlet: pam-1.5.1-29.el9.x86_64                             86/368
+      Upgrading        : util-linux-2.37.4-28.el9_9.1.x86_64                 87/368
+      Upgrading        : dbus-1:1.12.20-10.el9.x86_64                        88/368
+      Upgrading        : systemd-pam-252-79.el9_9.1.alma.1.x86_64            89/368
+      Running scriptlet: systemd-252-79.el9_9.1.alma.1.x86_64                90/368
+      Upgrading        : systemd-252-79.el9_9.1.alma.1.x86_64                90/368
+      Running scriptlet: systemd-252-79.el9_9.1.alma.1.x86_64                90/368
+      Upgrading        : dbus-common-1:1.12.20-10.el9.noarch                 91/368
+      Running scriptlet: dbus-common-1:1.12.20-10.el9.noarch                 91/368
+      Running scriptlet: dbus-broker-28-10.el9_9.x86_64                      92/368
+      Upgrading        : dbus-broker-28-10.el9_9.x86_64                      92/368
+      Running scriptlet: dbus-broker-28-10.el9_9.x86_64                      92/368
+      Upgrading        : grub2-common-1:2.06-134.el9.alma.1.noarch           93/368
+      Running scriptlet: samba-common-4.24.5-2.el9.noarch                    94/368
+      Installing       : samba-common-4.24.5-2.el9.noarch                    94/368
+      Running scriptlet: samba-common-4.24.5-2.el9.noarch                    94/368
+      Running scriptlet: openssh-9.9p1-17.el9_9.alma.1.x86_64                95/368
+      Upgrading        : openssh-9.9p1-17.el9_9.alma.1.x86_64                95/368
+      Installing       : samba-core-libs-4.24.5-2.el9.x86_64                 96/368
+      Installing       : samba-ndr-libs-4.24.5-2.el9.x86_64                  97/368
+      Upgrading        : grub2-pc-modules-1:2.06-134.el9.alma.1.noarch       98/368
+      Upgrading        : device-mapper-libs-9:1.02.207-6.el9.x86_64          99/368
+      Upgrading        : device-mapper-9:1.02.207-6.el9.x86_64              100/368
+      Upgrading        : grub2-tools-minimal-1:2.06-134.el9.alma.1.x86_64   101/368
+      Upgrading        : cryptsetup-libs-2.8.6-2.el9.x86_64                 102/368
+      Upgrading        : kpartx-0.8.7-47.el9.x86_64                         103/368
+      Upgrading        : elfutils-default-yama-scope-0.195-1.el9.alma.1.n   104/368
+      Running scriptlet: elfutils-default-yama-scope-0.195-1.el9.alma.1.n   104/368
+      Upgrading        : elfutils-libs-0.195-1.el9.alma.1.x86_64            105/368
+      Upgrading        : libkcapi-1.4.0-3.el9_9.x86_64                      106/368
+      Upgrading        : libkcapi-hmaccalc-1.4.0-3.el9_9.x86_64             107/368
+      Running scriptlet: polkit-0.117-16.el9.x86_64                         108/368
+      Upgrading        : polkit-0.117-16.el9.x86_64                         108/368
+      Running scriptlet: polkit-0.117-16.el9.x86_64                         108/368
+      Upgrading        : kbd-2.4.0-12.el9_8.x86_64                          109/368
+      Upgrading        : systemd-udev-252-79.el9_9.1.alma.1.x86_64          110/368
+      Running scriptlet: systemd-udev-252-79.el9_9.1.alma.1.x86_64          110/368
+2026-11-27T03:57:37.949Z INFO  [step 3 Apply updates]   Upgrading        : dracut-057-126.git20260813.el9.x86_64              111/368
+      Installing       : kernel-modules-core-5.14.0-741.27.1.el9_9.x86_64   112/368
+      Installing       : kernel-core-5.14.0-741.27.1.el9_9.x86_64           113/368
+      Running scriptlet: kernel-core-5.14.0-741.27.1.el9_9.x86_64           113/368
+2026-11-27T03:57:41.204Z INFO  [step 3 Apply updates]   Running scriptlet: grub2-tools-1:2.06-134.el9.alma.1.x86_64           114/368
+      Upgrading        : grub2-tools-1:2.06-134.el9.alma.1.x86_64           114/368
+      Installing       : kernel-modules-5.14.0-741.27.1.el9_9.x86_64        115/368
+2026-11-27T03:57:47.734Z INFO  [step 3 Apply updates]   Running scriptlet: kernel-modules-5.14.0-741.27.1.el9_9.x86_64        115/368
+      Upgrading        : dracut-squash-057-126.git20260813.el9.x86_64       116/368
+      Upgrading        : ima-evm-utils-1.6.2-4.el9.x86_64                   117/368
+      Upgrading        : libarchive-3.5.3-11.el9_8.x86_64                   118/368
+      Upgrading        : libsss_certmap-2.9.9-3.el9.x86_64                  119/368
+      Upgrading        : almalinux-gpg-keys-9.9-1.el9.x86_64                120/368
+      Upgrading        : almalinux-release-9.9-1.el9.x86_64                 121/368
+      Upgrading        : almalinux-repos-9.9-1.el9.x86_64                   122/368
+      Installing       : gawk-all-langpacks-5.1.0-7.el9.x86_64              123/368
+      Upgrading        : gawk-5.1.0-7.el9.x86_64                            124/368
+      Upgrading        : krb5-libs-1.21.1-10.el9_9.2.x86_64                 125/368
+      Upgrading        : libnfsidmap-1:2.5.4-45.el9.x86_64                  126/368
+      Upgrading        : sssd-nfs-idmap-2.9.9-3.el9.x86_64                  127/368
+      Upgrading        : libssh-0.10.4-19.el9_8.x86_64                      128/368
+      Upgrading        : libcurl-7.76.1-44.el9_9.1.x86_64                   129/368
+      Running scriptlet: NetworkManager-1:1.54.4-3.el9.x86_64               130/368
+      Upgrading        : NetworkManager-1:1.54.4-3.el9.x86_64               130/368
+      Running scriptlet: NetworkManager-1:1.54.4-3.el9.x86_64               130/368
+      Upgrading        : curl-7.76.1-44.el9_9.1.x86_64                      131/368
+      Upgrading        : rpm-libs-4.16.1.3-43.el9_9.x86_64                  132/368
+      Upgrading        : rpm-4.16.1.3-43.el9_9.x86_64                       133/368
+      Upgrading        : policycoreutils-3.6-9.el9.x86_64                   134/368
+      Running scriptlet: policycoreutils-3.6-9.el9.x86_64                   134/368
+      Upgrading        : selinux-policy-38.1.86-1.el9.noarch                135/368
+2026-11-27T03:57:54.235Z INFO  [step 3 Apply updates]   Running scriptlet: selinux-policy-38.1.86-1.el9.noarch                135/368
+      Running scriptlet: selinux-policy-targeted-38.1.86-1.el9.noarch       136/368
+      Upgrading        : selinux-policy-targeted-38.1.86-1.el9.noarch       136/368
+2026-11-27T03:58:00.759Z INFO  [step 3 Apply updates]   Running scriptlet: selinux-policy-targeted-38.1.86-1.el9.noarch       136/368
+      Upgrading        : libdnf-0.69.0-20.el9.alma.1.x86_64                 137/368
+      Upgrading        : python3-libdnf-0.69.0-20.el9.alma.1.x86_64         138/368
+      Upgrading        : python3-hawkey-0.69.0-20.el9.alma.1.x86_64         139/368
+      Running scriptlet: rpcbind-1.2.6-7.el9_9.1.x86_64                     140/368
+      Upgrading        : rpcbind-1.2.6-7.el9_9.1.x86_64                     140/368
+      Running scriptlet: rpcbind-1.2.6-7.el9_9.1.x86_64                     140/368
+      Installing       : rpm-plugin-systemd-inhibit-4.16.1.3-43.el9_9.x86   141/368
+      Upgrading        : rpm-build-libs-4.16.1.3-43.el9_9.x86_64            142/368
+      Upgrading        : rpm-sign-libs-4.16.1.3-43.el9_9.x86_64             143/368
+      Upgrading        : python3-rpm-4.16.1.3-43.el9_9.x86_64               144/368
+      Upgrading        : python3-dnf-4.14.0-37.el9.alma.1.noarch            145/368
+      Upgrading        : dnf-4.14.0-37.el9.alma.1.noarch                    146/368
+      Running scriptlet: dnf-4.14.0-37.el9.alma.1.noarch                    146/368
+      Upgrading        : python3-dnf-plugins-core-4.3.0-27.el9.noarch       147/368
+      Upgrading        : sssd-client-2.9.9-3.el9.x86_64                     148/368
+      Running scriptlet: sssd-client-2.9.9-3.el9.x86_64                     148/368
+      Running scriptlet: sssd-common-2.9.9-3.el9.x86_64                     149/368
+      Upgrading        : sssd-common-2.9.9-3.el9.x86_64                     149/368
+      Running scriptlet: sssd-common-2.9.9-3.el9.x86_64                     149/368
+      Running scriptlet: authselect-libs-1.2.7-1.el9.x86_64                 150/368
+      Upgrading        : authselect-libs-1.2.7-1.el9.x86_64                 150/368
+      Upgrading        : dhcp-client-12:4.4.2-22.b1.el9_9.1.x86_64          151/368
+      Upgrading        : dracut-network-057-126.git20260813.el9.x86_64      152/368
+      Upgrading        : kexec-tools-2.0.29-18.el9.x86_64                   153/368
+      Running scriptlet: kexec-tools-2.0.29-18.el9.x86_64                   153/368
+      Upgrading        : authselect-1.2.7-1.el9.x86_64                      154/368
+      Upgrading        : sssd-kcm-2.9.9-3.el9.x86_64                        155/368
+      Running scriptlet: sssd-kcm-2.9.9-3.el9.x86_64                        155/368
+      Upgrading        : dnf-plugins-core-4.3.0-27.el9.noarch               156/368
+      Upgrading        : yum-4.14.0-37.el9.alma.1.noarch                    157/368
+      Running scriptlet: nfs-utils-1:2.5.4-45.el9.x86_64                    158/368
+      Upgrading        : nfs-utils-1:2.5.4-45.el9.x86_64                    158/368
+      Running scriptlet: nfs-utils-1:2.5.4-45.el9.x86_64                    158/368
+      Upgrading        : rpm-plugin-selinux-4.16.1.3-43.el9_9.x86_64        159/368
+      Upgrading        : python3-policycoreutils-3.6-9.el9.noarch           160/368
+      Upgrading        : rpm-plugin-audit-4.16.1.3-43.el9_9.x86_64          161/368
+      Upgrading        : NetworkManager-team-1:1.54.4-3.el9.x86_64          162/368
+      Upgrading        : NetworkManager-tui-1:1.54.4-3.el9.x86_64           163/368
+      Upgrading        : rsyslog-8.2604.0-4.el9_9.1.x86_64                  164/368
+      Running scriptlet: rsyslog-8.2604.0-4.el9_9.1.x86_64                  164/368
+      Upgrading        : elfutils-debuginfod-client-0.195-1.el9.alma.1.x8   165/368
+      Upgrading        : fwupd-2.1.6-1.el9.alma.2.x86_64                    166/368
+      Running scriptlet: fwupd-2.1.6-1.el9.alma.2.x86_64                    166/368
+      Upgrading        : audit-3.1.5-9.el9.x86_64                           167/368
+      Running scriptlet: audit-3.1.5-9.el9.x86_64                           167/368
+    Warning: The unit file, source configuration file or drop-ins of auditd.service changed on disk. Run 'systemctl daemon-reload' to reload units.
+      Upgrading        : openssh-clients-9.9p1-17.el9_9.alma.1.x86_64       168/368
+      Running scriptlet: openssh-clients-9.9p1-17.el9_9.alma.1.x86_64       168/368
+      Running scriptlet: openssh-server-9.9p1-17.el9_9.alma.1.x86_64        169/368
+      Upgrading        : openssh-server-9.9p1-17.el9_9.alma.1.x86_64        169/368
+      Running scriptlet: openssh-server-9.9p1-17.el9_9.alma.1.x86_64        169/368
+      Upgrading        : initscripts-rename-device-10.11.9-2.el9.x86_64     170/368
+      Upgrading        : tuned-2.28.0-1.el9.noarch                          171/368
+      Running scriptlet: tuned-2.28.0-1.el9.noarch                          171/368
+      Installing       : kernel-5.14.0-741.27.1.el9_9.x86_64                172/368
+      Upgrading        : grub2-efi-x64-1:2.06-134.el9.alma.1.x86_64         173/368
+      Upgrading        : grub2-pc-1:2.06-134.el9.alma.1.x86_64              174/368
+      Upgrading        : dracut-config-generic-057-126.git20260813.el9.x8   175/368
+      Installing       : grub2-tools-extra-1:2.06-134.el9.alma.1.x86_64     176/368
+      Installing       : grub2-tools-efi-1:2.06-134.el9.alma.1.x86_64       177/368
+      Upgrading        : xfsprogs-6.4.0-10.el9_9.x86_64                     178/368
+      Upgrading        : microcode_ctl-4:20260812-1.el9.noarch              179/368
+2026-11-27T03:58:04.030Z INFO  [step 3 Apply updates]   Running scriptlet: microcode_ctl-4:20260812-1.el9.noarch              179/368
+      Upgrading        : sudo-1.9.17p2-4.el9_9.3.x86_64                     180/368
+      Running scriptlet: sudo-1.9.17p2-4.el9_9.3.x86_64                     180/368
+      Upgrading        : python3-urllib3-1.26.5-8.el9_8.2.noarch            181/368
+      Upgrading        : python3-oauthlib-3.1.1-5.el9_9.1.noarch            182/368
+      Upgrading        : crypto-policies-scripts-20260714-1.git65b74f7.el   183/368
+      Upgrading        : mokutil-2:0.7.2-6.el9_9.x86_64                     184/368
+      Upgrading        : rsync-3.2.7-4.el9_9.x86_64                         185/368
+      Upgrading        : pciutils-3.7.0-8.el9.x86_64                        186/368
+      Upgrading        : iproute-tc-6.17.0-3.el9.x86_64                     187/368
+      Upgrading        : tar-2:1.34-13.el9_8.x86_64                         188/368
+2026-11-27T03:58:07.297Z INFO  [step 3 Apply updates]   Upgrading        : vim-minimal-2:8.2.2637-44.el9_9.x86_64             189/368
+      Upgrading        : sg3_utils-1.47-12.el9.x86_64                       190/368
+      Upgrading        : libpcap-14:1.10.0-4.el9_9.2.x86_64                 191/368
+      Upgrading        : lsscsi-0.32-8.el9.x86_64                           192/368
+      Running scriptlet: tuned-2.27.0-2.el9_8.noarch                        193/368
+      Cleanup          : tuned-2.27.0-2.el9_8.noarch                        193/368
+      Running scriptlet: tuned-2.27.0-2.el9_8.noarch                        193/368
+      Running scriptlet: microcode_ctl-4:20260210-1.el9_8.noarch            194/368
+      Cleanup          : microcode_ctl-4:20260210-1.el9_8.noarch            194/368
+      Running scriptlet: microcode_ctl-4:20260210-1.el9_8.noarch            194/368
+      Cleanup          : grub2-pc-1:2.06-126.el9_8.alma.1.x86_64            195/368
+      Cleanup          : python3-policycoreutils-3.6-5.el9.noarch           196/368
+      Cleanup          : python3-urllib3-1.26.5-8.el9_8.noarch              197/368
+      Cleanup          : grub2-efi-x64-1:2.06-126.el9_8.alma.1.x86_64       198/368
+      Cleanup          : crypto-policies-scripts-20260224-1.gitea0f072.el   199/368
+      Cleanup          : python3-idna-2.10-7.el9_4.1.noarch                 200/368
+      Cleanup          : grub2-pc-modules-1:2.06-126.el9_8.alma.1.noarch    201/368
+      Cleanup          : yum-4.14.0-34.el9_8.alma.1.noarch                  202/368
+      Running scriptlet: dnf-4.14.0-34.el9_8.alma.1.noarch                  203/368
+      Cleanup          : dnf-4.14.0-34.el9_8.alma.1.noarch                  203/368
+      Running scriptlet: dnf-4.14.0-34.el9_8.alma.1.noarch                  203/368
+      Cleanup          : dracut-config-generic-057-117.git20260625.el9_8.   204/368
+      Cleanup          : dnf-plugins-core-4.3.0-26.el9.noarch               205/368
+      Cleanup          : python3-dnf-plugins-core-4.3.0-26.el9.noarch       206/368
+      Cleanup          : python3-dnf-4.14.0-34.el9_8.alma.1.noarch          207/368
+      Cleanup          : almalinux-release-9.8-1.el9.x86_64                 208/368
+      Cleanup          : almalinux-repos-9.8-1.el9.x86_64                   209/368
+      Cleanup          : python3-oauthlib-3.1.1-5.el9.noarch                210/368
+      Running scriptlet: nfs-utils-1:2.5.4-42.el9_8.x86_64                  211/368
+      Cleanup          : nfs-utils-1:2.5.4-42.el9_8.x86_64                  211/368
+      Running scriptlet: nfs-utils-1:2.5.4-42.el9_8.x86_64                  211/368
+      Running scriptlet: fwupd-2.0.19-2.el9_8.alma.1.x86_64                 212/368
+      Cleanup          : fwupd-2.0.19-2.el9_8.alma.1.x86_64                 212/368
+      Running scriptlet: fwupd-2.0.19-2.el9_8.alma.1.x86_64                 212/368
+      Cleanup          : NetworkManager-tui-1:1.54.3-4.el9_8.x86_64         213/368
+      Running scriptlet: openssh-server-9.9p1-9.el9_8.alma.1.x86_64         214/368
+      Cleanup          : openssh-server-9.9p1-9.el9_8.alma.1.x86_64         214/368
+      Running scriptlet: openssh-server-9.9p1-9.el9_8.alma.1.x86_64         214/368
+      Running scriptlet: polkit-0.117-14.el9.x86_64                         215/368
+      Cleanup          : polkit-0.117-14.el9.x86_64                         215/368
+      Running scriptlet: polkit-0.117-14.el9.x86_64                         215/368
+      Cleanup          : polkit-libs-0.117-14.el9.x86_64                    216/368
+      Running scriptlet: sssd-kcm-2.9.8-4.el9_8.1.x86_64                    217/368
+      Cleanup          : sssd-kcm-2.9.8-4.el9_8.1.x86_64                    217/368
+      Running scriptlet: sssd-kcm-2.9.8-4.el9_8.1.x86_64                    217/368
+      Running scriptlet: sssd-common-2.9.8-4.el9_8.1.x86_64                 218/368
+      Cleanup          : sssd-common-2.9.8-4.el9_8.1.x86_64                 218/368
+      Running scriptlet: sssd-common-2.9.8-4.el9_8.1.x86_64                 218/368
+      Running scriptlet: sssd-client-2.9.8-4.el9_8.1.x86_64                 219/368
+      Cleanup          : sssd-client-2.9.8-4.el9_8.1.x86_64                 219/368
+      Running scriptlet: kexec-tools-2.0.29-17.el9.x86_64                   220/368
+      Cleanup          : kexec-tools-2.0.29-17.el9.x86_64                   220/368
+      Running scriptlet: kexec-tools-2.0.29-17.el9.x86_64                   220/368
+      Cleanup          : sudo-1.9.17p2-3.el9_8.x86_64                       221/368
+      Running scriptlet: rsyslog-8.2510.0-2.el9.x86_64                      222/368
+      Cleanup          : rsyslog-8.2510.0-2.el9.x86_64                      222/368
+      Running scriptlet: rsyslog-8.2510.0-2.el9.x86_64                      222/368
+      Cleanup          : device-mapper-9:1.02.207-4.el9_8.1.x86_64          223/368
+      Running scriptlet: audit-3.1.5-8.el9.x86_64                           224/368
+      Cleanup          : audit-3.1.5-8.el9.x86_64                           224/368
+      Cleanup          : xfsprogs-6.4.0-7.el9.x86_64                        225/368
+      Cleanup          : elfutils-debuginfod-client-0.194-1.el9.alma.1.x8   226/368
+      Running scriptlet: kernel-tools-5.14.0-687.36.1.el9_8.x86_64          227/368
+      Cleanup          : kernel-tools-5.14.0-687.36.1.el9_8.x86_64          227/368
+      Running scriptlet: kernel-tools-5.14.0-687.36.1.el9_8.x86_64          227/368
+      Running scriptlet: openssh-clients-9.9p1-9.el9_8.alma.1.x86_64        228/368
+      Cleanup          : openssh-clients-9.9p1-9.el9_8.alma.1.x86_64        228/368
+      Cleanup          : openssh-9.9p1-9.el9_8.alma.1.x86_64                229/368
+      Cleanup          : grub2-tools-1:2.06-126.el9_8.alma.1.x86_64         230/368
+      Cleanup          : python3-hawkey-0.69.0-18.el9.alma.1.x86_64         231/368
+      Cleanup          : python3-libdnf-0.69.0-18.el9.alma.1.x86_64         232/368
+      Cleanup          : libdnf-0.69.0-18.el9.alma.1.x86_64                 233/368
+      Cleanup          : libstdc++-11.5.0-14.el9.alma.1.x86_64              234/368
+      Cleanup          : libldb-4.23.5-10.el9_8.x86_64                      235/368
+      Running scriptlet: rpcbind-1.2.6-7.el9.x86_64                         236/368
+      Cleanup          : rpcbind-1.2.6-7.el9.x86_64                         236/368
+      Running scriptlet: rpcbind-1.2.6-7.el9.x86_64                         236/368
+      Cleanup          : sg3_utils-1.47-10.el9_8.1.x86_64                   237/368
+      Cleanup          : rsync-3.2.5-7.el9_8.2.x86_64                       238/368
+      Cleanup          : grub2-tools-minimal-1:2.06-126.el9_8.alma.1.x86_   239/368
+      Cleanup          : tar-2:1.34-11.el9.x86_64                           240/368
+      Cleanup          : iproute-tc-6.17.0-2.el9.x86_64                     241/368
+      Cleanup          : rpm-plugin-selinux-4.16.1.3-40.el9.x86_64          242/368
+      Cleanup          : pciutils-3.7.0-7.el9.x86_64                        243/368
+      Cleanup          : libxmlb-0.3.24-1.el9.x86_64                        244/368
+      Cleanup          : python3-libselinux-3.6-3.el9.x86_64                245/368
+      Cleanup          : vim-minimal-2:8.2.2637-26.el9_8.13.x86_64          246/368
+      Running scriptlet: authselect-1.2.6-3.el9.x86_64                      247/368
+      Cleanup          : authselect-1.2.6-3.el9.x86_64                      247/368
+      Cleanup          : authselect-libs-1.2.6-3.el9.x86_64                 248/368
+      Cleanup          : libpcap-14:1.10.0-4.el9.x86_64                     249/368
+      Cleanup          : libibverbs-61.0-2.el9.x86_64                       250/368
+      Cleanup          : dbus-libs-1:1.12.20-8.el9.x86_64                   251/368
+      Cleanup          : rpm-plugin-audit-4.16.1.3-40.el9.x86_64            252/368
+      Cleanup          : ethtool-2:6.15-2.el9.x86_64                        253/368
+      Cleanup          : sssd-nfs-idmap-2.9.8-4.el9_8.1.x86_64              254/368
+      Cleanup          : libnfsidmap-1:2.5.4-42.el9_8.x86_64                255/368
+      Cleanup          : python3-rpm-4.16.1.3-40.el9.x86_64                 256/368
+      Cleanup          : rpm-build-libs-4.16.1.3-40.el9.x86_64              257/368
+      Cleanup          : elfutils-libs-0.194-1.el9.alma.1.x86_64            258/368
+      Cleanup          : rpm-sign-libs-4.16.1.3-40.el9.x86_64               259/368
+      Cleanup          : ima-evm-utils-1.6.2-2.el9.x86_64                   260/368
+      Cleanup          : attr-2.5.1-3.el9.x86_64                            261/368
+      Cleanup          : mokutil-2:0.7.2-4.el9.x86_64                       262/368
+      Cleanup          : libgomp-11.5.0-14.el9.alma.1.x86_64                263/368
+      Cleanup          : libsss_nss_idmap-2.9.8-4.el9_8.1.x86_64            264/368
+      Cleanup          : libsss_certmap-2.9.8-4.el9_8.1.x86_64              265/368
+      Cleanup          : NetworkManager-team-1:1.54.3-4.el9_8.x86_64        266/368
+      Cleanup          : lmdb-libs-0.9.29-3.el9.x86_64                      267/368
+      Cleanup          : libtdb-1.4.14-1.el9.x86_64                         268/368
+      Cleanup          : python3-audit-3.1.5-8.el9.x86_64                   269/368
+      Cleanup          : lsscsi-0.32-6.el9.x86_64                           270/368
+      Cleanup          : initscripts-rename-device-10.11.8-4.el9.x86_64     271/368
+      Cleanup          : pciutils-libs-3.7.0-7.el9.x86_64                   272/368
+      Cleanup          : sg3_utils-libs-1.47-10.el9_8.1.x86_64              273/368
+      Cleanup          : openssl-fips-provider-1:3.5.5-6.el9_8.x86_64       274/368
+      Cleanup          : dracut-network-057-117.git20260625.el9_8.x86_64    275/368
+      Cleanup          : dhcp-client-12:4.4.2-20.b1.el9.x86_64              276/368
+      Running scriptlet: selinux-policy-38.1.75-2.el9_8.noarch              277/368
+      Cleanup          : selinux-policy-38.1.75-2.el9_8.noarch              277/368
+      Running scriptlet: selinux-policy-38.1.75-2.el9_8.noarch              277/368
+      Cleanup          : selinux-policy-targeted-38.1.75-2.el9_8.noarch     278/368
+      Running scriptlet: selinux-policy-targeted-38.1.75-2.el9_8.noarch     278/368
+      Cleanup          : elfutils-default-yama-scope-0.194-1.el9.alma.1.n   279/368
+      Cleanup          : grub2-common-1:2.06-126.el9_8.alma.1.noarch        280/368
+      Cleanup          : dracut-squash-057-117.git20260625.el9_8.x86_64     281/368
+      Cleanup          : dhcp-common-12:4.4.2-20.b1.el9.noarch              282/368
+      Cleanup          : hwdata-0.348-9.22.el9.noarch                       283/368
+      Obsoleting       : rsyslog-logrotate-8.2510.0-2.el9.x86_64            284/368
+      Cleanup          : almalinux-gpg-keys-9.8-1.el9.x86_64                285/368
+      Cleanup          : dnf-data-4.14.0-34.el9_8.alma.1.noarch             286/368
+      Running scriptlet: NetworkManager-1:1.54.3-4.el9_8.x86_64             287/368
+      Cleanup          : NetworkManager-1:1.54.3-4.el9_8.x86_64             287/368
+      Running scriptlet: NetworkManager-1:1.54.3-4.el9_8.x86_64             287/368
+      Cleanup          : NetworkManager-libnm-1:1.54.3-4.el9_8.x86_64       288/368
+      Cleanup          : glib2-2.68.4-19.el9_8.2.x86_64                     289/368
+      Cleanup          : dracut-057-117.git20260625.el9_8.x86_64            290/368
+      Running scriptlet: systemd-udev-252-67.el9_8.4.alma.1.x86_64          291/368
+      Cleanup          : systemd-udev-252-67.el9_8.4.alma.1.x86_64          291/368
+      Running scriptlet: systemd-udev-252-67.el9_8.4.alma.1.x86_64          291/368
+      Cleanup          : cryptsetup-libs-2.8.1-3.el9.x86_64                 292/368
+      Cleanup          : iproute-6.17.0-2.el9.x86_64                        293/368
+      Running scriptlet: policycoreutils-3.6-5.el9.x86_64                   294/368
+      Cleanup          : policycoreutils-3.6-5.el9.x86_64                   294/368
+      Cleanup          : libselinux-utils-3.6-3.el9.x86_64                  295/368
+      Cleanup          : xz-5.2.5-8.el9_0.x86_64                            296/368
+      Cleanup          : kbd-2.4.0-11.el9.x86_64                            297/368
+      Cleanup          : procps-ng-3.3.17-14.el9.x86_64                     298/368
+      Cleanup          : gnutls-3.8.10-8.el9_8.x86_64                       299/368
+      Cleanup          : jq-1.6-19.el9_8.2.x86_64                           300/368
+      Cleanup          : kpartx-0.8.7-45.el9.x86_64                         301/368
+      Cleanup          : device-mapper-libs-9:1.02.207-4.el9_8.1.x86_64     302/368
+      Cleanup          : libkcapi-hmaccalc-1.4.0-2.el9.x86_64               303/368
+      Cleanup          : gzip-1.12-1.el9.x86_64                             304/368
+      Cleanup          : libkcapi-1.4.0-2.el9.x86_64                        305/368
+      Cleanup          : dbus-1:1.12.20-8.el9.x86_64                        306/368
+      Running scriptlet: dbus-broker-28-7.el9.x86_64                        307/368
+      Cleanup          : dbus-broker-28-7.el9.x86_64                        307/368
+      Running scriptlet: dbus-broker-28-7.el9.x86_64                        307/368
+      Running scriptlet: dbus-common-1:1.12.20-8.el9.noarch                 308/368
+      Cleanup          : dbus-common-1:1.12.20-8.el9.noarch                 308/368
+      Running scriptlet: dbus-common-1:1.12.20-8.el9.noarch                 308/368
+      Cleanup          : systemd-252-67.el9_8.4.alma.1.x86_64               309/368
+      Running scriptlet: systemd-252-67.el9_8.4.alma.1.x86_64               309/368
+      Cleanup          : util-linux-2.37.4-25.el9.x86_64                    310/368
+      Cleanup          : util-linux-core-2.37.4-25.el9.x86_64               311/368
+      Cleanup          : systemd-libs-252-67.el9_8.4.alma.1.x86_64          312/368
+      Cleanup          : systemd-pam-252-67.el9_8.4.alma.1.x86_64           313/368
+      Cleanup          : pam-1.5.1-28.el9.x86_64                            314/368
+      Cleanup          : openssl-1:3.5.5-6.el9_8.x86_64                     315/368
+      Cleanup          : libmount-2.37.4-25.el9.x86_64                      316/368
+      Cleanup          : libfdisk-2.37.4-25.el9.x86_64                      317/368
+      Cleanup          : acl-2.4.0-1.el9_8.x86_64                           318/368
+      Cleanup          : libblkid-2.37.4-25.el9.x86_64                      319/368
+      Cleanup          : rpm-libs-4.16.1.3-40.el9.x86_64                    320/368
+      Cleanup          : rpm-4.16.1.3-40.el9.x86_64                         321/368
+      Cleanup          : libarchive-3.5.3-9.el9_7.x86_64                    322/368
+      Cleanup          : libxml2-2.9.13-14.el9_8.2.x86_64                   323/368
+      Cleanup          : curl-7.76.1-40.el9.x86_64                          324/368
+      Cleanup          : libcurl-7.76.1-40.el9.x86_64                       325/368
+      Cleanup          : libssh-0.10.4-18.el9.x86_64                        326/368
+      Cleanup          : krb5-libs-1.21.1-10.el9_8.x86_64                   327/368
+      Cleanup          : openldap-2.6.8-4.el9.x86_64                        328/368
+      Cleanup          : libevent-2.1.12-8.el9_4.x86_64                     329/368
+      Cleanup          : shadow-utils-2:4.9-16.el9.x86_64                   330/368
+      Cleanup          : gawk-5.1.0-6.el9.x86_64                            331/368
+      Cleanup          : audit-libs-3.1.5-8.el9.x86_64                      332/368
+2026-11-27T03:58:07.301Z INFO  [step 3 Apply updates]   Cleanup          : elfutils-libelf-0.194-1.el9.alma.1.x86_64          333/368
+      Cleanup          : libbrotli-1.0.9-9.el9_7.x86_64                     334/368
+      Cleanup          : file-5.39-17.el9.x86_64                            335/368
+      Cleanup          : file-libs-5.39-17.el9.x86_64                       336/368
+      Cleanup          : libsss_sudo-2.9.8-4.el9_8.1.x86_64                 337/368
+      Cleanup          : libnghttp2-1.43.0-6.el9_8.1.x86_64                 338/368
+      Cleanup          : libsmartcols-2.37.4-25.el9.x86_64                  339/368
+      Cleanup          : libtalloc-2.4.3-1.el9.x86_64                       340/368
+      Cleanup          : kernel-tools-libs-5.14.0-687.36.1.el9_8.x86_64     341/368
+      Running scriptlet: kernel-tools-libs-5.14.0-687.36.1.el9_8.x86_64     341/368
+      Cleanup          : libsss_idmap-2.9.8-4.el9_8.1.x86_64                342/368
+      Cleanup          : python3-libs-3.9.25-7.el9_8.2.x86_64               343/368
+      Cleanup          : python3-3.9.25-7.el9_8.2.x86_64                    344/368
+      Cleanup          : libssh-config-0.10.4-18.el9.noarch                 345/368
+      Cleanup          : systemd-rpm-macros-252-67.el9_8.4.alma.1.noarch    346/368
+      Cleanup          : kbd-legacy-2.4.0-11.el9.noarch                     347/368
+      Cleanup          : kbd-misc-2.4.0-11.el9.noarch                       348/368
+      Cleanup          : coreutils-8.32-41.el9_8.x86_64                     349/368
+      Cleanup          : openssl-libs-1:3.5.5-6.el9_8.x86_64                350/368
+      Cleanup          : ca-certificates-2025.2.80_v9.0.305-91.el9.noarch   351/368
+      Cleanup          : libselinux-3.6-3.el9.x86_64                        352/368
+      Cleanup          : libuuid-2.37.4-25.el9.x86_64                       353/368
+      Cleanup          : xz-libs-5.2.5-8.el9_0.x86_64                       354/368
+      Cleanup          : sqlite-libs-3.34.1-10.el9_8.x86_64                 355/368
+      Cleanup          : libacl-2.4.0-1.el9_8.x86_64                        356/368
+      Cleanup          : expat-2.5.0-6.el9_8.1.x86_64                       357/368
+      Cleanup          : pcre2-10.40-6.el9.x86_64                           358/368
+      Cleanup          : libattr-2.5.1-3.el9.x86_64                         359/368
+      Cleanup          : libseccomp-2.5.2-2.el9.x86_64                      360/368
+      Cleanup          : pcre2-syntax-10.40-6.el9.noarch                    361/368
+      Cleanup          : crypto-policies-20260224-1.gitea0f072.el9_8.noar   362/368
+      Cleanup          : coreutils-common-8.32-41.el9_8.x86_64              363/368
+      Cleanup          : libgcc-11.5.0-14.el9.alma.1.x86_64                 364/368
+      Running scriptlet: libgcc-11.5.0-14.el9.alma.1.x86_64                 364/368
+      Cleanup          : glibc-2.34-275.el9_8.x86_64                        365/368
+      Cleanup          : glibc-langpack-en-2.34-275.el9_8.x86_64            366/368
+      Cleanup          : glibc-common-2.34-275.el9_8.x86_64                 367/368
+      Cleanup          : tzdata-2026c-1.el9_8.noarch                        368/368
+      Running scriptlet: iproute-6.17.0-3.el9.x86_64                        368/368
+      Running scriptlet: ca-certificates-2026.2.92_v9.0.319-90.3.el9_8.no   368/368
+      Running scriptlet: grub2-common-1:2.06-134.el9.alma.1.noarch          368/368
+2026-11-27T03:58:13.821Z INFO  [step 3 Apply updates]   Running scriptlet: kernel-modules-core-5.14.0-741.27.1.el9_9.x86_64   368/368
+2026-11-27T03:58:56.800Z INFO  [step 3 Apply updates]   Running scriptlet: kernel-core-5.14.0-741.27.1.el9_9.x86_64           368/368
+      Running scriptlet: kernel-modules-5.14.0-741.27.1.el9_9.x86_64        368/368
+      Running scriptlet: rpm-4.16.1.3-43.el9_9.x86_64                       368/368
+      Running scriptlet: selinux-policy-targeted-38.1.86-1.el9.noarch       368/368
+      Running scriptlet: sssd-common-2.9.9-3.el9.x86_64                     368/368
+      Running scriptlet: authselect-libs-1.2.7-1.el9.x86_64                 368/368
+      Running scriptlet: kexec-tools-2.0.29-18.el9.x86_64                   368/368
+      Running scriptlet: tuned-2.28.0-1.el9.noarch                          368/368
+      Running scriptlet: grub2-pc-1:2.06-134.el9.alma.1.x86_64              368/368
+    Installing on /dev/sda
+    Installing for i386-pc platform.
+    Installation finished. No error reported.
+2026-11-27T03:59:38.496Z INFO  [step 3 Apply updates]   Running scriptlet: microcode_ctl-4:20260812-1.el9.noarch              368/368
+      Running scriptlet: crypto-policies-scripts-20260714-1.git65b74f7.el   368/368
+2026-11-27T03:59:48.846Z INFO  [step 3 Apply updates]   Running scriptlet: tzdata-2026c-1.el9_8.noarch                        368/368
+      Verifying        : gawk-all-langpacks-5.1.0-7.el9.x86_64                1/368
+      Verifying        : rpm-plugin-systemd-inhibit-4.16.1.3-43.el9_9.x86     2/368
+      Verifying        : freetype-2.10.4-10.el9_5.x86_64                      3/368
+      Verifying        : graphite2-1.3.14-9.el9.x86_64                        4/368
+      Verifying        : grub2-tools-efi-1:2.06-134.el9.alma.1.x86_64         5/368
+      Verifying        : grub2-tools-extra-1:2.06-134.el9.alma.1.x86_64       6/368
+      Verifying        : harfbuzz-2.7.4-10.el9.x86_64                         7/368
+      Verifying        : iw-6.17-1.el9.x86_64                                 8/368
+      Verifying        : kernel-5.14.0-741.27.1.el9_9.x86_64                  9/368
+      Verifying        : kernel-core-5.14.0-741.27.1.el9_9.x86_64            10/368
+      Verifying        : kernel-modules-5.14.0-741.27.1.el9_9.x86_64         11/368
+      Verifying        : kernel-modules-core-5.14.0-741.27.1.el9_9.x86_64    12/368
+      Verifying        : libicu-67.1-10.el9_6.x86_64                         13/368
+      Verifying        : libpng-2:1.6.37-17.el9.x86_64                       14/368
+      Verifying        : samba-common-4.24.5-2.el9.noarch                    15/368
+      Verifying        : samba-core-libs-4.24.5-2.el9.x86_64                 16/368
+      Verifying        : samba-ndr-libs-4.24.5-2.el9.x86_64                  17/368
+      Verifying        : python3-audit-3.1.5-9.el9.x86_64                    18/368
+      Verifying        : python3-audit-3.1.5-8.el9.x86_64                    19/368
+      Verifying        : python3-libselinux-3.6-4.el9.x86_64                 20/368
+      Verifying        : python3-libselinux-3.6-3.el9.x86_64                 21/368
+      Verifying        : python3-oauthlib-3.1.1-5.el9_9.1.noarch             22/368
+      Verifying        : python3-oauthlib-3.1.1-5.el9.noarch                 23/368
+      Verifying        : python3-policycoreutils-3.6-9.el9.noarch            24/368
+      Verifying        : python3-policycoreutils-3.6-5.el9.noarch            25/368
+      Verifying        : rsyslog-8.2604.0-4.el9_9.1.x86_64                   26/368
+      Verifying        : rsyslog-8.2510.0-2.el9.x86_64                       27/368
+      Verifying        : rsyslog-logrotate-8.2510.0-2.el9.x86_64             28/368
+      Verifying        : NetworkManager-1:1.54.4-3.el9.x86_64                29/368
+      Verifying        : NetworkManager-1:1.54.3-4.el9_8.x86_64              30/368
+      Verifying        : NetworkManager-libnm-1:1.54.4-3.el9.x86_64          31/368
+      Verifying        : NetworkManager-libnm-1:1.54.3-4.el9_8.x86_64        32/368
+      Verifying        : NetworkManager-team-1:1.54.4-3.el9.x86_64           33/368
+      Verifying        : NetworkManager-team-1:1.54.3-4.el9_8.x86_64         34/368
+      Verifying        : NetworkManager-tui-1:1.54.4-3.el9.x86_64            35/368
+      Verifying        : NetworkManager-tui-1:1.54.3-4.el9_8.x86_64          36/368
+      Verifying        : acl-2.4.0-2.el9.x86_64                              37/368
+      Verifying        : acl-2.4.0-1.el9_8.x86_64                            38/368
+      Verifying        : almalinux-gpg-keys-9.9-1.el9.x86_64                 39/368
+      Verifying        : almalinux-gpg-keys-9.8-1.el9.x86_64                 40/368
+      Verifying        : almalinux-release-9.9-1.el9.x86_64                  41/368
+      Verifying        : almalinux-release-9.8-1.el9.x86_64                  42/368
+      Verifying        : almalinux-repos-9.9-1.el9.x86_64                    43/368
+      Verifying        : almalinux-repos-9.8-1.el9.x86_64                    44/368
+      Verifying        : attr-2.6.0-2.el9.x86_64                             45/368
+      Verifying        : attr-2.5.1-3.el9.x86_64                             46/368
+      Verifying        : audit-3.1.5-9.el9.x86_64                            47/368
+      Verifying        : audit-3.1.5-8.el9.x86_64                            48/368
+      Verifying        : audit-libs-3.1.5-9.el9.x86_64                       49/368
+      Verifying        : audit-libs-3.1.5-8.el9.x86_64                       50/368
+      Verifying        : authselect-1.2.7-1.el9.x86_64                       51/368
+      Verifying        : authselect-1.2.6-3.el9.x86_64                       52/368
+      Verifying        : authselect-libs-1.2.7-1.el9.x86_64                  53/368
+      Verifying        : authselect-libs-1.2.6-3.el9.x86_64                  54/368
+      Verifying        : ca-certificates-2026.2.92_v9.0.319-90.3.el9_8.no    55/368
+      Verifying        : ca-certificates-2025.2.80_v9.0.305-91.el9.noarch    56/368
+      Verifying        : coreutils-8.32-43.el9.x86_64                        57/368
+      Verifying        : coreutils-8.32-41.el9_8.x86_64                      58/368
+      Verifying        : coreutils-common-8.32-43.el9.x86_64                 59/368
+      Verifying        : coreutils-common-8.32-41.el9_8.x86_64               60/368
+      Verifying        : crypto-policies-20260714-1.git65b74f7.el9.noarch    61/368
+      Verifying        : crypto-policies-20260224-1.gitea0f072.el9_8.noar    62/368
+      Verifying        : crypto-policies-scripts-20260714-1.git65b74f7.el    63/368
+      Verifying        : crypto-policies-scripts-20260224-1.gitea0f072.el    64/368
+      Verifying        : cryptsetup-libs-2.8.6-2.el9.x86_64                  65/368
+      Verifying        : cryptsetup-libs-2.8.1-3.el9.x86_64                  66/368
+      Verifying        : curl-7.76.1-44.el9_9.1.x86_64                       67/368
+      Verifying        : curl-7.76.1-40.el9.x86_64                           68/368
+      Verifying        : dbus-1:1.12.20-10.el9.x86_64                        69/368
+      Verifying        : dbus-1:1.12.20-8.el9.x86_64                         70/368
+      Verifying        : dbus-broker-28-10.el9_9.x86_64                      71/368
+      Verifying        : dbus-broker-28-7.el9.x86_64                         72/368
+      Verifying        : dbus-common-1:1.12.20-10.el9.noarch                 73/368
+      Verifying        : dbus-common-1:1.12.20-8.el9.noarch                  74/368
+      Verifying        : dbus-libs-1:1.12.20-10.el9.x86_64                   75/368
+      Verifying        : dbus-libs-1:1.12.20-8.el9.x86_64                    76/368
+      Verifying        : device-mapper-9:1.02.207-6.el9.x86_64               77/368
+      Verifying        : device-mapper-9:1.02.207-4.el9_8.1.x86_64           78/368
+      Verifying        : device-mapper-libs-9:1.02.207-6.el9.x86_64          79/368
+      Verifying        : device-mapper-libs-9:1.02.207-4.el9_8.1.x86_64      80/368
+      Verifying        : dhcp-client-12:4.4.2-22.b1.el9_9.1.x86_64           81/368
+      Verifying        : dhcp-client-12:4.4.2-20.b1.el9.x86_64               82/368
+      Verifying        : dhcp-common-12:4.4.2-22.b1.el9_9.1.noarch           83/368
+      Verifying        : dhcp-common-12:4.4.2-20.b1.el9.noarch               84/368
+      Verifying        : dnf-4.14.0-37.el9.alma.1.noarch                     85/368
+      Verifying        : dnf-4.14.0-34.el9_8.alma.1.noarch                   86/368
+      Verifying        : dnf-data-4.14.0-37.el9.alma.1.noarch                87/368
+      Verifying        : dnf-data-4.14.0-34.el9_8.alma.1.noarch              88/368
+      Verifying        : dnf-plugins-core-4.3.0-27.el9.noarch                89/368
+      Verifying        : dnf-plugins-core-4.3.0-26.el9.noarch                90/368
+      Verifying        : dracut-057-126.git20260813.el9.x86_64               91/368
+      Verifying        : dracut-057-117.git20260625.el9_8.x86_64             92/368
+      Verifying        : dracut-config-generic-057-126.git20260813.el9.x8    93/368
+      Verifying        : dracut-config-generic-057-117.git20260625.el9_8.    94/368
+      Verifying        : dracut-network-057-126.git20260813.el9.x86_64       95/368
+      Verifying        : dracut-network-057-117.git20260625.el9_8.x86_64     96/368
+      Verifying        : dracut-squash-057-126.git20260813.el9.x86_64        97/368
+      Verifying        : dracut-squash-057-117.git20260625.el9_8.x86_64      98/368
+      Verifying        : elfutils-debuginfod-client-0.195-1.el9.alma.1.x8    99/368
+      Verifying        : elfutils-debuginfod-client-0.194-1.el9.alma.1.x8   100/368
+      Verifying        : elfutils-default-yama-scope-0.195-1.el9.alma.1.n   101/368
+      Verifying        : elfutils-default-yama-scope-0.194-1.el9.alma.1.n   102/368
+      Verifying        : elfutils-libelf-0.195-1.el9.alma.1.x86_64          103/368
+      Verifying        : elfutils-libelf-0.194-1.el9.alma.1.x86_64          104/368
+      Verifying        : elfutils-libs-0.195-1.el9.alma.1.x86_64            105/368
+      Verifying        : elfutils-libs-0.194-1.el9.alma.1.x86_64            106/368
+      Verifying        : ethtool-2:6.19-1.el9.x86_64                        107/368
+      Verifying        : ethtool-2:6.15-2.el9.x86_64                        108/368
+      Verifying        : expat-2.5.0-9.el9_9.8.x86_64                       109/368
+      Verifying        : expat-2.5.0-6.el9_8.1.x86_64                       110/368
+      Verifying        : file-5.39-19.el9.x86_64                            111/368
+      Verifying        : file-5.39-17.el9.x86_64                            112/368
+      Verifying        : file-libs-5.39-19.el9.x86_64                       113/368
+      Verifying        : file-libs-5.39-17.el9.x86_64                       114/368
+      Verifying        : fwupd-2.1.6-1.el9.alma.2.x86_64                    115/368
+      Verifying        : fwupd-2.0.19-2.el9_8.alma.1.x86_64                 116/368
+      Verifying        : gawk-5.1.0-7.el9.x86_64                            117/368
+      Verifying        : gawk-5.1.0-6.el9.x86_64                            118/368
+      Verifying        : glib2-2.68.4-29.el9_9.1.x86_64                     119/368
+      Verifying        : glib2-2.68.4-19.el9_8.2.x86_64                     120/368
+      Verifying        : glibc-2.34-290.el9_9.x86_64                        121/368
+      Verifying        : glibc-2.34-275.el9_8.x86_64                        122/368
+      Verifying        : glibc-common-2.34-290.el9_9.x86_64                 123/368
+      Verifying        : glibc-common-2.34-275.el9_8.x86_64                 124/368
+      Verifying        : glibc-langpack-en-2.34-290.el9_9.x86_64            125/368
+      Verifying        : glibc-langpack-en-2.34-275.el9_8.x86_64            126/368
+      Verifying        : gnutls-3.8.10-9.el9_8.x86_64                       127/368
+      Verifying        : gnutls-3.8.10-8.el9_8.x86_64                       128/368
+      Verifying        : grub2-common-1:2.06-134.el9.alma.1.noarch          129/368
+      Verifying        : grub2-common-1:2.06-126.el9_8.alma.1.noarch        130/368
+      Verifying        : grub2-efi-x64-1:2.06-134.el9.alma.1.x86_64         131/368
+      Verifying        : grub2-efi-x64-1:2.06-126.el9_8.alma.1.x86_64       132/368
+      Verifying        : grub2-pc-1:2.06-134.el9.alma.1.x86_64              133/368
+      Verifying        : grub2-pc-1:2.06-126.el9_8.alma.1.x86_64            134/368
+      Verifying        : grub2-pc-modules-1:2.06-134.el9.alma.1.noarch      135/368
+      Verifying        : grub2-pc-modules-1:2.06-126.el9_8.alma.1.noarch    136/368
+      Verifying        : grub2-tools-1:2.06-134.el9.alma.1.x86_64           137/368
+      Verifying        : grub2-tools-1:2.06-126.el9_8.alma.1.x86_64         138/368
+      Verifying        : grub2-tools-minimal-1:2.06-134.el9.alma.1.x86_64   139/368
+      Verifying        : grub2-tools-minimal-1:2.06-126.el9_8.alma.1.x86_   140/368
+      Verifying        : gzip-1.12-2.el9_8.x86_64                           141/368
+      Verifying        : gzip-1.12-1.el9.x86_64                             142/368
+      Verifying        : hwdata-0.348-9.24.el9.noarch                       143/368
+      Verifying        : hwdata-0.348-9.22.el9.noarch                       144/368
+      Verifying        : ima-evm-utils-1.6.2-4.el9.x86_64                   145/368
+      Verifying        : ima-evm-utils-1.6.2-2.el9.x86_64                   146/368
+      Verifying        : initscripts-rename-device-10.11.9-2.el9.x86_64     147/368
+      Verifying        : initscripts-rename-device-10.11.8-4.el9.x86_64     148/368
+      Verifying        : iproute-6.17.0-3.el9.x86_64                        149/368
+      Verifying        : iproute-6.17.0-2.el9.x86_64                        150/368
+      Verifying        : iproute-tc-6.17.0-3.el9.x86_64                     151/368
+      Verifying        : iproute-tc-6.17.0-2.el9.x86_64                     152/368
+      Verifying        : jq-1.6-21.el9_9.x86_64                             153/368
+      Verifying        : jq-1.6-19.el9_8.2.x86_64                           154/368
+      Verifying        : kbd-2.4.0-12.el9_8.x86_64                          155/368
+      Verifying        : kbd-2.4.0-11.el9.x86_64                            156/368
+      Verifying        : kbd-legacy-2.4.0-12.el9_8.noarch                   157/368
+      Verifying        : kbd-legacy-2.4.0-11.el9.noarch                     158/368
+      Verifying        : kbd-misc-2.4.0-12.el9_8.noarch                     159/368
+      Verifying        : kbd-misc-2.4.0-11.el9.noarch                       160/368
+      Verifying        : kernel-tools-5.14.0-741.27.1.el9_9.x86_64          161/368
+      Verifying        : kernel-tools-5.14.0-687.36.1.el9_8.x86_64          162/368
+      Verifying        : kernel-tools-libs-5.14.0-741.27.1.el9_9.x86_64     163/368
+      Verifying        : kernel-tools-libs-5.14.0-687.36.1.el9_8.x86_64     164/368
+      Verifying        : kexec-tools-2.0.29-18.el9.x86_64                   165/368
+      Verifying        : kexec-tools-2.0.29-17.el9.x86_64                   166/368
+      Verifying        : kpartx-0.8.7-47.el9.x86_64                         167/368
+      Verifying        : kpartx-0.8.7-45.el9.x86_64                         168/368
+      Verifying        : krb5-libs-1.21.1-10.el9_9.2.x86_64                 169/368
+      Verifying        : krb5-libs-1.21.1-10.el9_8.x86_64                   170/368
+      Verifying        : libacl-2.4.0-2.el9.x86_64                          171/368
+      Verifying        : libacl-2.4.0-1.el9_8.x86_64                        172/368
+      Verifying        : libarchive-3.5.3-11.el9_8.x86_64                   173/368
+      Verifying        : libarchive-3.5.3-9.el9_7.x86_64                    174/368
+      Verifying        : libattr-2.6.0-2.el9.x86_64                         175/368
+      Verifying        : libattr-2.5.1-3.el9.x86_64                         176/368
+      Verifying        : libblkid-2.37.4-28.el9_9.1.x86_64                  177/368
+      Verifying        : libblkid-2.37.4-25.el9.x86_64                      178/368
+      Verifying        : libbrotli-1.0.9-10.el9_8.1.x86_64                  179/368
+      Verifying        : libbrotli-1.0.9-9.el9_7.x86_64                     180/368
+      Verifying        : libcurl-7.76.1-44.el9_9.1.x86_64                   181/368
+      Verifying        : libcurl-7.76.1-40.el9.x86_64                       182/368
+      Verifying        : libdnf-0.69.0-20.el9.alma.1.x86_64                 183/368
+      Verifying        : libdnf-0.69.0-18.el9.alma.1.x86_64                 184/368
+      Verifying        : libevent-2.1.13-1.el9_8.x86_64                     185/368
+      Verifying        : libevent-2.1.12-8.el9_4.x86_64                     186/368
+2026-11-27T03:59:48.850Z INFO  [step 3 Apply updates]   Verifying        : libfdisk-2.37.4-28.el9_9.1.x86_64                  187/368
+      Verifying        : libfdisk-2.37.4-25.el9.x86_64                      188/368
+      Verifying        : libgcc-11.5.0-17.el9_9.alma.1.x86_64               189/368
+      Verifying        : libgcc-11.5.0-14.el9.alma.1.x86_64                 190/368
+      Verifying        : libgomp-11.5.0-17.el9_9.alma.1.x86_64              191/368
+      Verifying        : libgomp-11.5.0-14.el9.alma.1.x86_64                192/368
+      Verifying        : libibverbs-61.0-3.el9.x86_64                       193/368
+      Verifying        : libibverbs-61.0-2.el9.x86_64                       194/368
+      Verifying        : libkcapi-1.4.0-3.el9_9.x86_64                      195/368
+      Verifying        : libkcapi-1.4.0-2.el9.x86_64                        196/368
+      Verifying        : libkcapi-hmaccalc-1.4.0-3.el9_9.x86_64             197/368
+      Verifying        : libkcapi-hmaccalc-1.4.0-2.el9.x86_64               198/368
+      Verifying        : libldb-4.24.5-2.el9.x86_64                         199/368
+      Verifying        : libldb-4.23.5-10.el9_8.x86_64                      200/368
+      Verifying        : libmount-2.37.4-28.el9_9.1.x86_64                  201/368
+      Verifying        : libmount-2.37.4-25.el9.x86_64                      202/368
+      Verifying        : libnfsidmap-1:2.5.4-45.el9.x86_64                  203/368
+      Verifying        : libnfsidmap-1:2.5.4-42.el9_8.x86_64                204/368
+      Verifying        : libnghttp2-1.43.0-8.el9.x86_64                     205/368
+      Verifying        : libnghttp2-1.43.0-6.el9_8.1.x86_64                 206/368
+      Verifying        : libpcap-14:1.10.0-4.el9_9.2.x86_64                 207/368
+      Verifying        : libpcap-14:1.10.0-4.el9.x86_64                     208/368
+      Verifying        : libseccomp-2.5.6-1.el9.x86_64                      209/368
+      Verifying        : libseccomp-2.5.2-2.el9.x86_64                      210/368
+      Verifying        : libselinux-3.6-4.el9.x86_64                        211/368
+      Verifying        : libselinux-3.6-3.el9.x86_64                        212/368
+      Verifying        : libselinux-utils-3.6-4.el9.x86_64                  213/368
+      Verifying        : libselinux-utils-3.6-3.el9.x86_64                  214/368
+      Verifying        : libsmartcols-2.37.4-28.el9_9.1.x86_64              215/368
+      Verifying        : libsmartcols-2.37.4-25.el9.x86_64                  216/368
+      Verifying        : libssh-0.10.4-19.el9_8.x86_64                      217/368
+      Verifying        : libssh-0.10.4-18.el9.x86_64                        218/368
+      Verifying        : libssh-config-0.10.4-19.el9_8.noarch               219/368
+      Verifying        : libssh-config-0.10.4-18.el9.noarch                 220/368
+      Verifying        : libsss_certmap-2.9.9-3.el9.x86_64                  221/368
+      Verifying        : libsss_certmap-2.9.8-4.el9_8.1.x86_64              222/368
+      Verifying        : libsss_idmap-2.9.9-3.el9.x86_64                    223/368
+      Verifying        : libsss_idmap-2.9.8-4.el9_8.1.x86_64                224/368
+      Verifying        : libsss_nss_idmap-2.9.9-3.el9.x86_64                225/368
+      Verifying        : libsss_nss_idmap-2.9.8-4.el9_8.1.x86_64            226/368
+      Verifying        : libsss_sudo-2.9.9-3.el9.x86_64                     227/368
+      Verifying        : libsss_sudo-2.9.8-4.el9_8.1.x86_64                 228/368
+      Verifying        : libstdc++-11.5.0-17.el9_9.alma.1.x86_64            229/368
+      Verifying        : libstdc++-11.5.0-14.el9.alma.1.x86_64              230/368
+      Verifying        : libtalloc-2.4.4-1.el9.x86_64                       231/368
+      Verifying        : libtalloc-2.4.3-1.el9.x86_64                       232/368
+      Verifying        : libtdb-1.4.15-1.el9.x86_64                         233/368
+      Verifying        : libtdb-1.4.14-1.el9.x86_64                         234/368
+      Verifying        : libuuid-2.37.4-28.el9_9.1.x86_64                   235/368
+      Verifying        : libuuid-2.37.4-25.el9.x86_64                       236/368
+      Verifying        : libxml2-2.9.13-18.el9_9.1.x86_64                   237/368
+      Verifying        : libxml2-2.9.13-14.el9_8.2.x86_64                   238/368
+      Verifying        : libxmlb-0.3.28-1.el9.x86_64                        239/368
+      Verifying        : libxmlb-0.3.24-1.el9.x86_64                        240/368
+      Verifying        : lmdb-libs-0.9.32-1.el9.x86_64                      241/368
+      Verifying        : lmdb-libs-0.9.29-3.el9.x86_64                      242/368
+      Verifying        : lsscsi-0.32-8.el9.x86_64                           243/368
+      Verifying        : lsscsi-0.32-6.el9.x86_64                           244/368
+      Verifying        : microcode_ctl-4:20260812-1.el9.noarch              245/368
+      Verifying        : microcode_ctl-4:20260210-1.el9_8.noarch            246/368
+      Verifying        : mokutil-2:0.7.2-6.el9_9.x86_64                     247/368
+      Verifying        : mokutil-2:0.7.2-4.el9.x86_64                       248/368
+      Verifying        : nfs-utils-1:2.5.4-45.el9.x86_64                    249/368
+      Verifying        : nfs-utils-1:2.5.4-42.el9_8.x86_64                  250/368
+      Verifying        : openldap-2.6.13-1.el9.x86_64                       251/368
+      Verifying        : openldap-2.6.8-4.el9.x86_64                        252/368
+      Verifying        : openssh-9.9p1-17.el9_9.alma.1.x86_64               253/368
+      Verifying        : openssh-9.9p1-9.el9_8.alma.1.x86_64                254/368
+      Verifying        : openssh-clients-9.9p1-17.el9_9.alma.1.x86_64       255/368
+      Verifying        : openssh-clients-9.9p1-9.el9_8.alma.1.x86_64        256/368
+      Verifying        : openssh-server-9.9p1-17.el9_9.alma.1.x86_64        257/368
+      Verifying        : openssh-server-9.9p1-9.el9_8.alma.1.x86_64         258/368
+      Verifying        : openssl-1:3.5.9-1.el9_9.x86_64                     259/368
+      Verifying        : openssl-1:3.5.5-6.el9_8.x86_64                     260/368
+      Verifying        : openssl-fips-provider-1:3.5.9-1.el9_9.x86_64       261/368
+      Verifying        : openssl-fips-provider-1:3.5.5-6.el9_8.x86_64       262/368
+      Verifying        : openssl-libs-1:3.5.9-1.el9_9.x86_64                263/368
+      Verifying        : openssl-libs-1:3.5.5-6.el9_8.x86_64                264/368
+      Verifying        : pam-1.5.1-29.el9.x86_64                            265/368
+      Verifying        : pam-1.5.1-28.el9.x86_64                            266/368
+      Verifying        : pciutils-3.7.0-8.el9.x86_64                        267/368
+      Verifying        : pciutils-3.7.0-7.el9.x86_64                        268/368
+      Verifying        : pciutils-libs-3.7.0-8.el9.x86_64                   269/368
+      Verifying        : pciutils-libs-3.7.0-7.el9.x86_64                   270/368
+      Verifying        : pcre2-10.40-7.el9_8.x86_64                         271/368
+      Verifying        : pcre2-10.40-6.el9.x86_64                           272/368
+      Verifying        : pcre2-syntax-10.40-7.el9_8.noarch                  273/368
+      Verifying        : pcre2-syntax-10.40-6.el9.noarch                    274/368
+      Verifying        : policycoreutils-3.6-9.el9.x86_64                   275/368
+      Verifying        : policycoreutils-3.6-5.el9.x86_64                   276/368
+      Verifying        : polkit-0.117-16.el9.x86_64                         277/368
+      Verifying        : polkit-0.117-14.el9.x86_64                         278/368
+      Verifying        : polkit-libs-0.117-16.el9.x86_64                    279/368
+      Verifying        : polkit-libs-0.117-14.el9.x86_64                    280/368
+      Verifying        : procps-ng-3.3.17-15.el9.x86_64                     281/368
+      Verifying        : procps-ng-3.3.17-14.el9.x86_64                     282/368
+      Verifying        : python3-3.9.25-16.el9_9.x86_64                     283/368
+      Verifying        : python3-3.9.25-7.el9_8.2.x86_64                    284/368
+      Verifying        : python3-dnf-4.14.0-37.el9.alma.1.noarch            285/368
+      Verifying        : python3-dnf-4.14.0-34.el9_8.alma.1.noarch          286/368
+      Verifying        : python3-dnf-plugins-core-4.3.0-27.el9.noarch       287/368
+      Verifying        : python3-dnf-plugins-core-4.3.0-26.el9.noarch       288/368
+      Verifying        : python3-hawkey-0.69.0-20.el9.alma.1.x86_64         289/368
+      Verifying        : python3-hawkey-0.69.0-18.el9.alma.1.x86_64         290/368
+      Verifying        : python3-idna-2.10-8.el9_8.noarch                   291/368
+      Verifying        : python3-idna-2.10-7.el9_4.1.noarch                 292/368
+      Verifying        : python3-libdnf-0.69.0-20.el9.alma.1.x86_64         293/368
+      Verifying        : python3-libdnf-0.69.0-18.el9.alma.1.x86_64         294/368
+      Verifying        : python3-libs-3.9.25-16.el9_9.x86_64                295/368
+      Verifying        : python3-libs-3.9.25-7.el9_8.2.x86_64               296/368
+      Verifying        : python3-rpm-4.16.1.3-43.el9_9.x86_64               297/368
+      Verifying        : python3-rpm-4.16.1.3-40.el9.x86_64                 298/368
+      Verifying        : python3-urllib3-1.26.5-8.el9_8.2.noarch            299/368
+      Verifying        : python3-urllib3-1.26.5-8.el9_8.noarch              300/368
+      Verifying        : rpcbind-1.2.6-7.el9_9.1.x86_64                     301/368
+      Verifying        : rpcbind-1.2.6-7.el9.x86_64                         302/368
+      Verifying        : rpm-4.16.1.3-43.el9_9.x86_64                       303/368
+      Verifying        : rpm-4.16.1.3-40.el9.x86_64                         304/368
+      Verifying        : rpm-build-libs-4.16.1.3-43.el9_9.x86_64            305/368
+      Verifying        : rpm-build-libs-4.16.1.3-40.el9.x86_64              306/368
+      Verifying        : rpm-libs-4.16.1.3-43.el9_9.x86_64                  307/368
+      Verifying        : rpm-libs-4.16.1.3-40.el9.x86_64                    308/368
+      Verifying        : rpm-plugin-audit-4.16.1.3-43.el9_9.x86_64          309/368
+      Verifying        : rpm-plugin-audit-4.16.1.3-40.el9.x86_64            310/368
+      Verifying        : rpm-plugin-selinux-4.16.1.3-43.el9_9.x86_64        311/368
+      Verifying        : rpm-plugin-selinux-4.16.1.3-40.el9.x86_64          312/368
+      Verifying        : rpm-sign-libs-4.16.1.3-43.el9_9.x86_64             313/368
+      Verifying        : rpm-sign-libs-4.16.1.3-40.el9.x86_64               314/368
+      Verifying        : rsync-3.2.7-4.el9_9.x86_64                         315/368
+      Verifying        : rsync-3.2.5-7.el9_8.2.x86_64                       316/368
+      Verifying        : selinux-policy-38.1.86-1.el9.noarch                317/368
+      Verifying        : selinux-policy-38.1.75-2.el9_8.noarch              318/368
+      Verifying        : selinux-policy-targeted-38.1.86-1.el9.noarch       319/368
+      Verifying        : selinux-policy-targeted-38.1.75-2.el9_8.noarch     320/368
+      Verifying        : sg3_utils-1.47-12.el9.x86_64                       321/368
+      Verifying        : sg3_utils-1.47-10.el9_8.1.x86_64                   322/368
+      Verifying        : sg3_utils-libs-1.47-12.el9.x86_64                  323/368
+      Verifying        : sg3_utils-libs-1.47-10.el9_8.1.x86_64              324/368
+      Verifying        : shadow-utils-2:4.9-17.el9.x86_64                   325/368
+      Verifying        : shadow-utils-2:4.9-16.el9.x86_64                   326/368
+      Verifying        : sqlite-libs-3.34.1-11.el9_8.x86_64                 327/368
+      Verifying        : sqlite-libs-3.34.1-10.el9_8.x86_64                 328/368
+      Verifying        : sssd-client-2.9.9-3.el9.x86_64                     329/368
+      Verifying        : sssd-client-2.9.8-4.el9_8.1.x86_64                 330/368
+      Verifying        : sssd-common-2.9.9-3.el9.x86_64                     331/368
+      Verifying        : sssd-common-2.9.8-4.el9_8.1.x86_64                 332/368
+      Verifying        : sssd-kcm-2.9.9-3.el9.x86_64                        333/368
+      Verifying        : sssd-kcm-2.9.8-4.el9_8.1.x86_64                    334/368
+      Verifying        : sssd-nfs-idmap-2.9.9-3.el9.x86_64                  335/368
+      Verifying        : sssd-nfs-idmap-2.9.8-4.el9_8.1.x86_64              336/368
+      Verifying        : sudo-1.9.17p2-4.el9_9.3.x86_64                     337/368
+      Verifying        : sudo-1.9.17p2-3.el9_8.x86_64                       338/368
+      Verifying        : systemd-252-79.el9_9.1.alma.1.x86_64               339/368
+      Verifying        : systemd-252-67.el9_8.4.alma.1.x86_64               340/368
+      Verifying        : systemd-libs-252-79.el9_9.1.alma.1.x86_64          341/368
+      Verifying        : systemd-libs-252-67.el9_8.4.alma.1.x86_64          342/368
+      Verifying        : systemd-pam-252-79.el9_9.1.alma.1.x86_64           343/368
+      Verifying        : systemd-pam-252-67.el9_8.4.alma.1.x86_64           344/368
+      Verifying        : systemd-rpm-macros-252-79.el9_9.1.alma.1.noarch    345/368
+      Verifying        : systemd-rpm-macros-252-67.el9_8.4.alma.1.noarch    346/368
+      Verifying        : systemd-udev-252-79.el9_9.1.alma.1.x86_64          347/368
+      Verifying        : systemd-udev-252-67.el9_8.4.alma.1.x86_64          348/368
+      Verifying        : tar-2:1.34-13.el9_8.x86_64                         349/368
+      Verifying        : tar-2:1.34-11.el9.x86_64                           350/368
+      Verifying        : tuned-2.28.0-1.el9.noarch                          351/368
+      Verifying        : tuned-2.27.0-2.el9_8.noarch                        352/368
+      Verifying        : tzdata-2026f-1.el9_9.noarch                        353/368
+      Verifying        : tzdata-2026c-1.el9_8.noarch                        354/368
+      Verifying        : util-linux-2.37.4-28.el9_9.1.x86_64                355/368
+      Verifying        : util-linux-2.37.4-25.el9.x86_64                    356/368
+      Verifying        : util-linux-core-2.37.4-28.el9_9.1.x86_64           357/368
+      Verifying        : util-linux-core-2.37.4-25.el9.x86_64               358/368
+      Verifying        : vim-minimal-2:8.2.2637-44.el9_9.x86_64             359/368
+      Verifying        : vim-minimal-2:8.2.2637-26.el9_8.13.x86_64          360/368
+      Verifying        : xfsprogs-6.4.0-10.el9_9.x86_64                     361/368
+      Verifying        : xfsprogs-6.4.0-7.el9.x86_64                        362/368
+      Verifying        : xz-5.2.5-8.el9_9.1.x86_64                          363/368
+      Verifying        : xz-5.2.5-8.el9_0.x86_64                            364/368
+      Verifying        : xz-libs-5.2.5-8.el9_9.1.x86_64                     365/368
+      Verifying        : xz-libs-5.2.5-8.el9_0.x86_64                       366/368
+      Verifying        : yum-4.14.0-37.el9.alma.1.noarch                    367/368
+      Verifying        : yum-4.14.0-34.el9_8.alma.1.noarch                  368/368
+    Upgraded:
+      NetworkManager-1:1.54.4-3.el9.x86_64
+      NetworkManager-libnm-1:1.54.4-3.el9.x86_64
+      NetworkManager-team-1:1.54.4-3.el9.x86_64
+      NetworkManager-tui-1:1.54.4-3.el9.x86_64
+      acl-2.4.0-2.el9.x86_64
+      almalinux-gpg-keys-9.9-1.el9.x86_64
+      almalinux-release-9.9-1.el9.x86_64
+      almalinux-repos-9.9-1.el9.x86_64
+      attr-2.6.0-2.el9.x86_64
+      audit-3.1.5-9.el9.x86_64
+      audit-libs-3.1.5-9.el9.x86_64
+      authselect-1.2.7-1.el9.x86_64
+2026-11-27T03:59:48.852Z INFO  [step 3 Apply updates]   authselect-libs-1.2.7-1.el9.x86_64
+      ca-certificates-2026.2.92_v9.0.319-90.3.el9_8.noarch
+      coreutils-8.32-43.el9.x86_64
+      coreutils-common-8.32-43.el9.x86_64
+      crypto-policies-20260714-1.git65b74f7.el9.noarch
+      crypto-policies-scripts-20260714-1.git65b74f7.el9.noarch
+      cryptsetup-libs-2.8.6-2.el9.x86_64
+      curl-7.76.1-44.el9_9.1.x86_64
+      dbus-1:1.12.20-10.el9.x86_64
+      dbus-broker-28-10.el9_9.x86_64
+      dbus-common-1:1.12.20-10.el9.noarch
+      dbus-libs-1:1.12.20-10.el9.x86_64
+      device-mapper-9:1.02.207-6.el9.x86_64
+      device-mapper-libs-9:1.02.207-6.el9.x86_64
+      dhcp-client-12:4.4.2-22.b1.el9_9.1.x86_64
+      dhcp-common-12:4.4.2-22.b1.el9_9.1.noarch
+      dnf-4.14.0-37.el9.alma.1.noarch
+      dnf-data-4.14.0-37.el9.alma.1.noarch
+      dnf-plugins-core-4.3.0-27.el9.noarch
+      dracut-057-126.git20260813.el9.x86_64
+      dracut-config-generic-057-126.git20260813.el9.x86_64
+      dracut-network-057-126.git20260813.el9.x86_64
+      dracut-squash-057-126.git20260813.el9.x86_64
+      elfutils-debuginfod-client-0.195-1.el9.alma.1.x86_64
+      elfutils-default-yama-scope-0.195-1.el9.alma.1.noarch
+      elfutils-libelf-0.195-1.el9.alma.1.x86_64
+      elfutils-libs-0.195-1.el9.alma.1.x86_64
+      ethtool-2:6.19-1.el9.x86_64
+      expat-2.5.0-9.el9_9.8.x86_64
+      file-5.39-19.el9.x86_64
+      file-libs-5.39-19.el9.x86_64
+      fwupd-2.1.6-1.el9.alma.2.x86_64
+      gawk-5.1.0-7.el9.x86_64
+      glib2-2.68.4-29.el9_9.1.x86_64
+      glibc-2.34-290.el9_9.x86_64
+      glibc-common-2.34-290.el9_9.x86_64
+      glibc-langpack-en-2.34-290.el9_9.x86_64
+      gnutls-3.8.10-9.el9_8.x86_64
+      grub2-common-1:2.06-134.el9.alma.1.noarch
+      grub2-efi-x64-1:2.06-134.el9.alma.1.x86_64
+      grub2-pc-1:2.06-134.el9.alma.1.x86_64
+      grub2-pc-modules-1:2.06-134.el9.alma.1.noarch
+      grub2-tools-1:2.06-134.el9.alma.1.x86_64
+      grub2-tools-minimal-1:2.06-134.el9.alma.1.x86_64
+      gzip-1.12-2.el9_8.x86_64
+      hwdata-0.348-9.24.el9.noarch
+      ima-evm-utils-1.6.2-4.el9.x86_64
+      initscripts-rename-device-10.11.9-2.el9.x86_64
+      iproute-6.17.0-3.el9.x86_64
+      iproute-tc-6.17.0-3.el9.x86_64
+      jq-1.6-21.el9_9.x86_64
+      kbd-2.4.0-12.el9_8.x86_64
+      kbd-legacy-2.4.0-12.el9_8.noarch
+      kbd-misc-2.4.0-12.el9_8.noarch
+      kernel-tools-5.14.0-741.27.1.el9_9.x86_64
+      kernel-tools-libs-5.14.0-741.27.1.el9_9.x86_64
+      kexec-tools-2.0.29-18.el9.x86_64
+      kpartx-0.8.7-47.el9.x86_64
+      krb5-libs-1.21.1-10.el9_9.2.x86_64
+      libacl-2.4.0-2.el9.x86_64
+      libarchive-3.5.3-11.el9_8.x86_64
+      libattr-2.6.0-2.el9.x86_64
+      libblkid-2.37.4-28.el9_9.1.x86_64
+      libbrotli-1.0.9-10.el9_8.1.x86_64
+      libcurl-7.76.1-44.el9_9.1.x86_64
+      libdnf-0.69.0-20.el9.alma.1.x86_64
+      libevent-2.1.13-1.el9_8.x86_64
+      libfdisk-2.37.4-28.el9_9.1.x86_64
+      libgcc-11.5.0-17.el9_9.alma.1.x86_64
+      libgomp-11.5.0-17.el9_9.alma.1.x86_64
+      libibverbs-61.0-3.el9.x86_64
+      libkcapi-1.4.0-3.el9_9.x86_64
+      libkcapi-hmaccalc-1.4.0-3.el9_9.x86_64
+      libldb-4.24.5-2.el9.x86_64
+      libmount-2.37.4-28.el9_9.1.x86_64
+      libnfsidmap-1:2.5.4-45.el9.x86_64
+      libnghttp2-1.43.0-8.el9.x86_64
+      libpcap-14:1.10.0-4.el9_9.2.x86_64
+      libseccomp-2.5.6-1.el9.x86_64
+      libselinux-3.6-4.el9.x86_64
+      libselinux-utils-3.6-4.el9.x86_64
+      libsmartcols-2.37.4-28.el9_9.1.x86_64
+      libssh-0.10.4-19.el9_8.x86_64
+      libssh-config-0.10.4-19.el9_8.noarch
+      libsss_certmap-2.9.9-3.el9.x86_64
+      libsss_idmap-2.9.9-3.el9.x86_64
+      libsss_nss_idmap-2.9.9-3.el9.x86_64
+      libsss_sudo-2.9.9-3.el9.x86_64
+      libstdc++-11.5.0-17.el9_9.alma.1.x86_64
+      libtalloc-2.4.4-1.el9.x86_64
+      libtdb-1.4.15-1.el9.x86_64
+      libuuid-2.37.4-28.el9_9.1.x86_64
+      libxml2-2.9.13-18.el9_9.1.x86_64
+      libxmlb-0.3.28-1.el9.x86_64
+      lmdb-libs-0.9.32-1.el9.x86_64
+      lsscsi-0.32-8.el9.x86_64
+      microcode_ctl-4:20260812-1.el9.noarch
+      mokutil-2:0.7.2-6.el9_9.x86_64
+      nfs-utils-1:2.5.4-45.el9.x86_64
+      openldap-2.6.13-1.el9.x86_64
+      openssh-9.9p1-17.el9_9.alma.1.x86_64
+      openssh-clients-9.9p1-17.el9_9.alma.1.x86_64
+      openssh-server-9.9p1-17.el9_9.alma.1.x86_64
+      openssl-1:3.5.9-1.el9_9.x86_64
+      openssl-fips-provider-1:3.5.9-1.el9_9.x86_64
+      openssl-libs-1:3.5.9-1.el9_9.x86_64
+      pam-1.5.1-29.el9.x86_64
+      pciutils-3.7.0-8.el9.x86_64
+      pciutils-libs-3.7.0-8.el9.x86_64
+      pcre2-10.40-7.el9_8.x86_64
+      pcre2-syntax-10.40-7.el9_8.noarch
+      policycoreutils-3.6-9.el9.x86_64
+      polkit-0.117-16.el9.x86_64
+      polkit-libs-0.117-16.el9.x86_64
+      procps-ng-3.3.17-15.el9.x86_64
+      python3-3.9.25-16.el9_9.x86_64
+      python3-audit-3.1.5-9.el9.x86_64
+      python3-dnf-4.14.0-37.el9.alma.1.noarch
+      python3-dnf-plugins-core-4.3.0-27.el9.noarch
+      python3-hawkey-0.69.0-20.el9.alma.1.x86_64
+      python3-idna-2.10-8.el9_8.noarch
+      python3-libdnf-0.69.0-20.el9.alma.1.x86_64
+      python3-libs-3.9.25-16.el9_9.x86_64
+      python3-libselinux-3.6-4.el9.x86_64
+      python3-oauthlib-3.1.1-5.el9_9.1.noarch
+      python3-policycoreutils-3.6-9.el9.noarch
+      python3-rpm-4.16.1.3-43.el9_9.x86_64
+      python3-urllib3-1.26.5-8.el9_8.2.noarch
+      rpcbind-1.2.6-7.el9_9.1.x86_64
+      rpm-4.16.1.3-43.el9_9.x86_64
+      rpm-build-libs-4.16.1.3-43.el9_9.x86_64
+      rpm-libs-4.16.1.3-43.el9_9.x86_64
+      rpm-plugin-audit-4.16.1.3-43.el9_9.x86_64
+      rpm-plugin-selinux-4.16.1.3-43.el9_9.x86_64
+      rpm-sign-libs-4.16.1.3-43.el9_9.x86_64
+      rsync-3.2.7-4.el9_9.x86_64
+      rsyslog-8.2604.0-4.el9_9.1.x86_64
+      selinux-policy-38.1.86-1.el9.noarch
+      selinux-policy-targeted-38.1.86-1.el9.noarch
+      sg3_utils-1.47-12.el9.x86_64
+      sg3_utils-libs-1.47-12.el9.x86_64
+      shadow-utils-2:4.9-17.el9.x86_64
+      sqlite-libs-3.34.1-11.el9_8.x86_64
+      sssd-client-2.9.9-3.el9.x86_64
+      sssd-common-2.9.9-3.el9.x86_64
+      sssd-kcm-2.9.9-3.el9.x86_64
+      sssd-nfs-idmap-2.9.9-3.el9.x86_64
+      sudo-1.9.17p2-4.el9_9.3.x86_64
+      systemd-252-79.el9_9.1.alma.1.x86_64
+      systemd-libs-252-79.el9_9.1.alma.1.x86_64
+      systemd-pam-252-79.el9_9.1.alma.1.x86_64
+      systemd-rpm-macros-252-79.el9_9.1.alma.1.noarch
+      systemd-udev-252-79.el9_9.1.alma.1.x86_64
+      tar-2:1.34-13.el9_8.x86_64
+      tuned-2.28.0-1.el9.noarch
+      tzdata-2026f-1.el9_9.noarch
+      util-linux-2.37.4-28.el9_9.1.x86_64
+      util-linux-core-2.37.4-28.el9_9.1.x86_64
+      vim-minimal-2:8.2.2637-44.el9_9.x86_64
+      xfsprogs-6.4.0-10.el9_9.x86_64
+      xz-5.2.5-8.el9_9.1.x86_64
+      xz-libs-5.2.5-8.el9_9.1.x86_64
+      yum-4.14.0-37.el9.alma.1.noarch
+    Installed:
+      freetype-2.10.4-10.el9_5.x86_64
+      gawk-all-langpacks-5.1.0-7.el9.x86_64
+      graphite2-1.3.14-9.el9.x86_64
+      grub2-tools-efi-1:2.06-134.el9.alma.1.x86_64
+      grub2-tools-extra-1:2.06-134.el9.alma.1.x86_64
+      harfbuzz-2.7.4-10.el9.x86_64
+      iw-6.17-1.el9.x86_64
+      kernel-5.14.0-741.27.1.el9_9.x86_64
+      kernel-core-5.14.0-741.27.1.el9_9.x86_64
+      kernel-modules-5.14.0-741.27.1.el9_9.x86_64
+      kernel-modules-core-5.14.0-741.27.1.el9_9.x86_64
+      libicu-67.1-10.el9_6.x86_64
+      libpng-2:1.6.37-17.el9.x86_64
+      rpm-plugin-systemd-inhibit-4.16.1.3-43.el9_9.x86_64
+      samba-common-4.24.5-2.el9.noarch
+      samba-core-libs-4.24.5-2.el9.x86_64
+      samba-ndr-libs-4.24.5-2.el9.x86_64
+    Complete!
+2026-11-27T03:59:49.322Z INFO  [step 4 Reboot] Reboot (zone Default, executor core)
+2026-11-27T03:59:49.323Z INFO  [step 4 Reboot] The updates require a reboot
+2026-11-27T03:59:49.550Z INFO  [step 4 Reboot] Waiting: waiting for the target to restart
+2026-11-27T04:00:21.397Z INFO  [step 4 Reboot] Reboot: continuing (attempt 2)
+2026-11-27T04:00:21.748Z INFO  [step 4 Reboot] Back after 32 s
+2026-11-27T04:00:21.757Z INFO  [step 5 Health check] Health check (zone Default, executor core)
+2026-11-27T04:00:21.994Z INFO  [step 5 Health check] ok: Reachable: SSH works
+2026-11-27T04:00:21.995Z INFO  [step 5 Health check] ok: Services: 13 enabled services that ran before still run
+2026-11-27T04:00:21.997Z INFO  [step 5 Health check] ok: Failed units: no new failed units
+2026-11-27T04:00:22.010Z INFO  [step 8 Clean up] Clean up (zone Default, executor core)
+2026-11-27T04:00:22.011Z INFO  [step 8 Clean up] The safety net is kept for 24 hours, then deleted
+2026-11-27T04:00:24.640Z INFO  [job] Job succeeded: Installed 183 updates, rebooted; healthy

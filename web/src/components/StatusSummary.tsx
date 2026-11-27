@@ -80,14 +80,16 @@ export function NotYetAvailable() {
       <ul className="small muted" style={{ margin: 0, paddingLeft: 18 }}>
         <li><strong>Proxmox host patching</strong>: node updates are shown, but not applied; planned, not built yet.</li>
       </ul>
+      {/* Items 48 and 49 ran PowerShell scripts, detection by registry value or command, Linux package installs, Ubuntu,
+          dnf on AlmaLinux and the installed lists for real on the lab, so they left this list. What remains has run only
+          against fakes, fixtures or recorded answers (D-151; every check: docs/verification-log.md). */}
       <h3>Built, not yet tried on a real machine</h3>
       <ul className="small muted" style={{ margin: 0, paddingLeft: 18 }}>
-        <li>
-          <strong>Scheduled jobs</strong> (Schedules, and Software when that module is on): a Linux script on a schedule, rolled back by a real snapshot, and zip
-          and winget installs on Windows Server ran for real on a lab (docs/verification-log.md). Not yet tried on a real machine: PowerShell scripts on
-          Windows, Linux package installs with a real snapshot (only a test container so far), and detection by registry value or command. Try one machine
-          first.
-        </li>
+        <li><strong>Proxmox clusters</strong> (several nodes, guests that move between them): only against fakes; the test lab is one node.</li>
+        <li><strong>Several domain controllers in one domain</strong> (one at a time, and no automatic rollback): only against fakes.</li>
+        <li><strong>Discord</strong> as a channel, and <strong>hosted language models</strong> for reports and log analysis: only against fake answers.</li>
+        <li><strong>Ubuntu&apos;s security notices</strong> in the vulnerability watch: only against recorded answers.</li>
+        <li><strong>Fedora and RHEL</strong> themselves (dnf ran on AlmaLinux 9) and <strong>Windows Server 2019 and 2022</strong> (the lab ran 2025).</li>
       </ul>
     </section>
   );

@@ -5,6 +5,7 @@ import { SetupPage } from './pages/Setup';
 import { Shell } from './components/Shell';
 import { BRAND } from './brand';
 import { WallView } from './pages/Wall';
+import { setDemo, type DemoInfo } from './components/DemoBanner';
 
 document.title = BRAND.name;
 
@@ -16,6 +17,8 @@ export interface Me {
 interface AuthState {
   setupRequired: boolean;
   user: Me | null;
+  /** Item 44: set only in the demo, with its one documented account. */
+  demo: DemoInfo | null;
 }
 
 export function App() {
@@ -23,7 +26,11 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
 
   const refresh = () =>
-    api.get<AuthState>('/api/v1/auth/state').then(setState).catch((e: Error) => setError(e.message));
+    api.get<AuthState>('/api/v1/auth/state').then((s) => {
+      setDemo(s.demo ?? null);
+      if (s.demo) document.title = `Demo · ${BRAND.name}`;
+      setState(s);
+    }).catch((e: Error) => setError(e.message));
 
   useEffect(() => {
     onUnauthorized(() => setState((s) => (s ? { ...s, user: null } : s)));

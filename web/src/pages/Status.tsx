@@ -8,6 +8,7 @@ import { Link } from '../router';
 import { Badge, ErrorNote, formatDate } from '../components/ui';
 import { BrandMark } from '../components/BrandMark';
 import { BRAND } from '../brand';
+import { DemoBanner } from '../components/DemoBanner';
 import type { PageProps } from '../components/Shell';
 
 export type MachineState = 'down' | 'problem' | 'busy' | 'attention' | 'ok' | 'listed';
@@ -16,8 +17,15 @@ export interface MachineRow {
   key: string; kind: string; name: string; where: string | null; state: MachineState; label: string;
   reasons: StatusReason[]; link: string; jobId: string | null;
 }
-/** A module's section (item 40), checked by the server: plain text, links only http or https. */
-export interface StatusSectionView { module: string; moduleName: string; title: string; note: string | null; rows: Array<{ name: string; state: 'ok' | 'warning' | 'critical' | 'unknown'; text: string; at: string | null; link: string | null }> }
+/**
+ * A module's section (item 40), checked by the server: plain text, links only http or https. The core's
+ * own sections (item 50: certificates) have the module "core", a `link` to their page in the app and a
+ * `label` per row for its badge.
+ */
+export interface StatusSectionView {
+  module: string; moduleName: string; title: string; note: string | null; link?: string; linkText?: string;
+  rows: Array<{ name: string; state: 'ok' | 'warning' | 'critical' | 'unknown'; label?: string; text: string; at: string | null; when?: string; link: string | null }>;
+}
 export interface MachineStatus { generatedAt: string; rows: MachineRow[]; counts: Record<MachineState, number>; sections?: StatusSectionView[] }
 const SECTION_BADGE = { ok: ['ok', 'up'], warning: ['warn', 'degraded'], critical: ['bad', 'down'], unknown: ['', 'unknown'] } as const;
 
@@ -31,16 +39,16 @@ function Sections({ list }: { list: StatusSectionView[] }) {
     <>
       {list.map((s) => (
         <section key={`${s.module}:${s.title}`} className="section" aria-label={s.title}>
-          <div className="row between"><h2 style={{ margin: '18px 0 6px' }}>{s.title}</h2><Link to={`/m/${s.module}`} className="small">{s.moduleName}: settings</Link></div>
+          <div className="row between"><h2 style={{ margin: '18px 0 6px' }}>{s.title}</h2><Link to={s.link ?? `/m/${s.module}`} className="small">{s.linkText ?? `${s.moduleName}: settings`}</Link></div>
           {s.note && <p className="small muted" style={{ marginTop: 0 }}>{s.note}</p>}
           <div className="card table-wrap">
             <table className="status-table">
               <tbody>
-                {s.rows.map((r) => (
-                  <tr key={r.name}>
-                    <td><Badge kind={SECTION_BADGE[r.state][0]}>{SECTION_BADGE[r.state][1]}</Badge></td>
+                {s.rows.map((r, i) => (
+                  <tr key={`${r.name}:${i}`}>
+                    <td><Badge kind={SECTION_BADGE[r.state][0]}>{r.label ?? SECTION_BADGE[r.state][1]}</Badge></td>
                     <td className="status-name"><OutLink href={r.link}>{r.name}</OutLink></td>
-                    <td className="status-why">{r.text}{r.at && <span className="faint small"> · checked {formatDate(r.at)}</span>}</td>
+                    <td className="status-why">{r.text}{r.at && <span className="faint small"> · {r.when ?? 'checked'} {formatDate(r.at)}</span>}</td>
                   </tr>
                 ))}
               </tbody>
@@ -65,6 +73,11 @@ export function countsLine(c: Record<MachineState, number>): string {
   return (Object.keys(STATE_WORD) as MachineState[]).filter((s) => c[s]).map((s) => `${c[s]} ${STATE_WORD[s][c[s] === 1 ? 0 : 1]}`).join(' · ');
 }
 const shortTime = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+/** A reason's time on the wall: the time today, the date too on another day (a certificate's expiry is weeks away). */
+const wallTime = (iso: string) => {
+  const d = new Date(iso);
+  return d.toDateString() === new Date().toDateString() ? shortTime(iso) : d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+};
 const notHealthy = (r: MachineRow) => r.state !== 'ok' && r.state !== 'listed';
 
 export function StatusPage(_props: PageProps) {
@@ -77,7 +90,8 @@ export function StatusPage(_props: PageProps) {
       </div>
       <p className="muted small" style={{ marginTop: 0 }}>
         Every machine and container {BRAND.shortName} knows, problems first. Nothing is probed for this page: each reason comes from the connection
-        tests, the state collection, the discovery in Proxmox and Docker, and the job history with its health checks. It updates every 30 seconds.
+        tests, the state collection, the discovery in Proxmox and Docker, the certificate watch (Settings, Certificates), and the job history with its
+        health checks. It updates every 30 seconds.
       </p>
       <ErrorNote error={s.error} />
       {s.data && (
@@ -152,6 +166,7 @@ export function WallPage({ extra }: { extra?: ReactNode }) {
   const managed = rows.filter((r) => r.state !== 'listed').length;
   return (
     <div className="wall">
+      <DemoBanner />
       <header className="wall-head">
         <span className="wall-brand"><BrandMark />{BRAND.shortName}</span>
         <span className="wall-clock" aria-label="Time">{now.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</span>
@@ -169,7 +184,7 @@ export function WallPage({ extra }: { extra?: ReactNode }) {
                 <li key={r.key} className={`wall-card status-${r.state}`}>
                   <div className="wall-card-head"><span className="wall-name">{r.name}</span><Badge kind={STATE_BADGE[r.state]}>{r.label}</Badge></div>
                   <div className="wall-reason">{r.reasons[0]?.text}</div>
-                  <div className="wall-meta">{r.where ?? KIND[r.kind]}{r.reasons[0]?.at ? ` · ${shortTime(r.reasons[0].at)}` : ''}</div>
+                  <div className="wall-meta">{r.where ?? KIND[r.kind]}{r.reasons[0]?.at ? ` · ${r.reasons[0].when ?? 'at'} ${wallTime(r.reasons[0].at)}` : ''}</div>
                 </li>
               ))}
             </ul>
@@ -186,10 +201,11 @@ export function WallPage({ extra }: { extra?: ReactNode }) {
             <section key={`${sec.module}:${sec.title}`} aria-label={sec.title}>
               <h2 className="wall-h2">{sec.title}</h2>
               <ul className="wall-services">
-                {sec.rows.map((r) => (
-                  <li key={r.name} className={`svc-${r.state}`}>
+                {sec.rows.map((r, i) => (
+                  <li key={`${r.name}:${i}`} className={`svc-${r.state}`}>
                     <span className="dot" aria-hidden="true" /><span className="wall-svc-name">{r.name}</span>
-                    <span className="wall-svc-text">{SECTION_BADGE[r.state][1]}{r.state !== 'ok' ? `: ${r.text}` : ''}</span>
+                    {/* A core row (it has its own label) says its state in its text; a module's row gets the word first. */}
+                    <span className="wall-svc-text">{r.state === 'ok' ? (r.label ?? SECTION_BADGE.ok[1]) : r.label ? r.text : `${SECTION_BADGE[r.state][1]}: ${r.text}`}</span>
                   </li>
                 ))}
               </ul>

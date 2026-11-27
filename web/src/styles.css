@@ -225,6 +225,13 @@ a.btn.small { padding: 3px 9px; font-size: 12.5px; }
 
 /* ---- auth pages ---- */
 .auth-wrap { min-height: 100vh; display: grid; place-items: center; align-content: center; gap: 12px; padding: 16px; }
+/* Item 44 (D-206): the demo's label, on every page, above the menu and sticky with it. */
+.demo-top { position: sticky; top: 0; z-index: 10; }
+.demo-top .topbar { position: static; }
+.demo-banner { background: var(--warn-soft); color: var(--warn); border-bottom: 1px solid var(--border); padding: 7px 16px; font-size: 13px; text-align: center; overflow-wrap: anywhere; }
+.auth-wrap .demo-banner, .wall .demo-banner { border-radius: var(--radius); border: 1px solid var(--border); }
+/* Item 47: lists of CVE ids, which have no space to break at on a phone. */
+.wrap-anywhere { overflow-wrap: anywhere; }
 .source-notice { margin: 16px 0 0; max-width: 520px; }
 .auth-wrap .source-notice { margin: 0; text-align: center; }
 .auth-card { width: 100%; max-width: 380px; }
@@ -469,3 +476,10 @@ tr.focused { outline: 2px solid var(--focus); outline-offset: -2px; }
 .wall-portals h3 { margin: 6px 0 4px; font-size: 16px; color: var(--muted); }
 .wall-portals ul { list-style: none; padding: 0; margin: 0; }
 .wall-portals li { overflow-wrap: anywhere; }
+
+/* Item 50: Settings, Certificates. Layout only; colours come from the badges and alerts. */
+.cert-list { list-style: none; padding: 0; margin: 12px 0 18px; }
+.cert-list > li { padding: 12px 0; border-top: 1px solid var(--border); min-width: 0; overflow-wrap: anywhere; }
+.cert-list > li:first-child { border-top: 0; }
+.cert-head { display: flex; justify-content: space-between; align-items: baseline; gap: 4px 12px; flex-wrap: wrap; }
+.cert-list dl.kv dd { min-width: 0; }

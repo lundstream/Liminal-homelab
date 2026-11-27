@@ -137,6 +137,14 @@ export interface StateSummary {
   oldestPendingSince: string | null;
 }
 
+/** Item 47: the CVEs an update fixes, which of them are known exploited (CISA), who says so and when it was fetched. */
+export interface UpdateFixInfo {
+  cves: string[];
+  kev: string[];
+  source: string;
+  fetchedAt: string;
+}
+
 export interface PendingUpdateRow {
   id: string;
   subject: string;
@@ -150,6 +158,8 @@ export interface PendingUpdateRow {
   /** Held back after a rollback (item 18b): this exact version is skipped until released. */
   heldAt: string | null;
   heldByJobId: string | null;
+  /** Item 47: what a confirmed source says this update fixes; null when nothing is known. */
+  fixes?: UpdateFixInfo | null;
 }
 
 export const KIND_LABEL: Record<TargetKind, string> = {

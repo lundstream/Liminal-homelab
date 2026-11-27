@@ -7,7 +7,7 @@ import type { Executor, TargetRef, ZoneInfo } from '../executors/types';
 import { assertCredentialZone, createCredential, deleteCredential, type CredentialView } from './credentials';
 import { defaultZoneId } from './zones';
 import { audit } from '../lib/audit';
-import { badRequest, conflict, notFound } from '../http/errors';
+import { badRequest, conflict, HttpError, notFound } from '../http/errors';
 
 export type TargetRow = typeof targets.$inferSelect;
 
@@ -76,7 +76,9 @@ async function validate(ctx: AppContext, input: Partial<TargetInput>, kind: Targ
   if (input.address !== undefined) {
     const a = input.address.trim();
     if (!HOST_RE.test(a)) throw badRequest('Address must be a host name or IP address');
-    if (a.startsWith('fake:') && !ctx.cfg.devFakes) throw badRequest('Fake targets are only available in development');
+    if (a.startsWith('fake:') && !ctx.cfg.devFakes && !ctx.cfg.demo) throw badRequest('Fake targets are only available in development');
+    // Item 44: the demo holds only its pretend machines, whatever route or code asks (D-206).
+    if (ctx.cfg.demo && !a.startsWith('fake:')) throw new HttpError(403, 'The demo cannot be pointed at a real machine');
   }
   if (input.port !== undefined && (!Number.isInteger(input.port) || input.port < 1 || input.port > 65535)) throw badRequest('Port must be 1-65535');
   const checkCred = async (id: string | null | undefined, expected: 'ssh_key' | 'proxmox_token', label: string) => {

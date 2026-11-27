@@ -10,6 +10,8 @@ import { unreachableTargets } from './notify';
 import { mailReady } from './mail';
 import { scheduleAttention } from './schedules';
 import { backupAttention } from './backups';
+import { kevWaiting, someCves } from './update-fixes';
+import { certificateAttention } from './certificates';
 
 export interface AttentionItem {
   key: string;
@@ -66,12 +68,18 @@ export async function computeStatus(ctx: AppContext): Promise<Status> {
   const later = (j: (typeof recent)[number]) => recent.some((o) => o.targetId === j.targetId && o.subject === j.subject && o.type === j.type
     && o.status === 'succeeded' && !o.dryRun && o.id !== j.id && o.finishedAt! >= j.finishedAt!);
   const who = (j: (typeof recent)[number]) => `${j.subject ? `${j.subject} on ` : ''}${j.targetName ?? 'a removed target'}`;
+  // Each machine once, with how often (found on the lab in item 45: "lab-linux, lab-linux, lab-linux").
+  const each = (list: Array<(typeof recent)[number]>) => {
+    const n = new Map<string, number>();
+    for (const j of list) n.set(who(j), (n.get(who(j)) ?? 0) + 1);
+    return [...n].map(([name, c]) => (c > 1 ? `${name} (${c} times)` : name));
+  };
   const rolledBack = recent.filter((j) => j.status === 'rolled_back' && !later(j));
   if (rolledBack.length) {
     items.push({
       key: 'rolled_back', severity: 'critical', link: rolledBack.length === 1 ? `/jobs/${rolledBack[0].id}` : '/jobs',
       title: `${plural(rolledBack.length, 'update')} rolled back this week`,
-      detail: `${names(rolledBack.map(who))}. The safety net was restored; the versions that failed are held back.`,
+      detail: `${names(each(rolledBack))}. The safety net was restored; the versions that failed are held back.`,
     });
   }
   const failed = recent.filter((j) => (j.status === 'failed' || j.status === 'stopped') && !later(j));
@@ -228,6 +236,19 @@ export async function computeStatus(ctx: AppContext): Promise<Status> {
 
   // Item 39: guests without a backup newer than the owner's limit, and a backup server that cannot be read.
   for (const b of await backupAttention(ctx)) items.push({ ...b, severity: 'warning', link: '/settings#backups' });
+  // Item 50: certificates that expired, have fewer days left than the owner's number, or cannot be read.
+  for (const c of await certificateAttention(ctx)) items.push({ ...c, link: '/settings#certificates' });
+
+  // Item 47: machines where a pending update fixes a known exploited vulnerability (CISA), as a
+  // source the owner confirmed says; with that source and when it was fetched.
+  const kev = await kevWaiting(ctx);
+  if (kev.length) {
+    items.push({
+      key: 'kev_waiting', severity: 'warning', link: '/findings',
+      title: `${plural(kev.length, 'machine has', 'machines have')} a known exploited vulnerability waiting`,
+      detail: `${names(kev.map((m) => `${m.targetName} (${someCves(m.kev, 2)})`))}: a pending update fixes it. Source: ${[...new Set(kev.flatMap((m) => m.sources))].join(', ')}; CISA's catalogue.`,
+    });
+  }
 
   const states = await ctx.db.select({ targetId: targetStates.targetId, state: targetStates.state, collectedAt: targetStates.collectedAt }).from(targetStates);
   const eol = states.filter((s) => s.state?.os?.eol?.isEol).map((s) => hostName.get(s.targetId) ?? '').filter(Boolean);
@@ -239,7 +260,8 @@ export async function computeStatus(ctx: AppContext): Promise<Status> {
     });
   }
 
-  if (all.length && !(await mailReady(ctx))) {
+  // Item 44: the demo sends no mail and its mail settings are switched off, so it does not ask for them.
+  if (all.length && !ctx.cfg.demo && !(await mailReady(ctx))) {
     items.push({
       key: 'mail', severity: 'warning', link: '/settings',
       title: 'Mail is not set up',

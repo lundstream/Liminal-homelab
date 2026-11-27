@@ -1,0 +1,137 @@
+Liminal Homelab: job log
+Job:      4133ecd1-6406-4581-bcdc-91184acef4a0
+Type:     Script (script)
+Target:   lab-win (windows, 192.168.1.189)
+Zone:     00000000-0000-4000-8000-000000000001, executor core
+Trigger:  schedule
+Status:   rolled_back
+Created:  2026-11-27T03:21:15.030Z
+Started:  2026-11-27T03:21:15.865Z
+Finished: 2026-11-27T03:22:35.160Z
+Summary:  Rolled back after scenario-w: exit 3, expected 0 (helper job 4133ecd1-6406-4581-bcdc-91184acef4a0-action); healthy again
+
+Plan:
+{
+  "apply": "PowerShell script scenario-w, version 2",
+  "state": null,
+  "action": {
+    "what": "PowerShell script scenario-w, version 2",
+    "runsAs": "SYSTEM, through the Windows helper",
+    "script": "param([string]$WHO = \"scenario W\", [string]$API_TOKEN)\nWrite-Output \"hello $WHO\"\nWrite-Output \"token: $API_TOKEN\"\nWrite-Output \"token length $($API_TOKEN.Length)\"\nGet-PSDrive C | ForEach-Object { Write-Output (\"C: free {0:N1} GB\" -f ($_.Free / 1GB)) }\nNew-Item -ItemType File -Force -Path 'C:\\ProgramData\\scenario-w-v2.txt' | Out-Null\nexit 3\n",
+    "command": "powershell.exe -File script.ps1 as SYSTEM, named parameters from a file deleted before it runs: WHO, API_TOKEN; stopped after 300 s",
+    "timeout": "300 s, then the script is stopped",
+    "detection": null,
+    "parameters": [
+      "WHO = \"scenario W\"",
+      "API_TOKEN = (secret, hidden)"
+    ],
+    "expectedExitCodes": [
+      0
+    ]
+  },
+  "checks": [
+    {
+      "ok": true,
+      "name": "Reachable",
+      "detail": "SSH and PowerShell work"
+    },
+    {
+      "ok": true,
+      "name": "Free space on C:",
+      "detail": "46.8 GB free, 5 GB needed"
+    },
+    {
+      "ok": true,
+      "name": "Windows helper",
+      "detail": "Version 1.1.3"
+    },
+    {
+      "ok": true,
+      "name": "No reboot pending",
+      "detail": "none",
+      "warning": false
+    },
+    {
+      "ok": true,
+      "name": "Safety net",
+      "detail": "Snapshot of qemu 9003 on pve-p1 is possible"
+    },
+    {
+      "ok": true,
+      "name": "Verified only against fakes",
+      "detail": "PowerShell scripts through the Windows helper have only been verified against fakes so far (docs/verification-log.md); try one machine first",
+      "warning": true
+    },
+    {
+      "ok": true,
+      "name": "Windows helper for this job",
+      "detail": "Version 1.1.3 runs script jobs"
+    }
+  ],
+  "health": [
+    "reachable",
+    "services that ran before still run (enabled ones on Linux; on Windows automatic ones that start with the machine)"
+  ],
+  "target": "lab-win",
+  "onFailure": "Roll back to the safety net, start the guest, check again, notify the owner",
+  "safetyNet": "Proxmox snapshot of qemu 9003 on pve-p1 without RAM state; if the storage cannot snapshot, a verified backup instead; kept 24 h after success",
+  "nothingToDo": null
+}
+
+Steps:
+  1. Preflight: succeeded, 2026-11-27T03:21:15.879Z to 2026-11-27T03:21:24.357Z
+  2. Safety net: succeeded, 2026-11-27T03:21:24.359Z to 2026-11-27T03:21:30.460Z
+  3. Run scenario-w v2: failed, 2026-11-27T03:21:30.463Z to 2026-11-27T03:21:58.243Z
+       scenario-w: exit 3, expected 0 (helper job 4133ecd1-6406-4581-bcdc-91184acef4a0-action)
+  4. Health check: skipped
+  5. Roll back: succeeded, 2026-11-27T03:21:58.249Z to 2026-11-27T03:22:02.360Z
+  6. Health check after rollback: succeeded (attempts: 2), 2026-11-27T03:22:02.364Z to 2026-11-27T03:22:35.145Z
+  7. Clean up: succeeded, 2026-11-27T03:22:35.149Z to 2026-11-27T03:22:35.158Z
+
+Log:
+2026-11-27T03:21:15.883Z INFO  [step 1 Preflight] Preflight (zone Default, executor core)
+2026-11-27T03:21:22.185Z INFO  [step 1 Preflight] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9003/feature feature=snapshot
+2026-11-27T03:21:22.210Z INFO  [step 1 Preflight] Proxmox API: HTTP 200
+2026-11-27T03:21:24.338Z INFO  [step 1 Preflight] ok: Reachable: SSH and PowerShell work
+2026-11-27T03:21:24.349Z INFO  [step 1 Preflight] ok: Free space on C:: 46.8 GB free, 5 GB needed
+2026-11-27T03:21:24.351Z INFO  [step 1 Preflight] ok: Windows helper: Version 1.1.3
+2026-11-27T03:21:24.352Z INFO  [step 1 Preflight] ok: No reboot pending: none
+2026-11-27T03:21:24.353Z INFO  [step 1 Preflight] ok: Safety net: Snapshot of qemu 9003 on pve-p1 is possible
+2026-11-27T03:21:24.354Z INFO  [step 1 Preflight] warning: Verified only against fakes: PowerShell scripts through the Windows helper have only been verified against fakes so far (docs/verification-log.md); try one machine first
+2026-11-27T03:21:24.354Z INFO  [step 1 Preflight] ok: Windows helper for this job: Version 1.1.3 runs script jobs
+2026-11-27T03:21:24.361Z INFO  [step 2 Safety net] Safety net (zone Default, executor core)
+2026-11-27T03:21:24.364Z INFO  [step 2 Safety net] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9003/feature feature=snapshot
+2026-11-27T03:21:24.372Z INFO  [step 2 Safety net] Proxmox API: HTTP 200
+2026-11-27T03:21:24.373Z INFO  [step 2 Safety net] Creating snapshot liminal_4133ecd16406 of qemu 9003 on pve-p1 (without RAM state)
+2026-11-27T03:21:24.374Z INFO  [step 2 Safety net] Proxmox API: POST /api2/json/nodes/pve-p1/qemu/9003/snapshot snapname=liminal_4133ecd16406 description=Safety net for job 4133ecd1-6406-4581-bcdc-91184acef4a0. Deleted automatically after its retention period. vmstate=0
+2026-11-27T03:21:24.389Z INFO  [step 2 Safety net] Proxmox API: HTTP 200
+2026-11-27T03:21:30.428Z INFO  [step 2 Safety net] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9003/snapshot
+2026-11-27T03:21:30.452Z INFO  [step 2 Safety net] Proxmox API: HTTP 200
+2026-11-27T03:21:30.454Z INFO  [step 2 Safety net] Snapshot liminal_4133ecd16406 verified
+2026-11-27T03:21:30.465Z INFO  [step 3 Run scenario-w v2] Run scenario-w v2 (zone Default, executor core)
+2026-11-27T03:21:30.469Z INFO  [step 3 Run scenario-w v2] Through the Windows helper as SYSTEM. Note: PowerShell scripts through the Windows helper have only been verified against fakes so far (docs/verification-log.md); try one machine first.
+2026-11-27T03:21:33.980Z INFO  [step 3 Run scenario-w v2] Handed to the Windows helper (job 4133ecd1-6406-4581-bcdc-91184acef4a0-action, type script)
+2026-11-27T03:21:36.114Z INFO  [step 3 Run scenario-w v2] 2026-11-27T03:21:34.1194963Z [info] Job script started by helper 1.1.3
+2026-11-27T03:21:58.227Z INFO  [step 3 Run scenario-w v2] 2026-11-27T03:21:36.2678084Z [info] hello scenario W
+    2026-11-27T03:21:36.2718281Z [info] token: [secret]
+    2026-11-27T03:21:36.2819887Z [info] token length 22
+    2026-11-27T03:21:36.2900501Z [info] C: free 46.8 GB
+    2026-11-27T03:21:36.3294768Z [info] Job finished: failed (exit 3)
+2026-11-27T03:21:58.244Z ERROR [step 3 Run scenario-w v2] Run scenario-w v2 failed: scenario-w: exit 3, expected 0 (helper job 4133ecd1-6406-4581-bcdc-91184acef4a0-action)
+2026-11-27T03:21:58.252Z INFO  [step 5 Roll back] Roll back (zone Default, executor core)
+2026-11-27T03:21:58.253Z INFO  [step 5 Roll back] Rolling back because scenario-w: exit 3, expected 0 (helper job 4133ecd1-6406-4581-bcdc-91184acef4a0-action)
+2026-11-27T03:21:58.255Z INFO  [step 5 Roll back] Rolling back qemu 9003 to snapshot liminal_4133ecd16406
+2026-11-27T03:21:58.256Z INFO  [step 5 Roll back] Proxmox API: POST /api2/json/nodes/pve-p1/qemu/9003/snapshot/liminal_4133ecd16406/rollback
+2026-11-27T03:21:58.271Z INFO  [step 5 Roll back] Proxmox API: HTTP 200
+2026-11-27T03:22:00.287Z INFO  [step 5 Roll back] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9003/status/current
+2026-11-27T03:22:00.313Z INFO  [step 5 Roll back] Proxmox API: HTTP 200
+2026-11-27T03:22:00.315Z INFO  [step 5 Roll back] Starting the guest
+2026-11-27T03:22:00.316Z INFO  [step 5 Roll back] Proxmox API: POST /api2/json/nodes/pve-p1/qemu/9003/status/start
+2026-11-27T03:22:00.332Z INFO  [step 5 Roll back] Proxmox API: HTTP 200
+2026-11-27T03:22:02.369Z INFO  [step 6 Health check after rollback] Health check after rollback (zone Default, executor core)
+2026-11-27T03:22:09.517Z INFO  [step 6 Health check after rollback] Waiting: waiting for the guest to start after the rollback
+2026-11-27T03:22:30.888Z INFO  [step 6 Health check after rollback] Health check after rollback: continuing (attempt 2)
+2026-11-27T03:22:35.140Z INFO  [step 6 Health check after rollback] ok: Reachable: SSH and PowerShell work
+2026-11-27T03:22:35.142Z INFO  [step 6 Health check after rollback] ok: Services: 39 automatic services that ran before still run
+2026-11-27T03:22:35.154Z INFO  [step 7 Clean up] Clean up (zone Default, executor core)
+2026-11-27T03:22:35.162Z WARN  [job] Job rolled_back: Rolled back after scenario-w: exit 3, expected 0 (helper job 4133ecd1-6406-4581-bcdc-91184acef4a0-action); healthy again

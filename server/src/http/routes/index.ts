@@ -14,8 +14,10 @@ import { scriptRoutes } from './scripts';
 import { backupRoutes } from './backups';
 import { portalRoutes } from './portals';
 import { channelRoutes } from './channels';
+import { certificateRoutes } from './certificates';
+import { installedRoutes } from './installed';
 
 export type RoutePlugin = (app: FastifyInstance, ctx: AppContext) => void | Promise<void>;
 
 /** Every authenticated API route module, registered in this order. */
-export const apiRoutes: RoutePlugin[] = [targetRoutes, inventoryRoutes, stateRoutes, findingRoutes, ringRoutes, jobRoutes, notifyRoutes, settingsRoutes, moduleRoutes, scheduleRoutes, scriptRoutes, backupRoutes, portalRoutes, channelRoutes];
+export const apiRoutes: RoutePlugin[] = [targetRoutes, inventoryRoutes, stateRoutes, findingRoutes, ringRoutes, jobRoutes, notifyRoutes, settingsRoutes, moduleRoutes, scheduleRoutes, scriptRoutes, backupRoutes, portalRoutes, channelRoutes, certificateRoutes, installedRoutes];

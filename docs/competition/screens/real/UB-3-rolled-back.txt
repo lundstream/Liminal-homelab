@@ -1,0 +1,2239 @@
+Liminal Homelab: job log
+Job:      40e0c02a-83f7-4cb9-8ff4-b8eca64f3c11
+Type:     Patch (patch)
+Target:   lab-ubuntu (linux, 192.168.1.222)
+Zone:     00000000-0000-4000-8000-000000000001, executor core
+Trigger:  manual
+Status:   rolled_back
+Created:  2026-11-27T03:51:50.812Z
+Started:  2026-11-27T03:51:51.333Z
+Finished: 2026-11-27T03:56:25.158Z
+Summary:  Rolled back after a failed health check; healthy again
+
+Plan:
+{
+  "apply": "Non-interactive full upgrade (apt-get dist-upgrade or dnf upgrade) as a transient unit",
+  "checks": [
+    {
+      "ok": true,
+      "name": "Reachable",
+      "detail": "SSH works"
+    },
+    {
+      "ok": true,
+      "name": "Free space on /",
+      "detail": "8887 MB free, 1024 MB needed"
+    },
+    {
+      "ok": true,
+      "name": "Free space on /boot",
+      "detail": "755 MB free, 150 MB needed"
+    },
+    {
+      "ok": true,
+      "name": "Package manager",
+      "detail": "apt"
+    },
+    {
+      "ok": true,
+      "name": "Root access",
+      "detail": "root or passwordless sudo"
+    },
+    {
+      "ok": true,
+      "name": "No package operation running",
+      "detail": "idle"
+    },
+    {
+      "ok": true,
+      "name": "Safety net",
+      "detail": "Snapshot of qemu 9021 on pve-p1 is possible"
+    },
+    {
+      "ok": true,
+      "name": "Node free",
+      "detail": "No other job on pve-p1"
+    }
+  ],
+  "health": [
+    "reachable",
+    "services that ran before still run (enabled ones on Linux; on Windows automatic ones that start with the machine)",
+    "command check"
+  ],
+  "reboot": "Only if the updates require it; then wait for the target to come back",
+  "target": "lab-ubuntu",
+  "updates": [
+    {
+      "to": "2.39-0ubuntu8.12",
+      "from": "2.39-0ubuntu8.8",
+      "name": "libc6",
+      "security": true
+    },
+    {
+      "to": "13ubuntu10.5",
+      "from": "13ubuntu10.4",
+      "name": "base-files",
+      "security": false
+    },
+    {
+      "to": "1:2.39.3-9ubuntu6.6",
+      "from": "1:2.39.3-9ubuntu6.5",
+      "name": "bsdutils",
+      "security": true
+    },
+    {
+      "to": "9.4-3ubuntu6.3",
+      "from": "9.4-3ubuntu6.2",
+      "name": "coreutils",
+      "security": true
+    },
+    {
+      "to": "1:3.10-1ubuntu0.1",
+      "from": "1:3.10-1build1",
+      "name": "diffutils",
+      "security": true
+    },
+    {
+      "to": "6.4+20240113-1ubuntu2.2",
+      "from": "6.4+20240113-1ubuntu2.1",
+      "name": "ncurses-bin",
+      "security": true
+    },
+    {
+      "to": "5.38.2-3.2ubuntu0.7",
+      "from": "5.38.2-3.2ubuntu0.3",
+      "name": "libperl5.38t64",
+      "security": true
+    },
+    {
+      "to": "5.38.2-3.2ubuntu0.7",
+      "from": "5.38.2-3.2ubuntu0.3",
+      "name": "perl",
+      "security": true
+    },
+    {
+      "to": "5.38.2-3.2ubuntu0.7",
+      "from": "5.38.2-3.2ubuntu0.3",
+      "name": "perl-base",
+      "security": true
+    },
+    {
+      "to": "2.39.3-9ubuntu6.6",
+      "from": "2.39.3-9ubuntu6.5",
+      "name": "util-linux",
+      "security": true
+    },
+    {
+      "to": "2.39-0ubuntu8.12",
+      "from": "2.39-0ubuntu8.8",
+      "name": "libc-bin",
+      "security": true
+    },
+    {
+      "to": "6.4+20240113-1ubuntu2.2",
+      "from": "6.4+20240113-1ubuntu2.1",
+      "name": "ncurses-base",
+      "security": true
+    },
+    {
+      "to": "6.4+20240113-1ubuntu2.2",
+      "from": "6.4+20240113-1ubuntu2.1",
+      "name": "ncurses-term",
+      "security": true
+    },
+    {
+      "to": "1.10.3-2ubuntu0.2",
+      "from": "1.10.3-2ubuntu0.1",
+      "name": "libgcrypt20",
+      "security": true
+    },
+    {
+      "to": "5.6.1+really5.4.5-1ubuntu0.4",
+      "from": "5.6.1+really5.4.5-1ubuntu0.3",
+      "name": "liblzma5",
+      "security": true
+    },
+    {
+      "to": "255.4-1ubuntu8.19",
+      "from": "255.4-1ubuntu8.17",
+      "name": "systemd-timesyncd",
+      "security": false
+    },
+    {
+      "to": "3.0.13-0ubuntu3.16",
+      "from": "3.0.13-0ubuntu3.12",
+      "name": "libssl3t64",
+      "security": true
+    },
+    {
+      "to": "255.4-1ubuntu8.19",
+      "from": "255.4-1ubuntu8.17",
+      "name": "systemd-resolved",
+      "security": false
+    },
+    {
+      "to": "4.0.1really4.0.1-0ubuntu0.24.04.9",
+      "from": "4.0.1really4.0.1-0ubuntu0.24.04.7",
+      "name": "libapparmor1",
+      "security": false
+    },
+    {
+      "to": "13ubuntu10.5",
+      "from": "13ubuntu10.4",
+      "name": "motd-news-config",
+      "security": false
+    },
+    {
+      "to": "2.39-0ubuntu8.12",
+      "from": "2.39-0ubuntu8.8",
+      "name": "libc-devtools",
+      "security": true
+    },
+    {
+      "to": "2.39-0ubuntu8.12",
+      "from": "2.39-0ubuntu8.8",
+      "name": "libc6-dev",
+      "security": true
+    },
+    {
+      "to": "2.39-0ubuntu8.12",
+      "from": "2.39-0ubuntu8.8",
+      "name": "libc-dev-bin",
+      "security": true
+    },
+    {
+      "to": "6.8.0-151.151",
+      "from": "6.8.0-137.137",
+      "name": "linux-libc-dev",
+      "security": true
+    },
+    {
+      "to": "1:3.1.2-2.1ubuntu0.1",
+      "from": "1:3.1.2-2.1build1.1",
+      "name": "libaudit-common",
+      "security": false
+    },
+    {
+      "to": "1:3.1.2-2.1ubuntu0.1",
+      "from": "1:3.1.2-2.1build1.1",
+      "name": "libaudit1",
+      "security": false
+    },
+    {
+      "to": "2.39.3-9ubuntu6.6",
+      "from": "2.39.3-9ubuntu6.5",
+      "name": "libblkid1",
+      "security": true
+    },
+    {
+      "to": "2.39.3-9ubuntu6.6",
+      "from": "2.39.3-9ubuntu6.5",
+      "name": "libmount1",
+      "security": true
+    },
+    {
+      "to": "1.5.3-5ubuntu5.7",
+      "from": "1.5.3-5ubuntu5.6",
+      "name": "libpam0g",
+      "security": true
+    },
+    {
+      "to": "255.4-1ubuntu8.19",
+      "from": "255.4-1ubuntu8.17",
+      "name": "libnss-systemd",
+      "security": false
+    },
+    {
+      "to": "255.4-1ubuntu8.19",
+      "from": "255.4-1ubuntu8.17",
+      "name": "systemd-dev",
+      "security": false
+    },
+    {
+      "to": "255.4-1ubuntu8.19",
+      "from": "255.4-1ubuntu8.17",
+      "name": "systemd",
+      "security": false
+    },
+    {
+      "to": "255.4-1ubuntu8.19",
+      "from": "255.4-1ubuntu8.17",
+      "name": "udev",
+      "security": false
+    },
+    {
+      "to": "255.4-1ubuntu8.19",
+      "from": "255.4-1ubuntu8.17",
+      "name": "libsystemd-shared",
+      "security": false
+    },
+    {
+      "to": "255.4-1ubuntu8.19",
+      "from": "255.4-1ubuntu8.17",
+      "name": "libsystemd0",
+      "security": false
+    },
+    {
+      "to": "255.4-1ubuntu8.19",
+      "from": "255.4-1ubuntu8.17",
+      "name": "systemd-sysv",
+      "security": false
+    },
+    {
+      "to": "255.4-1ubuntu8.19",
+      "from": "255.4-1ubuntu8.17",
+      "name": "libpam-systemd",
+      "security": false
+    },
+    {
+      "to": "1.5.3-5ubuntu5.7",
+      "from": "1.5.3-5ubuntu5.6",
+      "name": "libpam-modules-bin",
+      "security": true
+    },
+    {
+      "to": "1.5.3-5ubuntu5.7",
+      "from": "1.5.3-5ubuntu5.6",
+      "name": "libpam-modules",
+      "security": true
+    },
+    {
+      "to": "1.5.3-5ubuntu5.7",
+      "from": "1.5.3-5ubuntu5.6",
+      "name": "libpam-runtime",
+      "security": true
+    },
+    {
+      "to": "2.4.4-2ubuntu17.6",
+      "from": "2.4.4-2ubuntu17.4",
+      "name": "gpgv",
+      "security": true
+    },
+    {
+      "to": "1.226ubuntu1.1",
+      "from": "1.226ubuntu1",
+      "name": "console-setup-linux",
+      "security": false
+    },
+    {
+      "to": "1.226ubuntu1.1",
+      "from": "1.226ubuntu1",
+      "name": "console-setup",
+      "security": false
+    },
+    {
+      "to": "1.226ubuntu1.1",
+      "from": "1.226ubuntu1",
+      "name": "keyboard-configuration",
+      "security": false
+    },
+    {
+      "to": "2.6.1-2ubuntu0.7",
+      "from": "2.6.1-2ubuntu0.4",
+      "name": "libexpat1",
+      "security": true
+    },
+    {
+      "to": "3.12.3-1ubuntu0.17",
+      "from": "3.12.3-1ubuntu0.15",
+      "name": "libpython3.12t64",
+      "security": true
+    },
+    {
+      "to": "3.12.3-1ubuntu0.17",
+      "from": "3.12.3-1ubuntu0.15",
+      "name": "python3.12",
+      "security": true
+    },
+    {
+      "to": "2.39.3-9ubuntu6.6",
+      "from": "2.39.3-9ubuntu6.5",
+      "name": "libuuid1",
+      "security": true
+    },
+    {
+      "to": "2.39.3-9ubuntu6.6",
+      "from": "2.39.3-9ubuntu6.5",
+      "name": "libfdisk1",
+      "security": true
+    },
+    {
+      "to": "2.39.3-9ubuntu6.6",
+      "from": "2.39.3-9ubuntu6.5",
+      "name": "mount",
+      "security": true
+    },
+    {
+      "to": "2.8.4ubuntu0.1",
+      "from": "2.8.3",
+      "name": "libapt-pkg6.0t64",
+      "security": true
+    },
+    {
+      "to": "2.8.4ubuntu0.1",
+      "from": "2.8.3",
+      "name": "apt",
+      "security": true
+    },
+    {
+      "to": "2.8.4ubuntu0.1",
+      "from": "2.8.3",
+      "name": "apt-utils",
+      "security": true
+    },
+    {
+      "to": "3.45.1-1ubuntu2.11",
+      "from": "3.45.1-1ubuntu2.7",
+      "name": "libsqlite3-0",
+      "security": false
+    },
+    {
+      "to": "2.4.4-2ubuntu17.6",
+      "from": "2.4.4-2ubuntu17.4",
+      "name": "gpg-wks-client",
+      "security": true
+    },
+    {
+      "to": "3.12.3-1ubuntu0.17",
+      "from": "3.12.3-1ubuntu0.15",
+      "name": "libpython3.12-stdlib",
+      "security": true
+    },
+    {
+      "to": "2.4.4-2ubuntu17.6",
+      "from": "2.4.4-2ubuntu17.4",
+      "name": "dirmngr",
+      "security": true
+    },
+    {
+      "to": "2.4.4-2ubuntu17.6",
+      "from": "2.4.4-2ubuntu17.4",
+      "name": "gpgsm",
+      "security": true
+    },
+    {
+      "to": "2.4.4-2ubuntu17.6",
+      "from": "2.4.4-2ubuntu17.4",
+      "name": "gnupg-utils",
+      "security": true
+    },
+    {
+      "to": "2.4.4-2ubuntu17.6",
+      "from": "2.4.4-2ubuntu17.4",
+      "name": "gpg-agent",
+      "security": true
+    },
+    {
+      "to": "3.12.3-1ubuntu0.17",
+      "from": "3.12.3-1ubuntu0.15",
+      "name": "python3.12-minimal",
+      "security": true
+    },
+    {
+      "to": "3.12.3-1ubuntu0.17",
+      "from": "3.12.3-1ubuntu0.15",
+      "name": "libpython3.12-minimal",
+      "security": true
+    },
+    {
+      "to": "2026f-0ubuntu0.24.04.1",
+      "from": "2026c-0ubuntu0.24.04.1",
+      "name": "tzdata",
+      "security": true
+    },
+    {
+      "to": "6.4+20240113-1ubuntu2.2",
+      "from": "6.4+20240113-1ubuntu2.1",
+      "name": "libncurses6",
+      "security": true
+    },
+    {
+      "to": "0.101-0.3ubuntu0.1",
+      "from": "0.101-0.3build3",
+      "name": "libisns0t64",
+      "security": true
+    },
+    {
+      "to": "2.1.9-3ubuntu5.5",
+      "from": "2.1.9-3ubuntu5.4",
+      "name": "open-iscsi",
+      "security": false
+    },
+    {
+      "to": "2.4.4-2ubuntu17.6",
+      "from": "2.4.4-2ubuntu17.4",
+      "name": "gpg",
+      "security": true
+    },
+    {
+      "to": "2.4.4-2ubuntu17.6",
+      "from": "2.4.4-2ubuntu17.4",
+      "name": "gpgconf",
+      "security": true
+    },
+    {
+      "to": "2.4.4-2ubuntu17.6",
+      "from": "2.4.4-2ubuntu17.4",
+      "name": "gnupg",
+      "security": true
+    },
+    {
+      "to": "2.4.4-2ubuntu17.6",
+      "from": "2.4.4-2ubuntu17.4",
+      "name": "keyboxd",
+      "security": true
+    },
+    {
+      "to": "1.1.0-2ubuntu0.1",
+      "from": "1.1.0-2build2",
+      "name": "libbrotli1",
+      "security": true
+    },
+    {
+      "to": "6.4+20240113-1ubuntu2.2",
+      "from": "6.4+20240113-1ubuntu2.1",
+      "name": "libncursesw6",
+      "security": true
+    },
+    {
+      "to": "6.4+20240113-1ubuntu2.2",
+      "from": "6.4+20240113-1ubuntu2.1",
+      "name": "libtinfo6",
+      "security": true
+    },
+    {
+      "to": "2.39.3-9ubuntu6.6",
+      "from": "2.39.3-9ubuntu6.5",
+      "name": "libsmartcols1",
+      "security": true
+    },
+    {
+      "to": "2.39.3-9ubuntu6.6",
+      "from": "2.39.3-9ubuntu6.5",
+      "name": "uuid-runtime",
+      "security": true
+    },
+    {
+      "to": "2.1.9-3ubuntu5.5",
+      "from": "2.1.9-3ubuntu5.4",
+      "name": "libopeniscsiusr",
+      "security": false
+    },
+    {
+      "to": "1.20.1-6ubuntu2.12",
+      "from": "1.20.1-6ubuntu2.8",
+      "name": "libgssapi-krb5-2",
+      "security": true
+    },
+    {
+      "to": "1.20.1-6ubuntu2.12",
+      "from": "1.20.1-6ubuntu2.8",
+      "name": "libkrb5-3",
+      "security": true
+    },
+    {
+      "to": "1.20.1-6ubuntu2.12",
+      "from": "1.20.1-6ubuntu2.8",
+      "name": "libkrb5support0",
+      "security": true
+    },
+    {
+      "to": "1.20.1-6ubuntu2.12",
+      "from": "1.20.1-6ubuntu2.8",
+      "name": "libk5crypto3",
+      "security": true
+    },
+    {
+      "to": "0.10.6-2ubuntu0.6",
+      "from": "0.10.6-2ubuntu0.4",
+      "name": "libssh-4",
+      "security": true
+    },
+    {
+      "to": "8.5.0-2ubuntu10.16",
+      "from": "8.5.0-2ubuntu10.11",
+      "name": "libcurl3t64-gnutls",
+      "security": true
+    },
+    {
+      "to": "10.42-4ubuntu2.2",
+      "from": "10.42-4ubuntu2.1",
+      "name": "libpcre2-8-0",
+      "security": true
+    },
+    {
+      "to": "1:2.43.0-1ubuntu7.4",
+      "from": "1:2.43.0-1ubuntu7.3",
+      "name": "git-man",
+      "security": true
+    },
+    {
+      "to": "1:2.43.0-1ubuntu7.4",
+      "from": "1:2.43.0-1ubuntu7.3",
+      "name": "git",
+      "security": true
+    },
+    {
+      "to": "1:9.6p1-3ubuntu13.20",
+      "from": "1:9.6p1-3ubuntu13.18",
+      "name": "openssh-sftp-server",
+      "security": true
+    },
+    {
+      "to": "1:9.6p1-3ubuntu13.20",
+      "from": "1:9.6p1-3ubuntu13.18",
+      "name": "openssh-server",
+      "security": true
+    },
+    {
+      "to": "1:9.6p1-3ubuntu13.20",
+      "from": "1:9.6p1-3ubuntu13.18",
+      "name": "openssh-client",
+      "security": true
+    },
+    {
+      "to": "2:4.0.4-4ubuntu3.3",
+      "from": "2:4.0.4-4ubuntu3.2",
+      "name": "libproc2-0",
+      "security": false
+    },
+    {
+      "to": "2:4.0.4-4ubuntu3.3",
+      "from": "2:4.0.4-4ubuntu3.2",
+      "name": "procps",
+      "security": false
+    },
+    {
+      "to": "2.80.0-6ubuntu3.10",
+      "from": "2.80.0-6ubuntu3.8",
+      "name": "gir1.2-glib-2.0",
+      "security": false
+    },
+    {
+      "to": "2.80.0-6ubuntu3.10",
+      "from": "2.80.0-6ubuntu3.8",
+      "name": "libglib2.0-data",
+      "security": false
+    },
+    {
+      "to": "0.190-1.1ubuntu0.2",
+      "from": "0.190-1.1ubuntu0.1",
+      "name": "libdw1t64",
+      "security": true
+    },
+    {
+      "to": "0.190-1.1ubuntu0.2",
+      "from": "0.190-1.1ubuntu0.1",
+      "name": "libelf1t64",
+      "security": true
+    },
+    {
+      "to": "2.80.0-6ubuntu3.10",
+      "from": "2.80.0-6ubuntu3.8",
+      "name": "libglib2.0-bin",
+      "security": false
+    },
+    {
+      "to": "2.80.0-6ubuntu3.10",
+      "from": "2.80.0-6ubuntu3.8",
+      "name": "libglib2.0-0t64",
+      "security": false
+    },
+    {
+      "to": "0.11-1.1ubuntu0.24.04.1",
+      "from": "0.11-1.1build1",
+      "name": "libmspack0t64",
+      "security": true
+    },
+    {
+      "to": "2.9.14+dfsg-1.3ubuntu3.10",
+      "from": "2.9.14+dfsg-1.3ubuntu3.8",
+      "name": "libxml2",
+      "security": true
+    },
+    {
+      "to": "2:13.0.10-0ubuntu0.24.04.2",
+      "from": "2:13.0.0-2~ubuntu0.24.04.1",
+      "name": "open-vm-tools",
+      "security": false
+    },
+    {
+      "to": "1:2.5.2-1ubuntu0.1",
+      "from": "1:2.5.2-1build1.1",
+      "name": "libattr1",
+      "security": true
+    },
+    {
+      "to": "0.25.3-4ubuntu2.2",
+      "from": "0.25.3-4ubuntu2.1",
+      "name": "libp11-kit0",
+      "security": true
+    },
+    {
+      "to": "3.0.13-0ubuntu3.16",
+      "from": "3.0.13-0ubuntu3.12",
+      "name": "openssl",
+      "security": true
+    },
+    {
+      "to": "20260816ubuntu0.24.04.2",
+      "from": "20260601~24.04.1",
+      "name": "ca-certificates",
+      "security": true
+    },
+    {
+      "to": "2026.10.12-0ubuntu0.24.04.1",
+      "from": "0.72-0ubuntu0.24.04.1",
+      "name": "distro-info-data",
+      "security": true
+    },
+    {
+      "to": "1.7ubuntu0.1",
+      "from": "1.7build1",
+      "name": "distro-info",
+      "security": false
+    },
+    {
+      "to": "2.39.3-9ubuntu6.6",
+      "from": "2.39.3-9ubuntu6.5",
+      "name": "eject",
+      "security": true
+    },
+    {
+      "to": "1.20.1-6ubuntu2.12",
+      "from": "1.20.1-6ubuntu2.8",
+      "name": "krb5-locales",
+      "security": true
+    },
+    {
+      "to": "1.1.2-8ubuntu1~24.04.3",
+      "from": "1.1.2-8ubuntu1~24.04.2",
+      "name": "netplan-generator",
+      "security": false
+    },
+    {
+      "to": "1.1.2-8ubuntu1~24.04.3",
+      "from": "1.1.2-8ubuntu1~24.04.2",
+      "name": "python3-netplan",
+      "security": false
+    },
+    {
+      "to": "1.1.2-8ubuntu1~24.04.3",
+      "from": "1.1.2-8ubuntu1~24.04.2",
+      "name": "netplan.io",
+      "security": false
+    },
+    {
+      "to": "1.1.2-8ubuntu1~24.04.3",
+      "from": "1.1.2-8ubuntu1~24.04.2",
+      "name": "libnetplan1",
+      "security": false
+    },
+    {
+      "to": "2.39-0ubuntu8.12",
+      "from": "2.39-0ubuntu8.8",
+      "name": "locales",
+      "security": true
+    },
+    {
+      "to": "2.7.7ubuntu5.3",
+      "from": "2.7.7ubuntu5.2",
+      "name": "python3-apt",
+      "security": false
+    },
+    {
+      "to": "8.2312.0-3ubuntu9.4",
+      "from": "8.2312.0-3ubuntu9.3",
+      "name": "rsyslog",
+      "security": true
+    },
+    {
+      "to": "1.9.15p5-3ubuntu5.24.04.4",
+      "from": "1.9.15p5-3ubuntu5.24.04.2",
+      "name": "sudo",
+      "security": true
+    },
+    {
+      "to": "5.38.2-3.2ubuntu0.7",
+      "from": "5.38.2-3.2ubuntu0.3",
+      "name": "perl-modules-5.38",
+      "security": true
+    },
+    {
+      "to": "1.0.8-5.1ubuntu0.1",
+      "from": "1.0.8-5.1build0.1",
+      "name": "libbz2-1.0",
+      "security": true
+    },
+    {
+      "to": "1:1.3.dfsg-3.1ubuntu2.3",
+      "from": "1:1.3.dfsg-3.1ubuntu2.1",
+      "name": "zlib1g",
+      "security": true
+    },
+    {
+      "to": "255.4-1ubuntu8.19",
+      "from": "255.4-1ubuntu8.17",
+      "name": "libudev1",
+      "security": false
+    },
+    {
+      "to": "2.7.7ubuntu5.3",
+      "from": "2.7.7ubuntu5.2",
+      "name": "python-apt-common",
+      "security": false
+    },
+    {
+      "to": "3.2.2-1ubuntu0.1",
+      "from": "3.2.2-1",
+      "name": "python3-oauthlib",
+      "security": true
+    },
+    {
+      "to": "0.4.8-4ubuntu0.4",
+      "from": "0.4.8-4ubuntu0.2",
+      "name": "python3-pyasn1",
+      "security": true
+    },
+    {
+      "to": "2.0.7-1ubuntu0.8",
+      "from": "2.0.7-1ubuntu0.7",
+      "name": "python3-urllib3",
+      "security": true
+    },
+    {
+      "to": "2.31.0+dfsg-1ubuntu1.2",
+      "from": "2.31.0+dfsg-1ubuntu1.1",
+      "name": "python3-requests",
+      "security": true
+    },
+    {
+      "to": "24.3.0-1ubuntu0.3",
+      "from": "24.3.0-1ubuntu0.2",
+      "name": "python3-twisted",
+      "security": true
+    },
+    {
+      "to": "3.4-1ubuntu0.2",
+      "from": "3.4-1ubuntu0.1",
+      "name": "tmux",
+      "security": false
+    },
+    {
+      "to": "38ubuntu0~24.04",
+      "from": "37.2ubuntu~24.04.1",
+      "name": "ubuntu-pro-client-l10n",
+      "security": false
+    },
+    {
+      "to": "38ubuntu0~24.04",
+      "from": "37.2ubuntu~24.04.1",
+      "name": "ubuntu-pro-client",
+      "security": false
+    },
+    {
+      "to": "2:9.1.0016-1ubuntu7.20",
+      "from": "2:9.1.0016-1ubuntu7.18",
+      "name": "vim",
+      "security": true
+    },
+    {
+      "to": "2:9.1.0016-1ubuntu7.20",
+      "from": "2:9.1.0016-1ubuntu7.18",
+      "name": "vim-common",
+      "security": true
+    },
+    {
+      "to": "2:9.1.0016-1ubuntu7.20",
+      "from": "2:9.1.0016-1ubuntu7.18",
+      "name": "vim-tiny",
+      "security": true
+    },
+    {
+      "to": "2:9.1.0016-1ubuntu7.20",
+      "from": "2:9.1.0016-1ubuntu7.18",
+      "name": "vim-runtime",
+      "security": true
+    },
+    {
+      "to": "2:9.1.0016-1ubuntu7.20",
+      "from": "2:9.1.0016-1ubuntu7.18",
+      "name": "xxd",
+      "security": true
+    },
+    {
+      "to": "4.0.1really4.0.1-0ubuntu0.24.04.9",
+      "from": "4.0.1really4.0.1-0ubuntu0.24.04.7",
+      "name": "apparmor",
+      "security": false
+    },
+    {
+      "to": "1:9.18.39-0ubuntu0.24.04.9",
+      "from": "1:9.18.39-0ubuntu0.24.04.5",
+      "name": "bind9-dnsutils",
+      "security": true
+    },
+    {
+      "to": "1:9.18.39-0ubuntu0.24.04.9",
+      "from": "1:9.18.39-0ubuntu0.24.04.5",
+      "name": "bind9-host",
+      "security": true
+    },
+    {
+      "to": "1:9.18.39-0ubuntu0.24.04.9",
+      "from": "1:9.18.39-0ubuntu0.24.04.5",
+      "name": "bind9-libs",
+      "security": true
+    },
+    {
+      "to": "2.39.3-9ubuntu6.6",
+      "from": "2.39.3-9ubuntu6.5",
+      "name": "bsdextrautils",
+      "security": true
+    },
+    {
+      "to": "2.15+dfsg-1ubuntu2.1",
+      "from": "2.15+dfsg-1ubuntu2",
+      "name": "cpio",
+      "security": true
+    },
+    {
+      "to": "3.5-3ubuntu0.2",
+      "from": "3.5-3ubuntu0.1",
+      "name": "dmidecode",
+      "security": false
+    },
+    {
+      "to": "1.10.4-4.1ubuntu3.2",
+      "from": "1.10.4-4.1ubuntu3",
+      "name": "libpcap0.8t64",
+      "security": true
+    },
+    {
+      "to": "1.6.43-5ubuntu0.7",
+      "from": "1.6.43-5ubuntu0.6",
+      "name": "libpng16-16t64",
+      "security": true
+    },
+    {
+      "to": "2:1.8.7-1ubuntu0.1",
+      "from": "2:1.8.7-1build1",
+      "name": "libx11-data",
+      "security": true
+    },
+    {
+      "to": "2:1.8.7-1ubuntu0.1",
+      "from": "2:1.8.7-1build1",
+      "name": "libx11-6",
+      "security": true
+    },
+    {
+      "to": "1.7ubuntu0.1",
+      "from": "1.7build1",
+      "name": "python3-distro-info",
+      "security": false
+    },
+    {
+      "to": "1:24.04.29",
+      "from": "1:24.04.28",
+      "name": "ubuntu-release-upgrader-core",
+      "security": false
+    },
+    {
+      "to": "1:24.04.29",
+      "from": "1:24.04.28",
+      "name": "python3-distupgrade",
+      "security": false
+    },
+    {
+      "to": "1.21.4-1ubuntu4.5",
+      "from": "1.21.4-1ubuntu4.4",
+      "name": "wget",
+      "security": true
+    },
+    {
+      "to": "5.6.1+really5.4.5-1ubuntu0.4",
+      "from": "5.6.1+really5.4.5-1ubuntu0.3",
+      "name": "xz-utils",
+      "security": true
+    },
+    {
+      "to": "2.1.12-stable-9ubuntu2.2",
+      "from": "2.1.12-stable-9ubuntu2",
+      "name": "libevent-core-2.1-7t64",
+      "security": true
+    },
+    {
+      "to": "6.11-0ubuntu1.1",
+      "from": "6.11-0ubuntu1",
+      "name": "byobu",
+      "security": false
+    },
+    {
+      "to": "8.5.0-2ubuntu10.16",
+      "from": "8.5.0-2ubuntu10.11",
+      "name": "curl",
+      "security": true
+    },
+    {
+      "to": "8.5.0-2ubuntu10.16",
+      "from": "8.5.0-2ubuntu10.11",
+      "name": "libcurl4t64",
+      "security": true
+    },
+    {
+      "to": "060+5-1ubuntu3.4",
+      "from": "060+5-1ubuntu3.3",
+      "name": "dracut-install",
+      "security": true
+    },
+    {
+      "to": "2.39.3-9ubuntu6.6",
+      "from": "2.39.3-9ubuntu6.5",
+      "name": "fdisk",
+      "security": true
+    },
+    {
+      "to": "2.4.4-2ubuntu17.6",
+      "from": "2.4.4-2ubuntu17.4",
+      "name": "gnupg-l10n",
+      "security": true
+    },
+    {
+      "to": "3.8.2-2ubuntu0.2",
+      "from": "3.8.2-2ubuntu0.1",
+      "name": "libaom3",
+      "security": true
+    },
+    {
+      "to": "3.7.2-2ubuntu0.9",
+      "from": "3.7.2-2ubuntu0.8",
+      "name": "libarchive13t64",
+      "security": true
+    },
+    {
+      "to": "2.13.2+dfsg-1ubuntu0.2",
+      "from": "2.13.2+dfsg-1ubuntu0.1",
+      "name": "libfreetype6",
+      "security": true
+    },
+    {
+      "to": "1.24.2-1ubuntu0.2",
+      "from": "1.24.2-1ubuntu0.1",
+      "name": "libgstreamer1.0-0",
+      "security": true
+    },
+    {
+      "to": "1.17.6-1ubuntu4.10",
+      "from": "1.17.6-1ubuntu4.6",
+      "name": "libheif-plugin-aomenc",
+      "security": true
+    },
+    {
+      "to": "1.17.6-1ubuntu4.10",
+      "from": "1.17.6-1ubuntu4.6",
+      "name": "libheif-plugin-aomdec",
+      "security": true
+    },
+    {
+      "to": "1.17.6-1ubuntu4.10",
+      "from": "1.17.6-1ubuntu4.6",
+      "name": "libheif1",
+      "security": true
+    },
+    {
+      "to": "2:3.98-1ubuntu0.3",
+      "from": "2:3.98-1ubuntu0.2",
+      "name": "libnss3",
+      "security": true
+    },
+    {
+      "to": "124-2ubuntu1.24.04.4",
+      "from": "124-2ubuntu1.24.04.3",
+      "name": "polkitd",
+      "security": true
+    },
+    {
+      "to": "124-2ubuntu1.24.04.4",
+      "from": "124-2ubuntu1.24.04.3",
+      "name": "libpolkit-agent-1-0",
+      "security": true
+    },
+    {
+      "to": "124-2ubuntu1.24.04.4",
+      "from": "124-2ubuntu1.24.04.3",
+      "name": "libpolkit-gobject-1-0",
+      "security": true
+    },
+    {
+      "to": "1.46-3ubuntu4.1",
+      "from": "1.46-3ubuntu4",
+      "name": "libsgutils2-1.46-2",
+      "security": true
+    },
+    {
+      "to": "4.5.1+git230720-4ubuntu2.6",
+      "from": "4.5.1+git230720-4ubuntu2.5",
+      "name": "libtiff6",
+      "security": true
+    },
+    {
+      "to": "2.10.1-6ubuntu1.5",
+      "from": "2.10.1-6ubuntu1.3",
+      "name": "udisks2",
+      "security": true
+    },
+    {
+      "to": "2.10.1-6ubuntu1.5",
+      "from": "2.10.1-6ubuntu1.3",
+      "name": "libudisks2-0",
+      "security": true
+    },
+    {
+      "to": "1:3.5.17-1ubuntu0.24.04.2",
+      "from": "1:3.5.17-1ubuntu0.24.04.1",
+      "name": "libxpm4",
+      "security": true
+    },
+    {
+      "to": "6.8.0-151.151",
+      "from": null,
+      "name": "linux-headers-6.8.0-151",
+      "security": true
+    },
+    {
+      "to": "6.8.0-151.151",
+      "from": null,
+      "name": "linux-headers-6.8.0-151-generic",
+      "security": true
+    },
+    {
+      "to": "6.8.0-151.151",
+      "from": null,
+      "name": "linux-modules-6.8.0-151-generic",
+      "security": true
+    },
+    {
+      "to": "6.8.0-151.151",
+      "from": null,
+      "name": "linux-image-6.8.0-151-generic",
+      "security": true
+    },
+    {
+      "to": "6.8.0-151.151",
+      "from": "6.8.0-137.137",
+      "name": "linux-virtual",
+      "security": true
+    },
+    {
+      "to": "6.8.0-151.151",
+      "from": "6.8.0-137.137",
+      "name": "linux-image-virtual",
+      "security": true
+    },
+    {
+      "to": "6.8.0-151.151",
+      "from": "6.8.0-137.137",
+      "name": "linux-headers-virtual",
+      "security": true
+    },
+    {
+      "to": "6.8.0-151.151",
+      "from": "6.8.0-137.137",
+      "name": "linux-headers-generic",
+      "security": true
+    },
+    {
+      "to": "6.8.0-151.151",
+      "from": "6.8.0-137.137",
+      "name": "linux-tools-common",
+      "security": true
+    },
+    {
+      "to": "6.8.0-151.151",
+      "from": null,
+      "name": "linux-tools-6.8.0-151",
+      "security": true
+    },
+    {
+      "to": "6.8.0-151.151",
+      "from": null,
+      "name": "linux-tools-6.8.0-151-generic",
+      "security": true
+    },
+    {
+      "to": "3.6-7ubuntu4.6",
+      "from": "3.6-7ubuntu4.5",
+      "name": "needrestart",
+      "security": true
+    },
+    {
+      "to": "2.7.0-1ubuntu0.6",
+      "from": "2.7.0-1ubuntu0.1",
+      "name": "python3-jwt",
+      "security": true
+    },
+    {
+      "to": "1.46-3ubuntu4.1",
+      "from": "1.46-3ubuntu4",
+      "name": "sg3-utils",
+      "security": true
+    },
+    {
+      "to": "1.46-3ubuntu4.1",
+      "from": "1.46-3ubuntu4",
+      "name": "sg3-utils-udev",
+      "security": true
+    },
+    {
+      "to": "2.78+ubuntu24.04",
+      "from": "2.76+ubuntu24.04.1",
+      "name": "snapd",
+      "security": false
+    },
+    {
+      "to": "4.11.2-0ubuntu0~24.04.2",
+      "from": "4.10.2-0ubuntu0~24.04.1",
+      "name": "sosreport",
+      "security": true
+    },
+    {
+      "to": "26.2-0ubuntu1~24.04.2",
+      "from": "26.1-0ubuntu1~24.04.1",
+      "name": "cloud-init",
+      "security": false
+    }
+  ],
+  "heldBack": [],
+  "onFailure": "Roll back to the safety net, start the guest, check again, notify the owner",
+  "safetyNet": "Proxmox snapshot of qemu 9021 on pve-p1 without RAM state; if the storage cannot snapshot, a verified backup instead; kept 24 h after success"
+}
+
+Steps:
+  1. Preflight: succeeded, 2026-11-27T03:51:51.346Z to 2026-11-27T03:51:54.572Z
+  2. Safety net: succeeded, 2026-11-27T03:51:54.574Z to 2026-11-27T03:51:56.653Z
+  3. Apply updates: succeeded, 2026-11-27T03:51:56.656Z to 2026-11-27T03:53:23.506Z
+  4. Reboot: succeeded (attempts: 2), 2026-11-27T03:53:23.509Z to 2026-11-27T03:53:56.814Z
+  5. Health check: failed (attempts: 3), 2026-11-27T03:53:56.819Z to 2026-11-27T03:56:07.109Z
+       Unhealthy: Command test /var/lib/dpkg/status -ot /var/tmp/before-patch: exit 1, expected 0
+  6. Roll back: succeeded, 2026-11-27T03:56:07.112Z to 2026-11-27T03:56:11.217Z
+  7. Health check after rollback: succeeded, 2026-11-27T03:56:11.220Z to 2026-11-27T03:56:20.655Z
+  8. Clean up: succeeded, 2026-11-27T03:56:20.658Z to 2026-11-27T03:56:25.156Z
+
+Log:
+2026-11-27T03:51:51.349Z INFO  [step 1 Preflight] Preflight (zone Default, executor core)
+2026-11-27T03:51:51.671Z INFO  [step 1 Preflight] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9021/feature feature=snapshot
+2026-11-27T03:51:51.690Z INFO  [step 1 Preflight] Proxmox API: HTTP 200
+2026-11-27T03:51:51.694Z INFO  [step 1 Preflight] Collecting the pending updates now (last collected 0 min ago)
+2026-11-27T03:51:54.561Z INFO  [step 1 Preflight] ok: Reachable: SSH works
+2026-11-27T03:51:54.563Z INFO  [step 1 Preflight] ok: Free space on /: 8887 MB free, 1024 MB needed
+2026-11-27T03:51:54.564Z INFO  [step 1 Preflight] ok: Free space on /boot: 755 MB free, 150 MB needed
+2026-11-27T03:51:54.565Z INFO  [step 1 Preflight] ok: Package manager: apt
+2026-11-27T03:51:54.566Z INFO  [step 1 Preflight] ok: Root access: root or passwordless sudo
+2026-11-27T03:51:54.567Z INFO  [step 1 Preflight] ok: No package operation running: idle
+2026-11-27T03:51:54.568Z INFO  [step 1 Preflight] ok: Safety net: Snapshot of qemu 9021 on pve-p1 is possible
+2026-11-27T03:51:54.568Z INFO  [step 1 Preflight] ok: Node free: No other job on pve-p1
+2026-11-27T03:51:54.577Z INFO  [step 2 Safety net] Safety net (zone Default, executor core)
+2026-11-27T03:51:54.579Z INFO  [step 2 Safety net] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9021/feature feature=snapshot
+2026-11-27T03:51:54.589Z INFO  [step 2 Safety net] Proxmox API: HTTP 200
+2026-11-27T03:51:54.590Z INFO  [step 2 Safety net] Creating snapshot liminal_40e0c02a83f7 of qemu 9021 on pve-p1 (without RAM state)
+2026-11-27T03:51:54.591Z INFO  [step 2 Safety net] Proxmox API: POST /api2/json/nodes/pve-p1/qemu/9021/snapshot snapname=liminal_40e0c02a83f7 description=Safety net for job 40e0c02a-83f7-4cb9-8ff4-b8eca64f3c11. Deleted automatically after its retention period. vmstate=0
+2026-11-27T03:51:54.605Z INFO  [step 2 Safety net] Proxmox API: HTTP 200
+2026-11-27T03:51:56.621Z INFO  [step 2 Safety net] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9021/snapshot
+2026-11-27T03:51:56.642Z INFO  [step 2 Safety net] Proxmox API: HTTP 200
+2026-11-27T03:51:56.644Z INFO  [step 2 Safety net] Snapshot liminal_40e0c02a83f7 verified
+2026-11-27T03:51:56.659Z INFO  [step 3 Apply updates] Apply updates (zone Default, executor core)
+2026-11-27T03:51:56.662Z INFO  [step 3 Apply updates] Running: rm -f /etc/apt/preferences.d/liminal-holds && export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a && apt-get update -q && apt-get -y -q -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold dist-upgrade
+2026-11-27T03:51:57.230Z INFO  [step 3 Apply updates] Started on the target (key 40e0c02a83f74cb9-apply)
+2026-11-27T03:51:57.492Z INFO  [step 3 Apply updates] Hit:1 http://security.ubuntu.com/ubuntu noble-security InRelease
+2026-11-27T03:52:00.753Z INFO  [step 3 Apply updates] Hit:2 http://archive.ubuntu.com/ubuntu noble InRelease
+    Hit:3 http://archive.ubuntu.com/ubuntu noble-updates InRelease
+    Hit:4 http://archive.ubuntu.com/ubuntu noble-backports InRelease
+    Reading package lists...
+    Reading package lists...
+    Building dependency tree...
+    Reading state information...
+    Calculating upgrade...
+    The following NEW packages will be installed:
+      linux-headers-6.8.0-151 linux-headers-6.8.0-151-generic
+      linux-image-6.8.0-151-generic linux-modules-6.8.0-151-generic
+      linux-tools-6.8.0-151 linux-tools-6.8.0-151-generic
+    The following packages will be upgraded:
+      apparmor apt apt-utils base-files bind9-dnsutils bind9-host bind9-libs
+      bsdextrautils bsdutils byobu ca-certificates cloud-init console-setup
+      console-setup-linux coreutils cpio curl diffutils dirmngr distro-info
+      distro-info-data dmidecode dracut-install eject fdisk gir1.2-glib-2.0 git
+      git-man gnupg gnupg-l10n gnupg-utils gpg gpg-agent gpg-wks-client gpgconf
+      gpgsm gpgv keyboard-configuration keyboxd krb5-locales libaom3 libapparmor1
+      libapt-pkg6.0t64 libarchive13t64 libattr1 libaudit-common libaudit1
+      libblkid1 libbrotli1 libbz2-1.0 libc-bin libc-dev-bin libc-devtools libc6
+      libc6-dev libcurl3t64-gnutls libcurl4t64 libdw1t64 libelf1t64
+      libevent-core-2.1-7t64 libexpat1 libfdisk1 libfreetype6 libgcrypt20
+      libglib2.0-0t64 libglib2.0-bin libglib2.0-data libgssapi-krb5-2
+      libgstreamer1.0-0 libheif-plugin-aomdec libheif-plugin-aomenc libheif1
+      libisns0t64 libk5crypto3 libkrb5-3 libkrb5support0 liblzma5 libmount1
+      libmspack0t64 libncurses6 libncursesw6 libnetplan1 libnss-systemd libnss3
+      libopeniscsiusr libp11-kit0 libpam-modules libpam-modules-bin libpam-runtime
+      libpam-systemd libpam0g libpcap0.8t64 libpcre2-8-0 libperl5.38t64
+      libpng16-16t64 libpolkit-agent-1-0 libpolkit-gobject-1-0 libproc2-0
+      libpython3.12-minimal libpython3.12-stdlib libpython3.12t64
+      libsgutils2-1.46-2 libsmartcols1 libsqlite3-0 libssh-4 libssl3t64
+      libsystemd-shared libsystemd0 libtiff6 libtinfo6 libudev1 libudisks2-0
+      libuuid1 libx11-6 libx11-data libxml2 libxpm4 linux-headers-generic
+      linux-headers-virtual linux-image-virtual linux-libc-dev linux-tools-common
+      linux-virtual locales motd-news-config mount ncurses-base ncurses-bin
+      ncurses-term needrestart netplan-generator netplan.io open-iscsi
+      open-vm-tools openssh-client openssh-server openssh-sftp-server openssl perl
+      perl-base perl-modules-5.38 polkitd procps python-apt-common python3-apt
+      python3-distro-info python3-distupgrade python3-jwt python3-netplan
+      python3-oauthlib python3-pyasn1 python3-requests python3-twisted
+      python3-urllib3 python3.12 python3.12-minimal rsyslog sg3-utils
+      sg3-utils-udev snapd sosreport sudo systemd systemd-dev systemd-resolved
+      systemd-sysv systemd-timesyncd tmux tzdata ubuntu-pro-client
+      ubuntu-pro-client-l10n ubuntu-release-upgrader-core udev udisks2 util-linux
+      uuid-runtime vim vim-common vim-runtime vim-tiny wget xxd xz-utils zlib1g
+    184 upgraded, 6 newly installed, 0 to remove and 0 not upgraded.
+    Need to get 200 MB of archives.
+    After this operation, 142 MB of additional disk space will be used.
+    Get:1 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 motd-news-config all 13ubuntu10.5 [3978 B]
+    Get:2 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libc-devtools amd64 2.39-0ubuntu8.12 [29.4 kB]
+    Get:3 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libc6-dev amd64 2.39-0ubuntu8.12 [2125 kB]
+    Get:4 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libc-dev-bin amd64 2.39-0ubuntu8.12 [20.4 kB]
+    Get:5 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 linux-libc-dev amd64 6.8.0-151.151 [1712 kB]
+    Get:6 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libc6 amd64 2.39-0ubuntu8.12 [3264 kB]
+    Get:7 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 base-files amd64 13ubuntu10.5 [73.2 kB]
+    Get:8 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 bsdutils amd64 1:2.39.3-9ubuntu6.6 [96.4 kB]
+    Get:9 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 coreutils amd64 9.4-3ubuntu6.3 [1413 kB]
+    Get:10 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 diffutils amd64 1:3.10-1ubuntu0.1 [177 kB]
+    Get:11 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 ncurses-bin amd64 6.4+20240113-1ubuntu2.2 [188 kB]
+    Get:12 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libperl5.38t64 amd64 5.38.2-3.2ubuntu0.7 [4864 kB]
+2026-11-27T03:52:04.022Z INFO  [step 3 Apply updates] Get:13 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 perl amd64 5.38.2-3.2ubuntu0.7 [231 kB]
+    Get:14 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 perl-base amd64 5.38.2-3.2ubuntu0.7 [1828 kB]
+    Get:15 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 perl-modules-5.38 all 5.38.2-3.2ubuntu0.7 [3110 kB]
+    Get:16 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libbz2-1.0 amd64 1.0.8-5.1ubuntu0.1 [34.6 kB]
+    Get:17 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 zlib1g amd64 1:1.3.dfsg-3.1ubuntu2.3 [63.2 kB]
+    Get:18 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 util-linux amd64 2.39.3-9ubuntu6.6 [1128 kB]
+    Get:19 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libc-bin amd64 2.39-0ubuntu8.12 [682 kB]
+    Get:20 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 ncurses-base all 6.4+20240113-1ubuntu2.2 [25.8 kB]
+    Get:21 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 ncurses-term all 6.4+20240113-1ubuntu2.2 [275 kB]
+    Get:22 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libgcrypt20 amd64 1.10.3-2ubuntu0.2 [536 kB]
+    Get:23 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 liblzma5 amd64 5.6.1+really5.4.5-1ubuntu0.4 [128 kB]
+    Get:24 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 systemd-timesyncd amd64 255.4-1ubuntu8.19 [35.3 kB]
+    Get:25 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libssl3t64 amd64 3.0.13-0ubuntu3.16 [1945 kB]
+    Get:26 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 systemd-resolved amd64 255.4-1ubuntu8.19 [297 kB]
+    Get:27 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libapparmor1 amd64 4.0.1really4.0.1-0ubuntu0.24.04.9 [51.5 kB]
+    Get:28 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libaudit-common all 1:3.1.2-2.1ubuntu0.1 [5948 B]
+    Get:29 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libaudit1 amd64 1:3.1.2-2.1ubuntu0.1 [47.1 kB]
+    Get:30 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libblkid1 amd64 2.39.3-9ubuntu6.6 [124 kB]
+    Get:31 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libmount1 amd64 2.39.3-9ubuntu6.6 [134 kB]
+    Get:32 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libpam0g amd64 1.5.3-5ubuntu5.7 [68.1 kB]
+    Get:33 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libnss-systemd amd64 255.4-1ubuntu8.19 [159 kB]
+    Get:34 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 systemd-dev all 255.4-1ubuntu8.19 [108 kB]
+    Get:35 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 systemd amd64 255.4-1ubuntu8.19 [3476 kB]
+    Get:36 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 udev amd64 255.4-1ubuntu8.19 [1875 kB]
+    Get:37 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 systemd-sysv amd64 255.4-1ubuntu8.19 [11.9 kB]
+    Get:38 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libpam-systemd amd64 255.4-1ubuntu8.19 [235 kB]
+    Get:39 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libsystemd-shared amd64 255.4-1ubuntu8.19 [2078 kB]
+    Get:40 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libudev1 amd64 255.4-1ubuntu8.19 [178 kB]
+    Get:41 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libpam-modules-bin amd64 1.5.3-5ubuntu5.7 [51.9 kB]
+    Get:42 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libpam-modules amd64 1.5.3-5ubuntu5.7 [286 kB]
+    Get:43 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libpam-runtime all 1.5.3-5ubuntu5.7 [40.8 kB]
+    Get:44 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libuuid1 amd64 2.39.3-9ubuntu6.6 [36.6 kB]
+    Get:45 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libfdisk1 amd64 2.39.3-9ubuntu6.6 [146 kB]
+    Get:46 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 mount amd64 2.39.3-9ubuntu6.6 [118 kB]
+    Get:47 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libsystemd0 amd64 255.4-1ubuntu8.19 [437 kB]
+    Get:48 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libapt-pkg6.0t64 amd64 2.8.4ubuntu0.1 [985 kB]
+    Get:49 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 apt amd64 2.8.4ubuntu0.1 [1397 kB]
+    Get:50 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 apt-utils amd64 2.8.4ubuntu0.1 [315 kB]
+    Get:51 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libsqlite3-0 amd64 3.45.1-1ubuntu2.11 [702 kB]
+    Get:52 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 gpg-wks-client amd64 2.4.4-2ubuntu17.6 [70.9 kB]
+    Get:53 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 dirmngr amd64 2.4.4-2ubuntu17.6 [323 kB]
+    Get:54 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 gpgsm amd64 2.4.4-2ubuntu17.6 [232 kB]
+    Get:55 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 gnupg-utils amd64 2.4.4-2ubuntu17.6 [109 kB]
+    Get:56 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 gpg-agent amd64 2.4.4-2ubuntu17.6 [227 kB]
+    Get:57 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 gpg amd64 2.4.4-2ubuntu17.6 [565 kB]
+    Get:58 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 gpgconf amd64 2.4.4-2ubuntu17.6 [104 kB]
+    Get:59 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 gnupg all 2.4.4-2ubuntu17.6 [359 kB]
+    Get:60 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 keyboxd amd64 2.4.4-2ubuntu17.6 [78.3 kB]
+    Get:61 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 gpgv amd64 2.4.4-2ubuntu17.6 [158 kB]
+    Get:62 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 console-setup-linux all 1.226ubuntu1.1 [1880 kB]
+    Get:63 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 console-setup all 1.226ubuntu1.1 [111 kB]
+    Get:64 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 keyboard-configuration all 1.226ubuntu1.1 [212 kB]
+    Get:65 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libexpat1 amd64 2.6.1-2ubuntu0.7 [103 kB]
+    Get:66 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libpython3.12t64 amd64 3.12.3-1ubuntu0.17 [2348 kB]
+    Get:67 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 python3.12 amd64 3.12.3-1ubuntu0.17 [651 kB]
+    Get:68 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libpython3.12-stdlib amd64 3.12.3-1ubuntu0.17 [2071 kB]
+    Get:69 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 python3.12-minimal amd64 3.12.3-1ubuntu0.17 [2335 kB]
+    Get:70 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libpython3.12-minimal amd64 3.12.3-1ubuntu0.17 [839 kB]
+2026-11-27T03:52:07.290Z INFO  [step 3 Apply updates] Get:71 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 tzdata all 2026f-0ubuntu0.24.04.1 [283 kB]
+    Get:72 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libncurses6 amd64 6.4+20240113-1ubuntu2.2 [112 kB]
+    Get:73 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libncursesw6 amd64 6.4+20240113-1ubuntu2.2 [148 kB]
+    Get:74 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libtinfo6 amd64 6.4+20240113-1ubuntu2.2 [108 kB]
+    Get:75 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libsmartcols1 amd64 2.39.3-9ubuntu6.6 [66.3 kB]
+    Get:76 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 uuid-runtime amd64 2.39.3-9ubuntu6.6 [33.1 kB]
+    Get:77 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libopeniscsiusr amd64 2.1.9-3ubuntu5.5 [49.5 kB]
+    Get:78 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libisns0t64 amd64 0.101-0.3ubuntu0.1 [94.4 kB]
+    Get:79 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 open-iscsi amd64 2.1.9-3ubuntu5.5 [328 kB]
+    Get:80 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libbrotli1 amd64 1.1.0-2ubuntu0.1 [331 kB]
+    Get:81 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libgssapi-krb5-2 amd64 1.20.1-6ubuntu2.12 [143 kB]
+    Get:82 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libkrb5-3 amd64 1.20.1-6ubuntu2.12 [348 kB]
+    Get:83 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libkrb5support0 amd64 1.20.1-6ubuntu2.12 [36.0 kB]
+    Get:84 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libk5crypto3 amd64 1.20.1-6ubuntu2.12 [81.9 kB]
+    Get:85 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libssh-4 amd64 0.10.6-2ubuntu0.6 [191 kB]
+    Get:86 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libcurl3t64-gnutls amd64 8.5.0-2ubuntu10.16 [337 kB]
+    Get:87 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libpcre2-8-0 amd64 10.42-4ubuntu2.2 [229 kB]
+    Get:88 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 git-man all 1:2.43.0-1ubuntu7.4 [1101 kB]
+    Get:89 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 git amd64 1:2.43.0-1ubuntu7.4 [3681 kB]
+    Get:90 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 openssh-sftp-server amd64 1:9.6p1-3ubuntu13.20 [37.4 kB]
+    Get:91 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 openssh-server amd64 1:9.6p1-3ubuntu13.20 [512 kB]
+    Get:92 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 openssh-client amd64 1:9.6p1-3ubuntu13.20 [909 kB]
+    Get:93 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libproc2-0 amd64 2:4.0.4-4ubuntu3.3 [58.9 kB]
+    Get:94 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 procps amd64 2:4.0.4-4ubuntu3.3 [707 kB]
+    Get:95 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 gir1.2-glib-2.0 amd64 2.80.0-6ubuntu3.10 [183 kB]
+    Get:96 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libglib2.0-data all 2.80.0-6ubuntu3.10 [50.2 kB]
+    Get:97 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libdw1t64 amd64 0.190-1.1ubuntu0.2 [261 kB]
+    Get:98 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libelf1t64 amd64 0.190-1.1ubuntu0.2 [58.0 kB]
+    Get:99 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libglib2.0-bin amd64 2.80.0-6ubuntu3.10 [97.9 kB]
+    Get:100 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libglib2.0-0t64 amd64 2.80.0-6ubuntu3.10 [1548 kB]
+    Get:101 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libmspack0t64 amd64 0.11-1.1ubuntu0.24.04.1 [40.2 kB]
+    Get:102 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libxml2 amd64 2.9.14+dfsg-1.3ubuntu3.10 [764 kB]
+    Get:103 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 open-vm-tools amd64 2:13.0.10-0ubuntu0.24.04.2 [724 kB]
+    Get:104 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libattr1 amd64 1:2.5.2-1ubuntu0.1 [11.7 kB]
+    Get:105 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libp11-kit0 amd64 0.25.3-4ubuntu2.2 [297 kB]
+    Get:106 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 openssl amd64 3.0.13-0ubuntu3.16 [1004 kB]
+    Get:107 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 ca-certificates all 20260816ubuntu0.24.04.2 [140 kB]
+    Get:108 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 distro-info-data all 2026.10.12-0ubuntu0.24.04.1 [7836 B]
+    Get:109 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 distro-info amd64 1.7ubuntu0.1 [20.2 kB]
+    Get:110 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 eject amd64 2.39.3-9ubuntu6.6 [26.3 kB]
+    Get:111 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 krb5-locales all 1.20.1-6ubuntu2.12 [16.5 kB]
+    Get:112 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 netplan-generator amd64 1.1.2-8ubuntu1~24.04.3 [61.2 kB]
+    Get:113 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 python3-netplan amd64 1.1.2-8ubuntu1~24.04.3 [24.3 kB]
+    Get:114 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 netplan.io amd64 1.1.2-8ubuntu1~24.04.3 [69.7 kB]
+    Get:115 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libnetplan1 amd64 1.1.2-8ubuntu1~24.04.3 [133 kB]
+    Get:116 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 locales all 2.39-0ubuntu8.12 [4232 kB]
+    Get:117 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 python-apt-common all 2.7.7ubuntu5.3 [20.5 kB]
+    Get:118 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 python3-apt amd64 2.7.7ubuntu5.3 [169 kB]
+    Get:119 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 rsyslog amd64 8.2312.0-3ubuntu9.4 [511 kB]
+    Get:120 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 sudo amd64 1.9.15p5-3ubuntu5.24.04.4 [949 kB]
+    Get:121 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 ubuntu-pro-client-l10n amd64 38ubuntu0~24.04 [19.8 kB]
+    Get:122 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 ubuntu-pro-client amd64 38ubuntu0~24.04 [259 kB]
+    Get:123 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 vim amd64 2:9.1.0016-1ubuntu7.20 [1884 kB]
+    Get:124 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 vim-common all 2:9.1.0016-1ubuntu7.20 [389 kB]
+    Get:125 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 vim-tiny amd64 2:9.1.0016-1ubuntu7.20 [806 kB]
+    Get:126 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 vim-runtime all 2:9.1.0016-1ubuntu7.20 [7273 kB]
+    Get:127 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 xxd amd64 2:9.1.0016-1ubuntu7.20 [66.2 kB]
+    Get:128 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 apparmor amd64 4.0.1really4.0.1-0ubuntu0.24.04.9 [640 kB]
+    Get:129 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 bind9-dnsutils amd64 1:9.18.39-0ubuntu0.24.04.9 [156 kB]
+    Get:130 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 bind9-host amd64 1:9.18.39-0ubuntu0.24.04.9 [50.5 kB]
+    Get:131 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 bind9-libs amd64 1:9.18.39-0ubuntu0.24.04.9 [1263 kB]
+2026-11-27T03:52:10.559Z INFO  [step 3 Apply updates] Get:132 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 bsdextrautils amd64 2.39.3-9ubuntu6.6 [73.7 kB]
+    Get:133 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 cpio amd64 2.15+dfsg-1ubuntu2.1 [83.1 kB]
+    Get:134 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 dmidecode amd64 3.5-3ubuntu0.2 [73.4 kB]
+    Get:135 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libpcap0.8t64 amd64 1.10.4-4.1ubuntu3.2 [154 kB]
+    Get:136 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libpng16-16t64 amd64 1.6.43-5ubuntu0.7 [189 kB]
+    Get:137 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libx11-data all 2:1.8.7-1ubuntu0.1 [116 kB]
+    Get:138 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libx11-6 amd64 2:1.8.7-1ubuntu0.1 [653 kB]
+    Get:139 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 python3-distro-info all 1.7ubuntu0.1 [7374 B]
+    Get:140 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 ubuntu-release-upgrader-core all 1:24.04.29 [27.2 kB]
+    Get:141 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 python3-distupgrade all 1:24.04.29 [125 kB]
+    Get:142 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 wget amd64 1.21.4-1ubuntu4.5 [334 kB]
+    Get:143 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 xz-utils amd64 5.6.1+really5.4.5-1ubuntu0.4 [267 kB]
+    Get:144 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libevent-core-2.1-7t64 amd64 2.1.12-stable-9ubuntu2.2 [91.9 kB]
+    Get:145 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 tmux amd64 3.4-1ubuntu0.2 [480 kB]
+    Get:146 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 byobu all 6.11-0ubuntu1.1 [104 kB]
+    Get:147 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 curl amd64 8.5.0-2ubuntu10.16 [226 kB]
+    Get:148 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libcurl4t64 amd64 8.5.0-2ubuntu10.16 [344 kB]
+    Get:149 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 dracut-install amd64 060+5-1ubuntu3.4 [32.5 kB]
+    Get:150 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 fdisk amd64 2.39.3-9ubuntu6.6 [122 kB]
+    Get:151 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 gnupg-l10n all 2.4.4-2ubuntu17.6 [66.5 kB]
+    Get:152 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libaom3 amd64 3.8.2-2ubuntu0.2 [1942 kB]
+    Get:153 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libarchive13t64 amd64 3.7.2-2ubuntu0.9 [383 kB]
+    Get:154 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libfreetype6 amd64 2.13.2+dfsg-1ubuntu0.2 [403 kB]
+    Get:155 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libgstreamer1.0-0 amd64 1.24.2-1ubuntu0.2 [1165 kB]
+    Get:156 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libheif-plugin-aomenc amd64 1.17.6-1ubuntu4.10 [14.7 kB]
+    Get:157 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libheif-plugin-aomdec amd64 1.17.6-1ubuntu4.10 [12.0 kB]
+    Get:158 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libheif1 amd64 1.17.6-1ubuntu4.10 [280 kB]
+    Get:159 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libnss3 amd64 2:3.98-1ubuntu0.3 [1445 kB]
+    Get:160 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 polkitd amd64 124-2ubuntu1.24.04.4 [95.8 kB]
+    Get:161 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libpolkit-agent-1-0 amd64 124-2ubuntu1.24.04.4 [17.4 kB]
+    Get:162 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libpolkit-gobject-1-0 amd64 124-2ubuntu1.24.04.4 [49.5 kB]
+    Get:163 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libsgutils2-1.46-2 amd64 1.46-3ubuntu4.1 [94.6 kB]
+    Get:164 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libtiff6 amd64 4.5.1+git230720-4ubuntu2.6 [200 kB]
+    Get:165 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 udisks2 amd64 2.10.1-6ubuntu1.5 [298 kB]
+    Get:166 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libudisks2-0 amd64 2.10.1-6ubuntu1.5 [175 kB]
+    Get:167 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 libxpm4 amd64 1:3.5.17-1ubuntu0.24.04.2 [36.7 kB]
+    Get:168 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 linux-headers-6.8.0-151 all 6.8.0-151.151 [13.8 MB]
+    Get:169 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 linux-headers-6.8.0-151-generic amd64 6.8.0-151.151 [4016 kB]
+    Get:170 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 linux-modules-6.8.0-151-generic amd64 6.8.0-151.151 [39.4 MB]
+2026-11-27T03:52:13.840Z INFO  [step 3 Apply updates] Get:171 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 linux-image-6.8.0-151-generic amd64 6.8.0-151.151 [14.9 MB]
+2026-11-27T03:52:17.134Z INFO  [step 3 Apply updates] Get:172 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 linux-virtual amd64 6.8.0-151.151 [1698 B]
+    Get:173 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 linux-image-virtual amd64 6.8.0-151.151 [11.6 kB]
+    Get:174 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 linux-headers-virtual amd64 6.8.0-151.151 [1648 B]
+    Get:175 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 linux-headers-generic amd64 6.8.0-151.151 [11.5 kB]
+    Get:176 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 linux-tools-common all 6.8.0-151.151 [552 kB]
+    Get:177 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 linux-tools-6.8.0-151 amd64 6.8.0-151.151 [5442 kB]
+    Get:178 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 linux-tools-6.8.0-151-generic amd64 6.8.0-151.151 [1812 B]
+    Get:179 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 needrestart all 3.6-7ubuntu4.6 [49.2 kB]
+    Get:180 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 python3-jwt all 2.7.0-1ubuntu0.6 [23.8 kB]
+    Get:181 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 python3-oauthlib all 3.2.2-1ubuntu0.1 [90.0 kB]
+    Get:182 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 python3-pyasn1 all 0.4.8-4ubuntu0.4 [52.9 kB]
+    Get:183 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 python3-urllib3 all 2.0.7-1ubuntu0.8 [95.9 kB]
+    Get:184 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 python3-requests all 2.31.0+dfsg-1ubuntu1.2 [50.8 kB]
+    Get:185 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 python3-twisted all 24.3.0-1ubuntu0.3 [2063 kB]
+    Get:186 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 sg3-utils amd64 1.46-3ubuntu4.1 [840 kB]
+    Get:187 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 sg3-utils-udev all 1.46-3ubuntu4.1 [5926 B]
+    Get:188 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 snapd amd64 2.78+ubuntu24.04 [23.2 MB]
+2026-11-27T03:52:20.757Z INFO  [step 3 Apply updates] Get:189 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 sosreport amd64 4.11.2-0ubuntu0~24.04.2 [408 kB]
+    Get:190 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 cloud-init all 26.2-0ubuntu1~24.04.2 [634 kB]
+    Preconfiguring packages ...
+    Fetched 200 MB in 18s (11.0 MB/s)
+    (Reading database ... 75074 files and directories currently installed.)
+    Preparing to unpack .../0-motd-news-config_13ubuntu10.5_all.deb ...
+    Unpacking motd-news-config (13ubuntu10.5) over (13ubuntu10.4) ...
+    Preparing to unpack .../1-libc-devtools_2.39-0ubuntu8.12_amd64.deb ...
+    Unpacking libc-devtools (2.39-0ubuntu8.12) over (2.39-0ubuntu8.8) ...
+    Preparing to unpack .../2-libc6-dev_2.39-0ubuntu8.12_amd64.deb ...
+    Unpacking libc6-dev:amd64 (2.39-0ubuntu8.12) over (2.39-0ubuntu8.8) ...
+    Preparing to unpack .../3-libc-dev-bin_2.39-0ubuntu8.12_amd64.deb ...
+    Unpacking libc-dev-bin (2.39-0ubuntu8.12) over (2.39-0ubuntu8.8) ...
+    Preparing to unpack .../4-linux-libc-dev_6.8.0-151.151_amd64.deb ...
+    Unpacking linux-libc-dev:amd64 (6.8.0-151.151) over (6.8.0-137.137) ...
+    Preparing to unpack .../5-libc6_2.39-0ubuntu8.12_amd64.deb ...
+    Unpacking libc6:amd64 (2.39-0ubuntu8.12) over (2.39-0ubuntu8.8) ...
+    Setting up libc6:amd64 (2.39-0ubuntu8.12) ...
+    (Reading database ... 75074 files and directories currently installed.)
+    Preparing to unpack .../base-files_13ubuntu10.5_amd64.deb ...
+    Unpacking base-files (13ubuntu10.5) over (13ubuntu10.4) ...
+    Setting up base-files (13ubuntu10.5) ...
+    Installing new version of config file /etc/issue ...
+    Installing new version of config file /etc/issue.net ...
+    Installing new version of config file /etc/lsb-release ...
+    motd-news.service is a disabled or a static unit not running, not starting it.
+2026-11-27T03:52:24.032Z INFO  [step 3 Apply updates] (Reading database ... 75074 files and directories currently installed.)
+    Preparing to unpack .../bsdutils_1%3a2.39.3-9ubuntu6.6_amd64.deb ...
+    Unpacking bsdutils (1:2.39.3-9ubuntu6.6) over (1:2.39.3-9ubuntu6.5) ...
+    Setting up bsdutils (1:2.39.3-9ubuntu6.6) ...
+    (Reading database ... 75074 files and directories currently installed.)
+    Preparing to unpack .../coreutils_9.4-3ubuntu6.3_amd64.deb ...
+    Unpacking coreutils (9.4-3ubuntu6.3) over (9.4-3ubuntu6.2) ...
+    Setting up coreutils (9.4-3ubuntu6.3) ...
+    (Reading database ... 75074 files and directories currently installed.)
+    Preparing to unpack .../diffutils_1%3a3.10-1ubuntu0.1_amd64.deb ...
+    Unpacking diffutils (1:3.10-1ubuntu0.1) over (1:3.10-1build1) ...
+    Setting up diffutils (1:3.10-1ubuntu0.1) ...
+    (Reading database ... 75074 files and directories currently installed.)
+    Preparing to unpack .../ncurses-bin_6.4+20240113-1ubuntu2.2_amd64.deb ...
+    Unpacking ncurses-bin (6.4+20240113-1ubuntu2.2) over (6.4+20240113-1ubuntu2.1) ...
+    Setting up ncurses-bin (6.4+20240113-1ubuntu2.2) ...
+    (Reading database ... 75074 files and directories currently installed.)
+    Preparing to unpack .../libperl5.38t64_5.38.2-3.2ubuntu0.7_amd64.deb ...
+    Unpacking libperl5.38t64:amd64 (5.38.2-3.2ubuntu0.7) over (5.38.2-3.2ubuntu0.3) ...
+    Preparing to unpack .../perl_5.38.2-3.2ubuntu0.7_amd64.deb ...
+    Unpacking perl (5.38.2-3.2ubuntu0.7) over (5.38.2-3.2ubuntu0.3) ...
+    Preparing to unpack .../perl-base_5.38.2-3.2ubuntu0.7_amd64.deb ...
+    Unpacking perl-base (5.38.2-3.2ubuntu0.7) over (5.38.2-3.2ubuntu0.3) ...
+    Setting up perl-base (5.38.2-3.2ubuntu0.7) ...
+    (Reading database ... 75074 files and directories currently installed.)
+    Preparing to unpack .../perl-modules-5.38_5.38.2-3.2ubuntu0.7_all.deb ...
+    Unpacking perl-modules-5.38 (5.38.2-3.2ubuntu0.7) over (5.38.2-3.2ubuntu0.3) ...
+    Preparing to unpack .../libbz2-1.0_1.0.8-5.1ubuntu0.1_amd64.deb ...
+    Unpacking libbz2-1.0:amd64 (1.0.8-5.1ubuntu0.1) over (1.0.8-5.1build0.1) ...
+    Setting up libbz2-1.0:amd64 (1.0.8-5.1ubuntu0.1) ...
+    (Reading database ... 75074 files and directories currently installed.)
+    Preparing to unpack .../zlib1g_1%3a1.3.dfsg-3.1ubuntu2.3_amd64.deb ...
+    Unpacking zlib1g:amd64 (1:1.3.dfsg-3.1ubuntu2.3) over (1:1.3.dfsg-3.1ubuntu2.1) ...
+    Setting up zlib1g:amd64 (1:1.3.dfsg-3.1ubuntu2.3) ...
+    (Reading database ... 75074 files and directories currently installed.)
+    Preparing to unpack .../util-linux_2.39.3-9ubuntu6.6_amd64.deb ...
+    Unpacking util-linux (2.39.3-9ubuntu6.6) over (2.39.3-9ubuntu6.5) ...
+    Setting up util-linux (2.39.3-9ubuntu6.6) ...
+    fstrim.service is a disabled or a static unit not running, not starting it.
+    (Reading database ... 75074 files and directories currently installed.)
+    Preparing to unpack .../libc-bin_2.39-0ubuntu8.12_amd64.deb ...
+    Unpacking libc-bin (2.39-0ubuntu8.12) over (2.39-0ubuntu8.8) ...
+    Setting up libc-bin (2.39-0ubuntu8.12) ...
+    (Reading database ... 75074 files and directories currently installed.)
+    Preparing to unpack .../ncurses-base_6.4+20240113-1ubuntu2.2_all.deb ...
+    Unpacking ncurses-base (6.4+20240113-1ubuntu2.2) over (6.4+20240113-1ubuntu2.1) ...
+    Setting up ncurses-base (6.4+20240113-1ubuntu2.2) ...
+    (Reading database ... 75074 files and directories currently installed.)
+    Preparing to unpack .../ncurses-term_6.4+20240113-1ubuntu2.2_all.deb ...
+    Unpacking ncurses-term (6.4+20240113-1ubuntu2.2) over (6.4+20240113-1ubuntu2.1) ...
+    Preparing to unpack .../libgcrypt20_1.10.3-2ubuntu0.2_amd64.deb ...
+    Unpacking libgcrypt20:amd64 (1.10.3-2ubuntu0.2) over (1.10.3-2ubuntu0.1) ...
+    Setting up libgcrypt20:amd64 (1.10.3-2ubuntu0.2) ...
+    (Reading database ... 75074 files and directories currently installed.)
+    Preparing to unpack .../liblzma5_5.6.1+really5.4.5-1ubuntu0.4_amd64.deb ...
+2026-11-27T03:52:27.304Z INFO  [step 3 Apply updates] Unpacking liblzma5:amd64 (5.6.1+really5.4.5-1ubuntu0.4) over (5.6.1+really5.4.5-1ubuntu0.3) ...
+    Setting up liblzma5:amd64 (5.6.1+really5.4.5-1ubuntu0.4) ...
+    (Reading database ... 75074 files and directories currently installed.)
+    Preparing to unpack .../systemd-timesyncd_255.4-1ubuntu8.19_amd64.deb ...
+    Unpacking systemd-timesyncd (255.4-1ubuntu8.19) over (255.4-1ubuntu8.17) ...
+    Preparing to unpack .../libssl3t64_3.0.13-0ubuntu3.16_amd64.deb ...
+    Unpacking libssl3t64:amd64 (3.0.13-0ubuntu3.16) over (3.0.13-0ubuntu3.12) ...
+    Setting up libssl3t64:amd64 (3.0.13-0ubuntu3.16) ...
+    (Reading database ... 75074 files and directories currently installed.)
+    Preparing to unpack .../systemd-resolved_255.4-1ubuntu8.19_amd64.deb ...
+    Unpacking systemd-resolved (255.4-1ubuntu8.19) over (255.4-1ubuntu8.17) ...
+    Preparing to unpack .../libapparmor1_4.0.1really4.0.1-0ubuntu0.24.04.9_amd64.deb ...
+    Unpacking libapparmor1:amd64 (4.0.1really4.0.1-0ubuntu0.24.04.9) over (4.0.1really4.0.1-0ubuntu0.24.04.7) ...
+    Preparing to unpack .../libaudit-common_1%3a3.1.2-2.1ubuntu0.1_all.deb ...
+    Unpacking libaudit-common (1:3.1.2-2.1ubuntu0.1) over (1:3.1.2-2.1build1.1) ...
+    Setting up libaudit-common (1:3.1.2-2.1ubuntu0.1) ...
+    (Reading database ... 75074 files and directories currently installed.)
+    Preparing to unpack .../libaudit1_1%3a3.1.2-2.1ubuntu0.1_amd64.deb ...
+    Unpacking libaudit1:amd64 (1:3.1.2-2.1ubuntu0.1) over (1:3.1.2-2.1build1.1) ...
+    Setting up libaudit1:amd64 (1:3.1.2-2.1ubuntu0.1) ...
+    (Reading database ... 75074 files and directories currently installed.)
+    Preparing to unpack .../libblkid1_2.39.3-9ubuntu6.6_amd64.deb ...
+    Unpacking libblkid1:amd64 (2.39.3-9ubuntu6.6) over (2.39.3-9ubuntu6.5) ...
+    Setting up libblkid1:amd64 (2.39.3-9ubuntu6.6) ...
+    (Reading database ... 75074 files and directories currently installed.)
+    Preparing to unpack .../libmount1_2.39.3-9ubuntu6.6_amd64.deb ...
+    Unpacking libmount1:amd64 (2.39.3-9ubuntu6.6) over (2.39.3-9ubuntu6.5) ...
+    Setting up libmount1:amd64 (2.39.3-9ubuntu6.6) ...
+    (Reading database ... 75074 files and directories currently installed.)
+    Preparing to unpack .../libpam0g_1.5.3-5ubuntu5.7_amd64.deb ...
+    Unpacking libpam0g:amd64 (1.5.3-5ubuntu5.7) over (1.5.3-5ubuntu5.6) ...
+    Setting up libpam0g:amd64 (1.5.3-5ubuntu5.7) ...
+    (Reading database ... 75074 files and directories currently installed.)
+    Preparing to unpack .../libnss-systemd_255.4-1ubuntu8.19_amd64.deb ...
+    Unpacking libnss-systemd:amd64 (255.4-1ubuntu8.19) over (255.4-1ubuntu8.17) ...
+    Preparing to unpack .../systemd-dev_255.4-1ubuntu8.19_all.deb ...
+    Unpacking systemd-dev (255.4-1ubuntu8.19) over (255.4-1ubuntu8.17) ...
+    Preparing to unpack .../systemd_255.4-1ubuntu8.19_amd64.deb ...
+    Unpacking systemd (255.4-1ubuntu8.19) over (255.4-1ubuntu8.17) ...
+    Preparing to unpack .../udev_255.4-1ubuntu8.19_amd64.deb ...
+    Unpacking udev (255.4-1ubuntu8.19) over (255.4-1ubuntu8.17) ...
+    Preparing to unpack .../libsystemd-shared_255.4-1ubuntu8.19_amd64.deb ...
+    Unpacking libsystemd-shared:amd64 (255.4-1ubuntu8.19) over (255.4-1ubuntu8.17) ...
+    Setting up libapparmor1:amd64 (4.0.1really4.0.1-0ubuntu0.24.04.9) ...
+    Setting up libsystemd-shared:amd64 (255.4-1ubuntu8.19) ...
+    (Reading database ... 75074 files and directories currently installed.)
+    Preparing to unpack .../libsystemd0_255.4-1ubuntu8.19_amd64.deb ...
+    Unpacking libsystemd0:amd64 (255.4-1ubuntu8.19) over (255.4-1ubuntu8.17) ...
+    Setting up libsystemd0:amd64 (255.4-1ubuntu8.19) ...
+    Setting up systemd-dev (255.4-1ubuntu8.19) ...
+    Setting up systemd (255.4-1ubuntu8.19) ...
+    (Reading database ... 75074 files and directories currently installed.)
+    Preparing to unpack .../systemd-sysv_255.4-1ubuntu8.19_amd64.deb ...
+    Unpacking systemd-sysv (255.4-1ubuntu8.19) over (255.4-1ubuntu8.17) ...
+    Preparing to unpack .../libpam-systemd_255.4-1ubuntu8.19_amd64.deb ...
+    Unpacking libpam-systemd:amd64 (255.4-1ubuntu8.19) over (255.4-1ubuntu8.17) ...
+    Preparing to unpack .../libudev1_255.4-1ubuntu8.19_amd64.deb ...
+    Unpacking libudev1:amd64 (255.4-1ubuntu8.19) over (255.4-1ubuntu8.17) ...
+    Setting up libudev1:amd64 (255.4-1ubuntu8.19) ...
+    (Reading database ... 75074 files and directories currently installed.)
+    Preparing to unpack .../libpam-modules-bin_1.5.3-5ubuntu5.7_amd64.deb ...
+    Unpacking libpam-modules-bin (1.5.3-5ubuntu5.7) over (1.5.3-5ubuntu5.6) ...
+    Setting up libpam-modules-bin (1.5.3-5ubuntu5.7) ...
+    pam_namespace.service is a disabled or a static unit not running, not starting it.
+    (Reading database ... 75074 files and directories currently installed.)
+    Preparing to unpack .../libpam-modules_1.5.3-5ubuntu5.7_amd64.deb ...
+    Unpacking libpam-modules:amd64 (1.5.3-5ubuntu5.7) over (1.5.3-5ubuntu5.6) ...
+    Setting up libpam-modules:amd64 (1.5.3-5ubuntu5.7) ...
+    (Reading database ... 75074 files and directories currently installed.)
+    Preparing to unpack .../libpam-runtime_1.5.3-5ubuntu5.7_all.deb ...
+    Unpacking libpam-runtime (1.5.3-5ubuntu5.7) over (1.5.3-5ubuntu5.6) ...
+    Setting up libpam-runtime (1.5.3-5ubuntu5.7) ...
+    (Reading database ... 75074 files and directories currently installed.)
+    Preparing to unpack .../libuuid1_2.39.3-9ubuntu6.6_amd64.deb ...
+    Unpacking libuuid1:amd64 (2.39.3-9ubuntu6.6) over (2.39.3-9ubuntu6.5) ...
+    Setting up libuuid1:amd64 (2.39.3-9ubuntu6.6) ...
+    (Reading database ... 75074 files and directories currently installed.)
+    Preparing to unpack .../libfdisk1_2.39.3-9ubuntu6.6_amd64.deb ...
+    Unpacking libfdisk1:amd64 (2.39.3-9ubuntu6.6) over (2.39.3-9ubuntu6.5) ...
+    Preparing to unpack .../mount_2.39.3-9ubuntu6.6_amd64.deb ...
+    Unpacking mount (2.39.3-9ubuntu6.6) over (2.39.3-9ubuntu6.5) ...
+    Preparing to unpack .../libapt-pkg6.0t64_2.8.4ubuntu0.1_amd64.deb ...
+    Unpacking libapt-pkg6.0t64:amd64 (2.8.4ubuntu0.1) over (2.8.3) ...
+    Setting up libapt-pkg6.0t64:amd64 (2.8.4ubuntu0.1) ...
+2026-11-27T03:52:30.571Z INFO  [step 3 Apply updates] (Reading database ... 75074 files and directories currently installed.)
+    Preparing to unpack .../apt_2.8.4ubuntu0.1_amd64.deb ...
+    Unpacking apt (2.8.4ubuntu0.1) over (2.8.3) ...
+    Setting up apt (2.8.4ubuntu0.1) ...
+    apt-daily-upgrade.timer is a disabled or a static unit not running, not starting it.
+    apt-daily.timer is a disabled or a static unit not running, not starting it.
+    (Reading database ... 75074 files and directories currently installed.)
+    Preparing to unpack .../00-apt-utils_2.8.4ubuntu0.1_amd64.deb ...
+    Unpacking apt-utils (2.8.4ubuntu0.1) over (2.8.3) ...
+    Preparing to unpack .../01-libsqlite3-0_3.45.1-1ubuntu2.11_amd64.deb ...
+    Unpacking libsqlite3-0:amd64 (3.45.1-1ubuntu2.11) over (3.45.1-1ubuntu2.7) ...
+    Preparing to unpack .../02-gpg-wks-client_2.4.4-2ubuntu17.6_amd64.deb ...
+    Unpacking gpg-wks-client (2.4.4-2ubuntu17.6) over (2.4.4-2ubuntu17.4) ...
+    Preparing to unpack .../03-dirmngr_2.4.4-2ubuntu17.6_amd64.deb ...
+    Unpacking dirmngr (2.4.4-2ubuntu17.6) over (2.4.4-2ubuntu17.4) ...
+    Preparing to unpack .../04-gpgsm_2.4.4-2ubuntu17.6_amd64.deb ...
+    Unpacking gpgsm (2.4.4-2ubuntu17.6) over (2.4.4-2ubuntu17.4) ...
+    Preparing to unpack .../05-gnupg-utils_2.4.4-2ubuntu17.6_amd64.deb ...
+    Unpacking gnupg-utils (2.4.4-2ubuntu17.6) over (2.4.4-2ubuntu17.4) ...
+    Preparing to unpack .../06-gpg-agent_2.4.4-2ubuntu17.6_amd64.deb ...
+    Unpacking gpg-agent (2.4.4-2ubuntu17.6) over (2.4.4-2ubuntu17.4) ...
+    Preparing to unpack .../07-gpg_2.4.4-2ubuntu17.6_amd64.deb ...
+    Unpacking gpg (2.4.4-2ubuntu17.6) over (2.4.4-2ubuntu17.4) ...
+    Preparing to unpack .../08-gpgconf_2.4.4-2ubuntu17.6_amd64.deb ...
+    Unpacking gpgconf (2.4.4-2ubuntu17.6) over (2.4.4-2ubuntu17.4) ...
+    Preparing to unpack .../09-gnupg_2.4.4-2ubuntu17.6_all.deb ...
+    Unpacking gnupg (2.4.4-2ubuntu17.6) over (2.4.4-2ubuntu17.4) ...
+    Preparing to unpack .../10-keyboxd_2.4.4-2ubuntu17.6_amd64.deb ...
+    Unpacking keyboxd (2.4.4-2ubuntu17.6) over (2.4.4-2ubuntu17.4) ...
+    Preparing to unpack .../11-gpgv_2.4.4-2ubuntu17.6_amd64.deb ...
+    Unpacking gpgv (2.4.4-2ubuntu17.6) over (2.4.4-2ubuntu17.4) ...
+    Setting up gpgv (2.4.4-2ubuntu17.6) ...
+    (Reading database ... 75117 files and directories currently installed.)
+    Preparing to unpack .../00-console-setup-linux_1.226ubuntu1.1_all.deb ...
+    Unpacking console-setup-linux (1.226ubuntu1.1) over (1.226ubuntu1) ...
+    Preparing to unpack .../01-console-setup_1.226ubuntu1.1_all.deb ...
+    Unpacking console-setup (1.226ubuntu1.1) over (1.226ubuntu1) ...
+    Preparing to unpack .../02-keyboard-configuration_1.226ubuntu1.1_all.deb ...
+    Unpacking keyboard-configuration (1.226ubuntu1.1) over (1.226ubuntu1) ...
+    Preparing to unpack .../03-libexpat1_2.6.1-2ubuntu0.7_amd64.deb ...
+    Unpacking libexpat1:amd64 (2.6.1-2ubuntu0.7) over (2.6.1-2ubuntu0.4) ...
+    Preparing to unpack .../04-libpython3.12t64_3.12.3-1ubuntu0.17_amd64.deb ...
+    Unpacking libpython3.12t64:amd64 (3.12.3-1ubuntu0.17) over (3.12.3-1ubuntu0.15) ...
+    Preparing to unpack .../05-python3.12_3.12.3-1ubuntu0.17_amd64.deb ...
+    Unpacking python3.12 (3.12.3-1ubuntu0.17) over (3.12.3-1ubuntu0.15) ...
+    Preparing to unpack .../06-libpython3.12-stdlib_3.12.3-1ubuntu0.17_amd64.deb ...
+    Unpacking libpython3.12-stdlib:amd64 (3.12.3-1ubuntu0.17) over (3.12.3-1ubuntu0.15) ...
+    Preparing to unpack .../07-python3.12-minimal_3.12.3-1ubuntu0.17_amd64.deb ...
+    Unpacking python3.12-minimal (3.12.3-1ubuntu0.17) over (3.12.3-1ubuntu0.15) ...
+    Preparing to unpack .../08-libpython3.12-minimal_3.12.3-1ubuntu0.17_amd64.deb ...
+    Unpacking libpython3.12-minimal:amd64 (3.12.3-1ubuntu0.17) over (3.12.3-1ubuntu0.15) ...
+    Preparing to unpack .../09-tzdata_2026f-0ubuntu0.24.04.1_all.deb ...
+    Unpacking tzdata (2026f-0ubuntu0.24.04.1) over (2026c-0ubuntu0.24.04.1) ...
+    Preparing to unpack .../10-libncurses6_6.4+20240113-1ubuntu2.2_amd64.deb ...
+    Unpacking libncurses6:amd64 (6.4+20240113-1ubuntu2.2) over (6.4+20240113-1ubuntu2.1) ...
+    Preparing to unpack .../11-libncursesw6_6.4+20240113-1ubuntu2.2_amd64.deb ...
+    Unpacking libncursesw6:amd64 (6.4+20240113-1ubuntu2.2) over (6.4+20240113-1ubuntu2.1) ...
+    Preparing to unpack .../12-libtinfo6_6.4+20240113-1ubuntu2.2_amd64.deb ...
+    Unpacking libtinfo6:amd64 (6.4+20240113-1ubuntu2.2) over (6.4+20240113-1ubuntu2.1) ...
+    Setting up libtinfo6:amd64 (6.4+20240113-1ubuntu2.2) ...
+    (Reading database ... 75117 files and directories currently installed.)
+    Preparing to unpack .../libsmartcols1_2.39.3-9ubuntu6.6_amd64.deb ...
+    Unpacking libsmartcols1:amd64 (2.39.3-9ubuntu6.6) over (2.39.3-9ubuntu6.5) ...
+    Setting up libsmartcols1:amd64 (2.39.3-9ubuntu6.6) ...
+    (Reading database ... 75117 files and directories currently installed.)
+    Preparing to unpack .../00-uuid-runtime_2.39.3-9ubuntu6.6_amd64.deb ...
+    Unpacking uuid-runtime (2.39.3-9ubuntu6.6) over (2.39.3-9ubuntu6.5) ...
+    Preparing to unpack .../01-libopeniscsiusr_2.1.9-3ubuntu5.5_amd64.deb ...
+    Unpacking libopeniscsiusr (2.1.9-3ubuntu5.5) over (2.1.9-3ubuntu5.4) ...
+    Preparing to unpack .../02-libisns0t64_0.101-0.3ubuntu0.1_amd64.deb ...
+    Unpacking libisns0t64:amd64 (0.101-0.3ubuntu0.1) over (0.101-0.3build3) ...
+    Preparing to unpack .../03-open-iscsi_2.1.9-3ubuntu5.5_amd64.deb ...
+    Unpacking open-iscsi (2.1.9-3ubuntu5.5) over (2.1.9-3ubuntu5.4) ...
+    Preparing to unpack .../04-libbrotli1_1.1.0-2ubuntu0.1_amd64.deb ...
+    Unpacking libbrotli1:amd64 (1.1.0-2ubuntu0.1) over (1.1.0-2build2) ...
+    Preparing to unpack .../05-libgssapi-krb5-2_1.20.1-6ubuntu2.12_amd64.deb ...
+    Unpacking libgssapi-krb5-2:amd64 (1.20.1-6ubuntu2.12) over (1.20.1-6ubuntu2.8) ...
+    Preparing to unpack .../06-libkrb5-3_1.20.1-6ubuntu2.12_amd64.deb ...
+    Unpacking libkrb5-3:amd64 (1.20.1-6ubuntu2.12) over (1.20.1-6ubuntu2.8) ...
+    Preparing to unpack .../07-libkrb5support0_1.20.1-6ubuntu2.12_amd64.deb ...
+    Unpacking libkrb5support0:amd64 (1.20.1-6ubuntu2.12) over (1.20.1-6ubuntu2.8) ...
+    Preparing to unpack .../08-libk5crypto3_1.20.1-6ubuntu2.12_amd64.deb ...
+    Unpacking libk5crypto3:amd64 (1.20.1-6ubuntu2.12) over (1.20.1-6ubuntu2.8) ...
+    Preparing to unpack .../09-libssh-4_0.10.6-2ubuntu0.6_amd64.deb ...
+    Unpacking libssh-4:amd64 (0.10.6-2ubuntu0.6) over (0.10.6-2ubuntu0.4) ...
+    Preparing to unpack .../10-libcurl3t64-gnutls_8.5.0-2ubuntu10.16_amd64.deb ...
+    Unpacking libcurl3t64-gnutls:amd64 (8.5.0-2ubuntu10.16) over (8.5.0-2ubuntu10.11) ...
+    Preparing to unpack .../11-libpcre2-8-0_10.42-4ubuntu2.2_amd64.deb ...
+    Unpacking libpcre2-8-0:amd64 (10.42-4ubuntu2.2) over (10.42-4ubuntu2.1) ...
+    Setting up libpcre2-8-0:amd64 (10.42-4ubuntu2.2) ...
+    (Reading database ... 75117 files and directories currently installed.)
+    Preparing to unpack .../00-git-man_1%3a2.43.0-1ubuntu7.4_all.deb ...
+    Unpacking git-man (1:2.43.0-1ubuntu7.4) over (1:2.43.0-1ubuntu7.3) ...
+    Preparing to unpack .../01-git_1%3a2.43.0-1ubuntu7.4_amd64.deb ...
+    Unpacking git (1:2.43.0-1ubuntu7.4) over (1:2.43.0-1ubuntu7.3) ...
+2026-11-27T03:52:33.575Z INFO  [step 3 Apply updates] Poll failed (will retry): Connection refused: nothing listens on that port, or a firewall rejects it
+2026-11-27T03:52:36.577Z INFO  [step 3 Apply updates] Poll failed (will retry): Connection refused: nothing listens on that port, or a firewall rejects it
+2026-11-27T03:52:39.579Z INFO  [step 3 Apply updates] Poll failed (will retry): Connection refused: nothing listens on that port, or a firewall rejects it
+2026-11-27T03:52:42.586Z INFO  [step 3 Apply updates] Poll failed (will retry): Connection refused: nothing listens on that port, or a firewall rejects it
+2026-11-27T03:52:45.599Z INFO  [step 3 Apply updates] Poll failed (will retry): Connection refused: nothing listens on that port, or a firewall rejects it
+2026-11-27T03:52:48.603Z INFO  [step 3 Apply updates] Poll failed (will retry): Connection refused: nothing listens on that port, or a firewall rejects it
+2026-11-27T03:52:51.608Z INFO  [step 3 Apply updates] Poll failed (will retry): Connection refused: nothing listens on that port, or a firewall rejects it
+2026-11-27T03:52:54.611Z INFO  [step 3 Apply updates] Poll failed (will retry): Connection refused: nothing listens on that port, or a firewall rejects it
+2026-11-27T03:52:57.616Z INFO  [step 3 Apply updates] Poll failed (will retry): Connection refused: nothing listens on that port, or a firewall rejects it
+2026-11-27T03:53:00.619Z INFO  [step 3 Apply updates] Poll failed (will retry): Connection refused: nothing listens on that port, or a firewall rejects it
+2026-11-27T03:53:03.632Z INFO  [step 3 Apply updates] Poll failed (will retry): Connection refused: nothing listens on that port, or a firewall rejects it
+2026-11-27T03:53:06.643Z INFO  [step 3 Apply updates] Poll failed (will retry): Connection refused: nothing listens on that port, or a firewall rejects it
+2026-11-27T03:53:09.646Z INFO  [step 3 Apply updates] Poll failed (will retry): Connection refused: nothing listens on that port, or a firewall rejects it
+2026-11-27T03:53:13.415Z INFO  [step 3 Apply updates] Preparing to unpack .../02-openssh-sftp-server_1%3a9.6p1-3ubuntu13.20_amd64.deb ...
+    Unpacking openssh-sftp-server (1:9.6p1-3ubuntu13.20) over (1:9.6p1-3ubuntu13.18) ...
+    Preparing to unpack .../03-openssh-server_1%3a9.6p1-3ubuntu13.20_amd64.deb ...
+    Unpacking openssh-server (1:9.6p1-3ubuntu13.20) over (1:9.6p1-3ubuntu13.18) ...
+    Preparing to unpack .../04-openssh-client_1%3a9.6p1-3ubuntu13.20_amd64.deb ...
+    Unpacking openssh-client (1:9.6p1-3ubuntu13.20) over (1:9.6p1-3ubuntu13.18) ...
+    Preparing to unpack .../05-libproc2-0_2%3a4.0.4-4ubuntu3.3_amd64.deb ...
+    Unpacking libproc2-0:amd64 (2:4.0.4-4ubuntu3.3) over (2:4.0.4-4ubuntu3.2) ...
+    Preparing to unpack .../06-procps_2%3a4.0.4-4ubuntu3.3_amd64.deb ...
+    Unpacking procps (2:4.0.4-4ubuntu3.3) over (2:4.0.4-4ubuntu3.2) ...
+    Preparing to unpack .../07-gir1.2-glib-2.0_2.80.0-6ubuntu3.10_amd64.deb ...
+    Unpacking gir1.2-glib-2.0:amd64 (2.80.0-6ubuntu3.10) over (2.80.0-6ubuntu3.8) ...
+    Preparing to unpack .../08-libglib2.0-data_2.80.0-6ubuntu3.10_all.deb ...
+    Unpacking libglib2.0-data (2.80.0-6ubuntu3.10) over (2.80.0-6ubuntu3.8) ...
+    Preparing to unpack .../09-libdw1t64_0.190-1.1ubuntu0.2_amd64.deb ...
+    Unpacking libdw1t64:amd64 (0.190-1.1ubuntu0.2) over (0.190-1.1ubuntu0.1) ...
+    Preparing to unpack .../10-libelf1t64_0.190-1.1ubuntu0.2_amd64.deb ...
+    Unpacking libelf1t64:amd64 (0.190-1.1ubuntu0.2) over (0.190-1.1ubuntu0.1) ...
+    Preparing to unpack .../11-libglib2.0-bin_2.80.0-6ubuntu3.10_amd64.deb ...
+    Unpacking libglib2.0-bin (2.80.0-6ubuntu3.10) over (2.80.0-6ubuntu3.8) ...
+    Preparing to unpack .../12-libglib2.0-0t64_2.80.0-6ubuntu3.10_amd64.deb ...
+    Unpacking libglib2.0-0t64:amd64 (2.80.0-6ubuntu3.10) over (2.80.0-6ubuntu3.8) ...
+    Preparing to unpack .../13-libmspack0t64_0.11-1.1ubuntu0.24.04.1_amd64.deb ...
+    Unpacking libmspack0t64:amd64 (0.11-1.1ubuntu0.24.04.1) over (0.11-1.1build1) ...
+    Preparing to unpack .../14-libxml2_2.9.14+dfsg-1.3ubuntu3.10_amd64.deb ...
+    Unpacking libxml2:amd64 (2.9.14+dfsg-1.3ubuntu3.10) over (2.9.14+dfsg-1.3ubuntu3.8) ...
+    Preparing to unpack .../15-open-vm-tools_2%3a13.0.10-0ubuntu0.24.04.2_amd64.deb ...
+    Unpacking open-vm-tools (2:13.0.10-0ubuntu0.24.04.2) over (2:13.0.0-2~ubuntu0.24.04.1) ...
+    Preparing to unpack .../16-libattr1_1%3a2.5.2-1ubuntu0.1_amd64.deb ...
+    Unpacking libattr1:amd64 (1:2.5.2-1ubuntu0.1) over (1:2.5.2-1build1.1) ...
+    Setting up libattr1:amd64 (1:2.5.2-1ubuntu0.1) ...
+    (Reading database ... 75118 files and directories currently installed.)
+    Preparing to unpack .../libp11-kit0_0.25.3-4ubuntu2.2_amd64.deb ...
+    Unpacking libp11-kit0:amd64 (0.25.3-4ubuntu2.2) over (0.25.3-4ubuntu2.1) ...
+    Setting up libp11-kit0:amd64 (0.25.3-4ubuntu2.2) ...
+    (Reading database ... 75118 files and directories currently installed.)
+    Preparing to unpack .../00-openssl_3.0.13-0ubuntu3.16_amd64.deb ...
+    Unpacking openssl (3.0.13-0ubuntu3.16) over (3.0.13-0ubuntu3.12) ...
+    Preparing to unpack .../01-ca-certificates_20260816ubuntu0.24.04.2_all.deb ...
+    Unpacking ca-certificates (20260816ubuntu0.24.04.2) over (20260601~24.04.1) ...
+    Preparing to unpack .../02-distro-info-data_2026.10.12-0ubuntu0.24.04.1_all.deb ...
+    Unpacking distro-info-data (2026.10.12-0ubuntu0.24.04.1) over (0.72-0ubuntu0.24.04.1) ...
+    Preparing to unpack .../03-distro-info_1.7ubuntu0.1_amd64.deb ...
+    Unpacking distro-info (1.7ubuntu0.1) over (1.7build1) ...
+    Preparing to unpack .../04-eject_2.39.3-9ubuntu6.6_amd64.deb ...
+    Unpacking eject (2.39.3-9ubuntu6.6) over (2.39.3-9ubuntu6.5) ...
+    Preparing to unpack .../05-krb5-locales_1.20.1-6ubuntu2.12_all.deb ...
+    Unpacking krb5-locales (1.20.1-6ubuntu2.12) over (1.20.1-6ubuntu2.8) ...
+    Preparing to unpack .../06-netplan-generator_1.1.2-8ubuntu1~24.04.3_amd64.deb ...
+    Adding 'diversion of /lib/systemd/system-generators/netplan to /lib/systemd/system-generators/netplan.usr-is-merged by netplan-generator'
+    Unpacking netplan-generator (1.1.2-8ubuntu1~24.04.3) over (1.1.2-8ubuntu1~24.04.2) ...
+    Preparing to unpack .../07-python3-netplan_1.1.2-8ubuntu1~24.04.3_amd64.deb ...
+    Unpacking python3-netplan (1.1.2-8ubuntu1~24.04.3) over (1.1.2-8ubuntu1~24.04.2) ...
+    Preparing to unpack .../08-netplan.io_1.1.2-8ubuntu1~24.04.3_amd64.deb ...
+    Unpacking netplan.io (1.1.2-8ubuntu1~24.04.3) over (1.1.2-8ubuntu1~24.04.2) ...
+    Preparing to unpack .../09-libnetplan1_1.1.2-8ubuntu1~24.04.3_amd64.deb ...
+    Unpacking libnetplan1:amd64 (1.1.2-8ubuntu1~24.04.3) over (1.1.2-8ubuntu1~24.04.2) ...
+    Preparing to unpack .../10-locales_2.39-0ubuntu8.12_all.deb ...
+    Unpacking locales (2.39-0ubuntu8.12) over (2.39-0ubuntu8.8) ...
+    Preparing to unpack .../11-python-apt-common_2.7.7ubuntu5.3_all.deb ...
+    Unpacking python-apt-common (2.7.7ubuntu5.3) over (2.7.7ubuntu5.2) ...
+    Preparing to unpack .../12-python3-apt_2.7.7ubuntu5.3_amd64.deb ...
+    Unpacking python3-apt (2.7.7ubuntu5.3) over (2.7.7ubuntu5.2) ...
+    Preparing to unpack .../13-rsyslog_8.2312.0-3ubuntu9.4_amd64.deb ...
+    Unpacking rsyslog (8.2312.0-3ubuntu9.4) over (8.2312.0-3ubuntu9.3) ...
+    Preparing to unpack .../14-sudo_1.9.15p5-3ubuntu5.24.04.4_amd64.deb ...
+    Unpacking sudo (1.9.15p5-3ubuntu5.24.04.4) over (1.9.15p5-3ubuntu5.24.04.2) ...
+    Preparing to unpack .../15-ubuntu-pro-client-l10n_38ubuntu0~24.04_amd64.deb ...
+    Unpacking ubuntu-pro-client-l10n (38ubuntu0~24.04) over (37.2ubuntu~24.04.1) ...
+    Preparing to unpack .../16-ubuntu-pro-client_38ubuntu0~24.04_amd64.deb ...
+    Unpacking ubuntu-pro-client (38ubuntu0~24.04) over (37.2ubuntu~24.04.1) ...
+    Preparing to unpack .../17-vim_2%3a9.1.0016-1ubuntu7.20_amd64.deb ...
+    Unpacking vim (2:9.1.0016-1ubuntu7.20) over (2:9.1.0016-1ubuntu7.18) ...
+    Preparing to unpack .../18-vim-common_2%3a9.1.0016-1ubuntu7.20_all.deb ...
+    Unpacking vim-common (2:9.1.0016-1ubuntu7.20) over (2:9.1.0016-1ubuntu7.18) ...
+    Preparing to unpack .../19-vim-tiny_2%3a9.1.0016-1ubuntu7.20_amd64.deb ...
+    Unpacking vim-tiny (2:9.1.0016-1ubuntu7.20) over (2:9.1.0016-1ubuntu7.18) ...
+    Preparing to unpack .../20-vim-runtime_2%3a9.1.0016-1ubuntu7.20_all.deb ...
+    Unpacking vim-runtime (2:9.1.0016-1ubuntu7.20) over (2:9.1.0016-1ubuntu7.18) ...
+    Preparing to unpack .../21-xxd_2%3a9.1.0016-1ubuntu7.20_amd64.deb ...
+    Unpacking xxd (2:9.1.0016-1ubuntu7.20) over (2:9.1.0016-1ubuntu7.18) ...
+    Preparing to unpack .../22-apparmor_4.0.1really4.0.1-0ubuntu0.24.04.9_amd64.deb ...
+    Unpacking apparmor (4.0.1really4.0.1-0ubuntu0.24.04.9) over (4.0.1really4.0.1-0ubuntu0.24.04.7) ...
+    Preparing to unpack .../23-bind9-dnsutils_1%3a9.18.39-0ubuntu0.24.04.9_amd64.deb ...
+    Unpacking bind9-dnsutils (1:9.18.39-0ubuntu0.24.04.9) over (1:9.18.39-0ubuntu0.24.04.5) ...
+    Preparing to unpack .../24-bind9-host_1%3a9.18.39-0ubuntu0.24.04.9_amd64.deb ...
+    Unpacking bind9-host (1:9.18.39-0ubuntu0.24.04.9) over (1:9.18.39-0ubuntu0.24.04.5) ...
+    Preparing to unpack .../25-bind9-libs_1%3a9.18.39-0ubuntu0.24.04.9_amd64.deb ...
+    Unpacking bind9-libs:amd64 (1:9.18.39-0ubuntu0.24.04.9) over (1:9.18.39-0ubuntu0.24.04.5) ...
+    Preparing to unpack .../26-bsdextrautils_2.39.3-9ubuntu6.6_amd64.deb ...
+    Unpacking bsdextrautils (2.39.3-9ubuntu6.6) over (2.39.3-9ubuntu6.5) ...
+    Preparing to unpack .../27-cpio_2.15+dfsg-1ubuntu2.1_amd64.deb ...
+    Unpacking cpio (2.15+dfsg-1ubuntu2.1) over (2.15+dfsg-1ubuntu2) ...
+    Preparing to unpack .../28-dmidecode_3.5-3ubuntu0.2_amd64.deb ...
+    Unpacking dmidecode (3.5-3ubuntu0.2) over (3.5-3ubuntu0.1) ...
+    Preparing to unpack .../29-libpcap0.8t64_1.10.4-4.1ubuntu3.2_amd64.deb ...
+    Unpacking libpcap0.8t64:amd64 (1.10.4-4.1ubuntu3.2) over (1.10.4-4.1ubuntu3) ...
+    Preparing to unpack .../30-libpng16-16t64_1.6.43-5ubuntu0.7_amd64.deb ...
+    Unpacking libpng16-16t64:amd64 (1.6.43-5ubuntu0.7) over (1.6.43-5ubuntu0.6) ...
+    Preparing to unpack .../31-libx11-data_2%3a1.8.7-1ubuntu0.1_all.deb ...
+    Unpacking libx11-data (2:1.8.7-1ubuntu0.1) over (2:1.8.7-1build1) ...
+    Preparing to unpack .../32-libx11-6_2%3a1.8.7-1ubuntu0.1_amd64.deb ...
+    Unpacking libx11-6:amd64 (2:1.8.7-1ubuntu0.1) over (2:1.8.7-1build1) ...
+    Preparing to unpack .../33-python3-distro-info_1.7ubuntu0.1_all.deb ...
+    Unpacking python3-distro-info (1.7ubuntu0.1) over (1.7build1) ...
+    Preparing to unpack .../34-ubuntu-release-upgrader-core_1%3a24.04.29_all.deb ...
+    Unpacking ubuntu-release-upgrader-core (1:24.04.29) over (1:24.04.28) ...
+    Preparing to unpack .../35-python3-distupgrade_1%3a24.04.29_all.deb ...
+    Unpacking python3-distupgrade (1:24.04.29) over (1:24.04.28) ...
+    Preparing to unpack .../36-wget_1.21.4-1ubuntu4.5_amd64.deb ...
+    Unpacking wget (1.21.4-1ubuntu4.5) over (1.21.4-1ubuntu4.4) ...
+    Preparing to unpack .../37-xz-utils_5.6.1+really5.4.5-1ubuntu0.4_amd64.deb ...
+    Unpacking xz-utils (5.6.1+really5.4.5-1ubuntu0.4) over (5.6.1+really5.4.5-1ubuntu0.3) ...
+    Preparing to unpack .../38-libevent-core-2.1-7t64_2.1.12-stable-9ubuntu2.2_amd64.deb ...
+    Unpacking libevent-core-2.1-7t64:amd64 (2.1.12-stable-9ubuntu2.2) over (2.1.12-stable-9ubuntu2) ...
+    Preparing to unpack .../39-tmux_3.4-1ubuntu0.2_amd64.deb ...
+    Unpacking tmux (3.4-1ubuntu0.2) over (3.4-1ubuntu0.1) ...
+    Preparing to unpack .../40-byobu_6.11-0ubuntu1.1_all.deb ...
+    Unpacking byobu (6.11-0ubuntu1.1) over (6.11-0ubuntu1) ...
+    Preparing to unpack .../41-curl_8.5.0-2ubuntu10.16_amd64.deb ...
+    Unpacking curl (8.5.0-2ubuntu10.16) over (8.5.0-2ubuntu10.11) ...
+    Preparing to unpack .../42-libcurl4t64_8.5.0-2ubuntu10.16_amd64.deb ...
+    Unpacking libcurl4t64:amd64 (8.5.0-2ubuntu10.16) over (8.5.0-2ubuntu10.11) ...
+    Preparing to unpack .../43-dracut-install_060+5-1ubuntu3.4_amd64.deb ...
+    Unpacking dracut-install (060+5-1ubuntu3.4) over (060+5-1ubuntu3.3) ...
+    Preparing to unpack .../44-fdisk_2.39.3-9ubuntu6.6_amd64.deb ...
+    Unpacking fdisk (2.39.3-9ubuntu6.6) over (2.39.3-9ubuntu6.5) ...
+    Preparing to unpack .../45-gnupg-l10n_2.4.4-2ubuntu17.6_all.deb ...
+    Unpacking gnupg-l10n (2.4.4-2ubuntu17.6) over (2.4.4-2ubuntu17.4) ...
+    Preparing to unpack .../46-libaom3_3.8.2-2ubuntu0.2_amd64.deb ...
+    Unpacking libaom3:amd64 (3.8.2-2ubuntu0.2) over (3.8.2-2ubuntu0.1) ...
+    Preparing to unpack .../47-libarchive13t64_3.7.2-2ubuntu0.9_amd64.deb ...
+    Unpacking libarchive13t64:amd64 (3.7.2-2ubuntu0.9) over (3.7.2-2ubuntu0.8) ...
+    Preparing to unpack .../48-libfreetype6_2.13.2+dfsg-1ubuntu0.2_amd64.deb ...
+    Unpacking libfreetype6:amd64 (2.13.2+dfsg-1ubuntu0.2) over (2.13.2+dfsg-1ubuntu0.1) ...
+    Preparing to unpack .../49-libgstreamer1.0-0_1.24.2-1ubuntu0.2_amd64.deb ...
+    Unpacking libgstreamer1.0-0:amd64 (1.24.2-1ubuntu0.2) over (1.24.2-1ubuntu0.1) ...
+    Preparing to unpack .../50-libheif-plugin-aomenc_1.17.6-1ubuntu4.10_amd64.deb ...
+    Unpacking libheif-plugin-aomenc:amd64 (1.17.6-1ubuntu4.10) over (1.17.6-1ubuntu4.6) ...
+    Preparing to unpack .../51-libheif-plugin-aomdec_1.17.6-1ubuntu4.10_amd64.deb ...
+    Unpacking libheif-plugin-aomdec:amd64 (1.17.6-1ubuntu4.10) over (1.17.6-1ubuntu4.6) ...
+    Preparing to unpack .../52-libheif1_1.17.6-1ubuntu4.10_amd64.deb ...
+    Unpacking libheif1:amd64 (1.17.6-1ubuntu4.10) over (1.17.6-1ubuntu4.6) ...
+    Preparing to unpack .../53-libnss3_2%3a3.98-1ubuntu0.3_amd64.deb ...
+    Unpacking libnss3:amd64 (2:3.98-1ubuntu0.3) over (2:3.98-1ubuntu0.2) ...
+    Preparing to unpack .../54-polkitd_124-2ubuntu1.24.04.4_amd64.deb ...
+    Unpacking polkitd (124-2ubuntu1.24.04.4) over (124-2ubuntu1.24.04.3) ...
+    Preparing to unpack .../55-libpolkit-agent-1-0_124-2ubuntu1.24.04.4_amd64.deb ...
+    Unpacking libpolkit-agent-1-0:amd64 (124-2ubuntu1.24.04.4) over (124-2ubuntu1.24.04.3) ...
+    Preparing to unpack .../56-libpolkit-gobject-1-0_124-2ubuntu1.24.04.4_amd64.deb ...
+    Unpacking libpolkit-gobject-1-0:amd64 (124-2ubuntu1.24.04.4) over (124-2ubuntu1.24.04.3) ...
+    Preparing to unpack .../57-libsgutils2-1.46-2_1.46-3ubuntu4.1_amd64.deb ...
+    Unpacking libsgutils2-1.46-2:amd64 (1.46-3ubuntu4.1) over (1.46-3ubuntu4) ...
+    Preparing to unpack .../58-libtiff6_4.5.1+git230720-4ubuntu2.6_amd64.deb ...
+    Unpacking libtiff6:amd64 (4.5.1+git230720-4ubuntu2.6) over (4.5.1+git230720-4ubuntu2.5) ...
+    Preparing to unpack .../59-udisks2_2.10.1-6ubuntu1.5_amd64.deb ...
+    Unpacking udisks2 (2.10.1-6ubuntu1.5) over (2.10.1-6ubuntu1.3) ...
+    Preparing to unpack .../60-libudisks2-0_2.10.1-6ubuntu1.5_amd64.deb ...
+    Unpacking libudisks2-0:amd64 (2.10.1-6ubuntu1.5) over (2.10.1-6ubuntu1.3) ...
+    Preparing to unpack .../61-libxpm4_1%3a3.5.17-1ubuntu0.24.04.2_amd64.deb ...
+    Unpacking libxpm4:amd64 (1:3.5.17-1ubuntu0.24.04.2) over (1:3.5.17-1ubuntu0.24.04.1) ...
+    Selecting previously unselected package linux-headers-6.8.0-151.
+    Preparing to unpack .../62-linux-headers-6.8.0-151_6.8.0-151.151_all.deb ...
+    Unpacking linux-headers-6.8.0-151 (6.8.0-151.151) ...
+    Selecting previously unselected package linux-headers-6.8.0-151-generic.
+    Preparing to unpack .../63-linux-headers-6.8.0-151-generic_6.8.0-151.151_amd64.deb ...
+    Unpacking linux-headers-6.8.0-151-generic (6.8.0-151.151) ...
+    Selecting previously unselected package linux-modules-6.8.0-151-generic.
+    Preparing to unpack .../64-linux-modules-6.8.0-151-generic_6.8.0-151.151_amd64.deb ...
+    Unpacking linux-modules-6.8.0-151-generic (6.8.0-151.151) ...
+    Selecting previously unselected package linux-image-6.8.0-151-generic.
+    Preparing to unpack .../65-linux-image-6.8.0-151-generic_6.8.0-151.151_amd64.deb ...
+    Unpacking linux-image-6.8.0-151-generic (6.8.0-151.151) ...
+    Preparing to unpack .../66-linux-virtual_6.8.0-151.151_amd64.deb ...
+    Unpacking linux-virtual (6.8.0-151.151) over (6.8.0-137.137) ...
+    Preparing to unpack .../67-linux-image-virtual_6.8.0-151.151_amd64.deb ...
+    Unpacking linux-image-virtual (6.8.0-151.151) over (6.8.0-137.137) ...
+    Preparing to unpack .../68-linux-headers-virtual_6.8.0-151.151_amd64.deb ...
+    Unpacking linux-headers-virtual (6.8.0-151.151) over (6.8.0-137.137) ...
+    Preparing to unpack .../69-linux-headers-generic_6.8.0-151.151_amd64.deb ...
+    Unpacking linux-headers-generic (6.8.0-151.151) over (6.8.0-137.137) ...
+    Preparing to unpack .../70-linux-tools-common_6.8.0-151.151_all.deb ...
+    Unpacking linux-tools-common (6.8.0-151.151) over (6.8.0-137.137) ...
+    Selecting previously unselected package linux-tools-6.8.0-151.
+    Preparing to unpack .../71-linux-tools-6.8.0-151_6.8.0-151.151_amd64.deb ...
+    Unpacking linux-tools-6.8.0-151 (6.8.0-151.151) ...
+    Selecting previously unselected package linux-tools-6.8.0-151-generic.
+    Preparing to unpack .../72-linux-tools-6.8.0-151-generic_6.8.0-151.151_amd64.deb ...
+    Unpacking linux-tools-6.8.0-151-generic (6.8.0-151.151) ...
+    Preparing to unpack .../73-needrestart_3.6-7ubuntu4.6_all.deb ...
+    Unpacking needrestart (3.6-7ubuntu4.6) over (3.6-7ubuntu4.5) ...
+    Preparing to unpack .../74-python3-jwt_2.7.0-1ubuntu0.6_all.deb ...
+    Unpacking python3-jwt (2.7.0-1ubuntu0.6) over (2.7.0-1ubuntu0.1) ...
+    Preparing to unpack .../75-python3-oauthlib_3.2.2-1ubuntu0.1_all.deb ...
+    Unpacking python3-oauthlib (3.2.2-1ubuntu0.1) over (3.2.2-1) ...
+    Preparing to unpack .../76-python3-pyasn1_0.4.8-4ubuntu0.4_all.deb ...
+    Unpacking python3-pyasn1 (0.4.8-4ubuntu0.4) over (0.4.8-4ubuntu0.2) ...
+    Preparing to unpack .../77-python3-urllib3_2.0.7-1ubuntu0.8_all.deb ...
+    Unpacking python3-urllib3 (2.0.7-1ubuntu0.8) over (2.0.7-1ubuntu0.7) ...
+    Preparing to unpack .../78-python3-requests_2.31.0+dfsg-1ubuntu1.2_all.deb ...
+2026-11-27T03:53:13.417Z INFO  [step 3 Apply updates] Unpacking python3-requests (2.31.0+dfsg-1ubuntu1.2) over (2.31.0+dfsg-1ubuntu1.1) ...
+    Preparing to unpack .../79-python3-twisted_24.3.0-1ubuntu0.3_all.deb ...
+    Unpacking python3-twisted (24.3.0-1ubuntu0.3) over (24.3.0-1ubuntu0.2) ...
+    Preparing to unpack .../80-sg3-utils_1.46-3ubuntu4.1_amd64.deb ...
+    Unpacking sg3-utils (1.46-3ubuntu4.1) over (1.46-3ubuntu4) ...
+    Preparing to unpack .../81-sg3-utils-udev_1.46-3ubuntu4.1_all.deb ...
+    Unpacking sg3-utils-udev (1.46-3ubuntu4.1) over (1.46-3ubuntu4) ...
+    Preparing to unpack .../82-snapd_2.78+ubuntu24.04_amd64.deb ...
+    Unpacking snapd (2.78+ubuntu24.04) over (2.76+ubuntu24.04.1) ...
+    Preparing to unpack .../83-sosreport_4.11.2-0ubuntu0~24.04.2_amd64.deb ...
+    Unpacking sosreport (4.11.2-0ubuntu0~24.04.2) over (4.10.2-0ubuntu0~24.04.1) ...
+    Preparing to unpack .../84-cloud-init_26.2-0ubuntu1~24.04.2_all.deb ...
+    Unpacking cloud-init (26.2-0ubuntu1~24.04.2) over (26.1-0ubuntu1~24.04.1) ...
+    Setting up libexpat1:amd64 (2.6.1-2ubuntu0.7) ...
+    Setting up cpio (2.15+dfsg-1ubuntu2.1) ...
+    Setting up motd-news-config (13ubuntu10.5) ...
+    Setting up libaom3:amd64 (3.8.2-2ubuntu0.2) ...
+    Setting up systemd-sysv (255.4-1ubuntu8.19) ...
+    Setting up apt-utils (2.8.4ubuntu0.1) ...
+    Setting up bsdextrautils (2.39.3-9ubuntu6.6) ...
+    Setting up wget (1.21.4-1ubuntu4.5) ...
+    Setting up python3-jwt (2.7.0-1ubuntu0.6) ...
+    Setting up libisns0t64:amd64 (0.101-0.3ubuntu0.1) ...
+    Setting up distro-info-data (2026.10.12-0ubuntu0.24.04.1) ...
+    Setting up libbrotli1:amd64 (1.1.0-2ubuntu0.1) ...
+    Setting up libsqlite3-0:amd64 (3.45.1-1ubuntu2.11) ...
+    Setting up libmspack0t64:amd64 (0.11-1.1ubuntu0.24.04.1) ...
+    Setting up rsyslog (8.2312.0-3ubuntu9.4) ...
+    info: The user `syslog' is already a member of `adm'.
+    Setting up libpython3.12-minimal:amd64 (3.12.3-1ubuntu0.17) ...
+    Setting up libsgutils2-1.46-2:amd64 (1.46-3ubuntu4.1) ...
+    Setting up linux-libc-dev:amd64 (6.8.0-151.151) ...
+    Setting up libnss-systemd:amd64 (255.4-1ubuntu8.19) ...
+    Setting up krb5-locales (1.20.1-6ubuntu2.12) ...
+    Setting up libnss3:amd64 (2:3.98-1ubuntu0.3) ...
+    Setting up locales (2.39-0ubuntu8.12) ...
+    Generating locales (this might take a while)...
+      en_US.UTF-8... done
+    Generation complete.
+    Setting up xxd (2:9.1.0016-1ubuntu7.20) ...
+    Setting up libelf1t64:amd64 (0.190-1.1ubuntu0.2) ...
+    Setting up libopeniscsiusr (2.1.9-3ubuntu5.5) ...
+    Setting up libkrb5support0:amd64 (1.20.1-6ubuntu2.12) ...
+    Setting up libdw1t64:amd64 (0.190-1.1ubuntu0.2) ...
+    Setting up tzdata (2026f-0ubuntu0.24.04.1) ...
+    Current default time zone: 'Europe/Stockholm'
+    Local time is now:      Fri Nov 27 04:52:44 CET 2026.
+    Universal Time is now:  Fri Nov 27 03:52:44 UTC 2026.
+    Run 'dpkg-reconfigure tzdata' if you wish to change it.
+    Setting up eject (2.39.3-9ubuntu6.6) ...
+    Setting up apparmor (4.0.1really4.0.1-0ubuntu0.24.04.9) ...
+    Installing new version of config file /etc/apparmor.d/transmission ...
+    /var/lib/dpkg/info/apparmor.postinst: 148: [: Illegal number: yes
+    Reloading AppArmor profiles
+    Setting up libglib2.0-0t64:amd64 (2.80.0-6ubuntu3.10) ...
+    No schema files found: doing nothing.
+    Setting up libglib2.0-data (2.80.0-6ubuntu3.10) ...
+    Setting up python3-oauthlib (3.2.2-1ubuntu0.1) ...
+    Setting up vim-common (2:9.1.0016-1ubuntu7.20) ...
+    Setting up libx11-data (2:1.8.7-1ubuntu0.1) ...
+    Setting up gnupg-l10n (2.4.4-2ubuntu17.6) ...
+    Setting up python3-twisted (24.3.0-1ubuntu0.3) ...
+    Setting up libncurses6:amd64 (6.4+20240113-1ubuntu2.2) ...
+    Setting up xz-utils (5.6.1+really5.4.5-1ubuntu0.4) ...
+    Setting up perl-modules-5.38 (5.38.2-3.2ubuntu0.7) ...
+    Setting up linux-headers-6.8.0-151 (6.8.0-151.151) ...
+    Setting up libproc2-0:amd64 (2:4.0.4-4ubuntu3.3) ...
+    Setting up libpng16-16t64:amd64 (1.6.43-5ubuntu0.7) ...
+    Setting up systemd-timesyncd (255.4-1ubuntu8.19) ...
+    Setting up udev (255.4-1ubuntu8.19) ...
+    Setting up sudo (1.9.15p5-3ubuntu5.24.04.4) ...
+    Setting up gir1.2-glib-2.0:amd64 (2.80.0-6ubuntu3.10) ...
+    Setting up libncursesw6:amd64 (6.4+20240113-1ubuntu2.2) ...
+    Setting up libk5crypto3:amd64 (1.20.1-6ubuntu2.12) ...
+    Setting up sosreport (4.11.2-0ubuntu0~24.04.2) ...
+    Setting up python3-urllib3 (2.0.7-1ubuntu0.8) ...
+    Setting up libfdisk1:amd64 (2.39.3-9ubuntu6.6) ...
+    Setting up python-apt-common (2.7.7ubuntu5.3) ...
+    Setting up dracut-install (060+5-1ubuntu3.4) ...
+    Setting up mount (2.39.3-9ubuntu6.6) ...
+    Setting up uuid-runtime (2.39.3-9ubuntu6.6) ...
+    uuidd.service is a disabled or a static unit not running, not starting it.
+    Setting up libtiff6:amd64 (4.5.1+git230720-4ubuntu2.6) ...
+    Setting up procps (2:4.0.4-4ubuntu3.3) ...
+    Setting up gpgconf (2.4.4-2ubuntu17.6) ...
+    Setting up python3-pyasn1 (0.4.8-4ubuntu0.4) ...
+    Setting up libpam-systemd:amd64 (255.4-1ubuntu8.19) ...
+    Setting up linux-modules-6.8.0-151-generic (6.8.0-151.151) ...
+    Setting up git-man (1:2.43.0-1ubuntu7.4) ...
+    Setting up libpcap0.8t64:amd64 (1.10.4-4.1ubuntu3.2) ...
+    Setting up libx11-6:amd64 (2:1.8.7-1ubuntu0.1) ...
+    Setting up libkrb5-3:amd64 (1.20.1-6ubuntu2.12) ...
+    Setting up libevent-core-2.1-7t64:amd64 (2.1.12-stable-9ubuntu2.2) ...
+    Setting up libperl5.38t64:amd64 (5.38.2-3.2ubuntu0.7) ...
+    Setting up keyboard-configuration (1.226ubuntu1.1) ...
+    Your console font configuration will be updated the next time your system
+    boots. If you want to update it now, run 'setupcon' from a virtual console.
+    update-initramfs: deferring update (trigger activated)
+    Setting up dmidecode (3.5-3ubuntu0.2) ...
+    Setting up vim-runtime (2:9.1.0016-1ubuntu7.20) ...
+    Setting up libc-dev-bin (2.39-0ubuntu8.12) ...
+    Setting up openssl (3.0.13-0ubuntu3.16) ...
+    Setting up linux-tools-common (6.8.0-151.151) ...
+    Setting up python3-distro-info (1.7ubuntu0.1) ...
+    Setting up libxml2:amd64 (2.9.14+dfsg-1.3ubuntu3.10) ...
+    Setting up tmux (3.4-1ubuntu0.2) ...
+    Setting up gpg (2.4.4-2ubuntu17.6) ...
+    Setting up libpolkit-gobject-1-0:amd64 (124-2ubuntu1.24.04.4) ...
+    Setting up libgstreamer1.0-0:amd64 (1.24.2-1ubuntu0.2) ...
+    Setcap worked! gst-ptp-helper is not suid!
+    Setting up libudisks2-0:amd64 (2.10.1-6ubuntu1.5) ...
+    Setting up libc-devtools (2.39-0ubuntu8.12) ...
+    Setting up gnupg-utils (2.4.4-2ubuntu17.6) ...
+    Setting up systemd-resolved (255.4-1ubuntu8.19) ...
+    Setting up sg3-utils (1.46-3ubuntu4.1) ...
+    Setting up ncurses-term (6.4+20240113-1ubuntu2.2) ...
+    Setting up distro-info (1.7ubuntu0.1) ...
+    Setting up python3.12-minimal (3.12.3-1ubuntu0.17) ...
+    Setting up byobu (6.11-0ubuntu1.1) ...
+    Setting up gpg-agent (2.4.4-2ubuntu17.6) ...
+    Setting up libpython3.12-stdlib:amd64 (3.12.3-1ubuntu0.17) ...
+    Setting up libxpm4:amd64 (1:3.5.17-1ubuntu0.24.04.2) ...
+    Setting up python3-apt (2.7.7ubuntu5.3) ...
+    Setting up python3.12 (3.12.3-1ubuntu0.17) ...
+    Setting up gpgsm (2.4.4-2ubuntu17.6) ...
+    Setting up libglib2.0-bin (2.80.0-6ubuntu3.10) ...
+    Setting up vim-tiny (2:9.1.0016-1ubuntu7.20) ...
+    Setting up libnetplan1:amd64 (1.1.2-8ubuntu1~24.04.3) ...
+    Setting up python3-distupgrade (1:24.04.29) ...
+    Setting up open-iscsi (2.1.9-3ubuntu5.5) ...
+    Setting up fdisk (2.39.3-9ubuntu6.6) ...
+    Setting up sg3-utils-udev (1.46-3ubuntu4.1) ...
+    update-initramfs: deferring update (trigger activated)
+    Setting up libpython3.12t64:amd64 (3.12.3-1ubuntu0.17) ...
+    Setting up dirmngr (2.4.4-2ubuntu17.6) ...
+    Setting up ca-certificates (20260816ubuntu0.24.04.2) ...
+    Updating certificates in /etc/ssl/certs...
+    rehash: warning: skipping ca-certificates.crt,it does not contain exactly one certificate or CRL
+    4 added, 5 removed; done.
+    Running hooks in /etc/ca-certificates/update.d...
+    done.
+    Setting up perl (5.38.2-3.2ubuntu0.7) ...
+    Setting up linux-headers-6.8.0-151-generic (6.8.0-151.151) ...
+    Setting up libfreetype6:amd64 (2.13.2+dfsg-1ubuntu0.2) ...
+    Setting up python3-requests (2.31.0+dfsg-1ubuntu1.2) ...
+    Setting up libgssapi-krb5-2:amd64 (1.20.1-6ubuntu2.12) ...
+    Setting up ubuntu-release-upgrader-core (1:24.04.29) ...
+    Setting up keyboxd (2.4.4-2ubuntu17.6) ...
+    Setting up linux-image-6.8.0-151-generic (6.8.0-151.151) ...
+    I: /boot/vmlinuz is now a symlink to vmlinuz-6.8.0-151-generic
+    I: /boot/initrd.img is now a symlink to initrd.img-6.8.0-151-generic
+    Setting up libssh-4:amd64 (0.10.6-2ubuntu0.6) ...
+    Setting up open-vm-tools (2:13.0.10-0ubuntu0.24.04.2) ...
+    Setting up gnupg (2.4.4-2ubuntu17.6) ...
+    Setting up python3-netplan (1.1.2-8ubuntu1~24.04.3) ...
+    Setting up libpolkit-agent-1-0:amd64 (124-2ubuntu1.24.04.4) ...
+    Setting up libc6-dev:amd64 (2.39-0ubuntu8.12) ...
+    Setting up console-setup-linux (1.226ubuntu1.1) ...
+    Setting up linux-image-virtual (6.8.0-151.151) ...
+    Setting up netplan-generator (1.1.2-8ubuntu1~24.04.3) ...
+    Removing 'diversion of /lib/systemd/system-generators/netplan to /lib/systemd/system-generators/netplan.usr-is-merged by netplan-generator'
+    Setting up libarchive13t64:amd64 (3.7.2-2ubuntu0.9) ...
+    Setting up ubuntu-pro-client (38ubuntu0~24.04) ...
+    Installing new version of config file /etc/apparmor.d/ubuntu_pro_esm_cache ...
+    Setting up polkitd (124-2ubuntu1.24.04.4) ...
+    Setting up ubuntu-pro-client-l10n (38ubuntu0~24.04) ...
+    Setting up udisks2 (2.10.1-6ubuntu1.5) ...
+    Setting up needrestart (3.6-7ubuntu4.6) ...
+    Installing new version of config file /etc/needrestart/notify.d/400-notify-send ...
+    Setting up console-setup (1.226ubuntu1.1) ...
+    update-initramfs: deferring update (trigger activated)
+    Setting up vim (2:9.1.0016-1ubuntu7.20) ...
+    Setting up gpg-wks-client (2.4.4-2ubuntu17.6) ...
+    Setting up libcurl4t64:amd64 (8.5.0-2ubuntu10.16) ...
+    Setting up bind9-libs:amd64 (1:9.18.39-0ubuntu0.24.04.9) ...
+    Setting up openssh-client (1:9.6p1-3ubuntu13.20) ...
+    Setting up libcurl3t64-gnutls:amd64 (8.5.0-2ubuntu10.16) ...
+    Setting up linux-headers-generic (6.8.0-151.151) ...
+    Setting up linux-tools-6.8.0-151 (6.8.0-151.151) ...
+    Setting up netplan.io (1.1.2-8ubuntu1~24.04.3) ...
+    Setting up git (1:2.43.0-1ubuntu7.4) ...
+    Setting up linux-tools-6.8.0-151-generic (6.8.0-151.151) ...
+    Setting up curl (8.5.0-2ubuntu10.16) ...
+    Setting up bind9-host (1:9.18.39-0ubuntu0.24.04.9) ...
+    Setting up snapd (2.78+ubuntu24.04) ...
+    Installing new version of config file /etc/apparmor.d/usr.lib.snapd.snap-confine.real ...
+    snapd.failure.service is a disabled or a static unit not running, not starting it.
+    snapd.gpio-chardev-setup.target is a disabled or a static unit not running, not starting it.
+    snapd.snap-repair.service is a disabled or a static unit not running, not starting it.
+    Setting up openssh-sftp-server (1:9.6p1-3ubuntu13.20) ...
+    Setting up cloud-init (26.2-0ubuntu1~24.04.2) ...
+    Installing new version of config file /etc/cloud/templates/hosts.azurelinux.tmpl ...
+    Installing new version of config file /etc/cloud/templates/sources.list.debian.tmpl ...
+    Installing new version of config file /etc/profile.d/Z99-cloud-locale-test.sh ...
+    Installing new version of config file /etc/profile.d/Z99-cloudinit-warnings.sh ...
+    Setting up linux-headers-virtual (6.8.0-151.151) ...
+    Setting up openssh-server (1:9.6p1-3ubuntu13.20) ...
+    Setting up linux-virtual (6.8.0-151.151) ...
+    Setting up bind9-dnsutils (1:9.18.39-0ubuntu0.24.04.9) ...
+    Setting up libheif-plugin-aomdec:amd64 (1.17.6-1ubuntu4.10) ...
+2026-11-27T03:53:13.420Z INFO  [step 3 Apply updates] Setting up libheif1:amd64 (1.17.6-1ubuntu4.10) ...
+    Setting up libheif-plugin-aomenc:amd64 (1.17.6-1ubuntu4.10) ...
+    Processing triggers for libc-bin (2.39-0ubuntu8.12) ...
+    Processing triggers for ufw (0.36.2-6) ...
+    Processing triggers for systemd (255.4-1ubuntu8.19) ...
+    Processing triggers for man-db (2.12.0-4build2) ...
+    Processing triggers for plymouth-theme-ubuntu-text (24.004.60-1ubuntu7.2) ...
+    update-initramfs: deferring update (trigger activated)
+    Processing triggers for dbus (1.14.10-4ubuntu4.1) ...
+    Processing triggers for sgml-base (1.31) ...
+    Processing triggers for debianutils (5.17build1) ...
+    Processing triggers for install-info (7.1-3build2) ...
+    Processing triggers for initramfs-tools (0.142ubuntu25.8) ...
+    update-initramfs: Generating /boot/initrd.img-6.8.0-137-generic
+2026-11-27T03:53:16.696Z INFO  [step 3 Apply updates] Processing triggers for linux-image-6.8.0-151-generic (6.8.0-151.151) ...
+    /etc/kernel/postinst.d/initramfs-tools:
+    update-initramfs: Generating /boot/initrd.img-6.8.0-151-generic
+2026-11-27T03:53:20.005Z INFO  [step 3 Apply updates] /etc/kernel/postinst.d/zz-update-grub:
+    Sourcing file `/etc/default/grub'
+    Sourcing file `/etc/default/grub.d/50-cloudimg-settings.cfg'
+    Generating grub configuration file ...
+    Found linux image: /boot/vmlinuz-6.8.0-151-generic
+    Found initrd image: /boot/initrd.img-6.8.0-151-generic
+    Found linux image: /boot/vmlinuz-6.8.0-137-generic
+    Found initrd image: /boot/initrd.img-6.8.0-137-generic
+    Warning: os-prober will not be executed to detect other bootable partitions.
+    Systems on them will not be added to the GRUB boot configuration.
+    Check GRUB_DISABLE_OS_PROBER documentation entry.
+    Adding boot menu entry for UEFI Firmware Settings ...
+    done
+    Restarting services...
+     /etc/needrestart/restart.d/systemd-manager
+     systemctl restart cron.service multipathd.service packagekit.service qemu-guest-agent.service systemd-journald.service systemd-networkd.service
+    Service restarts being deferred:
+     /etc/needrestart/restart.d/dbus.service
+     systemctl restart getty@tty1.service
+     systemctl restart liminal-40e0c02a83f74cb9-apply.service
+     systemctl restart serial-getty@ttyS0.service
+     systemctl restart systemd-logind.service
+    No containers need to be restarted.
+    No user sessions are running outdated binaries.
+    No VM guests are running outdated hypervisor (qemu) binaries on this host.
+2026-11-27T03:53:23.512Z INFO  [step 4 Reboot] Reboot (zone Default, executor core)
+2026-11-27T03:53:23.513Z INFO  [step 4 Reboot] The updates require a reboot
+2026-11-27T03:53:23.749Z INFO  [step 4 Reboot] Waiting: waiting for the target to restart
+2026-11-27T03:53:56.362Z INFO  [step 4 Reboot] Reboot: continuing (attempt 2)
+2026-11-27T03:53:56.809Z INFO  [step 4 Reboot] Back after 33 s
+2026-11-27T03:53:56.824Z INFO  [step 5 Health check] Health check (zone Default, executor core)
+2026-11-27T03:53:57.151Z INFO  [step 5 Health check] ok: Reachable: SSH works
+2026-11-27T03:53:57.162Z INFO  [step 5 Health check] ok: Services: 10 enabled services that ran before still run
+2026-11-27T03:53:57.163Z INFO  [step 5 Health check] ok: Failed units: no new failed units
+2026-11-27T03:53:57.164Z INFO  [step 5 Health check] FAILED: Command test /var/lib/dpkg/status -ot /var/tmp/before-patch: exit 1, expected 0
+2026-11-27T03:53:57.167Z INFO  [step 5 Health check] Waiting: health check failed, checking again in a minute
+2026-11-27T03:55:01.370Z INFO  [step 5 Health check] Health check: continuing (attempt 2)
+2026-11-27T03:55:02.138Z INFO  [step 5 Health check] ok: Reachable: SSH works
+2026-11-27T03:55:02.150Z INFO  [step 5 Health check] ok: Services: 10 enabled services that ran before still run
+2026-11-27T03:55:02.151Z INFO  [step 5 Health check] ok: Failed units: no new failed units
+2026-11-27T03:55:02.152Z INFO  [step 5 Health check] FAILED: Command test /var/lib/dpkg/status -ot /var/tmp/before-patch: exit 1, expected 0
+2026-11-27T03:56:06.375Z INFO  [step 5 Health check] Health check: continuing (attempt 3)
+2026-11-27T03:56:07.092Z INFO  [step 5 Health check] ok: Reachable: SSH works
+2026-11-27T03:56:07.102Z INFO  [step 5 Health check] ok: Services: 10 enabled services that ran before still run
+2026-11-27T03:56:07.104Z INFO  [step 5 Health check] ok: Failed units: no new failed units
+2026-11-27T03:56:07.105Z INFO  [step 5 Health check] FAILED: Command test /var/lib/dpkg/status -ot /var/tmp/before-patch: exit 1, expected 0
+2026-11-27T03:56:07.109Z WARN  [step 5 Health check] Health check found a problem: Unhealthy: Command test /var/lib/dpkg/status -ot /var/tmp/before-patch: exit 1, expected 0
+2026-11-27T03:56:07.114Z INFO  [step 6 Roll back] Roll back (zone Default, executor core)
+2026-11-27T03:56:07.115Z INFO  [step 6 Roll back] Rolling back because the health check failed
+2026-11-27T03:56:07.117Z INFO  [step 6 Roll back] Rolling back qemu 9021 to snapshot liminal_40e0c02a83f7
+2026-11-27T03:56:07.118Z INFO  [step 6 Roll back] Proxmox API: POST /api2/json/nodes/pve-p1/qemu/9021/snapshot/liminal_40e0c02a83f7/rollback
+2026-11-27T03:56:07.133Z INFO  [step 6 Roll back] Proxmox API: HTTP 200
+2026-11-27T03:56:09.151Z INFO  [step 6 Roll back] Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9021/status/current
+2026-11-27T03:56:09.173Z INFO  [step 6 Roll back] Proxmox API: HTTP 200
+2026-11-27T03:56:09.175Z INFO  [step 6 Roll back] Starting the guest
+2026-11-27T03:56:09.176Z INFO  [step 6 Roll back] Proxmox API: POST /api2/json/nodes/pve-p1/qemu/9021/status/start
+2026-11-27T03:56:09.190Z INFO  [step 6 Roll back] Proxmox API: HTTP 200
+2026-11-27T03:56:11.223Z INFO  [step 7 Health check after rollback] Health check after rollback (zone Default, executor core)
+2026-11-27T03:56:20.639Z INFO  [step 7 Health check after rollback] ok: Reachable: SSH works
+2026-11-27T03:56:20.650Z INFO  [step 7 Health check after rollback] ok: Services: 10 enabled services that ran before still run
+2026-11-27T03:56:20.652Z INFO  [step 7 Health check after rollback] ok: Failed units: no new failed units
+2026-11-27T03:56:20.653Z INFO  [step 7 Health check after rollback] ok: Command test /var/lib/dpkg/status -ot /var/tmp/before-patch: exit 0, expected 0
+2026-11-27T03:56:20.661Z INFO  [step 8 Clean up] Clean up (zone Default, executor core)
+2026-11-27T03:56:25.161Z WARN  [job] Job rolled_back: Rolled back after a failed health check; healthy again

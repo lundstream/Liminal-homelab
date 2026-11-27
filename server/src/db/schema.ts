@@ -158,6 +158,8 @@ export const rings = pgTable('rings', {
   mode: text().$type<'automatic' | 'approve'>().notNull(),
   window: jsonb().$type<{ days: number[]; start: string; durationMinutes: number }>().notNull(),
   sortOrder: integer().notNull().default(50),
+  /** Item 47: updates that fix a known exploited vulnerability skip the waiting days (off by default). */
+  fastKev: boolean().notNull().default(false),
   zoneId: uuid().references(() => zones.id, { onDelete: 'restrict' }),
   createdAt: tz().notNull().defaultNow(),
   updatedAt: tz().notNull().defaultNow(),
@@ -226,7 +228,7 @@ export const pendingUpdates = pgTable('pending_updates', {
   currentVersion: text(),
   security: boolean().notNull().default(false),
   severity: text(),
-  data: jsonb().$type<{ advisories?: string[]; cves?: string[]; title?: string | null }>().notNull().default({}),
+  data: jsonb().$type<{ advisories?: string[]; cves?: string[]; title?: string | null; source?: { name: string; version: string | null; currentVersion: string | null } | null }>().notNull().default({}),
   firstSeenAt: tz().notNull(),
   lastSeenAt: tz().notNull(),
   resolvedAt: tz(),
@@ -237,6 +239,73 @@ export const pendingUpdates = pgTable('pending_updates', {
   uniqueIndex('pending_updates_uq').on(t.targetId, t.subject, t.name, t.newVersion),
   index('pending_updates_open_idx').on(t.targetId).where(sql`${t.resolvedAt} is null`),
 ]);
+
+// ---------------------------------------------------------------------------
+// Item 49: what is installed where. The current list per machine (from the state collection), the
+// changes between two collections (never a full copy per collection), and per machine when its list
+// was last read. A change is the app's when a job of the app explains it (services/installed.ts).
+// ---------------------------------------------------------------------------
+export const installedPackages = pgTable('installed_packages', {
+  targetId: uuid().notNull().references((): AnyPgColumn => targets.id, { onDelete: 'cascade' }),
+  name: text().notNull(),
+  /** dpkg or rpm architecture; on Windows the registry view (x64, x86); '' when none. */
+  arch: text().notNull().default(''),
+  version: text().notNull().default(''),
+  /** Linux: the source package, when it differs from the name. */
+  source: text(),
+  /** Windows: the uninstall entry's Publisher. */
+  publisher: text(),
+  /** Windows: the entry's InstallDate (YYYY-MM-DD). */
+  installedOn: text(),
+  /** The collection that first saw this exact version here. */
+  firstSeenAt: tz().notNull(),
+}, (t) => [
+  uniqueIndex('installed_packages_uq').on(t.targetId, t.name, t.arch, t.version),
+  index('installed_packages_name_idx').on(sql`lower(${t.name})`),
+]);
+
+export const installedChanges = pgTable('installed_changes', {
+  id: bigserial({ mode: 'number' }).primaryKey(),
+  targetId: uuid().notNull().references((): AnyPgColumn => targets.id, { onDelete: 'cascade' }),
+  name: text().notNull(),
+  arch: text().notNull().default(''),
+  change: text().$type<'added' | 'removed' | 'changed'>().notNull(),
+  fromVersion: text(),
+  toVersion: text(),
+  /** The collection that saw it, and the one before (the change happened in between). */
+  seenAt: tz().notNull(),
+  sinceAt: tz().notNull(),
+  /** True when a job of the app explains it (a patch, a software install or removal, a rollback). */
+  byApp: boolean().notNull(),
+  jobId: uuid().references((): AnyPgColumn => jobs.id, { onDelete: 'set null' }),
+  /** Why it counts as the app's ("patch", "install of 7-Zip", "rollback"); null when outside. */
+  why: text(),
+}, (t) => [
+  index('installed_changes_target_idx').on(t.targetId, t.seenAt),
+  index('installed_changes_seen_idx').on(t.seenAt),
+]);
+
+export const installedScans = pgTable('installed_scans', {
+  targetId: uuid().primaryKey().references((): AnyPgColumn => targets.id, { onDelete: 'cascade' }),
+  source: text().$type<'dpkg' | 'rpm' | 'registry'>().notNull(),
+  /** The last list read in full; changes are counted from here. */
+  collectedAt: tz().notNull(),
+  /** The collection before it (null until a second one). */
+  previousAt: tz(),
+  /** The first list: everything in it was there before the app looked. */
+  baselineAt: tz().notNull(),
+  count: integer().notNull(),
+  /** The last list was incomplete (limit or cut output): nothing was taken as removed. */
+  truncated: boolean().notNull().default(false),
+  /** The last attempt, and its error when the list could not be read (the list is kept). */
+  attemptedAt: tz().notNull(),
+  error: text(),
+  /**
+   * Jobs whose change of the machine had ended when the last list was read: they explain nothing in a
+   * later collection (exact even when two collections and a job share a timestamp).
+   */
+  settledJobIds: jsonb().$type<string[]>().notNull().default([]),
+});
 
 // ---------------------------------------------------------------------------
 // Findings (item 5): vulnerabilities from the scanner (container images) and
@@ -279,6 +348,25 @@ export const findings = pgTable('findings', {
  * severity stays on the finding; `findings.known()` gives both, so a module that writes about a
  * CVE says what the vulnerability watch's page says.
  */
+/**
+ * Item 47 (D-209): what a pending update fixes, as an official source says (Debian's security
+ * tracker, Ubuntu's notices, Microsoft's update guide), and which of those CVEs are in CISA's catalogue
+ * of known exploited vulnerabilities. Written by a module with `updates.annotate`; a row says only what
+ * is known, from where and when, never that a machine is free of vulnerabilities.
+ */
+export const updateFixes = pgTable('update_fixes', {
+  pendingUpdateId: uuid().primaryKey().references((): AnyPgColumn => pendingUpdates.id, { onDelete: 'cascade' }),
+  cves: jsonb().$type<string[]>().notNull().default([]),
+  /** The subset of `cves` in CISA's catalogue of known exploited vulnerabilities. */
+  kev: jsonb().$type<string[]>().notNull().default([]),
+  /** The source that said so ("Debian security tracker"). */
+  source: text().notNull(),
+  /** When that source's data was fetched. */
+  fetchedAt: tz().notNull(),
+  moduleId: text().notNull(),
+  updatedAt: tz().notNull(),
+}, (t) => [index('update_fixes_kev_idx').on(t.pendingUpdateId).where(sql`jsonb_array_length(${t.kev}) > 0`)]);
+
 export const vulnRatings = pgTable('vuln_ratings', {
   vulnId: text().primaryKey(),
   severity: text().$type<Severity>().notNull(),

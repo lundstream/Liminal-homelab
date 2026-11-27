@@ -33,18 +33,20 @@ import { launch } from './lib/cdp.mjs';
 
 const REPO = path.resolve(import.meta.dirname, '..');
 const LAB = path.join(REPO, '.dev', 'lab');
-const CFG_FILE = path.join(LAB, 'lab.json');
+// Item 46: LIMINAL_LAB_APP=lab-fresh (and LIMINAL_LAB_HOST) drives a second app VM with a config of its own.
+const APP = process.env.LIMINAL_LAB_APP ?? 'lab-app';
+const CFG_FILE = path.join(LAB, APP === 'lab-app' ? 'lab.json' : `${APP}.json`);
 const SSH_CFG = path.join(LAB, 'ssh_config');
-const CERT = path.join(LAB, 'app-cert.pem');
+const CERT = path.join(LAB, APP === 'lab-app' ? 'app-cert.pem' : `${APP}-cert.pem`);
 export const SHOTS = path.join(REPO, 'docs', 'competition', 'screens', 'real');
 const cfg = fs.existsSync(CFG_FILE) ? JSON.parse(fs.readFileSync(CFG_FILE, 'utf8')) : {};
 const saveCfg = () => fs.writeFileSync(CFG_FILE, `${JSON.stringify(cfg, null, 2)}\n`);
-const APP_HOST = cfg.appHost ?? '192.168.1.220';
+const APP_HOST = cfg.appHost ?? process.env.LIMINAL_LAB_HOST ?? '192.168.1.220';
 const BASE = `https://${APP_HOST}`;
 
 // Node's fetch checks the app's certificate against the pinned copy, and the Proxmox UI's
 // against the node's own CA (no "ignore errors").
-const BUNDLE = path.join(LAB, 'ca-bundle.pem');
+const BUNDLE = path.join(LAB, APP === 'lab-app' ? 'ca-bundle.pem' : `${APP}-ca-bundle.pem`);
 if (!process.env.NODE_EXTRA_CA_CERTS && fs.existsSync(BUNDLE) && process.argv[2] !== 'cert') {
   const r = spawnSync(process.execPath, process.argv.slice(1), { stdio: 'inherit', env: { ...process.env, NODE_EXTRA_CA_CERTS: BUNDLE } });
   process.exit(r.status ?? 1);
@@ -141,7 +143,19 @@ export async function open(page, p, landmark) {
   if (landmark) await page.waitText(landmark, 30_000);
 }
 /** Saves the whole page (or the open dialog) as docs/competition/screens/real/<name>.png. */
+/** Shots and texts of a second app VM (item 46) carry its name: a real shot of the first is never overwritten. */
+const TAG = process.env.LIMINAL_LAB_TAG ? `${process.env.LIMINAL_LAB_TAG}-` : '';
+const ownName0 = (name) => (APP === 'lab-app' || name.startsWith(`${APP}-`) ? name : `${APP}-${TAG}${name}`);
+// A shot already committed is never overwritten (item 48: lab-nosnap's shots of item 29 were, once): a new name instead.
+const committed = (file) => spawnSync('git', ['ls-files', '--error-unmatch', file], { cwd: REPO, stdio: 'ignore' }).status === 0;
+const ownName = (name) => {
+  const n = ownName0(name);
+  if (!['png', 'txt'].some((ext) => committed(path.join(SHOTS, `${n}.${ext}`)))) return n;
+  say(`${n} is a committed shot: saving as ${n}-c7`);
+  return `${n}-c7`;
+};
 export async function shot(page, name, { full = true, dir = SHOTS } = {}) {
+  name = ownName(name);
   const { width, height } = page.size;
   if (full) {
     const h = await page.evaluate('Math.min(7000, Math.max(document.documentElement.scrollHeight, document.body.scrollHeight, (document.querySelector(".modal")?.scrollHeight ?? 0) + 140))');
@@ -155,6 +169,7 @@ export async function shot(page, name, { full = true, dir = SHOTS } = {}) {
   return file;
 }
 export function saveText(name, text) {
+  name = ownName(name);
   const file = path.join(SHOTS, `${name}.txt`);
   fs.mkdirSync(SHOTS, { recursive: true });
   fs.writeFileSync(file, text.endsWith('\n') ? text : `${text}\n`);
@@ -191,7 +206,7 @@ async function waitJobPage(page) {
 // Commands
 // ---------------------------------------------------------------------------
 async function cert() {
-  const pem = ssh('lab-app', 'sudo cat /etc/liminal/tls/cert.pem');
+  const pem = ssh(APP, 'sudo cat /etc/liminal/tls/cert.pem');
   const x = new crypto.X509Certificate(pem);
   fs.writeFileSync(CERT, `${pem}\n`);
   cfg.appHost = APP_HOST;
@@ -206,7 +221,7 @@ async function cert() {
 }
 
 async function setup() {
-  const token = ssh('lab-app', 'cd /opt/liminal-homelab && sudo docker compose exec -T app node server/dist/cli.js setup-token').split('\n').pop().trim();
+  const token = ssh(APP, 'cd /opt/liminal-homelab && sudo docker compose exec -T app node server/dist/cli.js setup-token').split('\n').pop().trim();
   cfg.user = cfg.user ?? 'owner';
   cfg.password = cfg.password ?? crypto.randomBytes(18).toString('base64url');
   saveCfg();
@@ -222,7 +237,8 @@ async function setup() {
     await page.click('Create admin');
     await page.waitFor('!!document.querySelector("nav")', 20_000);
     say(`admin "${cfg.user}" created through the setup page (password in .dev/lab/lab.json)`);
-    await shot(page, '00-first-sign-in-overview');
+    // A second app VM (item 46) must not overwrite the first one's real shot.
+    await shot(page, APP === 'lab-app' ? '00-first-sign-in-overview' : `${APP}-first-sign-in-overview`);
     if (page.errors.length) say('console errors:', page.errors.join(' | '));
   } finally { await page.close(); }
 }
@@ -321,8 +337,25 @@ async function linux(name, address) {
     const pub = await page.evaluate('document.querySelector(".modal pre.log")?.textContent.trim()');
     if (!pub?.startsWith('ssh-ed25519 ')) throw new Error('no public key in the dialog');
     await shot(page, `${name}-1-install-the-key`);
-    // The guide's three commands, run on the VM by a user with sudo (the lab admin).
-    ssh(name, `echo '${pub}' | sudo tee /home/liminal/.ssh/authorized_keys >/dev/null && sudo chown liminal:liminal /home/liminal/.ssh/authorized_keys && sudo chmod 600 /home/liminal/.ssh/authorized_keys`);
+    const from = process.env.LIMINAL_LAB_FROM;
+    if (from) {
+      // Item 46: docs/setup-linux.md step 2 line by line, as root, the key limited to the app VM. A
+      // line that fails (a user that exists already) is shown, and the next line still runs, as when typed.
+      const lines = [
+        'useradd -m -s /bin/bash liminal',
+        'install -d -m 700 -o liminal -g liminal /home/liminal/.ssh',
+        `echo 'from="${from}" ${pub}' > /home/liminal/.ssh/authorized_keys`,
+        'chown liminal:liminal /home/liminal/.ssh/authorized_keys',
+        'chmod 600 /home/liminal/.ssh/authorized_keys',
+        "echo 'liminal ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/liminal",
+        'chmod 440 /etc/sudoers.d/liminal',
+      ];
+      const out = ssh(name, 'sudo bash -s 2>&1; true', `${lines.map((l) => `${l} || echo "exit $? from: ${l.split(' ')[0]}"`).join('\n')}\n`);
+      say(`setup-linux.md step 2 on ${name}:${out ? `\n${out}` : ' no output'}`);
+    } else {
+      // The guide's three commands, run on the VM by a user with sudo (the lab admin).
+      ssh(name, `echo '${pub}' | sudo tee /home/liminal/.ssh/authorized_keys >/dev/null && sudo chown liminal:liminal /home/liminal/.ssh/authorized_keys && sudo chmod 600 /home/liminal/.ssh/authorized_keys`);
+    }
     say('public key installed on the VM with the guide\'s commands');
     await page.click('I installed it: test the connection');
     await page.waitText('Confirm identity', 30_000);
@@ -382,8 +415,8 @@ export async function dry(name, shotName) {
   } finally { await page.close(); }
 }
 
-export async function patch(name, shotName, framesDir) {
-  const page = await browser({ height: 1000 });
+export async function patch(name, shotName, framesDir, scheme = 'light') {
+  const page = await browser({ height: 1000, scheme });
   try {
     await signIn(page);
     await rowButton(page, name, 'Patch');
@@ -483,8 +516,8 @@ export async function collect(name, shotName) {
 }
 
 /** The Overview's update count of a target, opened (read only: nothing is collected). */
-export async function updatesShot(name, shotName) {
-  const page = await browser();
+export async function updatesShot(name, shotName, scheme = 'light', width = 1360) {
+  const page = await browser({ scheme, width: Number(width) });
   try {
     await signIn(page);
     await open(page, '/', 'Inventory');
@@ -497,6 +530,9 @@ export async function updatesShot(name, shotName) {
     if (!clicked) throw new Error('no update count on the overview');
     await page.waitText('Pending updates:');
     await sleep(1500);
+    // Item 47: a phone must not scroll sideways (CVE lists have no space to break at).
+    if (await page.evaluate('document.documentElement.scrollWidth > document.documentElement.clientWidth + 1')) say(`${shotName}: HORIZONTAL SCROLL`);
+    if (page.errors.length) say(`${shotName}: console errors: ${page.errors.join(' | ')}`);
     saveText(shotName, await dialogText(page));
     await shot(page, shotName);
   } finally { await page.close(); }
@@ -1196,6 +1232,7 @@ const B_CHECK = 'test /var/lib/dpkg/status -ot /var/tmp/before-patch';
  * lab-linux back at before-test, scenario B exactly as the guide says, and the result checked
  * from outside as in item 25. Throws unless the job ended rolled back and healthy.
  */
+const gateFrames = { dir: undefined, scheme: 'light' };
 async function gate(label) {
   if (!label) throw new Error('usage: gate <label> (names the screenshots gate-<label>-*)');
   const started = Math.floor(Date.now() / 1000);
@@ -1214,7 +1251,8 @@ async function gate(label) {
   await preflight('lab-linux', `gate-${label}-1-preflight`);
   const dryJob = await dry('lab-linux', `gate-${label}-2-dry-run`);
   if (dryJob.status !== 'succeeded') throw new Error(`the dry run ended ${dryJob.status}: ${dryJob.summary}`);
-  const job = await patch('lab-linux', `gate-${label}-3-rolled-back`);
+  // Item 45: --frames <dir> [--scheme dark] also captures the live job page every 2 s.
+  const job = await patch('lab-linux', `gate-${label}-3-rolled-back`, gateFrames.dir, gateFrames.scheme);
   const lines = [`Release gate "${label}", branch ${currentBranch()} (${execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: REPO, encoding: 'utf8' }).trim()}), ${new Date().toISOString()}`,
     `Job ${job.id}: ${job.status}: ${job.summary}`];
   // From outside, as root and as the lab admin.
@@ -1243,7 +1281,7 @@ async function gate(label) {
 const [cmd, ...rest] = process.argv.slice(2);
 const flag = (n) => { const i = rest.indexOf(`--${n}`); if (i < 0) return undefined; const v = rest[i + 1]; rest.splice(i, 2); return v; };
 const commands = {
-  cert, setup, mail, proxmox, deploy, gate: () => gate(rest[0]),
+  cert, setup, mail, proxmox, deploy, gate: () => { const d = flag('frames'); gateFrames.dir = d && path.resolve(d); gateFrames.scheme = flag('scheme') ?? 'light'; return gate(rest[0]); },
   reset: () => resetGuest(rest[0], rest[1], rest[2]),
   'd-script': dScript, 'd-schedule': () => dSchedule(rest[0]), 'd-reschedule': () => dReschedule(rest[0]), 'd-wait': dWait, 'd-v2': dV2,
   'win-ssh': winSsh, windows: () => windows(rest[0], rest[1]), 'win-trust': () => winTrust(rest[0]), helper: () => helper(rest[0], rest[1]),
@@ -1255,12 +1293,12 @@ const commands = {
   test: () => testRow(rest[0], rest[1]),
   preflight: () => preflight(rest[0], rest[1]),
   dry: () => dry(rest[0], rest[1]),
-  patch: () => { const f = flag('frames'); return patch(rest[0], rest[1], f && path.resolve(f)); },
+  patch: () => { const f = flag('frames'); const s = flag('scheme') ?? 'light'; return patch(rest[0], rest[1], f && path.resolve(f), s); },
   'check-add': () => checkAdd(rest[0], rest[1], rest.slice(2).join(' ')),
   'check-remove': () => checkRemove(rest[0]),
   collect: () => collect(rest[0], rest[1]),
   updates: () => updates(rest[0]),
-  'updates-shot': () => updatesShot(rest[0], rest[1]),
+  'updates-shot': () => updatesShot(rest[0], rest[1], rest[2], rest[3]),
   'release-all': () => releaseAll(rest[0]),
   shot: () => shotPage(rest[0], rest[1], rest[2]),
   job: () => job(rest[0], rest[1]),

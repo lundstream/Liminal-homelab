@@ -12,6 +12,7 @@ import { BRAND } from '../brand';
 import { BrandMark } from './BrandMark';
 import { SettingsPage } from '../pages/Settings';
 import { FindingsPage } from '../pages/Findings';
+import { InstalledPage } from '../pages/Installed';
 import { RingsPage } from '../pages/Rings';
 import { JobsPage } from '../pages/Jobs';
 import { JobDetailPage } from '../pages/JobDetail';
@@ -19,6 +20,7 @@ import { ScheduleDetailPage, SchedulesPage } from '../pages/Schedules';
 import { ZonesProvider } from '../zones';
 import { ModulePage } from '../pages/ModulePage';
 import { useModules } from '../modules/useModules';
+import { DemoBanner, demoInfo } from './DemoBanner';
 
 export interface PageProps {
   me: Me;
@@ -37,6 +39,7 @@ const NAV: Array<{ to: string; label: string; match: string[] }> = [
   { to: '/jobs', label: 'Jobs', match: ['/jobs', '/jobs/:id'] },
   { to: '/schedules', label: 'Schedules', match: ['/schedules', '/schedules/:id'] },
   { to: '/findings', label: 'Findings', match: ['/findings'] },
+  { to: '/installed', label: 'Installed', match: ['/installed'] },
   { to: '/rings', label: 'Rings', match: ['/rings'] },
   { to: '/targets', label: 'Targets', match: ['/targets', '/targets/:id', '/credentials'] },
   { to: '/settings', label: 'Settings', match: ['/settings'] },
@@ -51,6 +54,7 @@ const ROUTES: RouteDef[] = [
   { path: '/schedules', component: SchedulesPage },
   { path: '/schedules/:id', component: ScheduleDetailPage },
   { path: '/findings', component: FindingsPage },
+  { path: '/installed', component: InstalledPage },
   { path: '/rings', component: RingsPage },
   { path: '/targets', component: TargetsPage },
   { path: '/settings', component: SettingsPage },
@@ -91,6 +95,8 @@ export function Shell({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) 
 
   return (
     <ZonesProvider>
+      <div className={demoInfo() ? 'demo-top' : undefined}>
+      <DemoBanner />
       <header className="topbar">
         <Link to="/" className="brand">
           <BrandMark />
@@ -114,6 +120,7 @@ export function Shell({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) 
           </button>
         </span>
       </header>
+      </div>
       <main>
         {page ? <page.def.component me={me} params={page.params} /> : <Placeholder title="Page not found" />}
       </main>

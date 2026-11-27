@@ -21,7 +21,7 @@ to 34: the website's promises on real machines, the licence and going public, th
 identity, the modules vulnerability watch and language-model reports, closing; `item-16` was
 merged into main after the release gate; work is on the branch `next`, and reaches main only
 through the gate: `node scripts/lab.mjs gate <label>`, then a merge commit, D-178; items 29 to
-34 are done, and `next` was merged into main after the gate passed on it on 26 November, D-195) and **docs/brief-continuation-6.md** (items 35 to 43: tokens counted completely, screenshots for the website, a status page and a wall view, the app's own patch state, backup status from Proxmox Backup Server, outside services, portals, ntfy and Discord, close; again on `next`, fast-forwarded to main, reaching main only through the gate; the owner is away, so decide, record, carry on; items 35 to 43 are done, and `next` was merged into main (a00965e) after the gate passed on 27 November, D-205). What has been verified for
+34 are done, and `next` was merged into main after the gate passed on it on 26 November, D-195) and **docs/brief-continuation-6.md** (items 35 to 43: tokens counted completely, screenshots for the website, a status page and a wall view, the app's own patch state, backup status from Proxmox Backup Server, outside services, portals, ntfy and Discord, close; again on `next`, fast-forwarded to main, reaching main only through the gate; the owner is away, so decide, record, carry on; items 35 to 43 are done, and `next` was merged into main (a00965e) after the gate passed on 27 November, D-205) and **docs/brief-continuation-7.md** (items 44 to 51: a demo anyone can start with one command, the README for a stranger in English and Swedish, the install guide tried as a stranger on a fresh lab guest, the CVEs that pending updates fix, fakes made real on the lab, a software inventory, certificate expiry, close; on `next` from main 076b2ba, reaching main only through the gate; the repository becomes public around 28 November, so what a stranger sees comes first and every claim must have been shown to work). What has been verified for
 real and what only against fakes is in **docs/verification-log.md**; add to it
 whenever something is checked against a real service. **docs/competition/** is the
 owner's SweClockers entry material, in Swedish (no dashes as punctuation): keep it
@@ -77,6 +77,8 @@ docker-compose.dev.yml  dev Postgres only (port 5435)
 | Real Linux test target | `docker build -t liminal-dev-linux-target deploy/dev/test-target` then `docker compose -f docker-compose.dev.yml --profile targets up -d` (sshd on 127.0.0.1:2222, user `liminal`). For real packages to upgrade, build with `--build-arg BASE=debian:trixie-20261005-slim` (an older dated Debian 13); `up -d --force-recreate linux-target` resets it (new host key: confirm it again) |
 | Real paths through the API | with `npm run dev` running (`LIMINAL_USER`, `LIMINAL_PASSWORD` for the dev admin; `LIMINAL_OLLAMA=http://<server>:11434` for `logs`): `node scripts/verify-dev.mjs linux` (dev Debian: dry run, real patch job), `docker` and `compose` (a good and a broken container update), `stop` (no safety net), `mail` (every mail type), `scripts` (item 16.2: script schedules on the dev Debian: success with a secret, wrong exit code, timeout), `software-on` then restart, `software` (item 16.3: install tree, again, uninstall, a failing install), `software-off`, `logs-on` then restart, `logs <machine>` (log analysis with the LAN Ollama), `log <job id>` (a job as text). `node scripts/read-mailpit.mjs <ISO time>` prints the mails since then |
 | Real Docker test host | `docker build -t liminal-dev-docker-target deploy/dev/docker-target`, same compose profile (Docker-in-Docker + sshd on 127.0.0.1:2223). Demo containers: `docker exec liminal-homelab-dev-docker-target-1 docker run -d --name web nginx:1.27-alpine`, and `deploy/dev/docker-target/demo-compose.yaml` copied to `/opt/demo/compose.yaml`, then `docker compose up -d` there (use `MSYS_NO_PATHCONV=1` in Git Bash) |
+| The public demo (item 44) | `docker compose -f docker-compose.demo.yml up --build` (from PowerShell, or Git Bash after `cd "C:/Dev/Liminal-homelab"`: from a `/c/...` path Compose 5 refuses the build), http://localhost:8080, `demo` / `demo`; `down` removes it. `node scripts/demo-check.mjs pages <dir>` (every page, both themes, 1360 and 390 px, the demo label), `patch <target> <dir>` (Patch now in the browser), `shots <dir> [dark]`. Code: `server/src/demo/` (guard, allow-list, seed), `providers/fake/demo-home.ts`; docs/demo.md; D-206 |
+| README pictures and links (item 45) | `node scripts/lab.mjs gate <label> --frames <dir> --scheme dark` (scenario B with the job page captured every 2 s), then `python scripts/frames-to-gif.py <dir> <out.gif>` (Pillow); `node scripts/check-links.mjs README.md README.sv.md docs/install.md` follows every link |
 | Demo homelab in the UI | put `LIMINAL_DEV_FAKES=1` in a repo-root `.env`, restart `npm run dev`, add targets with addresses `fake:pve` (Proxmox), `fake:docker01`, `fake:dc01`, `fake:pbs`, `fake:web-lab` (its update breaks nginx: a patch job shows a whole rollback; D-133). After a restart, run discovery on `pve` (`node scripts/verify-dev.mjs discover pve`) so new fake guests link |
 | SSH integration test | `LIMINAL_IT_SSH=1 npm test` (needs the test target) |
 | Real Trivy test | `LIMINAL_IT_TRIVY=1 npm test` (needs the production image `liminal-homelab:local`; runs the pinned Trivy through `docker run`) |
@@ -85,7 +87,7 @@ docker-compose.dev.yml  dev Postgres only (port 5435)
 | Real SMTP test | `LIMINAL_IT_SMTP=1 npm test` (needs mailpit) |
 | Real model test (log analysis) | `LIMINAL_IT_OLLAMA=http://<server>:11434 LIMINAL_IT_OLLAMA_MODEL=<a model already on it> npm test` (one analysis of a synthetic digest; never pulls a model). The owner's LAN Ollama is at 192.168.1.100 |
 | Log analysis in the dev UI | Settings, Modules, switch on, restart `npm run dev`; Logs, set the backend, switch a demo machine on, *Collect now*. Switch the module off again afterwards so a dev run does not call the backend on its own |
-| Install test (fresh Debian 13) | `docker volume create liminal-install-test-docker` then `docker run --rm --privileged -v liminal-install-test-docker:/var/lib/docker -v <repo>:/src:ro debian:trixie bash /src/deploy/dev/install-test/run.sh` (installs Docker, the app, re-runs, backup, restore, update; ends with `ALL INSTALL CHECKS PASSED`; remove the volume afterwards) |
+| Install test (fresh Debian 12 or 13) | `docker volume create liminal-install-test-docker` then `docker run --rm --privileged -v liminal-install-test-docker:/var/lib/docker -v <repo>:/src:ro debian:trixie bash /src/deploy/dev/install-test/run.sh` (`debian:bookworm` for Debian 12; installs Docker, the app, re-runs, backup, restore, update; ends with `ALL INSTALL CHECKS PASSED`; use a new volume each time and remove it afterwards: one left by a failed run restarts its containers) |
 | Windows helper functions on this workstation (read only, no elevation) | `powershell -NoProfile -ExecutionPolicy Bypass -File deploy\dev\helper-check.ps1` (and with `pwsh`): dot-sources runner.ps1 and runs its checksum, safe extraction and winget lookup in a temp folder; installs nothing, creates no task, runs nothing as SYSTEM |
 | Shell lint | `docker run --rm -v <repo>:/mnt -w /mnt koalaman/shellcheck:v0.10.0 -x deploy/*.sh` |
 | UI check in a real browser | `scripts/lib/cdp.mjs` (headless Edge driver: `launch()`, `goto`, `fill(label, value)`, `click(text)`, `screenshot`) |
@@ -198,6 +200,40 @@ machines. Put it in a repo-root `.env` file or the environment.
   its origin shown, cut out of every error); per-channel delivery is `events.channels`, always merged in
   SQL (D-203). Never send to a public ntfy server or Discord from a test session.
 - A job started in its window runs to its end and says when it ran past the window (D-190).
+- Item 48 (D-212): Ubuntu (apt), AlmaLinux (dnf), PowerShell scripts, detection by registry value or command and a
+  restore from a Proxmox Backup Server ran for real; Fedora, RHEL itself, Windows Server 2019 and 2022 and clusters
+  did not. A refused connection names the port that was asked and the product's default (`connectPinned`). On the
+  lab, a failure is made for real (stop the service, damage a chunk, a real deadline), never in the database.
+  `scripts/lab.mjs` will not overwrite a committed screenshot (it adds a suffix): pick a new name.
+- Item 49 (D-211): the installed list is part of `TargetState` only on its way in (`state.installed`);
+  `collectTargetState` splits it off and `syncInstalled` (`services/installed.ts`) stores it: never put it in
+  `target_states`. A change is the app's only when `explainChange` says so; a new job type that changes software
+  should record what it touches in its memo (`touches`, `jobs/action.ts`) and get a rule there with a test. The
+  fakes report `installed` (plus each pending Linux update's current version) and a fake patch writes the new
+  versions into it. Windows reads the uninstall entries in HKLM, never winget (it would reach the internet from
+  the machine). Ran for real on the lab with dpkg, rpm and the registry.
+- Item 50 (D-210): the certificate watch (`services/certificates.ts`, Settings, Certificates) reads only endpoints
+  the app knows and host:port addresses the owner typed, never a range or anything found; the reader
+  (`transport/tls-cert.ts`, registered in `index.ts`) completes a TLS handshake, takes the certificate and closes
+  (`end()`, never a write); the app's own certificate is read from its file. `fake:` addresses are skipped and the
+  demo reads nothing. A core feature that is not a machine reaches the Status page and the wall through
+  `addStatusSection`. Test fixtures: `server/src/test/tls/` (`make-fixtures.sh`; their keys show up in gitleaks).
+- Item 47 (D-209): what a pending update fixes comes from a module (`updates.annotate`, table `update_fixes`),
+  never from the core fetching; `services/update-fixes.ts` reads it for the overview, Findings, Status and the
+  planner. Say the source and fetch time with every CVE statement and never call a machine free of
+  vulnerabilities. A module reads big JSON with `api.http.jsonValues` (only the paths it needs); compare Debian
+  versions with `modules/vuln-watch/dpkg-version.ts`, not `lib/version.ts`. The Linux collection records each
+  update's source package (`PendingUpdate.source`).
+- Item 44, the demo (D-206): only `LIMINAL_DEMO=1` in the process environment turns it on (the demo image
+  has it built in); never add a setting for it. In the demo the provider registry has no real provider, the
+  targets service refuses non-`fake:` addresses, `demo/guard.ts` refuses every socket but the database's,
+  DNS of other names and every other DNS query, UDP and child processes (installed by `demo/early.ts`, which
+  must stay the first import of `index.ts`, so no library keeps an unguarded function), the demo decides on
+  its database before any migration (`prepareDemoDatabase`: only an empty one or its own), and
+  `demo/policy.ts` is an allow-list: a new mutating route is
+  refused in the demo until it is listed there, so list it only if it stays inside the pretend home. The
+  story is played by the real job engine on a clock set back (`demo/seed.ts`); never insert job rows by
+  hand. A visitor's jobs keep a tenth of each wait (`RunnerOptions.waitScale`).
 - Item 31, the look (docs/design.md, D-187): colours only as tokens in `web/src/styles.css` (night
   under `:root[data-theme='dark']` and the `prefers-color-scheme` block, morning under `:root`);
   after changing one, `node scripts/contrast.mjs --md` must pass (text 4.5:1) and its table goes
@@ -254,8 +290,8 @@ machines. Put it in a repo-root `.env` file or the environment.
   `deploy/windows/helper/runner.ps1` (D-147). If runner.ps1 changes, raise
   `deploy/windows/helper/VERSION` and `HELPER_SINCE` for new job types; check it with the
   PowerShell parser (5.1 and 7). On the lab (items 25 to 27) Windows Update through the helper,
-  zip and winget installs ran for real; Windows PowerShell *scripts* have still only run against
-  fakes, so their "Verified only against fakes" line stays. Windows PowerShell 5.1 traps found
+  zip and winget installs ran for real, and in item 48 PowerShell scripts (scheduled, a secret, a failing
+  version rolled back) and registry and command detection did too. Windows PowerShell 5.1 traps found
   there: lines from `Get-Content` carry provider objects into `ConvertTo-Json` (make them plain
   strings, D-169); the app's bootstrap runs scripts in a child scope (no `-Scope Script`, D-166);
   winget as SYSTEM needs its framework packages on PATH (`Add-WingetDependencies`, D-175); the

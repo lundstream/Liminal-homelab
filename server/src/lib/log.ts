@@ -32,10 +32,10 @@ export function createLogger(component = 'liminal', level: LogLevel = (process.e
 export function createMemoryLogger(): Logger & { lines: string[] } {
   const lines: string[] = [];
   const mk = (component: string): Logger => ({
-    debug: (m) => lines.push(`debug [${component}] ${m}`),
-    info: (m) => lines.push(`info [${component}] ${m}`),
-    warn: (m) => lines.push(`warn [${component}] ${m}`),
-    error: (m) => lines.push(`error [${component}] ${m}`),
+    debug: (m, d) => lines.push(`debug [${component}] ${m}${d ? ` ${JSON.stringify(d)}` : ''}`),
+    info: (m, d) => lines.push(`info [${component}] ${m}${d ? ` ${JSON.stringify(d)}` : ''}`),
+    warn: (m, d) => lines.push(`warn [${component}] ${m}${d ? ` ${JSON.stringify(d)}` : ''}`),
+    error: (m, d) => lines.push(`error [${component}] ${m}${d ? ` ${JSON.stringify(d)}` : ''}`),
     child: (c) => mk(`${component}:${c}`),
   });
   return Object.assign(mk('test'), { lines });

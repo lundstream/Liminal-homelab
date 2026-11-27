@@ -2409,3 +2409,363 @@ lab-app's last. KB890830 on lab-win is no longer held: it was offered again for 
 36, and holding it again would be an owner's choice; docs/lab.md says what happens if it hangs again. The
 docs written after the merge (this record, the lab's state, the token count) are docs-only commits on
 `next`, merged the same way.
+
+**D-206 Item 44: the demo, a pretend home that cannot reach anything real.** A stranger should see the
+app work in five minutes without owning a Proxmox host, and the demo must never become a way to touch a
+real machine or a real database.
+- *One command*: `docker compose -f docker-compose.demo.yml up --build`, then http://localhost:8080/ and
+  `demo` / `demo`. The compose file builds the Dockerfile's new stage `demo` (the runtime without Trivy,
+  with `LIMINAL_DEMO=1` built in) and a Postgres whose data lives in `tmpfs`. The default target of the
+  Dockerfile is still the app, unchanged in what it contains (the runtime split into a stage of its own,
+  Trivy added on top). No prebuilt image is published: that would need a registry and a visibility the
+  owner decides; building from the source takes minutes the first time (docs/demo.md has the measured time).
+- *Only the environment turns it on*: `LIMINAL_DEMO=1` read from the process environment at start, never
+  from the dev `.env`, a setting or the database; a test checks that no setting names it. It refuses a
+  database that holds a user, target or credential it did not make (`prepareDemoDatabase`), and a normal
+  start refuses a database the demo made (`refuseDemoDatabase`, by its marker row `state:demo.database`, which only records who made the database and turns nothing on). Its database is
+  emptied and the story played again at every start, so a demo never mixes with a real installation.
+- *Nothing real can be reached*, three ways: the provider registry's new mode `demo` builds no real
+  provider at all, and the targets service refuses any address that is not `fake:`; an allow-list of
+  routes (`demo/policy.ts`: jobs, approvals, preflight, collection, rings, holds, checks, scripts,
+  schedules, portals) answers every other change with "Switched off in the demo", so targets,
+  credentials, trust, mail, channels, the language model, the backup server, module switches and
+  addresses, restart and password change are refused, and anything added later is refused until someone
+  lists it; and a guard under every library (`demo/guard.ts`) refuses any socket except to the
+  database's host and port, any DNS lookup of another name, UDP and child processes. The guard is
+  tested with a raw socket, fetch over http and https, DNS and spawn; fetch and SSH go through the same
+  `net.Socket.prototype.connect`. The backup and self-scan background tasks are left out in the demo,
+  its image scanner answers from a fixed list (made-up ids with the impossible year 0000, `CVE-0000-0101` and so on: real 2026 CVE numbers already reach the 90000s, found in item 47), its mailer
+  refuses, and its secret key lives only in memory.
+- *The history is made by the app*: `demo/seed.ts` adds the pretend home (`providers/fake/demo-home.ts`)
+  through the services the UI uses, then runs the real job engine against the fakes on a clock set back
+  up to 20 days: dry runs, three good patches, a container update, git01's failed health check and
+  rollback with its versions held, dc01 approved and patched, then a new update the real planner puts
+  in front of the owner for approval, and app01 past its deadline after joining its ring late. Nothing is
+  inserted into the job tables by hand. The rings' windows are set hours away from the start, except the
+  approval ring's, which is open, so a visit is not interrupted by a planner run.
+- *Watchable*: a visitor's job runs on the real clock, but the demo's runner keeps a tenth of every wait
+  (`RunnerOptions.waitScale`) and looks for work each second, and each package takes 1.5 s; web-lab fails
+  its check and rolls back in about a minute. Both are said in docs/demo.md.
+- *Labelled*: `/api/v1/auth/state` carries `demo` (the account) only in the demo; the UI shows a fixed,
+  unclosable label above the menu on every page, on the sign-in page (which names the account and can
+  fill it in) and on the wall view, and the browser title starts with "Demo".
+- *Localhost by default*: the compose file publishes on `127.0.0.1:8080`; `LIMINAL_DEMO_BIND` and
+  `LIMINAL_DEMO_PORT` change it. The demo serves http, so its cookie is not `Secure` (it follows TLS, as
+  before).
+- The boundary test now treats `demo/` as a second composition root: it may import the fake world and the
+  registry, never a real provider or a transport.
+
+**D-207 Item 45: the README for a stranger, and what it shows.** A visitor decides in a minute, so the
+README says what the app is in two sentences, shows a real rollback, gives the demo command, the real
+install in four steps, what undo means per kind of machine, what is real and what only faked, the
+modules, the security model, the licence, contributing and how it was made; everything else moved.
+- *The moving picture is new and real*: the B-frames of item 25 are real but in the old look and the
+  morning theme, and the brief wants the new look in the night theme. So scenario B ran again through the
+  gate on `next` (ed3ef76) with frames in the night theme (`node scripts/lab.mjs gate c7-frames --frames
+  <dir> --scheme dark`, a new option of the lab script): it passed, checked from outside. 121 frames, one
+  every 2 s; `scripts/frames-to-gif.py` (Pillow on the workstation, a tool, not a dependency) keeps every
+  second one, the top 760 px, 860 px wide, one palette: 61 frames, 1.7 MB,
+  `docs/competition/screens/real/B7-rollback-night.gif`. The frames themselves (20 MB) are not committed;
+  the gate's own shots are. The Status page shot (`R45-status-dark.png`) is from the same lab right after.
+- *Moved, not lost*: the old README's requirements, install details, every day, update, backup, where
+  things are, the documentation table and development are now docs/install.md, linked from the README;
+  the docs table also lists demo.md and verification-log.md.
+- *Only true sentences*: "the preflight fails anything with more rights than needed" held only for the
+  backup server's token (D-200), so the README says that; "Proxmox VE 8 or 9" became "the guides cover 8
+  and 9; it ran for real on 9.2"; apt is real, dnf is listed under fakes until item 48 says otherwise.
+- *README.sv.md* is the same content in Swedish without dashes as punctuation; the guides it links stay in
+  English and it says so.
+- *Followed*: `scripts/check-links.mjs` (new) follows every link and picture in both files, docs/install.md
+  and docs/demo.md: every relative path exists, the demo address answered. The demo commands were run as a
+  stranger would, from a fresh clone of the repository from GitHub (branch `next`, since main does not have
+  the demo yet), with `LIMINAL_DEMO_PORT=8090`: built, answered on 127.0.0.1:8090 only, and *Patch* on
+  web-lab and on docker01 in headless Edge did what the README says. The install commands are followed in
+  item 46 on a fresh lab guest.
+- *Found on the way*: the overview listed a machine once per rollback ("lab-linux, lab-linux, lab-linux,
+  lab-linux"); it now says "lab-linux (4 times)", with a test. And the test tooling's headless Edge was never
+  fully closed: about 150 browsers (1 144 processes) from this and the last session still served their
+  debugging ports, and a run that picked one of those random ports drove an old lab page, which showed as
+  console errors from the lab's address. `scripts/lib/cdp.mjs` now closes the browser over CDP, kills the
+  process tree, and never uses a port that answers; the leftovers were stopped by process id.
+
+**D-208 Item 46: the install guide tried as a stranger, on a fresh lab guest.** The README and the guides it
+links were followed on a new Debian 13 VM, `lab-fresh` (VMID 9020, the current Debian 13.8 cloud image, 2
+vCPU, 2 GB, 20 GB on local-lvm, tag `liminal-lab`; only the lab admin's key and the guest agent prepared,
+`deploy/dev/lab/lab-fresh.user-data`), typing only what the text says, as root through `sudo -i`.
+- *One step differed, as the brief allows*: the repository is private, so `git clone https://github.com/...`
+  became a clone of a git bundle of `next` copied over SSH (`git clone -b next /tmp/liminal-homelab.bundle
+  /opt/liminal-homelab`): the same checkout, without GitHub credentials on a lab machine. Two things were
+  the lab's state, not the guide's: the Proxmox user `liminal@pve`, the role `LiminalPatch` and the token
+  `patch` exist already, so `pveum user add` and `role add` answered "already exists" and the token's stored
+  secret stood in for the one `token add` prints; and lab-linux has the `liminal` user already, so `useradd`
+  answered the same. Every other line ran as written, the key with `from="<lab-fresh's address>"`.
+- *Round 1* (01:58:39 to 02:03:04 UTC, 4 min 25 s, typed by script): install.sh in 1 min 23 s, the
+  printed fingerprint the same as the certificate the browser was given, the setup page, the token as a
+  credential, the node (inventory only) with its TLS fingerprint compared with the guide's `openssl x509 -in
+  /etc/pve/local/pve-ssl.pem` line, lab-linux with a new key, linked to its VM by itself, *Preflight*: Ready,
+  the dry run: "preflight passed; the plan is ready". Found: the credential and target forms ask for a
+  *Name* that neither guide mentions; "as root" says nothing about signing in as another user, as on a
+  Debian cloud image (`sudo -i`); and the README said *Dry run* where the UI's path is *Preflight*, then
+  *Next: dry run*. The guides now say so (2c651d9).
+- *Round 2*, from the guest's clean snapshot with the corrected text (02:07:08 to 02:09:24 UTC, 2 min
+  16 s): no correction needed. The times are a script typing; a person reading the guides takes longer, and
+  that was not measured.
+- *Removed afterwards*: VM 9020 with its disk, its seed ISO and user-data on the host; its host key, SSH
+  entry, secret key copy, bundle and config on the workstation (the install logs stay in `.dev/lab/`).
+  lab-linux rolled back to `before-test` (its key file held lab-fresh's key), and lab-app's test of it passed.
+- The lab script can now drive a second app VM (`LIMINAL_LAB_APP`, `LIMINAL_LAB_HOST`, `LIMINAL_LAB_TAG`);
+  its shots carry that VM's name, because the first run of `setup` overwrote item 24's real
+  `00-first-sign-in-overview.png` (restored from git at once).
+
+**D-209 Item 47: which known vulnerabilities wait on my machines, joined to the updates that fix them.**
+- *In the vulnerability watch, not the core*: everything fetched from the internet stays in the module that
+  already does so with the owner's confirmation per address (D-188); the core only stores and shows what a
+  module says, through two new permissions: `updates.read` (open pending updates with the OS release and the
+  source package) and `updates.annotate` (per pending update: the CVEs it fixes, those in CISA's catalogue,
+  the source and when it was fetched; table `update_fixes`, migration 0018, with `rings.fast_kev`).
+- *The sources, each checked by its documentation and one real fetch on 27 November*: Debian's security
+  tracker (`/tracker/data/json`, linked from the tracker's home page as all its information in JSON; 92.9 MB,
+  keyed by source package, a fixed version per release), Ubuntu's security notices (the Ubuntu Security API,
+  documented in its OpenAPI `spec.json`; per notice the binary packages of a release with their fixed version,
+  and the CVEs), and Microsoft's Security Update Guide (the CVRF API v3, no key: `/cvrf/v3.0/updates` lists
+  the monthly documents; a document, about 20 to 32 MB, maps each CVE to the KB numbers that remediate it).
+  CISA's catalogue is the module's existing one. No account, no key, https only, no redirect followed.
+- *Large answers*: a module's request reads at most 8 MB (D-204), so the host gained `http.jsonValues`, which
+  reads a JSON answer as it arrives and keeps only the paths a module asks for (`lib/json-select.ts`, tested
+  byte by byte against JSON.parse; the real Debian file in 1 s with 106 MB of heap, keeping 8 packages).
+- *"Fixes"*: an update fixes a CVE when the installed version is older than the version that fixed it and the
+  update's version reaches it, compared as dpkg does (the module's own `dpkg-version.ts`: epochs, `~`). Debian
+  is matched by source package and source versions, so the state collection now records each pending update's
+  source (`dpkg-query` and `apt-cache show`, read only); the signed kernel is tracked as `linux` by the binary's
+  version. Ubuntu is matched by binary package; Windows by KB number, plus any CVE Windows Update itself names.
+  An update no source mentions gets no statement at all; the UI says that updates without a CVE are not known
+  to be safe.
+- *Costs*: Debian once a day at most and with If-Modified-Since (a 304 costs nothing) unless a new source
+  package appears; Ubuntu newest first until a known notice, at most a year back; Microsoft the newest four
+  documents, each again only when its CurrentReleaseDate changes. Requests 1.5 s apart per source.
+- *Shown*: the machine's update list (known exploited first, the count and the first CVEs, the source and
+  fetch time), one overview line ("N machines have a known exploited vulnerability waiting", linked to
+  Findings), a section on the Findings page, a Status page reason ("Exploited CVE waiting"). CVEs without one
+  known exploited are information, not a problem by themselves.
+- *Known exploited first* (a ring setting, off by default): an update that fixes a CVE in CISA's catalogue
+  skips the ring's waiting days and is due in the next window; the deadline, window, safety net, health check
+  and rollback stay, and an approval ring still asks. The planner's job names those updates
+  (`params.knownExploited`). On Linux a job installs every pending update, so the others come along; the ring
+  form says so.
+- *Found on the way*: real 2026 CVE numbers already reach 111497, so the demo's made-up ids moved to the year
+  0000; the first real round on the lab stored exactly 5000 CVEs for lab-linux's kernel update, a cap in the
+  host, while Debian's tracker says 7577 (counted again from the file on the workstation): the cap is now 50 000
+  with a test of 8000.
+
+**D-210 Item 50: a watch on certificates, only of what the app already knows, by a handshake that sends nothing else.**
+- *What is watched.* Each Proxmox node under Targets (its address and `settings.apiPort`, 8006 by
+  default), the backup server of Settings, Backups (its host and port), the app's own certificate (the
+  file `cfg.tls.cert`, read from disk without a connection; none when the app serves http) and the
+  addresses the owner adds in Settings, Certificates as one host and one port, with a name (at most 50).
+  An address known twice is read once, under its first source (node, backup server, own, added); a
+  manual entry that duplicates one is refused when added, and if a node is added later on a manual
+  entry's address the entry is merged into it ("also added by you") and can still be removed. Nothing is
+  ever discovered: the host field takes one host name or one IP address; a URL, a path, a user, a
+  wildcard, a range (`1.2.3.4-20`) or a subnet (`/24`) is refused with a message, never expanded; the port
+  has its own field (1 to 65535). Addresses that start with `fake:` are left out everywhere (the dev fakes
+  and the demo).
+- *The connection.* `transport/tls-cert.ts`: `tls.connect` with the host name as SNI (none for an IP),
+  `rejectUnauthorized: false` because the certificate is only read (self-signed is normal at home and
+  nothing is sent that a wrong certificate could expose), the peer certificate taken on `secureConnect`,
+  then `end()` (the client's Finished and TLS's close_notify go out, then FIN) and `destroy()` after a
+  second at most. No HTTP request, no application data, no credential. Found in the tests: `destroy()`
+  right after `secureConnect` cut the client's Finished, so the server never completed its side of the
+  handshake (a handshake error in its log); `end()` lets it complete, and the test checks the server saw
+  a completed handshake and zero bytes of application data. One 10-second limit for the connection and
+  the handshake; Node's default minimum of TLS 1.2 is kept (a server that offers only older TLS is said
+  to, found in the tests: OpenSSL's "alert protocol version" was not mapped at first); OpenSSL's codes and
+  source paths are cut from errors. Like the backup client (D-200) it is registered in `index.ts`
+  (`setCertificateReader`), because services never import transports; the demo registers a reader that
+  refuses. The parser (`lib/x509.ts`, Node's `X509Certificate`) is shared with the own-file read:
+  subject CN, issuer (CN and O), subject alternative names (DNS and IP, at most 50), validity, SHA-256
+  fingerprint, and self-signed = issuer equals subject and its own key verifies the signature (not
+  `checkIssued`, which also wants keyCertSign and calls a typical self-signed leaf "not self-signed").
+  Every text in a certificate is untrusted: control characters removed, lengths cut, React writes it as
+  text.
+- *When.* A background task `certificates` every 6 hours (persisted, so a restart does not re-read), and
+  *Check now*; adding an address reads that address alone at once. Four at a time. All reads go through
+  one in-process queue, so Check now never races the task. The demo leaves the task out (`DEMO_SKIPS`),
+  `checkCertificates` returns at once in the demo, and none of the routes is on the demo's allow-list.
+- *Stored without a migration* (another item adds one at the same time): the setting
+  `certificates.warnDays` (DEFAULTS, 21, 1 to 365), the owner's list as the settings row
+  `certificates.manual` (like `portals.list`, with `updatedBy`), the results as `state:certificates.results`
+  (per key: last attempt, ok, error, failing since, the last good certificate and when it was read).
+  A failed read keeps the last good certificate with its date; days left are computed from `notAfter` on
+  every request, so they count down without a new read and an unreachable server's certificate still
+  warns.
+- *Where it is said.* The overview (D-100): *N certificates have expired* (critical), *N certificates
+  expire in fewer than 21 days* (warning), and *N certificates could not be read for more than a day*
+  (warning; not for a Proxmox node, whose API its discovery already reports), each linked to
+  `/settings#certificates`. The Status page (D-198): a node's certificate is a reason on its row through
+  `addStatusReasons` (expired: problem, "Certificate expired"; inside the number of days: needs a look,
+  "Certificate expires"; otherwise quietly healthy); the backup server, the app and the added addresses
+  are not machines, so they are a core section **Certificates** below the machines (and on the wall), drawn
+  like a module's section (item 40) through a new `addStatusSection` in machine-status.ts; its rows carry
+  their own badge word and the time beside the text (`when`: "until", "expired", "checked"), so the
+  browser shows it in its own time zone. Considered: a row per certificate in the machine table (they are
+  not machines, and the table's counts would change meaning) and leaving them off the Status page (the
+  wall is where a household looks).
+- *Notifications.* Two event types in `IMMEDIATE`: `certificate_expiring` (warning) and
+  `certificate_expired` (critical), so mail and ntfy and Discord send them like the other events that go
+  out at once (D-203). The dedupe key is `certificate:<stage>:<host:port or self>:<fingerprint>`: each
+  certificate and stage is told once; a renewed certificate is a new one; a certificate already expired
+  when first read is told as expired only; a node's event carries its target id. The body says where to
+  renew and, for a node or the backup server, that the pinned fingerprint must be confirmed afterwards.
+- *Built beside the other items*: on a branch of its own (`item-50`, 1f9ea97) by a second agent of the same session, with its own databases and ports, merged into `next` (a6d2c32); this record was its notes.
+- *Real run on the lab* (after the merge): on lab-app a certificate made with `openssl req -x509 -days 10` and served by a throwaway `openssl s_server` on port 8444, added as an address in Settings, Certificates: "9 days left", issuer, names, fingerprint as `openssl x509` printed it; the overview line, the Status section, and the mail "certificate expires in 9 days" in the lab catcher at the first notifier round. pve-p1's API certificate (713 days, PVE Cluster Manager CA) and lab-app's own file (823 days) read beside it, both fingerprints those in docs/lab.md. The server's log: a completed TLS 1.3 handshake, then the close, no application data. Found there: a first `s_server` under `systemd-run` ended at the first connection because its stdin was closed (the lab's mistake, not the app's); with stdin held open it served every check. The address removed in the page, the server and its files removed.
+
+**D-211 Item 49: what is installed where, read with the state collection, and the app's own changes told
+from changes outside it.**
+- *Read in the collection that already runs*: the Linux state script gained one section, `##installed-dpkg`
+  (`dpkg-query -W` with status, package, version, architecture, source package) in the apt branch and
+  `##installed-rpm` (`rpm -qa` with `epoch:version-release` written as dnf writes it, architecture, source
+  rpm) in the dnf branch; the Windows state script gained a block that reads the uninstall entries in HKLM,
+  64-bit and 32-bit views (DisplayName, DisplayVersion, Publisher, InstallDate), leaving out entries without a
+  DisplayName, with `SystemComponent=1` or with a `ParentKeyName`, as Programs and Features does. Same SSH
+  session, nothing installed, no agent, no root and no elevation needed. Proxmox nodes with an SSH key get it
+  from the same script; Docker hosts have no list (their containers are on Targets).
+- *winget is left out, and said so*: `winget list` contacts its sources on the internet from the target and
+  needs the App Installer for the signed-in user, which the app's administrator over SSH often lacks; the
+  uninstall entries are what winget itself lists as installed for desktop programs. The page and the doc say
+  "what winget reports is not shown"; per-user (HKCU) entries and Store/MSIX apps are not read either.
+- *Bounded and safe on failure*: at most 20 000 entries per machine (`MAX_INSTALLED`), fields cut at fixed
+  lengths; a list cut off (no `rc=` line, no `##end`, over the limit) is stored as incomplete and nothing
+  missing from it counts as removed; an error, or an empty answer from a machine that had a list, keeps the
+  last list and shows the error; storing it never fails a collection. The list never goes into
+  `target_states` (it is split off in `collectTargetState`).
+- *Storage with history, never a copy per collection*: migration 0019: `installed_packages` (the current list,
+  unique per machine, name, architecture, version), `installed_changes` (added, removed, or one version out and
+  one in as "changed", with the collection that saw it and the one before, `by_app`, `job_id`, `why`), and
+  `installed_scans` (per machine: source, last and previous collection, the baseline, count, incomplete, last
+  error, `settled_job_ids`). The first list is the baseline: nothing in it is a change. Changes are kept 400
+  days. One machine's lists are stored one at a time (a transaction-scoped advisory lock), and a reading older
+  than the one stored is ignored, so overlapping collections (a patch job's own and the hourly one) never count
+  a change twice.
+- *The app's own change, or outside the app* (services/installed.ts `explainChange`, tested): a job explains a
+  change when its apply or rollback step ran between the two collections that saw it and (1) it rolled back a
+  snapshot or backup: every change in that time; (2) a Linux patch: every change (the job reads the list right
+  before and after it, and apt or dnf install what the upgrade needs besides the plan); (3) a Windows patch: a
+  change to an entry published by Microsoft (Windows Update also updates some Microsoft programs; KBs are not
+  entries); (4) a software install or removal: the package it named, plus on Linux packages added with an
+  install or removed with a removal; on Windows an entry named like the winget id or the package's name; for a
+  zip or script install whose entry is named otherwise, an entry added or changed (removed for a removal) in
+  that time, marked "its entry is not named like it". A plain script is the owner's own code: outside. A job
+  explains changes only up to the first collection after its change ended (`settled_job_ids`, exact also when
+  timestamps are equal); a job's change has ended when no apply or rollback step can still run. Action jobs now
+  keep what they touch in their memo (`touches`: kind, op, package name, winget id or zip name; never a secret).
+- *Not a Status reason or an overview line*: on machines where unattended-upgrades or a person installs
+  software, outside changes happen every day; the Status page and the verdict are for what needs the owner.
+  They are on the page (per machine at its last collection, and over 7 or 30 days).
+- *The page* is "Installed" at `/installed` (the menu already has the module page "Software"): search, a name's
+  detail (versions side by side, the pending update on each machine and the CVEs it fixes with source and fetch
+  time, the machines of the same kind without it, its changes), versions that differ, changed outside the app,
+  machines with their whole lists. Read-only GET routes only, so the demo needs nothing in its allow-list.
+- *Found on the way*: a test with all timestamps equal showed that a time window alone made a finished job
+  explain the next collection too; `settled_job_ids` fixed it. A collection made while a patch waits for its
+  health check must not settle the job, or the rollback after it would count as outside: settled only once no
+  apply or rollback step can still run (test). The first whole test run hung: inside the locked transaction the
+  job lookup asked the pool for a second connection, and with four collections at once (the test pool has four
+  connections) every transaction waited for a connection none would free; the lookup now runs in the same
+  transaction, and a test runs eight collections at once (it fails on the old code with "a deadlock"). The live
+  demo collects again at start, so "the last collection" is often empty there: the page's default is 7 days.
+- *Built beside the other items*: on a branch of its own (`item-49`, a4c11d0) by a second agent of the same
+  session, with its own databases and ports, merged into `next` (f2d4500); this record was its notes.
+- *Real run on the lab* (`next` 359ffed, 27 November): lab-linux from dpkg, lab-win from the registry and
+  lab-dnf (item 48's AlmaLinux guest) from rpm, each count equal to the one read from outside; changes made by
+  root outside the app (a package with apt and with dnf, a registry entry) shown as outside, added and removed;
+  the app's winget install and removal of 7-Zip and its patches of lab-linux and lab-dnf shown as the app's
+  with their jobs; root's rollback of lab-linux by hand shown as outside. Found there: the name's detail broke
+  "amd64" mid-word at 390 px (fixed, 13059bc). docs/verification-log.md.
+
+**D-212 Item 48: fakes made real on the lab, each with a case that fails, and the labels taken off only for what ran.**
+- *What ran for real* (docs/verification-log.md, 27 November): a PowerShell script through the helper on a
+  schedule with a secret, and a version that fails, rolled back by a real snapshot; zip packages detected by a
+  registry value and by a command (installed, nothing to do, removed); a Linux package installed and removed
+  through the Software module behind a snapshot; Ubuntu 24.04 with apt and AlmaLinux 9 with dnf, each a good
+  patch and scenario B rolled back; a guest whose disk cannot snapshot, rolled back from a backup on a Proxmox
+  Backup Server and then patched with a backup as its safety net; and the status cases: a stopped container, a
+  missed deadline, an approval waiting, a backup that failed verify, a backup server that does not answer.
+- *The labels came off only for what ran*: the app's note that Windows scripts and detection were verified only
+  against fakes (`windowsFakesOnly`, d78e217), and dnf, Ubuntu, PowerShell scripts and detection in the READMEs'
+  list of what ran only against fakes. Still listed there: Fedora and RHEL themselves (dnf ran on AlmaLinux, a
+  rebuild of RHEL; Fedora's dnf 5 did not run), Windows Server 2019 and 2022, clusters, a Proxmox VE node whose
+  API is down (the backup server's was). The overview's "Built, not yet tried on a real machine" (D-151) held
+  only the scheduled jobs and, for a while, item 49's page; it now names what is built and still untried
+  (clusters, several domain controllers, Discord, hosted language models, Ubuntu's notices, Fedora and RHEL,
+  Windows Server 2019 and 2022), which earlier sessions had listed only in the README.
+- *The guests* came from official cloud images, each checked against the checksum file published beside it
+  (`deploy/dev/lab/fetch-images-c7.sh`): Ubuntu 24.04's release build of 14 August 2026 and AlmaLinux 9.8's
+  GenericCloud build of 10 August 2026 from the project's archive. The brief allowed Rocky or Alma; AlmaLinux's
+  archive keeps the dated 9.8 build, one minor release behind, so real updates (9.8 to 9.9) waited. Neither
+  updates itself between runs (unattended-upgrades off on Ubuntu, `dnf-makecache.timer` off on AlmaLinux), as
+  on lab-linux. AlmaLinux's guest agent refuses `guest-exec`, so the host key the lab compares before the app
+  trusts it could not be read through the agent as on the Debian guests: the seed carried a host key made on the
+  workstation (its private half only in `.dev/lab/`, deleted with the guest).
+- *The backup server* was a lab-only Proxmox Backup Server again (VM 9010, as in item 39, and removed again); the
+  one already on the host was not touched or listed. The app read it with a token that has DatastoreAudit only
+  (D-200), and the restore ran as `liminal@pve` with the role as the guide gives it.
+- *Every failure was made for real, never by editing the database* (D-185): `docker stop` for the container; for
+  the deadline, a ring whose deadline counted from the day lab-linux's updates were really first seen; for the
+  verify, root damaged one chunk file in lab-pbs's datastore and ran a verify there; for the server, root
+  stopped `proxmox-backup-proxy` and started it again after.
+- *Found*: a stopped backup server was said to refuse "the API port (default 8006)", Proxmox VE's; the message now
+  names the port that was asked and the product's own default (8007 for the backup server), with a test
+  (359ffed). `scripts/lab.mjs` overwrote a committed screenshot of item 29 (restored); it now refuses a name that
+  is committed and adds a suffix.
+- *Removed afterwards* (docs/lab.md): the four guests, the storages `lab-pbs` and `lab-nosnap`, their seeds and
+  images, the token secrets and host key on the workstation; in the app the targets, the script, the packages and
+  the schedules of the item, and Settings, Backups. lab-linux went back to its `before-test` (item 49), which also
+  took away libncurses6, left by the `sl` test.
+
+**D-213 Item 51: a second reading of this session's work, and what it changed.** A separate reviewer agent
+read everything on `next` since main (076b2ba..b302eb4) without the reasoning behind it, with the demo, the
+fetching from the internet, the connections to addresses the owner types and every README claim first. It
+edited nothing and ran no test. Each finding was checked against the code before it was fixed, and each fix
+has a test that fails on the old code.
+- *Medium: a visitor could not make a schedule in the demo.* The schedule form saves only after its preview,
+  and `POST /api/v1/schedules/preview` was not on the demo's allow-list: the form said "Switched off in the
+  demo", which was not true. The preview only reads; it is on the list now, and a test makes a script and a
+  schedule as the form does.
+- *Medium: the inventory took the start of a collection as the moment the list was read.* An install that
+  began a few seconds into an hourly collection, before the list was read, showed as a change outside the app.
+  `syncInstalled` now gets both ends: a job that started before the answer came back may explain a change, and
+  a job counts as seen through only if it ended before the collection began. Both lean towards the app's own
+  jobs; the stored times are unchanged, so no migration. A patch job was already safe (it collects first, and a
+  reading older than the stored one is ignored).
+- *Low to medium: a name like `constructor` stopped the fixes for every machine.* A source package, a release
+  codename or a package in a notice named like an Object method found Object's own function, and one TypeError
+  ended the round before anything was annotated. Lookups now read own keys only (`Object.hasOwn`), the caches are
+  maps without a prototype, and one update the data cannot answer for is left out with an error instead of the
+  round.
+- *Low: the demo migrated a database before refusing it.* A newer demo pointed at a real installation's
+  database changed its schema and only then refused, and an installation whose setup never finished counted as
+  empty. `prepareDemoDatabase` now decides before any migration: only a database without any table, or one with
+  the demo's marker; anything else is refused and left exactly as it was.
+- *Low: the guard was not below every library, as D-206 and its own comment said.* The resolver family of
+  `dns` (resolve*, reverse, lookupService, the Resolver objects and the promise versions) asked DNS servers
+  without the guard, and libraries that keep a built-in function when they load (ssh2 keeps `spawn` and
+  `execFile`) held the unguarded one, because the guard came in `main()`. All of `dns` is refused now, and
+  `demo/early.ts`, the first import of `index.ts`, installs the guard before any library is evaluated. Nothing
+  of it was reachable in the demo (no real provider, a mail recorder), but the promise is now what the code
+  does. Its comment names what it still does not cover: native code that opens sockets by itself (ssh2's
+  optional crypto helpers open none) and worker threads (the app starts none).
+- *Low: the streaming JSON reader had no limit on nesting or on the kept values together.* 128 MB of `[[[[`
+  made one frame each, and a source could have the app keep up to the whole answer. Now at most 512 levels, a
+  key of at most 64 KB, and the kept values at most 96 MB and 500 000 together.
+- *Low: README claims.* "Debian 12 or 13": no install had run on 12; the install test then ran on Debian 12
+  (bookworm) and 13 (trixie), and both ended "ALL INSTALL CHECKS PASSED" (install, a third run that keeps the key, certificate and .env, backup and restore, update). Running it found that its own check still asked the old
+  `/api/health` (every route moved to `/api/v1` in item 15, D-112, after the test was written in item 12, so it could not have passed since): fixed. The demo's
+  commands fail from Git Bash on Windows (Compose 5 refuses a build in a `/c/...` folder): both READMEs now say
+  to use PowerShell. Ubuntu's notices in the vulnerability watch were missing from the list of what ran only
+  against fakes (the overview already named them): added in both.
+- *Checked and found sound by the reviewer*: only `LIMINAL_DEMO=1` from the process turns the demo on; no real
+  provider in it; the backups, the self-scan and certificates left out; the port bound to 127.0.0.1; every new
+  route under `/api/v1` behind the session and the `X-Liminal` header; the fetching only after each address is
+  confirmed, with no redirect to another origin, timeouts and size limits; the certificate reader sending
+  nothing after the handshake and refusing ranges, subnets, URLs and wildcards; the inventory parsers' limits
+  and parameterised SQL; no product name in new UI text and colours only as tokens.

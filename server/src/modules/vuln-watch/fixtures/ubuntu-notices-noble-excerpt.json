@@ -1,0 +1,424 @@
+{
+ "notices": [
+  {
+   "id": "USN-9214-1",
+   "title": "GNU binutils vulnerabilities",
+   "published": "2026-11-26T19:39:59.224361",
+   "release_packages": {
+    "noble": [
+     {
+      "name": "binutils",
+      "version": "2.42-4ubuntu2.11",
+      "description": "GNU assembler, linker and binary utilities",
+      "is_source": true
+     },
+     {
+      "name": "binutils",
+      "version": "2.42-4ubuntu2.11",
+      "is_source": false,
+      "is_visible": true,
+      "source_link": "https://launchpad.net/ubuntu/+source/binutils",
+      "version_link": "https://launchpad.net/ubuntu/+source/binutils/2.42-4ubuntu2.11",
+      "pocket": "security"
+     },
+     {
+      "name": "binutils-aarch64-linux-gnu",
+      "version": "2.42-4ubuntu2.11",
+      "is_source": false,
+      "is_visible": false,
+      "source_link": "https://launchpad.net/ubuntu/+source/binutils",
+      "version_link": "https://launchpad.net/ubuntu/+source/binutils/2.42-4ubuntu2.11",
+      "pocket": "security"
+     },
+     {
+      "name": "binutils-alpha-linux-gnu",
+      "version": "2.42-4ubuntu2.11",
+      "is_source": false,
+      "is_visible": false,
+      "source_link": "https://launchpad.net/ubuntu/+source/binutils",
+      "version_link": "https://launchpad.net/ubuntu/+source/binutils/2.42-4ubuntu2.11",
+      "pocket": "security"
+     },
+     {
+      "name": "binutils-arc-linux-gnu",
+      "version": "2.42-4ubuntu2.11",
+      "is_source": false,
+      "is_visible": false,
+      "source_link": "https://launchpad.net/ubuntu/+source/binutils",
+      "version_link": "https://launchpad.net/ubuntu/+source/binutils/2.42-4ubuntu2.11",
+      "pocket": "security"
+     },
+     {
+      "name": "binutils-arm-linux-gnueabi",
+      "version": "2.42-4ubuntu2.11",
+      "is_source": false,
+      "is_visible": false,
+      "source_link": "https://launchpad.net/ubuntu/+source/binutils",
+      "version_link": "https://launchpad.net/ubuntu/+source/binutils/2.42-4ubuntu2.11",
+      "pocket": "security"
+     },
+     {
+      "name": "binutils-arm-linux-gnueabihf",
+      "version": "2.42-4ubuntu2.11",
+      "is_source": false,
+      "is_visible": false,
+      "source_link": "https://launchpad.net/ubuntu/+source/binutils",
+      "version_link": "https://launchpad.net/ubuntu/+source/binutils/2.42-4ubuntu2.11",
+      "pocket": "security"
+     },
+     {
+      "name": "binutils-common",
+      "version": "2.42-4ubuntu2.11",
+      "is_source": false,
+      "is_visible": false,
+      "source_link": "https://launchpad.net/ubuntu/+source/binutils",
+      "version_link": "https://launchpad.net/ubuntu/+source/binutils/2.42-4ubuntu2.11",
+      "pocket": "security"
+     },
+     {
+      "name": "binutils-dev",
+      "version": "2.42-4ubuntu2.11",
+      "is_source": false,
+      "is_visible": false,
+      "source_link": "https://launchpad.net/ubuntu/+source/binutils",
+      "version_link": "https://launchpad.net/ubuntu/+source/binutils/2.42-4ubuntu2.11",
+      "pocket": "security"
+     },
+     {
+      "name": "binutils-doc",
+      "version": "2.42-4ubuntu2.11",
+      "is_source": false,
+      "is_visible": false,
+      "source_link": "https://launchpad.net/ubuntu/+source/binutils",
+      "version_link": "https://launchpad.net/ubuntu/+source/binutils/2.42-4ubuntu2.11",
+      "pocket": "security"
+     },
+     {
+      "name": "binutils-for-build",
+      "version": "2.42-4ubuntu2.11",
+      "is_source": false,
+      "is_visible": false,
+      "source_link": "https://launchpad.net/ubuntu/+source/binutils",
+      "version_link": "https://launchpad.net/ubuntu/+source/binutils/2.42-4ubuntu2.11",
+      "pocket": "security"
+     },
+     {
+      "name": "binutils-for-host",
+      "version": "2.42-4ubuntu2.11",
+      "is_source": false,
+      "is_visible": false,
+      "source_link": "https://launchpad.net/ubuntu/+source/binutils",
+      "version_link": "https://launchpad.net/ubuntu/+source/binutils/2.42-4ubuntu2.11",
+      "pocket": "security"
+     },
+     {
+      "name": "binutils-hppa-linux-gnu",
+      "version": "2.42-4ubuntu2.11",
+      "is_source": false,
+      "is_visible": false,
+      "source_link": "https://launchpad.net/ubuntu/+source/binutils",
+      "version_link": "https://launchpad.net/ubuntu/+source/binutils/2.42-4ubuntu2.11",
+      "pocket": "security"
+     },
+     {
+      "name": "binutils-hppa64-linux-gnu",
+      "version": "2.42-4ubuntu2.11",
+      "is_source": false,
+      "is_visible": false,
+      "source_link": "https://launchpad.net/ubuntu/+source/binutils",
+      "version_link": "https://launchpad.net/ubuntu/+source/binutils/2.42-4ubuntu2.11",
+      "pocket": "security"
+     },
+     {
+      "name": "binutils-i686-gnu",
+      "version": "2.42-4ubuntu2.11",
+      "is_source": false,
+      "is_visible": false,
+      "source_link": "https://launchpad.net/ubuntu/+source/binutils",
+      "version_link": "https://launchpad.net/ubuntu/+source/binutils/2.42-4ubuntu2.11",
+      "pocket": "security"
+     },
+     {
+      "name": "binutils-i686-kfreebsd-gnu",
+      "version": "2.42-4ubuntu2.11",
+      "is_source": false,
+      "is_visible": false,
+      "source_link": "https://launchpad.net/ubuntu/+source/binutils",
+      "version_link": "https://launchpad.net/ubuntu/+source/binutils/2.42-4ubuntu2.11",
+      "pocket": "security"
+     },
+     {
+      "name": "binutils-i686-linux-gnu",
+      "version": "2.42-4ubuntu2.11",
+      "is_source": false,
+      "is_visible": false,
+      "source_link": "https://launchpad.net/ubuntu/+source/binutils",
+      "version_link": "https://launchpad.net/ubuntu/+source/binutils/2.42-4ubuntu2.11",
+      "pocket": "security"
+     },
+     {
+      "name": "binutils-ia64-linux-gnu",
+      "version": "2.42-4ubuntu2.11",
+      "is_source": false,
+      "is_visible": false,
+      "source_link": "https://launchpad.net/ubuntu/+source/binutils",
+      "version_link": "https://launchpad.net/ubuntu/+source/binutils/2.42-4ubuntu2.11",
+      "pocket": "security"
+     },
+     {
+      "name": "binutils-loongarch64-linux-gnu",
+      "version": "2.42-4ubuntu2.11",
+      "is_source": false,
+      "is_visible": false,
+      "source_link": "https://launchpad.net/ubuntu/+source/binutils",
+      "version_link": "https://launchpad.net/ubuntu/+source/binutils/2.42-4ubuntu2.11",
+      "pocket": "security"
+     },
+     {
+      "name": "binutils-m68k-linux-gnu",
+      "version": "2.42-4ubuntu2.11",
+      "is_source": false,
+      "is_visible": false,
+      "source_link": "https://launchpad.net/ubuntu/+source/binutils",
+      "version_link": "https://launchpad.net/ubuntu/+source/binutils/2.42-4ubuntu2.11",
+      "pocket": "security"
+     },
+     {
+      "name": "binutils-multiarch",
+      "version": "2.42-4ubuntu2.11",
+      "is_source": false,
+      "is_visible": true,
+      "source_link": "https://launchpad.net/ubuntu/+source/binutils",
+      "version_link": "https://launchpad.net/ubuntu/+source/binutils/2.42-4ubuntu2.11",
+      "pocket": "security"
+     },
+     {
+      "name": "binutils-multiarch-dev",
+      "version": "2.42-4ubuntu2.11",
+      "is_source": false,
+      "is_visible": false,
+      "source_link": "https://launchpad.net/ubuntu/+source/binutils",
+      "version_link": "https://launchpad.net/ubuntu/+source/binutils/2.42-4ubuntu2.11",
+      "pocket": "security"
+     },
+     {
+      "name": "binutils-powerpc-linux-gnu",
+      "version": "2.42-4ubuntu2.11",
+      "is_source": false,
+      "is_visible": false,
+      "source_link": "https://launchpad.net/ubuntu/+source/binutils",
+      "version_link": "https://launchpad.net/ubuntu/+source/binutils/2.42-4ubuntu2.11",
+      "pocket": "security"
+     },
+     {
+      "name": "binutils-powerpc64-linux-gnu",
+      "version": "2.42-4ubuntu2.11",
+      "is_source": false,
+      "is_visible": false,
+      "source_link": "https://launchpad.net/ubuntu/+source/binutils",
+      "version_link": "https://launchpad.net/ubuntu/+source/binutils/2.42-4ubuntu2.11",
+      "pocket": "security"
+     },
+     {
+      "name": "binutils-powerpc64le-linux-gnu",
+      "version": "2.42-4ubuntu2.11",
+      "is_source": false,
+      "is_visible": false,
+      "source_link": "https://launchpad.net/ubuntu/+source/binutils",
+      "version_link": "https://launchpad.net/ubuntu/+source/binutils/2.42-4ubuntu2.11",
+      "pocket": "security"
+     },
+     {
+      "name": "binutils-riscv64-linux-gnu",
+      "version": "2.42-4ubuntu2.11",
+      "is_source": false,
+      "is_visible": false,
+      "source_link": "https://launchpad.net/ubuntu/+source/binutils",
+      "version_link": "https://launchpad.net/ubuntu/+source/binutils/2.42-4ubuntu2.11",
+      "pocket": "security"
+     },
+     {
+      "name": "binutils-s390x-linux-gnu",
+      "version": "2.42-4ubuntu2.11",
+      "is_source": false,
+      "is_visible": false,
+      "source_link": "https://launchpad.net/ubuntu/+source/binutils",
+      "version_link": "https://launchpad.net/ubuntu/+source/binutils/2.42-4ubuntu2.11",
+      "pocket": "security"
+     },
+     {
+      "name": "binutils-sh4-linux-gnu",
+      "version": "2.42-4ubuntu2.11",
+      "is_source": false,
+      "is_visible": false,
+      "source_link": "https://launchpad.net/ubuntu/+source/binutils",
+      "version_link": "https://launchpad.net/ubuntu/+source/binutils/2.42-4ubuntu2.11",
+      "pocket": "security"
+     },
+     {
+      "name": "binutils-source",
+      "version": "2.42-4ubuntu2.11",
+      "is_source": false,
+      "is_visible": false,
+      "source_link": "https://launchpad.net/ubuntu/+source/binutils",
+      "version_link": "https://launchpad.net/ubuntu/+source/binutils/2.42-4ubuntu2.11",
+      "pocket": "security"
+     },
+     {
+      "name": "binutils-sparc64-linux-gnu",
+      "version": "2.42-4ubuntu2.11",
+      "is_source": false,
+      "is_visible": false,
+      "source_link": "https://launchpad.net/ubuntu/+source/binutils",
+      "version_link": "https://launchpad.net/ubuntu/+source/binutils/2.42-4ubuntu2.11",
+      "pocket": "security"
+     },
+     {
+      "name": "binutils-x86-64-gnu",
+      "version": "2.42-4ubuntu2.11",
+      "is_source": false,
+      "is_visible": false,
+      "source_link": "https://launchpad.net/ubuntu/+source/binutils",
+      "version_link": "https://launchpad.net/ubuntu/+source/binutils/2.42-4ubuntu2.11",
+      "pocket": "security"
+     },
+     {
+      "name": "binutils-x86-64-kfreebsd-gnu",
+      "version": "2.42-4ubuntu2.11",
+      "is_source": false,
+      "is_visible": false,
+      "source_link": "https://launchpad.net/ubuntu/+source/binutils",
+      "version_link": "https://launchpad.net/ubuntu/+source/binutils/2.42-4ubuntu2.11",
+      "pocket": "security"
+     },
+     {
+      "name": "binutils-x86-64-linux-gnu",
+      "version": "2.42-4ubuntu2.11",
+      "is_source": false,
+      "is_visible": false,
+      "source_link": "https://launchpad.net/ubuntu/+source/binutils",
+      "version_link": "https://launchpad.net/ubuntu/+source/binutils/2.42-4ubuntu2.11",
+      "pocket": "security"
+     },
+     {
+      "name": "binutils-x86-64-linux-gnux32",
+      "version": "2.42-4ubuntu2.11",
+      "is_source": false,
+      "is_visible": false,
+      "source_link": "https://launchpad.net/ubuntu/+source/binutils",
+      "version_link": "https://launchpad.net/ubuntu/+source/binutils/2.42-4ubuntu2.11",
+      "pocket": "security"
+     },
+     {
+      "name": "libbinutils",
+      "version": "2.42-4ubuntu2.11",
+      "is_source": false,
+      "is_visible": false,
+      "source_link": "https://launchpad.net/ubuntu/+source/binutils",
+      "version_link": "https://launchpad.net/ubuntu/+source/binutils/2.42-4ubuntu2.11",
+      "pocket": "security"
+     },
+     {
+      "name": "libctf-nobfd0",
+      "version": "2.42-4ubuntu2.11",
+      "is_source": false,
+      "is_visible": false,
+      "source_link": "https://launchpad.net/ubuntu/+source/binutils",
+      "version_link": "https://launchpad.net/ubuntu/+source/binutils/2.42-4ubuntu2.11",
+      "pocket": "security"
+     },
+     {
+      "name": "libctf0",
+      "version": "2.42-4ubuntu2.11",
+      "is_source": false,
+      "is_visible": false,
+      "source_link": "https://launchpad.net/ubuntu/+source/binutils",
+      "version_link": "https://launchpad.net/ubuntu/+source/binutils/2.42-4ubuntu2.11",
+      "pocket": "security"
+     },
+     {
+      "name": "libgprofng0",
+      "version": "2.42-4ubuntu2.11",
+      "is_source": false,
+      "is_visible": false,
+      "source_link": "https://launchpad.net/ubuntu/+source/binutils",
+      "version_link": "https://launchpad.net/ubuntu/+source/binutils/2.42-4ubuntu2.11",
+      "pocket": "security"
+     },
+     {
+      "name": "libsframe1",
+      "version": "2.42-4ubuntu2.11",
+      "is_source": false,
+      "is_visible": false,
+      "source_link": "https://launchpad.net/ubuntu/+source/binutils",
+      "version_link": "https://launchpad.net/ubuntu/+source/binutils/2.42-4ubuntu2.11",
+      "pocket": "security"
+     }
+    ]
+   },
+   "cves_ids": [
+    "CVE-2026-91781",
+    "CVE-2025-69644",
+    "CVE-2026-3442",
+    "CVE-2026-4647",
+    "CVE-2026-15003",
+    "CVE-2026-6846",
+    "CVE-2026-90828",
+    "CVE-2025-69645",
+    "CVE-2022-48064",
+    "CVE-2026-3441",
+    "CVE-2022-27943",
+    "CVE-2019-1010204",
+    "CVE-2025-1150",
+    "CVE-2026-90803",
+    "CVE-2025-11495",
+    "CVE-2025-69646",
+    "CVE-2025-69652",
+    "CVE-2026-91782",
+    "CVE-2026-19548"
+   ]
+  },
+  {
+   "id": "USN-9213-1",
+   "title": "libXi vulnerabilities",
+   "published": "2026-11-26T16:54:17.245332",
+   "release_packages": {
+    "noble": [
+     {
+      "name": "libxi",
+      "version": "2:1.8.1-1ubuntu0.1",
+      "description": "X11 Input extension library",
+      "is_source": true
+     },
+     {
+      "name": "libxi-dev",
+      "version": "2:1.8.1-1ubuntu0.1",
+      "is_source": false,
+      "is_visible": true,
+      "source_link": "https://launchpad.net/ubuntu/+source/libxi",
+      "version_link": "https://launchpad.net/ubuntu/+source/libxi/2:1.8.1-1ubuntu0.1",
+      "pocket": "security"
+     },
+     {
+      "name": "libxi6",
+      "version": "2:1.8.1-1ubuntu0.1",
+      "is_source": false,
+      "is_visible": true,
+      "source_link": "https://launchpad.net/ubuntu/+source/libxi",
+      "version_link": "https://launchpad.net/ubuntu/+source/libxi/2:1.8.1-1ubuntu0.1",
+      "pocket": "security"
+     }
+    ]
+   },
+   "cves_ids": [
+    "CVE-2026-109090",
+    "CVE-2026-93542",
+    "CVE-2026-109089",
+    "CVE-2026-93543"
+   ]
+  }
+ ],
+ "offset": 0,
+ "limit": 20,
+ "total_results": 1730
+}

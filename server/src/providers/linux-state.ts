@@ -2,7 +2,7 @@
 // updates, reboot required, OS version and end-of-life. One SSH command prints
 // sections; pure parsers below turn them into TargetState (unit tested with
 // fixture output).
-import type { OsInfo, PendingUpdate, TargetState } from './types';
+import { MAX_INSTALLED, type InstalledList, type InstalledPackage, type OsInfo, type PendingUpdate, type TargetState } from './types';
 import { lifecycleFor } from '../lib/eol';
 import { compareVersions, newest } from '../lib/version';
 
@@ -21,13 +21,22 @@ echo "##pve"; pveversion 2>/dev/null
 if command -v apt-get >/dev/null 2>&1; then
   echo "##pm"; echo apt
   ${refresh ? 'echo "##refresh"; out=$($SUDO env DEBIAN_FRONTEND=noninteractive apt-get update -qq 2>&1); rc=$?; echo "$out" | tail -n 20; echo "rc=$rc"' : ''}
-  echo "##sim"; LC_ALL=C apt-get -s -o Debug::NoLocking=1 dist-upgrade 2>&1
+  sim=$(LC_ALL=C apt-get -s -o Debug::NoLocking=1 dist-upgrade 2>&1)
+  echo "##sim"; echo "$sim"
+  # Item 47: the source package of each update, installed and candidate (read only).
+  names=$(echo "$sim" | awk '/^Inst /{print $2}')
+  echo "##installed-src"; [ -n "$names" ] && dpkg-query -W -f='\${Package}\\t\${Version}\\t\${source:Package}\\t\${source:Version}\\n' $names 2>/dev/null
+  echo "##candidate-src"; [ -n "$names" ] && LC_ALL=C apt-cache show --no-all-versions $names 2>/dev/null | grep -E '^(Package|Version|Source):'
   echo "##candidates"; LC_ALL=C apt-cache policy pve-manager 2>/dev/null | sed -n 's/^ *\\(Installed\\|Candidate\\): /\\1=/p'
+  # Item 49: what is installed, read from dpkg's database (read only, no root needed).
+  echo "##installed-dpkg"; dpkg-query -W -f='\${db:Status-Abbrev}\\t\${Package}\\t\${Version}\\t\${Architecture}\\t\${source:Package}\\n' 2>&1; echo "rc=$?"
 elif command -v dnf >/dev/null 2>&1; then
   echo "##pm"; echo dnf
   echo "##sim"; LC_ALL=C $SUDO dnf -q check-update ${refresh ? '--refresh' : ''} 2>&1; echo "rc=$?"
   echo "##security"; LC_ALL=C $SUDO dnf -q updateinfo list --security --available 2>&1
   echo "##needs-restarting"; $SUDO dnf -q needs-restarting -r >/dev/null 2>&1; echo "rc=$?"
+  # Item 49: what is installed, read from the rpm database (read only, no root needed).
+  echo "##installed-rpm"; rpm -qa --qf '%{NAME}\\t%|EPOCH?{%{EPOCH}:}:{}|%{VERSION}-%{RELEASE}\\t%{ARCH}\\t%{SOURCERPM}\\n' 2>&1; echo "rc=$?"
 else
   echo "##pm"; echo none
 fi
@@ -78,6 +87,128 @@ export function parseAptSimulation(text: string): PendingUpdate[] {
     });
   }
   return updates;
+}
+
+/**
+ * Item 47: the source package of each update. `installed` is dpkg-query's
+ * "package\tversion\tsource\tsource version" lines; `candidate` the Package, Version and Source lines
+ * of `apt-cache show --no-all-versions` (Source is "name" or "name (version)", or absent when it is the
+ * package itself). The kernel's signed wrappers are tracked under their source, `linux`.
+ */
+export function parseAptSources(installed: string, candidate: string): Map<string, { name: string; version: string | null; currentVersion: string | null }> {
+  const out = new Map<string, { name: string; version: string | null; currentVersion: string | null }>();
+  const strip = (p: string) => p.replace(/:[a-z0-9-]+$/, '');
+  const norm = (src: string) => (/^linux-signed(-[a-z0-9]+)?$/.test(src) ? 'linux' : src);
+  // The signed kernel's own version is not the kernel's: Debian tracks `linux` by the binary's version.
+  const signed = (src: string) => /^linux-signed(-[a-z0-9]+)?$/.test(src);
+  const inst = new Map<string, { src: string; srcVersion: string; version: string }>();
+  for (const line of installed.split('\n')) {
+    const [pkg, ver, src, srcVersion] = line.split('\t');
+    if (pkg && src) inst.set(strip(pkg), { src, srcVersion: signed(src) ? (ver ?? '').trim() : (srcVersion ?? '').trim(), version: (ver ?? '').trim() });
+  }
+  let pkg = '';
+  let version = '';
+  let source: string | null = null;
+  const flush = () => {
+    if (!pkg) return;
+    const m = source ? /^(\S+)(?: \(([^)]+)\))?$/.exec(source.trim()) : null;
+    const name = norm(m?.[1] ?? pkg);
+    const i = inst.get(pkg);
+    out.set(pkg, { name, version: (m && signed(m[1]) ? version : m?.[2] ?? version) || null, currentVersion: i && norm(i.src) === name ? i.srcVersion || null : null });
+  };
+  for (const line of candidate.split('\n')) {
+    const m = /^(Package|Version|Source): (.*)$/.exec(line.trim());
+    if (!m) continue;
+    if (m[1] === 'Package') {
+      flush();
+      pkg = strip(m[2].trim());
+      version = '';
+      source = null;
+    } else if (m[1] === 'Version') version = m[2].trim();
+    else source = m[2];
+  }
+  flush();
+  // Installed packages apt-cache did not describe keep what dpkg knows.
+  for (const [p, i] of inst) {
+    if (!out.has(p)) out.set(p, { name: norm(i.src), version: null, currentVersion: i.srcVersion || null });
+  }
+  return out;
+}
+
+const cut = (s: string, n: number) => (s.length > n ? s.slice(0, n) : s);
+
+/** The "rc=N" line a section ends with, and the lines before it. Null rc: the output was cut off. */
+function sectionLines(text: string): { lines: string[]; rc: number | null } {
+  const lines = text.split(/\r?\n/);
+  while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+  const last = lines[lines.length - 1] ?? '';
+  const m = /^rc=(\d+)$/.exec(last.trim());
+  if (m) lines.pop();
+  return { lines, rc: m ? Number(m[1]) : null };
+}
+
+function listResult(source: InstalledList['source'], packages: InstalledPackage[], noise: string[], rc: number | null, what: string): InstalledList {
+  const seen = new Set<string>();
+  const unique: InstalledPackage[] = [];
+  for (const p of packages) {
+    const k = `${p.name}\u0000${p.arch}\u0000${p.version}`;
+    if (seen.has(k)) continue;
+    seen.add(k);
+    unique.push(p);
+  }
+  const truncated = rc === null || unique.length > MAX_INSTALLED;
+  const kept = unique.slice(0, MAX_INSTALLED);
+  let error: string | null = null;
+  if (rc !== null && rc !== 0) error = `${what} exited with ${rc}${noise.length ? `: ${cut(noise.slice(0, 3).join(' '), 300)}` : ''}`;
+  // Every Debian or RHEL system has packages: an empty list is a failure, never "everything was removed".
+  else if (!kept.length) error = `${what} listed nothing${noise.length ? `: ${cut(noise.slice(0, 3).join(' '), 300)}` : ''}`;
+  return { source, packages: error ? [] : kept, truncated: error ? false : truncated, error };
+}
+
+/**
+ * Item 49: dpkg-query's "status\tpackage\tversion\tarchitecture\tsource" lines, then "rc=N". Status
+ * is dpkg's three-letter abbreviation ("ii "); packages that are not installed ("un") or only have
+ * their configuration files left ("rc") are not installed.
+ */
+export function parseDpkgInstalled(text: string): InstalledList {
+  const { lines, rc } = sectionLines(text);
+  const packages: InstalledPackage[] = [];
+  const noise: string[] = [];
+  for (const line of lines) {
+    const f = line.split('\t');
+    if (f.length < 4 || !/^[a-z][a-zA-Z]/.test(f[0])) {
+      if (line.trim()) noise.push(line.trim());
+      continue;
+    }
+    const status = f[0][1];
+    if (status === 'n' || status === 'c') continue;
+    const name = f[1].trim();
+    if (!name) continue;
+    const source = (f[4] ?? '').trim().replace(/ \(.*\)$/, '');
+    packages.push({ name: cut(name, 200), version: cut(f[2].trim(), 120), arch: cut(f[3].trim(), 32), source: source && source !== name ? cut(source, 200) : null });
+  }
+  return listResult('dpkg', packages, noise, rc, 'dpkg-query');
+}
+
+/** Item 49: `rpm -qa` lines "name\t[epoch:]version-release\tarch\tsource rpm", then "rc=N". */
+export function parseRpmInstalled(text: string): InstalledList {
+  const { lines, rc } = sectionLines(text);
+  const packages: InstalledPackage[] = [];
+  const noise: string[] = [];
+  for (const line of lines) {
+    const f = line.split('\t');
+    if (f.length < 3 || !f[0].trim() || /\s/.test(f[0].trim())) {
+      if (line.trim()) noise.push(line.trim());
+      continue;
+    }
+    const name = f[0].trim();
+    const arch = f[2].trim() === '(none)' ? '' : f[2].trim();
+    // openssl-3.2.2-6.el9_5.src.rpm -> openssl
+    const srpm = (f[3] ?? '').trim();
+    const source = /^(.+)-[^-]+-[^-]+\.(?:no)?src\.rpm$/.exec(srpm)?.[1] ?? null;
+    packages.push({ name: cut(name, 200), version: cut(f[1].trim(), 120), arch: cut(arch, 32), source: source && source !== name ? cut(source, 200) : null });
+  }
+  return listResult('rpm', packages, noise, rc, 'rpm -qa');
 }
 
 /** Packages that a dist-upgrade would remove (used to protect the running kernel). */
@@ -146,6 +277,13 @@ export function buildLinuxState(raw: string, now: Date): { state: TargetState; e
   if (pm === 'apt') {
     updates = parseAptSimulation(s.sim ?? '');
     removals = parseAptRemovals(s.sim ?? '');
+    if (s['installed-src'] !== undefined || s['candidate-src'] !== undefined) {
+      const src = parseAptSources(s['installed-src'] ?? '', s['candidate-src'] ?? '');
+      for (const u of updates) {
+        const x = src.get(u.name.replace(/:[a-z0-9-]+$/, ''));
+        if (x) u.source = { name: x.name, version: x.version ?? u.newVersion ?? null, currentVersion: x.currentVersion };
+      }
+    }
     if (/^E: /m.test(s.sim ?? '')) warnings.push(`apt reported an error: ${(s.sim ?? '').split('\n').find((l) => l.startsWith('E: '))}`);
   } else if (pm === 'dnf') {
     const sim = s.sim ?? '';
@@ -189,6 +327,13 @@ export function buildLinuxState(raw: string, now: Date): { state: TargetState; e
   const pveLine = (s.pve ?? '').trim();
   const cand = s.candidates ? Object.fromEntries((s.candidates).trim().split('\n').filter(Boolean).map((l) => l.split('=') as [string, string])) : null;
 
+  // Item 49: the installed list, from the same output. Without "##end" the output was cut off.
+  let installed: InstalledList | null = null;
+  if (s['installed-dpkg'] !== undefined) installed = parseDpkgInstalled(s['installed-dpkg']);
+  else if (s['installed-rpm'] !== undefined) installed = parseRpmInstalled(s['installed-rpm']);
+  if (installed && s.end === undefined && !installed.error) installed.truncated = true;
+  if (installed?.error) warnings.push(`The installed packages could not be read: ${installed.error}`);
+
   const state: TargetState = {
     collectedAt: now.toISOString(),
     reachable: true,
@@ -198,6 +343,7 @@ export function buildLinuxState(raw: string, now: Date): { state: TargetState; e
     rebootRequired,
     uptimeSeconds: Math.round(Number((s.uptime ?? '').trim().split(/\s+/)[0]) || 0) || null,
     warnings,
+    ...(installed ? { installed } : {}),
   };
   return {
     state,

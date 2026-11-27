@@ -1,0 +1,63 @@
+Preflight: lab-ubuntu
+✕
+
+Reads only: nothing is installed, started, snapshotted or changed on lab-ubuntu or its hypervisor. It checks what the first real patch job will need, and says what to change where it is not there yet.
+
+Ready
+Ready for a patch job. Nothing was changed on the target.
+CONNECTION
+✓
+passed
+	SSH	Signed in as liminal; host key SHA256:i9Hv5FkNfJmZ7CutubH2lMe3+CYcpNuuQRT+N34vSLk
+✓
+passed
+	Operating system	Ubuntu 24.04.4 LTS, kernel 6.8.0-137-generic
+✓
+passed
+	Package manager	apt
+✓
+passed
+	Root access	Passwordless sudo works
+✓
+passed
+	systemd	Running
+READY TO PATCH
+✓
+passed
+	sudo for the patch commands	Allowed without a password: sh, apt-get, systemctl, systemd-run, journalctl
+✓
+passed
+	Package manager free	No package operation running, no lock held
+✓
+passed
+	Free space on /	8904 MB free, 1024 MB needed
+✓
+passed
+	Free space on /boot	755 MB free, 150 MB needed
+✓
+passed
+	Reboot possible	systemctl reboot (kvm)
+✓
+passed
+	Token privileges for the guest	VM.Audit, VM.Snapshot, VM.Snapshot.Rollback, VM.Backup, VM.PowerMgmt on /vms/9021
+✓
+passed
+	Token privileges on the node	Sys.Audit on /nodes/pve-p1
+✓
+passed
+	Snapshot possible	Every disk of VM 9021 on pve-p1 is on storage that can snapshot
+✓
+passed
+	Free space on local-lvm	348 GiB free of 395 GiB (lvmthin); the guest's disks there: 12 GiB
+✓
+passed
+	Backup storage	local (dir): 28 GiB free; the guest's disks are 12 GiB before compression; only a fallback, the snapshot comes first
+✓
+passed
+	QEMU guest agent	Answers: snapshots and backups freeze the file systems first, and the guest IP can be read
+
+Checked Nov 27, 2026, 04:39 AM.
+
+Next: dry run
+Run again
+Close

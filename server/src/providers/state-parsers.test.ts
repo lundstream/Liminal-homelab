@@ -25,6 +25,41 @@ test('apt simulation: upgrades, new packages and security origin', () => {
   assert.equal(updates.filter((u) => u.name === 'libc6').length, 1);
 });
 
+test('item 47: each update gets its source package and versions, installed and candidate', () => {
+  const raw = [
+    '##os', 'ID=debian', 'VERSION_ID="13"', 'VERSION_CODENAME=trixie',
+    '##pm', 'apt',
+    '##sim',
+    'Inst bsdutils [1:2.41-5] (1:2.41.5-0+deb13u1 Debian-Security:13/stable-security [amd64])',
+    'Inst bash [5.2.37-2+b5] (5.2.37-2+b10 Debian:13.8/stable [amd64])',
+    'Inst libssl3t64 [3.5.1-1] (3.5.4-1~deb13u1 Debian-Security:13/stable-security [amd64])',
+    'Inst linux-image-amd64 [6.12.41-1] (6.12.57-1 Debian-Security:13/stable-security [amd64])',
+    'Inst linux-image-6.12.57+deb13-amd64 (6.12.57-1 Debian-Security:13/stable-security [amd64])',
+    '##installed-src',
+    'bsdutils\t1:2.41-5\tutil-linux\t2.41-5',
+    'bash\t5.2.37-2+b5\tbash\t5.2.37-2',
+    'libssl3t64\t3.5.1-1\topenssl\t3.5.1-1',
+    'linux-image-amd64\t6.12.41-1\tlinux-signed-amd64\t6.12.41+1',
+    '##candidate-src',
+    'Package: bsdutils', 'Version: 1:2.41.5-0+deb13u1', 'Source: util-linux (2.41.5-0+deb13u1)',
+    'Package: bash', 'Version: 5.2.37-2+b10', 'Source: bash (5.2.37-2)',
+    'Package: libssl3t64', 'Version: 3.5.4-1~deb13u1', 'Source: openssl',
+    'Package: linux-image-amd64', 'Version: 6.12.57-1', 'Source: linux-signed-amd64 (6.12.57+1)',
+    'Package: linux-image-6.12.57+deb13-amd64', 'Version: 6.12.57-1', 'Source: linux-signed-amd64 (6.12.57+1)',
+    '##end',
+  ].join('\n');
+  const { state } = buildLinuxState(raw, NOW);
+  const by = Object.fromEntries(state.pendingUpdates.map((u) => [u.name, u.source]));
+  assert.deepEqual(by.bsdutils, { name: 'util-linux', version: '2.41.5-0+deb13u1', currentVersion: '2.41-5' }, 'the epoch of the binary is not the source\'s');
+  assert.deepEqual(by.bash, { name: 'bash', version: '5.2.37-2', currentVersion: '5.2.37-2' }, 'a binNMU: same source version');
+  assert.deepEqual(by.libssl3t64, { name: 'openssl', version: '3.5.4-1~deb13u1', currentVersion: '3.5.1-1' }, 'Source without a version: the package\'s');
+  assert.deepEqual(by['linux-image-amd64'], { name: 'linux', version: '6.12.57-1', currentVersion: '6.12.41-1' }, 'the signed kernel is tracked as linux, by its binary version');
+  assert.deepEqual(by['linux-image-6.12.57+deb13-amd64'], { name: 'linux', version: '6.12.57-1', currentVersion: null }, 'a new package has no installed version');
+  // An older collection without the sections still parses, without sources.
+  const old = buildLinuxState(raw.replace(/##installed-src[\s\S]*##end/, '##end'), NOW);
+  assert.equal(old.state.pendingUpdates[0].source, undefined);
+});
+
 test('Debian state: reboot required from a newer installed kernel, OS and EOL', () => {
   const { state, extra } = buildLinuxState(fixture('debian-state.txt'), NOW);
   assert.equal(state.packageManager, 'apt');
