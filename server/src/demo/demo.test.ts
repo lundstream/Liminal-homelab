@@ -120,6 +120,29 @@ test('the history tells the story: good patches, a rollback, held versions, an a
   assert.match(self.verdict.headline, /Not in the demo/);
 });
 
+test('item 49: the Installed page has the story too: lists, versions that differ, the app\'s changes and changes outside it', async () => {
+  const ov = (await call('GET', '/api/v1/installed')).json();
+  const m = (name: string) => ov.machines.find((x: { name: string }) => x.name === name);
+  for (const name of ['pve', 'docker01', 'files01', 'git01', 'web-lab', 'dns01']) assert.ok(m(name).count > 40, `${name} has a list`);
+  for (const name of ['dc01', 'app01']) assert.ok(m(name).count >= 6, `${name} has a list`);
+  assert.equal(m('dc01').source, 'registry');
+  assert.match(m('docker01 containers').none, /Docker host/);
+  // The last collection saw Edge update itself on dc01: outside the app.
+  assert.equal(m('dc01').lastOutside, 1);
+  const outside = (await call('GET', '/api/v1/installed/changes?outside=true')).json().changes;
+  const names = outside.map((c: { targetName: string; name: string }) => `${c.targetName} ${c.name}`);
+  for (const n of ['files01 htop', 'dns01 tcpdump', 'app01 Mozilla Firefox (x64 en-US)', 'dc01 Microsoft Edge']) assert.ok(names.includes(n), `${n} is outside the app`);
+  // The history's patches and git01's rollback are the app's, each with its job.
+  const app = (await call('GET', '/api/v1/installed/changes')).json().changes.filter((c: { byApp: boolean }) => c.byApp);
+  assert.ok(app.some((c: { targetName: string; name: string; why: string; jobId: string }) => c.targetName === 'files01' && c.name === 'samba' && c.why === 'patch' && c.jobId));
+  assert.ok(app.every((c: { jobId: string | null }) => c.jobId));
+  assert.ok(!outside.some((c: { name: string }) => ['samba', 'libc6', 'unbound', 'git'].includes(c.name)), 'nothing the app did is counted as outside');
+  const differ = (await call('GET', '/api/v1/installed/differ')).json();
+  assert.ok(differ.groups.some((g: { name: string }) => g.name === 'libssl3t64'), 'patched and unpatched machines differ');
+  const ssh = (await call('GET', '/api/v1/installed/package?name=libssl3t64')).json();
+  assert.ok(ssh.group.entries.some((e: { pending: unknown }) => e.pending), 'a machine still waits for its update');
+});
+
 test('a visitor\'s Patch now on web-lab fails its check and rolls back; docker01 patches cleanly', async () => {
   const runner = new JobRunner(live, { pollScale: 0, waitScale: 0.1 });
   const run = async (name: string) => {
@@ -138,6 +161,10 @@ test('a visitor\'s Patch now on web-lab fails its check and rolls back; docker01
   assert.equal(lab.status, 'rolled_back', lab.summary ?? '');
   const ok = await run('docker01');
   assert.equal(ok.status, 'succeeded', ok.summary ?? '');
+  // Item 49: the visitor's patch shows on the Installed page as the app's, with its job.
+  const changes = (await call('GET', `/api/v1/installed/changes?targetId=${(await target('docker01')).id}&days=1`)).json().changes;
+  const mine = changes.filter((c: { jobId: string | null }) => c.jobId === ok.id);
+  assert.deepEqual(mine.map((c: { name: string; byApp: boolean; why: string }) => `${c.name} ${c.byApp} ${c.why}`).sort(), ['curl true patch', 'libcurl4t64 true patch']);
 });
 
 test('the demo cannot be pointed at a real machine: connections, mail, models, channels and backups are refused', async () => {

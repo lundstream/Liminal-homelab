@@ -12,6 +12,7 @@ import { BRAND } from '../brand';
 import { BrandMark } from './BrandMark';
 import { SettingsPage } from '../pages/Settings';
 import { FindingsPage } from '../pages/Findings';
+import { InstalledPage } from '../pages/Installed';
 import { RingsPage } from '../pages/Rings';
 import { JobsPage } from '../pages/Jobs';
 import { JobDetailPage } from '../pages/JobDetail';
@@ -38,6 +39,7 @@ const NAV: Array<{ to: string; label: string; match: string[] }> = [
   { to: '/jobs', label: 'Jobs', match: ['/jobs', '/jobs/:id'] },
   { to: '/schedules', label: 'Schedules', match: ['/schedules', '/schedules/:id'] },
   { to: '/findings', label: 'Findings', match: ['/findings'] },
+  { to: '/installed', label: 'Installed', match: ['/installed'] },
   { to: '/rings', label: 'Rings', match: ['/rings'] },
   { to: '/targets', label: 'Targets', match: ['/targets', '/targets/:id', '/credentials'] },
   { to: '/settings', label: 'Settings', match: ['/settings'] },
@@ -52,6 +54,7 @@ const ROUTES: RouteDef[] = [
   { path: '/schedules', component: SchedulesPage },
   { path: '/schedules/:id', component: ScheduleDetailPage },
   { path: '/findings', component: FindingsPage },
+  { path: '/installed', component: InstalledPage },
   { path: '/rings', component: RingsPage },
   { path: '/targets', component: TargetsPage },
   { path: '/settings', component: SettingsPage },

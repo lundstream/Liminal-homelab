@@ -34,6 +34,27 @@ export function isInstallLike(a: TargetAction): boolean {
 
 const opOf = (a: TargetAction): 'run' | 'install' | 'uninstall' => (a.kind === 'script' ? (a.op === 'install' ? 'install' : 'run') : a.op);
 
+/**
+ * Item 49: what an action job touches, kept in its memo (`touches`) so the installed list can tell
+ * the app's own installs and removals from changes made outside it. Never a secret: names only.
+ */
+export interface ActionTouch {
+  kind: TargetAction['kind'];
+  op: 'run' | 'install' | 'uninstall';
+  /** The package name (apt, dnf), the winget id, or the zip's file name; null for a script. */
+  name: string | null;
+  version: string | null;
+}
+
+export function touchesOf(a: TargetAction): ActionTouch {
+  switch (a.kind) {
+    case 'package': return { kind: a.kind, op: a.op, name: a.name, version: a.version };
+    case 'winget': return { kind: a.kind, op: a.op, name: a.id, version: a.version };
+    case 'zip': return { kind: a.kind, op: a.op, name: a.file.name, version: null };
+    case 'script': return { kind: a.kind, op: opOf(a), name: null, version: null };
+  }
+}
+
 /** What the dry run shows: what would run, exactly, with which parameters. Secret values never appear. */
 export function actionPlan(a: TargetAction, insp: ActionInspection | null): Record<string, unknown> {
   const command = insp?.command;
@@ -78,6 +99,7 @@ export function registerActionJobType(def: ActionJobDef) {
       const { io } = s;
       if (s.target.kind !== 'linux' && s.target.kind !== 'windows') throw new StopJob(`${def.title} jobs run on Linux and Windows targets, not ${s.target.kind} targets`);
       const action = await def.resolve(s);
+      io.memo.touches = touchesOf(action);
       const lines: CheckLine[] = [];
       const net = netOn(s);
       const allowedWithout = s.job.params.allowWithoutSnapshot === true || !!s.job.approvedBy;

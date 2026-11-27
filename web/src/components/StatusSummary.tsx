@@ -80,9 +80,16 @@ export function NotYetAvailable() {
       <ul className="small muted" style={{ margin: 0, paddingLeft: 18 }}>
         <li><strong>Proxmox host patching</strong>: node updates are shown, but not applied; planned, not built yet.</li>
       </ul>
-      {/* Item 48: everything this note listed (PowerShell scripts, detection by registry value or command, Linux
-          package installs with a real snapshot) ran for real on the lab; what has run only against fakes is in
-          docs/verification-log.md. */}
+      {/* Item 48: PowerShell scripts, detection by registry value or command and Linux package installs with a real
+          snapshot ran for real on the lab; what has run only against fakes is in docs/verification-log.md. */}
+      <h3>Built, not yet tried on a real machine</h3>
+      <ul className="small muted" style={{ margin: 0, paddingLeft: 18 }}>
+        <li>
+          <strong>Installed</strong>: the scripts that read dpkg and the Windows registry ran for real (in a Debian 13 container and on a Windows 11
+          workstation), but not yet over SSH on a machine the app manages; rpm, and the rules that tell the app&apos;s own changes from changes made
+          outside it, have run only against fakes and fixtures.
+        </li>
+      </ul>
     </section>
   );
 }

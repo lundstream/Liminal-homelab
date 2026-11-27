@@ -122,6 +122,7 @@ VM and testing a restore: [backup-restore.md](backup-restore.md).
 | [first-real-test.md](first-real-test.md) | A careful first run on real machines, and rolling back by hand |
 | [troubleshooting.md](troubleshooting.md) | Connection tests, safety nets, mail, sign-in, the app itself |
 | [status.md](status.md) | The Status page, the wall view, the app's own patch state, outside services, Portals |
+| [inventory.md](inventory.md) | What is installed where: what is read, what is not (winget), the app's own changes and changes outside it |
 | [backup-restore.md](backup-restore.md) | Backups, restore, moving to a new VM |
 | [trust-model.md](trust-model.md) | Zones, executors, what a compromise would expose |
 | [modules.md](modules.md) | Optional features: the manifest, what a module may do, the rules |
