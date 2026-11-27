@@ -17,7 +17,7 @@ host first, use the demo ([demo.md](demo.md)).
 
 ## Install on a fresh Debian VM
 
-As root on the VM (or prefix each command with `sudo`):
+As root on the VM (`sudo -i` first if you sign in as another user, as on a Debian cloud image):
 
 ```sh
 apt-get update && apt-get install -y git
@@ -52,7 +52,8 @@ database backup, and prints:
      ([setup-docker.md](setup-docker.md)). Each gets its own SSH key; the app shows the public half to
      install, then tests the connection.
    - **Rings**: put targets and containers in a ring. Without a ring nothing is patched automatically.
-   - Run a **preflight** and a **dry run** on one machine and read its plan.
+   - On **Targets**, **Preflight** on one machine; when it says *Ready*, **Next: dry run**, and read the
+     plan. Nothing is changed by either.
 
 For a careful first run against real machines, with a rollback you cause on purpose, follow
 [first-real-test.md](first-real-test.md).

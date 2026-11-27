@@ -33,18 +33,20 @@ import { launch } from './lib/cdp.mjs';
 
 const REPO = path.resolve(import.meta.dirname, '..');
 const LAB = path.join(REPO, '.dev', 'lab');
-const CFG_FILE = path.join(LAB, 'lab.json');
+// Item 46: LIMINAL_LAB_APP=lab-fresh (and LIMINAL_LAB_HOST) drives a second app VM with a config of its own.
+const APP = process.env.LIMINAL_LAB_APP ?? 'lab-app';
+const CFG_FILE = path.join(LAB, APP === 'lab-app' ? 'lab.json' : `${APP}.json`);
 const SSH_CFG = path.join(LAB, 'ssh_config');
-const CERT = path.join(LAB, 'app-cert.pem');
+const CERT = path.join(LAB, APP === 'lab-app' ? 'app-cert.pem' : `${APP}-cert.pem`);
 export const SHOTS = path.join(REPO, 'docs', 'competition', 'screens', 'real');
 const cfg = fs.existsSync(CFG_FILE) ? JSON.parse(fs.readFileSync(CFG_FILE, 'utf8')) : {};
 const saveCfg = () => fs.writeFileSync(CFG_FILE, `${JSON.stringify(cfg, null, 2)}\n`);
-const APP_HOST = cfg.appHost ?? '192.168.1.220';
+const APP_HOST = cfg.appHost ?? process.env.LIMINAL_LAB_HOST ?? '192.168.1.220';
 const BASE = `https://${APP_HOST}`;
 
 // Node's fetch checks the app's certificate against the pinned copy, and the Proxmox UI's
 // against the node's own CA (no "ignore errors").
-const BUNDLE = path.join(LAB, 'ca-bundle.pem');
+const BUNDLE = path.join(LAB, APP === 'lab-app' ? 'ca-bundle.pem' : `${APP}-ca-bundle.pem`);
 if (!process.env.NODE_EXTRA_CA_CERTS && fs.existsSync(BUNDLE) && process.argv[2] !== 'cert') {
   const r = spawnSync(process.execPath, process.argv.slice(1), { stdio: 'inherit', env: { ...process.env, NODE_EXTRA_CA_CERTS: BUNDLE } });
   process.exit(r.status ?? 1);
@@ -141,7 +143,10 @@ export async function open(page, p, landmark) {
   if (landmark) await page.waitText(landmark, 30_000);
 }
 /** Saves the whole page (or the open dialog) as docs/competition/screens/real/<name>.png. */
+/** Shots and texts of a second app VM (item 46) carry its name: a real shot of the first is never overwritten. */
+const ownName = (name) => (APP === 'lab-app' || name.startsWith(`${APP}-`) ? name : `${APP}-${name}`);
 export async function shot(page, name, { full = true, dir = SHOTS } = {}) {
+  name = ownName(name);
   const { width, height } = page.size;
   if (full) {
     const h = await page.evaluate('Math.min(7000, Math.max(document.documentElement.scrollHeight, document.body.scrollHeight, (document.querySelector(".modal")?.scrollHeight ?? 0) + 140))');
@@ -155,6 +160,7 @@ export async function shot(page, name, { full = true, dir = SHOTS } = {}) {
   return file;
 }
 export function saveText(name, text) {
+  name = ownName(name);
   const file = path.join(SHOTS, `${name}.txt`);
   fs.mkdirSync(SHOTS, { recursive: true });
   fs.writeFileSync(file, text.endsWith('\n') ? text : `${text}\n`);
@@ -191,7 +197,7 @@ async function waitJobPage(page) {
 // Commands
 // ---------------------------------------------------------------------------
 async function cert() {
-  const pem = ssh('lab-app', 'sudo cat /etc/liminal/tls/cert.pem');
+  const pem = ssh(APP, 'sudo cat /etc/liminal/tls/cert.pem');
   const x = new crypto.X509Certificate(pem);
   fs.writeFileSync(CERT, `${pem}\n`);
   cfg.appHost = APP_HOST;
@@ -206,7 +212,7 @@ async function cert() {
 }
 
 async function setup() {
-  const token = ssh('lab-app', 'cd /opt/liminal-homelab && sudo docker compose exec -T app node server/dist/cli.js setup-token').split('\n').pop().trim();
+  const token = ssh(APP, 'cd /opt/liminal-homelab && sudo docker compose exec -T app node server/dist/cli.js setup-token').split('\n').pop().trim();
   cfg.user = cfg.user ?? 'owner';
   cfg.password = cfg.password ?? crypto.randomBytes(18).toString('base64url');
   saveCfg();
@@ -222,7 +228,8 @@ async function setup() {
     await page.click('Create admin');
     await page.waitFor('!!document.querySelector("nav")', 20_000);
     say(`admin "${cfg.user}" created through the setup page (password in .dev/lab/lab.json)`);
-    await shot(page, '00-first-sign-in-overview');
+    // A second app VM (item 46) must not overwrite the first one's real shot.
+    await shot(page, APP === 'lab-app' ? '00-first-sign-in-overview' : `${APP}-first-sign-in-overview`);
     if (page.errors.length) say('console errors:', page.errors.join(' | '));
   } finally { await page.close(); }
 }
@@ -321,8 +328,25 @@ async function linux(name, address) {
     const pub = await page.evaluate('document.querySelector(".modal pre.log")?.textContent.trim()');
     if (!pub?.startsWith('ssh-ed25519 ')) throw new Error('no public key in the dialog');
     await shot(page, `${name}-1-install-the-key`);
-    // The guide's three commands, run on the VM by a user with sudo (the lab admin).
-    ssh(name, `echo '${pub}' | sudo tee /home/liminal/.ssh/authorized_keys >/dev/null && sudo chown liminal:liminal /home/liminal/.ssh/authorized_keys && sudo chmod 600 /home/liminal/.ssh/authorized_keys`);
+    const from = process.env.LIMINAL_LAB_FROM;
+    if (from) {
+      // Item 46: docs/setup-linux.md step 2 line by line, as root, the key limited to the app VM. A
+      // line that fails (a user that exists already) is shown, and the next line still runs, as when typed.
+      const lines = [
+        'useradd -m -s /bin/bash liminal',
+        'install -d -m 700 -o liminal -g liminal /home/liminal/.ssh',
+        `echo 'from="${from}" ${pub}' > /home/liminal/.ssh/authorized_keys`,
+        'chown liminal:liminal /home/liminal/.ssh/authorized_keys',
+        'chmod 600 /home/liminal/.ssh/authorized_keys',
+        "echo 'liminal ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/liminal",
+        'chmod 440 /etc/sudoers.d/liminal',
+      ];
+      const out = ssh(name, 'sudo bash -s 2>&1; true', `${lines.map((l) => `${l} || echo "exit $? from: ${l.split(' ')[0]}"`).join('\n')}\n`);
+      say(`setup-linux.md step 2 on ${name}:${out ? `\n${out}` : ' no output'}`);
+    } else {
+      // The guide's three commands, run on the VM by a user with sudo (the lab admin).
+      ssh(name, `echo '${pub}' | sudo tee /home/liminal/.ssh/authorized_keys >/dev/null && sudo chown liminal:liminal /home/liminal/.ssh/authorized_keys && sudo chmod 600 /home/liminal/.ssh/authorized_keys`);
+    }
     say('public key installed on the VM with the guide\'s commands');
     await page.click('I installed it: test the connection');
     await page.waitText('Confirm identity', 30_000);

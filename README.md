@@ -35,7 +35,8 @@ What is in it and what it refuses: [docs/demo.md](docs/demo.md).
 
 You need a Proxmox VE node and a dedicated Debian 12 or 13 VM for the app (2 vCPU, 2 GB RAM, 20 GB
 disk). Dedicated, because it holds the keys to everything else ([docs/trust-model.md](docs/trust-model.md)).
-It is for your LAN only: do not publish it to the internet. As root on that VM:
+It is for your LAN only: do not publish it to the internet. As root on that VM (`sudo -i` first if you
+sign in as another user):
 
 ```sh
 apt-get update && apt-get install -y git
@@ -55,7 +56,8 @@ token. Then:
    then the guests ([docs/setup-linux.md](docs/setup-linux.md), [docs/setup-windows.md](docs/setup-windows.md))
    and Docker hosts ([docs/setup-docker.md](docs/setup-docker.md)). Each gets its own SSH key; the app
    shows the public half to install and tests the connection.
-4. Run a *Preflight* and a *Dry run* on one machine and read the plan. Put machines in a *Ring*
+4. On *Targets*, press *Preflight* on one machine; when it says *Ready*, press *Next: dry run* and read
+   the plan (nothing is changed). Put machines in a *Ring*
    (when, how long to wait, approve or not); without a ring nothing is patched by itself.
 
 For a careful first run with a rollback you cause on purpose, follow

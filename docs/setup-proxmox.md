@@ -22,10 +22,12 @@ docs/least-privilege.md.
 
 ## 2. The credential and the target
 
-1. **Targets, Credentials, Add credential**: type *Proxmox API token*, token id
-   `liminal@pve!patch`, the secret.
-2. **Targets, Add target**: type *Proxmox node*, its address, API port 8006, the
-   token, and *New key for this node* for SSH (or *None* for inventory only).
+1. **Targets, Credentials, Add credential**: type *Proxmox API token*, a name of
+   your choice (for example `proxmox token`), token id `liminal@pve!patch`, the
+   secret.
+2. **Targets, Add target**: type *Proxmox node*, a name (the node's, for example
+   `pve`), its address, API port 8006, the token you just saved, and *New key for
+   this node* for SSH (or *None* for inventory only).
 3. If you chose a new key, the app shows its public half. Put it in
    `/root/.ssh/authorized_keys` on the node, ideally limited to the Liminal VM:
    `from="192.168.1.50" ssh-ed25519 AAAA... liminal-homelab`.

@@ -6,9 +6,9 @@ passwordless sudo.
 
 ## 1. Add the target
 
-**Targets, Add target**: type *Linux*, address, SSH port, *New key for this
-target*, user `liminal`. The app generates a key for this machine alone and shows
-the public half.
+**Targets, Add target**: type *Linux*, a name (the machine's), address, SSH port,
+*New key for this target*, user `liminal`. The app generates a key for this machine
+alone and shows the public half, with *I installed it: test the connection* below.
 
 ## 2. The user, the key and sudo
 

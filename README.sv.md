@@ -38,7 +38,8 @@ på din egen dator. Vad som finns i den och vad den vägrar: [docs/demo.md](docs
 Du behöver en Proxmox VE-nod och en egen virtuell maskin med Debian 12 eller 13 för appen (2 vCPU,
 2 GB RAM, 20 GB disk). En egen maskin, eftersom den har nycklarna till allt annat
 ([docs/trust-model.md](docs/trust-model.md)). Appen är bara för ditt lokala nät: publicera den inte
-mot internet. Som root på den maskinen:
+mot internet. Som root på den maskinen (först `sudo -i` om
+du loggar in som en annan användare):
 
 ```sh
 apt-get update && apt-get install -y git
@@ -59,7 +60,8 @@ och en engångskod för första inloggningen. Sedan:
    sedan gästerna ([docs/setup-linux.md](docs/setup-linux.md), [docs/setup-windows.md](docs/setup-windows.md))
    och Dockervärdarna ([docs/setup-docker.md](docs/setup-docker.md)). Var och en får en egen SSH-nyckel;
    appen visar den publika delen som du lägger in, och testar anslutningen.
-4. Kör *Preflight* och *Dry run* på en maskin och läs planen. Lägg maskinerna i en *Ring* (när, hur
+4. Tryck *Preflight* vid en maskin under *Targets*; när den säger *Ready*, tryck *Next: dry run* och läs
+   planen (ingenting ändras). Lägg maskinerna i en *Ring* (när, hur
    länge den väntar, godkännande eller inte); utan ring uppdateras ingenting av sig självt.
 
 För en försiktig första körning med en återställning som du själv framkallar, följ
