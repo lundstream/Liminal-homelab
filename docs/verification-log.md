@@ -86,6 +86,41 @@ and `scripts/read-mailpit.mjs <since>` prints the mails mailpit received.
   the step-up table on every guarded route, sessions, the log, the device-cookie throttle, the console recovery, the
   demo's refusals and masking, the QR encoder against published codewords and an independent implementation.
 
+- **Real, the owner is not locked out from another address** (`T55-trusted*`, 09:43): the owner's browser signed in
+  first; then eight wrong passwords for the owner's name from lab-linux (192.168.1.219) answered 401 five times and 429
+  three times; the owner's browser signed in again right after. A new client without a device cookie from the workstation
+  with the right password got 200: only five failures had counted, the five free ones, so no delay was due yet.
+
+### Item 56: the app updates itself
+
+- **Real, on lab-app** (`next` 1627249 deployed with the README's update, which installed the updater; a snapshot
+  `before-56` of lab-app taken first as root; 09:29 to 09:38, `S56-*`): *Find it in Proxmox* found "VM 9001 (lab-app) on
+  pve-p1" by its SMBIOS UUID through the app's own token; the address `/srv/git/liminal-homelab.git` (the lab's local
+  repository, lab-app's origin; lab machines hold no GitHub credentials) confirmed in the app. Two lab-only versions were
+  brought over SSH as a git bundle and tagged in the lab's repository only (v0.1.1 good, v0.1.2 failing its own check on
+  purpose); no tag was made on the workstation or GitHub, and the branches were deleted afterwards.
+- **Found there, and refused as designed**: the first two tags were made on a commit before the one lab-app ran, so the
+  machine refused them ("not a continuation of the running commit", `S56-check-refused`). Re-made on the running commit,
+  git then refused the moved tags ("would clobber existing tag"): the right refusal, but the updater only said "see the
+  log" and the log was empty (`--quiet`). It now says which tag moved and why that is refused, and git's words go to the
+  log (after the run; tested against the lab's real output). For the run, root removed the stale tags from the clone.
+- **Real, a good update**: *Update to v0.1.1*: preflight, a snapshot of VM 9001 by `liminal@pve`, the hand-over, the
+  updater's update.sh and its check from outside, then the new version finished the job: "Updated to v0.1.1; healthy"
+  in about a minute. From outside: `/api/v1/health` 0.1.1 at a9c1d6b, selfCheck ok; the updater's status "updated"; the
+  previous image kept as `liminal-homelab:previous`.
+- **Real, a failing update rolled back**: *Update to v0.1.2*: its check from outside failed three times a minute apart
+  ("failing: this version fails its check on purpose"); the previous version's `self-rollback` wrote the reason into the
+  snapshot and asked Proxmox to roll back and start: `qmrollback` and `qmstart` by `liminal@pve`, 09:36; the VM came back
+  as 0.1.1, resumed the job in its safety-net step, read the reason and ended "Rolled back to 0.1.1: v0.1.2 failed: the
+  check from outside failed three times, a minute apart: its own check says: failing: ...; healthy again"
+  (`S56-outside.txt`).
+- **Found there**: the job page crashed on a self-update job (its plan's health check was a string where the page joins a
+  list); fixed both ways, with a test.
+- **The lab afterwards**: lab-app rolled back as root to `before-56` (0.1.0 at 1627249, no test tags), the two
+  `liminal_self_*` snapshots the run made deleted as root (the app's database no longer knew them after the rollback).
+- **Only against fakes**: Proxmox unreachable after a failed update (the retries and `rollback_failed`), a database outside
+  the VM, signed tags (`gpg.ssh.allowedSignersFile`), an installation that is not a Proxmox guest (tests only).
+
 ### A security fix found on the way (item 57's attack)
 
 - `GET /%61pi/v1/audit` answered 200 with the audit log without a session on `next` (and so on main): the request hooks

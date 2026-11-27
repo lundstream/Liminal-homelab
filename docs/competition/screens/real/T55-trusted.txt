@@ -1,0 +1,4 @@
+1. The owner's browser signs in (it gets its device cookie).
+2. From lab-linux (another address), eight wrong passwords for "owner": 401 401 401 401 401 429 429 429
+3. The owner's browser signs in again right after: signed in
+4. A new client without a device cookie, from the workstation, with the right password: 200

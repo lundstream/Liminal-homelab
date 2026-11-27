@@ -1,0 +1,18 @@
+Update this app
+
+Like your machines: a snapshot of the app's own VM in Proxmox first, then the update, a check from outside, and a rollback of its own VM when the check fails. Only for an installation that runs in a Proxmox guest the app reaches with its own token, and only to a version tag of the repository it was cloned from, fetched and verified by this machine after you confirm that address. How it works and what can go wrong: docs/self-update.md.
+
+Runs
+0.1.0 · commit 1627249d9db0
+This VM
+VM 9001 (lab-app) on pve-p1, found by its SMBIOS UUID through pve-p1 Look again
+WHERE NEW VERSIONS COME FROM
+
+confirmed /srv/git/liminal-homelab.git Stop fetching
+
+Look for new versions
+Last looked Nov 27, 2026, 09:29 AM; tag signatures are not configured on this machine (git: gpg.ssh.allowedSignersFile)
+
+No newer verified version. A version is a tag like v1.2.3 that continues this installation's history.
+
+Not offered: v0.1.1 (not a continuation of the running commit), v0.1.2 (not a continuation of the running commit).

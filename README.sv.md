@@ -13,7 +13,9 @@ uppdateringen som förstörde den.
 *Inspelat på en riktig Proxmox VE 9-nod (labbet, [docs/lab.md](docs/lab.md)): en virtuell maskin med
 Debian 13 får 126 uppdateringar och en omstart, en hälsokontroll som fallerar med flit, och appen
 rullar tillbaka maskinen till ögonblicksbilden den tog först och kontrollerar den igen. Uppsnabbat: en
-bild för var fjärde sekund av ett jobb på fyra minuter.*
+bild för var fjärde sekund av ett jobb på fyra minuter. Hela en sådan körning på film, från att kontrollen
+läggs till till uppgiftslistan i Proxmox, med svenska bildtexter (86 sekunder) och oklippt (3 minuter):
+[docs/competition/video](docs/competition/video/).*
 
 ![Statussidan i samma labb: ett läge per maskin och varför, problemen först](docs/competition/screens/real/R45-status-dark.png)
 
@@ -29,11 +31,12 @@ docker compose -f docker-compose.demo.yml up --build
 ```
 
 Öppna <http://localhost:8080/> och logga in som `demo` med lösenordet `demo`. Tryck på *Patch* vid
-`web-lab` under *Targets*, sedan *Patch now*, och se uppdateringen fallera hälsokontrollen och rullas
+`web-lab` under *Machines*, sedan *Patch now*, och se uppdateringen fallera hälsokontrollen och rullas
 tillbaka. Varje sida säger att det är demon; den kan inte riktas mot en riktig maskin och svarar bara
 på din egen dator. På Windows kör du kommandona i PowerShell: från Git Bash vägrar Docker Compose
 att bygga i en mapp som heter `/c/...`. Vad som finns i den och vad den vägrar:
-[docs/demo.md](docs/demo.md) (på engelska).
+[docs/demo.md](docs/demo.md) (på engelska). En variant som är gjord för att läggas på en egen server så att
+främlingar kan prova (förberedd, inte publicerad någonstans): [docs/public-demo.md](docs/public-demo.md).
 
 ## Installera på riktigt
 
@@ -62,13 +65,21 @@ och en engångskod för första inloggningen. Sedan:
    sedan gästerna ([docs/setup-linux.md](docs/setup-linux.md), [docs/setup-windows.md](docs/setup-windows.md))
    och Dockervärdarna ([docs/setup-docker.md](docs/setup-docker.md)). Var och en får en egen SSH-nyckel;
    appen visar den publika delen som du lägger in, och testar anslutningen.
-4. Tryck *Preflight* vid en maskin under *Targets*; när den säger *Ready*, tryck *Next: dry run* och läs
-   planen (ingenting ändras). Lägg maskinerna i en *Ring* (när, hur
+4. Tryck *Preflight* vid en maskin under *Machines*; när den säger *Ready*, tryck *Next: dry run* och läs
+   planen (ingenting ändras). Lägg maskinerna i en ring under *Patching, Rings and windows* (när, hur
    länge den väntar, godkännande eller inte); utan ring uppdateras ingenting av sig självt.
 
 För en försiktig första körning med en återställning som du själv framkallar, följ
 [docs/first-real-test.md](docs/first-real-test.md). Att uppdatera appen, säkerhetskopior och var allt
 finns: [docs/install.md](docs/install.md). Guiderna är på engelska.
+
+## Att hitta rätt
+
+Menyn har fyra delar: *Overview* (är allt i ordning, och vad hände sedan i går kväll), *Machines* (varje
+maskins egen sida med allt appen vet om den, den installerade programvaran, fynden), *Patching* (planen
+för de kommande 14 dagarna, jobben, scheman och ringar) och *Settings*. Tryck `/` var som helst för att
+söka efter en maskin, ett paket, en CVE, ett jobb eller en inställning. Mer:
+[docs/install.md](docs/install.md#finding-your-way).
 
 ## Vad ångra betyder, per sorts maskin
 
@@ -80,6 +91,7 @@ finns: [docs/install.md](docs/install.md). Guiderna är på engelska.
 | Dockercontainer | den förra avbildningen och containerns inställningar sparas | den förra avbildningen och inställningarna läggs tillbaka |
 | En maskin som inte är en gäst i Proxmox | inget | ett uppdateringsjobb stannar innan det ändrar något |
 | Själva Proxmoxnoden | | inte i den här versionen: dess uppdateringar visas men installeras inte |
+| Appen själv, i en virtuell maskin i Proxmox som den når med sin egen token | en ögonblicksbild av sin egen maskin | Proxmox rullar tillbaka maskinen på begäran av den version som fungerade ([docs/self-update.md](docs/self-update.md)) |
 
 Versionen som fallerade hålls inne, så nästa körning försöker inte med den igen; nyare versioner
 erbjuds som vanligt. Ögonblicksbilder tas bort 24 timmar efter ett lyckat jobb och sparas 7 dagar efter
@@ -100,12 +112,18 @@ säkerhetskopior från en Proxmox Backup Server, en misslyckad kontroll och en s
 ntfy; rapporter skrivna av en lokal språkmodell; e-post till en uppsamlande e-postserver i labbet; vilka
 CVE:er väntande uppdateringar rättar, från Debians tracker och Microsofts uppdateringsguide, med de kända
 att utnyttjas; certifikat som snart går ut, lästa från en Proxmoxnod, appen själv och en adress som lagts
-till för hand; vad som är installerat var, läst ur dpkg, rpm och registret i Windows.
+till för hand; vad som är installerat var, läst ur dpkg, rpm och registret i Windows; schemaläggarens
+plan för 14 dagar och ett riktigt underhållsfönster som gjorde det planen visade; en andra faktor med koder
+uträknade som en autentiseringsapp gör, och felaktiga lösenord från en annan adress som inte stängde ute
+ägaren; att appen uppdaterar sig själv från en versionstagg, och en version som fallerade sin kontroll och
+rullades tillbaka av Proxmox.
 
 Hittills bara mot attrapper: kluster och migrering, Fedora och RHEL själva (dnf kördes på AlmaLinux),
 Windows Server 2019 och 2022, en domän med flera domänkontrollanter, e-post genom en publik leverantör,
 Discord, språkmodeller i molnet, Ubuntus säkerhetsmeddelanden i sårbarhetsbevakningen (bara inspelade
-svar), en Proxmoxnod vars API inte svarar. Varje kontroll, med datum och
+svar), en Proxmoxnod vars API inte svarar, QR koden skannad av en telefon, en självuppdatering när Proxmox
+inte svarar, signerade versionstaggar, den publika demovarianten på en riktig server (den kördes bara på en
+arbetsdator). Varje kontroll, med datum och
 skärmbilder: [docs/verification-log.md](docs/verification-log.md). Appen märker själv på sin översikt
 det som är byggt men inte provat.
 
@@ -132,7 +150,10 @@ Proxmoxtoken får en roll med bara de rättigheter som en ögonblicksbild, en s�
 återställning kräver, Windows får en lokal administratör och en hjälpuppgift, och säkerhetskopieserverns
 token får bara läsa. Varje inloggningsuppgift förseglas med en nyckel som ligger utanför databasen,
 appen är tänkt för en egen virtuell maskin i ditt lokala nät, och varje handling loggas med vem som
-gjorde den. Zoner håller isär inloggningsuppgifter om du vill det. Vad ett intrång i appen skulle
+gjorde den. Inloggningen kan be om en andra faktor (koder från en autentiseringsapp), som frågas igen
+före de farligaste handlingarna; de inloggade sessionerna och varje inloggningsförsök listas, och fel
+lösenord bromsar främlingar utan att stänga ute en webbläsare du har loggat in från. En borttappad
+telefon hanteras bara från maskinens egen konsol. Zoner håller isär inloggningsuppgifter om du vill det. Vad ett intrång i appen skulle
 avslöja, och varför: [docs/trust-model.md](docs/trust-model.md). Har du hittat ett säkerhetsproblem?
 Rapportera det i förtroende: [SECURITY.md](SECURITY.md).
 
@@ -152,6 +173,6 @@ Felrapporter och idéer är välkomna som ärenden på GitHub. Hur du kör teste
 Hela appen, dess tester och dokumentation skrevs av en AI-modell (Claude, i Claude Code) under en
 människas ledning: ägaren skrev uppdragen och fattade besluten, modellen skrev koden och körde testerna
 i ett labb som ägaren lånade ut. Uppdragen finns i [docs/](docs/) (`brief.md`, `brief-amendment.md`,
-`brief-continuation-1.md` till `brief-continuation-7.md`), varje designbeslut med sitt skäl i
+`brief-continuation-1.md` till `brief-continuation-8.md`), varje designbeslut med sitt skäl i
 [decisions.md](decisions.md), och berättelsen om hur den byggdes, vad som gick fel och hur det
 upptäcktes, på svenska, i [docs/competition/process.md](docs/competition/process.md).

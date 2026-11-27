@@ -1,0 +1,16 @@
+Item 56 on the lab, checked from outside (27 November 2026, Swedish time = UTC+1)
+
+After the failing update (v0.1.2), on lab-app:
+health: {"ok":true,"version":"0.1.1","commit":"a9c1d6b9dd572e1cba64454d93870915f189b584","selfCheck":"ok"}
+uptime: up 2 minutes
+clone: a9c1d6b LAB TEST ONLY (item 56): version 0.1.1, a good update; never pushed
+
+Proxmox tasks on VM 9001 (as root on the host):
+2026-11-27T08:36:12.000Z qmstart by liminal@pve OK
+2026-11-27T08:36:11.000Z qmrollback by liminal@pve OK
+2026-11-27T08:33:23.000Z qmsnapshot by liminal@pve OK
+2026-11-27T08:31:49.000Z qmsnapshot by liminal@pve OK
+
+Snapshots of VM 9001 the app made:
+`-> liminal_self_cd0cc3dd8121 2026-11-27 09:31:49     Before the app updated itself from 0.1.0 to v0.1.1 (job cd0cc3dd-8121-4fca-a626-ea519974173e). Deleted automatically after its retention period.
+   `-> liminal_self_b4347a2317cd 2026-11-27 09:33:23     LIMINAL SELF-UPDATE ROLLED BACK: v0.1.2 failed: the check from outside failed three times, a minute apart: its own check says: failing: this version fails its check on purpose (item 56 lab test)

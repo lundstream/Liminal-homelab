@@ -41,7 +41,7 @@ write_identity() {
   local ips
   ips="$(hostname -I 2>/dev/null | tr ' ' '\n' | grep -E '^[0-9.]+$' | sed 's/.*/"&"/' | paste -sd, - || true)"
   put identity.json <<EOF
-{"writtenAt":"$(now)","productUuid":"$(product_uuid)","origin":"$(clean "$(origin)")","commit":"$(git rev-parse HEAD)","branch":"$(clean "$(git symbolic-ref -q --short HEAD || echo detached)")","version":"$(version_at HEAD)","ips":[${ips}],"rollbackCli":$([ -n "$(docker image ls -q liminal-homelab:local 2>/dev/null)" ] && echo true || echo false)}
+{"writtenAt":"$(now)","productUuid":"$(product_uuid)","origin":"$(clean "$(origin)")","commit":"$(git rev-parse HEAD)","branch":"$(clean "$(git symbolic-ref -q --short HEAD || echo detached)")","version":"$(version_at HEAD)","ips":[${ips}]}
 EOF
 }
 
@@ -105,7 +105,20 @@ list_tags() {
   printf ']'
 }
 
-fetch_tags() { timeout 120 git fetch --quiet --prune --prune-tags --tags origin 2>>"$LOG"; }
+# Found on the lab: git refuses a tag that moved ("would clobber existing tag"), which is right (a version tag should
+# never move), but --quiet hid why. The answer now says it, and git's words go to the log.
+FETCH_WHY=""
+fetch_tags() {
+  local out
+  if out="$(timeout 120 git fetch --prune --prune-tags --tags origin 2>&1)"; then return 0; fi
+  printf '%s\n' "$out" >> "$LOG"
+  if printf '%s' "$out" | grep -q 'would clobber existing tag'; then
+    FETCH_WHY="a tag now points at another commit than when this machine fetched it ($(printf '%s' "$out" | grep 'would clobber' | sed -n 's/.*] *\(v[0-9.]*\) .*/\1/p' | paste -sd, -)), and git refuses to move it: a version tag should never move. If you moved it on purpose, remove the old one on the VM with git -C $APP_DIR tag -d and the tag"
+  else
+    FETCH_WHY="$(printf '%s' "$out" | tail -1)"
+  fi
+  return 1
+}
 
 do_check() {
   local remote="${REQ[remote]:-}"
@@ -117,7 +130,7 @@ EOF
   fi
   if ! fetch_tags; then
     put tags.json <<EOF
-{"checkedAt":"$(now)","error":"Fetching the tags from $(clean "$remote") failed; see $LOG on the VM.","tags":[]}
+{"checkedAt":"$(now)","error":"Fetching the tags from $(clean "$remote") failed: $(clean "$FETCH_WHY" 500)","tags":[]}
 EOF
     return
   fi
@@ -168,7 +181,7 @@ do_update() {
   for k in remote tag commit job snapshot hypervisor node vmid; do [ -n "${REQ[$k]:-}" ] || { status refused "reason=the request has no $k"; return; }; done
   from="$(git rev-parse HEAD)"
   [ "$remote" = "$(origin)" ] || { status refused "reason=the confirmed address is not this installation's origin"; return; }
-  fetch_tags || { status refused "reason=fetching the tags failed"; return; }
+  fetch_tags || { status refused "reason=fetching the tags failed: $FETCH_WHY"; return; }
   [ "$(git rev-parse -q --verify "refs/tags/$tag^{commit}" || true)" = "$commit" ] || { status refused "reason=the tag $tag does not point at the commit the owner was shown"; return; }
   [ "$commit" != "$from" ] && git merge-base --is-ancestor "$from" "$commit" || { status refused "reason=$tag does not continue the history of the running commit"; return; }
   newer "${tag#v}" "$(version_at HEAD)" || { status refused "reason=$tag is not newer than the running version"; return; }

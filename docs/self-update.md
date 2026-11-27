@@ -62,6 +62,11 @@ Thought through before the code was written (item 56, D-218).
 - **The rollback succeeds but the old version does not come back healthy.** The updater checks it again after the
   rollback and writes the result; the job says so ("rolled back, but still not healthy") and the snapshot is kept for 7
   days, as for any job that went wrong.
+- **A tag that moved** (deleted and made again on another commit): git refuses to move a tag it already fetched, and the
+  page says which one and why. A version tag should never move; if you moved it on purpose, remove the old one on the VM
+  (`git -C /opt/liminal-homelab tag -d v1.2.3`) and look again. Found on the lab.
+- **A version that does not continue the running commit** (a tag on another branch, or on a commit before the running
+  one) is not offered, and the page says so. Found on the lab, as designed.
 - **Two update requests, or a request while a job runs.** The updater takes a lock and handles one request at a time; the
   app makes one self-update job at a time and none while another job runs on its own VM.
 
@@ -74,4 +79,6 @@ Thought through before the code was written (item 56, D-218).
   from the clone's own `origin`, only when that address equals the one you confirmed, and installs the commit only when
   the tag still points at it and it descends from the running commit.
 - **Be started by a machine it manages.** The request is a file the app writes into a folder only the app's container and
-  root on the VM can reach; the API to start it needs your session, and (item 55) a second factor when one is on.
+  root on the VM can reach (and a local user with the container's user id, 1000: keep the app's VM for the app alone);
+  the API to start it needs your session, and (item 55) a second factor when one is on. Even a request written by hand
+  installs only a verified tag of the confirmed origin.

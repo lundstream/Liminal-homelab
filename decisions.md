@@ -3017,3 +3017,57 @@ second agent of the session, with its own database, compose project and image ta
 - *Not done*: nothing deployed or published beyond 127.0.0.1; no TLS proxy, Linux host, IPv6 visitor or
   distributed flood tried; no firewall rule for the edge's way out. The guide's Swedish paragraph tells the
   owner what risk remains and what to put in front of it.
+
+**D-218 Item 56: the app updates itself behind the safety net it gives others, and can never update anything else.**
+The failure cases were thought through and written down first (docs/self-update.md, "What can go wrong"), then built.
+- *Two halves*: the app (a job type `self_update`, its routes, Settings, This app, *Update this app*) and an updater
+  that runs as root on the app's own VM outside the container (`deploy/self-update.sh`, started by a systemd path
+  unit that `install.sh` and `update.sh` install). They share one folder: the app writes requests into `inbox`
+  (owned by the container's user), the updater writes answers into `outbox` (root's; the app can only read them). A
+  request is a few `key=value` lines; the updater checks every value against a strict pattern and runs nothing from
+  it. Considered: giving the container the Docker socket or SSH to its own host (it would be root on the VM for any
+  bug in the app), and an update the app does itself from inside (it cannot rebuild its own image, and a new version
+  that does not start could not roll itself back).
+- *Which VM is "itself"*: root reads `/sys/class/dmi/id/product_uuid` (root-only on the VM) into `identity.json`; the
+  app looks for the VM whose `smbios1` UUID is the same on every connected Proxmox node (`self.find`) and refuses to
+  guess when two match. Every action that changes something (`self.snapshot`, `self.note`, `self.rollback`,
+  `self.delete`) reads the VM's configuration again and refuses unless its UUID is this machine's
+  (`providers/self-guest.ts`, the same code for the real and the fake Proxmox). The rollback command checks it too.
+  So the job type cannot snapshot or roll back any other VM, whatever its parameters say; tests try every action
+  on another VM.
+- *Which version*: only a tag of the clone's own `origin`, `vX.Y.Z`, newer than the running version, whose commit
+  continues the running commit's history (`git merge-base --is-ancestor`), and, when the owner configured
+  `gpg.ssh.allowedSignersFile`, with a good signature. Nothing is fetched until the owner confirms the address in the
+  app (the clone's origin, as the machine reports it; any other address is refused). The update request names the tag
+  and its commit; the updater fetches again and refuses when the tag points anywhere else. Starting an update and
+  confirming the address need the second factor again when one is on (item 55's table).
+- *The safety net and the rollback*: the job takes a snapshot of its own VM (no RAM state) after storing the snapshot's
+  name in its memo, so the snapshot itself holds that name. The updater keeps the running image as
+  `liminal-homelab:previous`, fast-forwards the clone, runs `update.sh`, then checks from outside: the API answers over
+  HTTPS on the VM, runs the expected commit, and its `selfCheck` is "ok" (every migration of the version applied, the
+  background work went round in the last three minutes; new in `/api/v1/health`). Three tries a minute apart. When they
+  fail, the previous image's `cli.js self-rollback` (no migrations; it reads only the node's row and token) writes the
+  reason into the snapshot's description and asks Proxmox to roll back with `start=1`, because the caller is inside the
+  VM it rolls back. The VM comes back as it was at the snapshot, in the old version's safety-net step; that step finds
+  its snapshot, reads the reason, and the job ends "rolled back" with it, after the old version checked itself again.
+- *What is refused*: an installation that is not a Proxmox guest the app reaches (no match), a database outside the VM
+  (the snapshot would not bring it back with the code), a VM that cannot snapshot (no backup fallback for itself), a
+  missing right on its own VM, an updater that does not answer. Each says why and that the update by hand still works.
+- *While it runs*: the planner and the schedules start nothing (a rollback of the VM would forget it).
+- *What it does not do*: no release is made or downloaded; no tag is created by the app; the updater does not run when
+  the app is not a Proxmox guest; Proxmox unreachable after a failed update leaves the new version running with the
+  snapshot named in the updater's status and in Proxmox (docs/self-update.md says how to roll back by hand).
+- *How a version reached the lab*: lab machines hold no GitHub credentials, so lab-app's origin is the lab's local
+  repository; the two test versions (lab-only commits, never pushed, their branches deleted after) came over SSH as a git
+  bundle and were tagged in that repository alone. The brief's "you create no tag" is kept for the repository on GitHub
+  and the workstation's.
+- *Real on the lab* (docs/verification-log.md, item 56): the app found its own VM by its SMBIOS UUID; a first pair of tags
+  on an older commit was refused as "not a continuation of the running commit"; moved tags were refused by git itself (the
+  updater's message for that was then improved: it said only "see the log", and the log was empty); a good update to
+  v0.1.1 in about a minute; a failing v0.1.2 rolled back by Proxmox at the request of the previous version, and the job
+  ended rolled back with the reason, read from the snapshot. The job page crashed on a self-update job (a plan field of
+  another shape); fixed both ways with a test. lab-app went back to its `before-56` snapshot afterwards and the test
+  snapshots were removed.
+- *Risk that stays*: a local user on the VM with uid 1000 (the first user the installer's Debian made, the container's
+  user) can write the inbox; a request still installs only a verified tag of the confirmed origin, so the worst it can do
+  is an update the owner could also start. The README's VM is dedicated to the app; nobody else should have a login on it.

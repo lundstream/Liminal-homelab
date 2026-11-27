@@ -78,7 +78,7 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 52 | 53 | The app, understandable at first sight: navigation, a page per machine, search, empty states, speed | done |
 | 53 | 54 | The plan, shown in time: the next 14 days, and last night | done |
 | 54 | 55 | Signing in: a second factor, sessions, a sign-in log, a delay after failures | done |
-| 55 | 56 | Liminal updates itself with the safety net it gives others | not started |
+| 55 | 56 | Liminal updates itself with the safety net it gives others | done |
 | 56 | 57 | The demo, safe enough to put on the internet (prepared, deployed nowhere) | done (the reviewer's attack in item 58) |
 | 57 | 58 | Close: review, gate, merge, docs, tokens, lab left ready, final report | not started |
 | – | 10 | Proxmox host patching | on hold, waiting for real-machine test |

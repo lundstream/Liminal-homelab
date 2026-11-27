@@ -46,7 +46,8 @@ const preflight: StepDef = {
     await s.setPlan({
       apply: `Update the app from ${p.fromVersion} (${commit(p.fromCommit)}) to ${p.tag} (${commit(p.commit)}) with deploy/update.sh, by the updater on the VM`,
       safetyNet: `Proxmox snapshot of this app's own VM ${p.vmid} on ${p.node}, without RAM state`,
-      health: 'From outside the app: the API answers, it runs the new commit, every migration is applied, the background work runs; three tries a minute apart',
+      // A list, as every job's plan has it (the job page joins it; a string crashed the page on the lab).
+      health: ['from outside the app: the API answers', 'it runs the new commit', 'every migration is applied', 'the background work runs', 'three tries a minute apart'],
       onFailure: 'The previous version asks Proxmox to roll the VM back to the snapshot and start it; the reason is written into the snapshot',
     });
   },

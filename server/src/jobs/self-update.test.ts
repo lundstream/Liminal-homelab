@@ -103,6 +103,8 @@ test('a good update: its own snapshot, the hand-over, and done once the new vers
   const waiting = await drainUntil(job.id, (j) => !!(j.memo as Record<string, unknown>).requestedAt);
   const memo = waiting.memo as Record<string, unknown>;
   assert.match(String(memo.selfSnapshot), /^liminal_self_[0-9a-f]{12}$/);
+  // The job page joins the plan's health list (found on the lab: a string crashed the page).
+  assert.ok(Array.isArray((waiting.plan as Record<string, unknown>).health), 'the plan\'s health is a list');
   assert.ok(ctx.world.calls.includes(`hv:createSnapshot:9001:${String(memo.selfSnapshot)}`), 'a snapshot of its own VM');
   const req = fs.readFileSync(path.join(inbox(), 'update.request'), 'utf8');
   assert.match(req, new RegExp(`^remote=${ORIGIN.replace(/\//g, '\\/')}\ntag=v0.1.1\ncommit=${TO}\njob=${job.id}\nsnapshot=${String(memo.selfSnapshot)}\nhypervisor=${pve.id}\nnode=pve\nvmid=9001\n$`));

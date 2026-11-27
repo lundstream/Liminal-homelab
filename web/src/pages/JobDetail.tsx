@@ -362,7 +362,7 @@ function Plan({ plan, open }: { plan: Record<string, unknown>; open: boolean }) 
         {plan.safetyNet ? (<><dt>Safety net</dt><dd>{String(plan.safetyNet)}</dd></>) : null}
         {plan.apply ? (<><dt>Apply</dt><dd>{String(plan.apply)}</dd></>) : null}
         {plan.reboot ? (<><dt>Reboot</dt><dd>{String(plan.reboot)}</dd></>) : null}
-        {plan.health ? (<><dt>Health check</dt><dd>{(plan.health as string[]).join(', ')}</dd></>) : null}
+        {plan.health ? (<><dt>Health check</dt><dd>{Array.isArray(plan.health) ? (plan.health as string[]).join(', ') : String(plan.health)}</dd></>) : null}
         {plan.onFailure ? (<><dt>On failure</dt><dd>{String(plan.onFailure)}</dd></>) : null}
       </dl>
       {Array.isArray(plan.updates) && plan.updates.length > 0 && (

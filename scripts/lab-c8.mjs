@@ -155,6 +155,38 @@ async function self(prefix, step, arg) {
 }
 
 /**
+ * Item 55: wrong passwords for the owner's name from another address (lab-linux, curl as the lab admin) must not keep
+ * out the owner's own browser, which signed in before (its device cookie); a new browser is delayed.
+ */
+async function trusted(prefix) {
+  const { ssh } = await import('./lab.mjs');
+  const owner = await browser({ height: 900, scheme: 'dark' });
+  const lines = [];
+  try {
+    await signIn(owner);
+    lines.push('1. The owner\'s browser signs in (it gets its device cookie).');
+    const tries = ssh('lab-linux', `for i in 1 2 3 4 5 6 7 8; do curl -sk -o /dev/null -w "%{http_code} " -X POST -H 'Content-Type: application/json' -H 'X-Liminal: 1' -d '{"username":"${cfg.user}","password":"wrong-$i"}' ${BASE}/api/v1/auth/login; done`);
+    lines.push(`2. From lab-linux (another address), eight wrong passwords for "${cfg.user}": ${tries}`);
+    // The owner signs out and in again in the same browser.
+    await owner.evaluate("fetch('/api/v1/auth/logout', { method: 'POST', headers: { 'X-Liminal': '1' } })");
+    await owner.goto(`${BASE}/`);
+    await owner.waitFor('!!document.querySelector("#u")', 20_000);
+    await owner.fill('Username', cfg.user);
+    await owner.fill('Password', cfg.password);
+    await owner.click('Sign in');
+    await owner.waitFor('!!document.querySelector("nav") || !!document.querySelector(".alert.bad")', 20_000);
+    const ok = await owner.evaluate('!!document.querySelector("nav")');
+    lines.push(`3. The owner's browser signs in again right after: ${ok ? 'signed in' : `refused: ${await owner.evaluate('document.querySelector(".alert.bad")?.innerText')}`}`);
+    await shot(owner, `${prefix}-trusted-after-failures`, { full: false });
+  } finally { await owner.close(); }
+  // A new browser (no device cookie), from the workstation.
+  const r = await fetch(`${BASE}/api/v1/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Liminal': '1' }, body: JSON.stringify({ username: cfg.user, password: cfg.password }) });
+  lines.push(`4. A new client without a device cookie, from the workstation, with the right password: ${r.status}${r.headers.get('retry-after') ? `, Retry-After ${r.headers.get('retry-after')} s` : ''}`);
+  say(lines.join('\n'));
+  saveText(`${prefix}-trusted`, lines.join('\n'));
+}
+
+/**
  * Follows a job through the app's API while the app restarts and its VM may be rolled back under it: a request
  * that fails is tried again, and a session the rollback forgot is made again. Prints every change of a step.
  */
@@ -201,7 +233,7 @@ async function follow(jobId, prefix, minutes = 40) {
 const [cmd, ...rest] = process.argv.slice(2);
 const commands = {
   twofa: () => twofa(rest[0]), failures: () => failures(rest[0]), self: () => self(rest[0], rest[1], rest[2]),
-  follow: () => follow(rest[0], rest[1]),
+  follow: () => follow(rest[0], rest[1]), trusted: () => trusted(rest[0]),
 };
 if (!commands[cmd]) { console.error('usage: node scripts/lab-c8.mjs twofa|failures|self ...'); process.exit(2); }
 commands[cmd]().then(() => process.exit(0), (e) => { console.error('FAILED:', e.message); process.exit(1); });
