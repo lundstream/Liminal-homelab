@@ -152,7 +152,7 @@ Details, moving to a new VM and testing a restore: docs/backup-restore.md.
 | docs/least-privilege.md | What each credential needs and why |
 | docs/first-real-test.md | A careful first run on real machines, and rolling back by hand |
 | docs/troubleshooting.md | Connection tests, safety nets, mail, sign-in, the app itself |
-| docs/status.md | The Status page, the wall view, and the app's own patch state |
+| docs/status.md | The Status page, the wall view, the app's own patch state, outside services, Portals |
 | docs/backup-restore.md | Backups, restore, moving to a new VM |
 | docs/trust-model.md | Zones, executors, what a compromise would expose |
 | docs/modules.md | Optional features: the manifest, what a module may do, the rules |

@@ -190,6 +190,9 @@ machines. Put it in a repo-root `.env` file or the environment.
   only after the owner confirms each address; a module reaches the Status page and wall view through
   `ui.status` / `api.statusSection`, checked by the host (`statusSections`). Leave it off with nothing
   confirmed when the lab is left (D-201).
+- Item 41: Portals (`services/portals.ts`) are links only: checked when saved (http or https, no
+  credentials), rendered with `target="_blank" rel="noopener noreferrer"`, never fetched or probed by
+  the server; suggestions only from what the app knows (D-202).
 - A job started in its window runs to its end and says when it ran past the window (D-190).
 - Item 31, the look (docs/design.md, D-187): colours only as tokens in `web/src/styles.css` (night
   under `:root[data-theme='dark']` and the `prefers-color-scheme` block, morning under `:root`);

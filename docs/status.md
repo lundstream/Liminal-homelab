@@ -90,3 +90,19 @@ something is wrong. Each request goes only to the confirmed address, does not fo
 gives up after 15 seconds; the answer is read as plain data (the status, its description, at most five
 incident names), never as a page. *Stop checking* unconfirms an address. The requests name a plain
 client (`homelab-outside-status/1.0`), nothing about you or your installation.
+
+## Portals
+
+**Portals** (in the menu) is a page of links to the admin pages of your home, grouped: the Proxmox
+nodes, the router, the NAS, whatever you use. You add, edit, group and remove them (a group is a name
+you type; links with the same group are shown together). Each is a plain link that opens in a new tab
+without a referrer and without access to the page that opened it (`rel="noopener noreferrer"`).
+
+- **Only http and https**, with a host and no user name or password in the address (it would be shown
+  to anyone who sees the page); anything else is refused when saved.
+- **The app never visits them**: it does not fetch, probe or check whether they answer. They are links
+  for your browser.
+- **Suggestions** come only from what the app already knows: each Proxmox node under Targets (its API
+  port), the backup server of Settings, Backups, and the app's own address from Settings, Mail. Nothing
+  is found by looking around the network, and nothing is added until you choose *Add…* and *Save*.
+- **On the wall view** only when you tick *Show these links on the wall view* on the page.

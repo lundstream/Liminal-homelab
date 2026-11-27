@@ -322,3 +322,10 @@ Mot `lab-pbs`, en liten Proxmox Backup Server som byggdes som labbgäst bara fö
 | `S40-1-module-before-on.png` | Settings, Modules innan modulen slogs på: adresserna den behöver syns innan. |
 | `S40-2-outside-services.png`, `.txt` | Modulens sida efter att ägaren bekräftat GitHubs och Cloudflares adresser: GitHub uppe, Cloudflare med en pågående störning. |
 | `S40-3-outside-section-status.png`, `-wall.png` | Statussidan och väggvyn med avsnittet Outside services. |
+
+### Punkt 41: portaler
+
+| Fil | Vad den visar |
+| --- | --- |
+| `S41-1-portals.png`, `.txt` | Sidan Portals med de tre förslagen tillagda: Proxmox-noden, backupservern och appen själv; länkarna öppnas i en ny flik utan referens. |
+| `S41-2-wall-with-portals.png`, `.txt` | Väggvyn med portalerna, eftersom ägaren slagit på det. |

@@ -1,0 +1,25 @@
+Item 41, 27 November 2026, on the lab: the Portals page after adding the three suggestions (the Proxmox node pve-p1, the backup server lab-pbs of item 39, the app's own address from Settings, Mail) through the form, and turning on Show these links on the wall view. Night theme, 1360 px.
+
+Portals
+Add a link
+
+The admin pages of your home in one place. They are plain links that open in a new tab; the app never visits them or checks whether they answer. Suggestions come only from what the app already knows, never from looking around your network.
+
+Proxmox
+pve-p1
+https://192.168.1.12:8006/ · Proxmox VE
+Edit
+Remove
+Backups
+Proxmox Backup Server
+https://192.168.1.188:8007/
+Edit
+Remove
+This app
+Liminal
+https://192.168.1.220/
+Edit
+Remove
+Show these links on the wall view
+
+Each link's target, rel and address, read from the page: ["_blank noopener noreferrer https://192.168.1.12:8006/","_blank noopener noreferrer https://192.168.1.188:8007/","_blank noopener noreferrer https://192.168.1.220/"]

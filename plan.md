@@ -63,7 +63,7 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 37 | 38 | Liminal's own state, shown openly | done |
 | 38 | 39 | Backup status from Proxmox Backup Server, read only | done |
 | 39 | 40 | External service status (module) | done |
-| 40 | 41 | A page of admin portals | not started |
+| 40 | 41 | A page of admin portals | done |
 | 41 | 42 | Notifications beyond mail: ntfy and Discord | not started |
 | 42 | 43 | Close: review, gate, merge, docs, lab left ready | not started |
 | – | 10 | Proxmox host patching | on hold, waiting for real-machine test |
@@ -586,7 +586,9 @@ address by the owner (the vulnerability watch's pattern, D-188).
   the owner adds; nothing fetched before confirmation; a section on the Status page and wall (`ui.status`).
   Microsoft 365, Steam and Battle.net have no such feed: left out and said. Real on the lab, then off and
   unconfirmed (D-201).
-- **41. Portals: not started.**
+- **41. Portals: done.** Grouped links the owner adds, edits and removes; http or https only, no
+  credentials; plain links in a new tab with noopener and noreferrer; never fetched; suggestions only from
+  what the app knows; on the wall only when turned on. Real on the lab (D-202).
 - **42. ntfy and Discord: not started.**
 - **43. Close: not started.**
 

@@ -2316,3 +2316,19 @@ created from current main" without a second branch name, a force-push or a histo
   Cloudflare "Partially Degraded Service" with its live incident about Workers events; the section on the
   Status page and the wall. Then *Stop checking* on both and the module switched off again: no address
   is confirmed and nothing is fetched.
+
+**D-202 Item 41: Portals, links and nothing more.**
+- *Stored* as one settings row (`portals.list`, at most 100 links; `portals.wall` for the wall), not a
+  table: a short list the owner edits by hand needs no migration. Each link: a group (default "Other"),
+  a name, an address and a note, control characters removed and lengths cut on the server.
+- *Checked* when saved: `new URL`, http or https, a host, no user name or password, at most 500
+  characters; the page renders a link only if it starts with http:// or https:// as well, and always
+  with `target="_blank" rel="noopener noreferrer"` (read back from the page on the lab). React writes
+  the name and note as text.
+- *Never fetched*: no route visits an address, and the test replaces `fetch` to show nothing is asked.
+  No reachability (the brief): a later version could ask the browser, never the server.
+- *Suggested* only from what the app knows: Proxmox targets (`https://<address>:<apiPort>/`), the backup
+  server (`https://<host>:<port>/`), the app address in Settings, Mail; an address already listed is not
+  suggested again.
+- *On the lab* (27 November): the three suggestions added through the form (pve-p1, lab-pbs, the app
+  itself), the wall display turned on, the wall shot; both themes at 1360 and 390 px.

@@ -108,6 +108,15 @@ The same lab host and guests (docs/lab.md). The app ran on lab-app from `next`, 
   Statuspage JSON, an added service (https only) waiting for its confirmation, and the host refusing a
   `javascript:` link: `modules/outside-status/module.test.ts`.
 
+### Item 41: Portals
+
+- **Real**, on lab-app: the three suggestions (pve-p1's API, lab-pbs, the app's own address) added through
+  the form; each link read back from the page with `target="_blank"` and `rel="noopener noreferrer"`;
+  the wall view with the portals once turned on (`S41-1`, `S41-2`); both themes at 1360 and 390 px. Nothing
+  was fetched by the server (it has no code that would).
+- **Fake**: `javascript:`, `data:`, `ftp:`, `file:` and addresses with credentials refused; add, edit,
+  group, remove; suggestions; `fetch` replaced to show nothing is asked: `services/portals.test.ts`.
+
 ## 2026-11-26, brief continuation 5: items 29 to 34 on the lab (branch next)
 
 The same lab host as items 24 to 28 (docs/lab.md), with three guests added for this item:
