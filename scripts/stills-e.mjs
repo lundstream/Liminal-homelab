@@ -51,11 +51,11 @@ if (where === 'lab') {
     await signIn(page);
     await open(page, '/', 'Inventory');
     await sleep(2500);
-    await still(page, 'E-01-overview', 'Översikten i labbet: först omdömet (det som behöver ägaren), sedan de senaste 14 dagarnas händelser, appens eget läge och varje maskin i inventariet med sina väntande uppdateringar.');
+    await still(page, 'E-01-overview', 'Översikten i labbet: först omdömet (det som behöver ägaren), sedan vad som hänt sedan i går kväll, nästa steg för den som börjar, de senaste 14 dagarnas händelser, appens eget läge och varje maskin i inventariet med sina väntande uppdateringar.');
 
     await open(page, `/jobs/${jobId}`, 'Copy log as text');
     await sleep(1500);
-    await still(page, 'E-02-rollback', 'En avslutad återställning: scenario B i punkt 52 på lab-linux. 126 uppdateringar installerades, hälsokontrollen misslyckades tre gånger, appen rullade tillbaka maskinen till ögonblicksbilden i Proxmox som den tog först och kontrollerade igen: frisk. Berättelsen i tre steg: vad som gick fel, vad appen gjorde, kontrollerad igen.');
+    await still(page, 'E-02-rollback', `En avslutad återställning: scenario B på lab-linux (jobbet ${jobId}). 126 uppdateringar installerades, hälsokontrollen misslyckades tre gånger, appen rullade tillbaka maskinen till ögonblicksbilden i Proxmox som den tog först och kontrollerade igen: frisk. Berättelsen i tre steg: vad som gick fel, vad appen gjorde, kontrollerad igen.`);
 
     await open(page, '/status', 'Open the wall view');
     await sleep(2000);

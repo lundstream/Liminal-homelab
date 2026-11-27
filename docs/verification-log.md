@@ -150,6 +150,18 @@ and `scripts/read-mailpit.mjs <since>` prints the mails mailpit received.
 - **Real, the films in a browser** (`node scripts/video/check-play.mjs`, headless Edge): both films, rendered again from the
   same 737 frames with the two corrected captions (86.6 s and 188 s, 3.1 and 4.1 MB), play from the start and to the end
   without an error; Edge reports H.264 as playable. Windows Media Player and a phone were not tried.
+- **Real, the release gate on the lab** (`node scripts/lab.mjs gate c8-close`, `next` de397a5 with every fix, 27 November
+  10:51 to 10:55 Swedish time): deployed with the README's update, lab-linux back at `before-test`, scenario B in the
+  browser: 126 updates, the check failed three times, rolled back to the job's snapshot and healthy again (job 8628b03b).
+  **Checked from outside: passed** (`qmsnapshot`, `qmrollback`, `qmstart` by `liminal@pve` OK; kernel 6.12.41, libc6
+  2.41-12, 125 upgradable, marker check 0; 126 held in the app, then offered again). The apt timers on lab-linux stayed
+  disabled and inactive (checked over SSH afterwards). Shots `gate-c8-close-*`.
+- **Real, the second factor with the password first** (`node scripts/lab-c8.mjs twofa T58`, on de397a5, 10:56 to 10:57):
+  *Turn on* asked for the password, then showed the QR code and the key (hidden in every picture), a code computed from the
+  key switched it on, ten recovery codes; a new browser signed in with the password and a code; saving the mail settings
+  asked for the code again and saved after it; sessions and the log listed; turned off again, the key file deleted
+  (`T58-*`). The lab is left with the second factor off.
+- **Stills retaken** on de397a5 from the lab (E-01 to E-07, E-02 is the gate's rollback) and the rebuilt demo (E-09).
 - **Only in tests**: the burst of 61 codes at once (sign-in and step-up), the owner's new browser at a known address
   while someone fails for the name from three addresses for an hour, the password before a second factor is set up, the
   self-update refused beside a running job and every job refused beside it, the public demo's refusal of a job for the

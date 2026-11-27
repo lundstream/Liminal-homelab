@@ -1,7 +1,7 @@
 E-02-rollback.png
 
-En avslutad återställning: scenario B i punkt 52 på lab-linux. 126 uppdateringar installerades, hälsokontrollen misslyckades tre gånger, appen rullade tillbaka maskinen till ögonblicksbilden i Proxmox som den tog först och kontrollerade igen: frisk. Berättelsen i tre steg: vad som gick fel, vad appen gjorde, kontrollerad igen.
+En avslutad återställning: scenario B på lab-linux (jobbet 8628b03b-cdfa-4181-894e-1c78e0b63e46). 126 uppdateringar installerades, hälsokontrollen misslyckades tre gånger, appen rullade tillbaka maskinen till ögonblicksbilden i Proxmox som den tog först och kontrollerade igen: frisk. Berättelsen i tre steg: vad som gick fel, vad appen gjorde, kontrollerad igen.
 
-Tagen 2026-11-27T06:55:39.259Z (UTC), nattema, 1360 px bred, med koden från incheckningen 14defaf.
+Tagen 2026-11-27T09:57:44.275Z (UTC), nattema, 1360 px bred, med koden från incheckningen de397a5.
 Det riktiga labbet: appen på lab-app (VM 9001 på den lånade Proxmox VE noden pve-p1), riktiga maskiner, inget låtsat.
 Inga fel i webbläsarens konsol medan den togs.

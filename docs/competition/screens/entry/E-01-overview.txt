@@ -1,7 +1,7 @@
 E-01-overview.png
 
-Översikten i labbet: först omdömet (det som behöver ägaren), sedan de senaste 14 dagarnas händelser, appens eget läge och varje maskin i inventariet med sina väntande uppdateringar.
+Översikten i labbet: först omdömet (det som behöver ägaren), sedan vad som hänt sedan i går kväll, nästa steg för den som börjar, de senaste 14 dagarnas händelser, appens eget läge och varje maskin i inventariet med sina väntande uppdateringar.
 
-Tagen 2026-11-27T06:55:36.770Z (UTC), nattema, 1360 px bred, med koden från incheckningen 14defaf.
+Tagen 2026-11-27T09:58:22.253Z (UTC), nattema, 1360 px bred, med koden från incheckningen de397a5.
 Det riktiga labbet: appen på lab-app (VM 9001 på den lånade Proxmox VE noden pve-p1), riktiga maskiner, inget låtsat.
 Inga fel i webbläsarens konsol medan den togs.
