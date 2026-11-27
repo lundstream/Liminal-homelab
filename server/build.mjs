@@ -6,7 +6,8 @@ import { readFileSync } from 'node:fs';
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 
 await build({
-  entryPoints: ['src/index.ts', 'src/cli.ts'],
+  // src/edge.ts: the public demo's edge (item 57), Node built-ins only.
+  entryPoints: ['src/index.ts', 'src/cli.ts', 'src/edge.ts'],
   outdir: 'dist',
   bundle: true,
   platform: 'node',

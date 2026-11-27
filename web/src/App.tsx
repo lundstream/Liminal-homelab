@@ -28,7 +28,7 @@ export function App() {
   const refresh = () =>
     api.get<AuthState>('/api/v1/auth/state').then((s) => {
       setDemo(s.demo ?? null);
-      if (s.demo) document.title = `Demo · ${BRAND.name}`;
+      if (s.demo) document.title = `${s.demo.public ? 'Public demo' : 'Demo'} · ${BRAND.name}`;
       setState(s);
     }).catch((e: Error) => setError(e.message));
 

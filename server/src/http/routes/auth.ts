@@ -12,13 +12,16 @@ import { HttpError, badRequest } from '../errors';
 import { Semaphore } from '../../lib/semaphore';
 import { FailureLimiter, LOGIN_RULES, SETUP_RULES } from '../../auth/ratelimit';
 import { DEMO_PASSWORD, DEMO_USER } from '../../demo/account';
+import { publicDemoInfo } from '../../demo/public';
 
 // Password hashing is memory-hard (128 MiB each); cap concurrent hashes.
 const hashSlots = new Semaphore(2);
 
 export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
-  // Item 12: failed attempts are limited per address and per user name.
-  const loginLimit = new FailureLimiter(ctx.clock, LOGIN_RULES);
+  // Item 12: failed attempts are limited per address and per user name. Item 57: in the public demo per
+  // address only: its one account is shared and its password is public, so a limit per user name would
+  // only let one visitor lock every other out (demo/public.ts limits all its sign-ins per address).
+  const loginLimit = new FailureLimiter(ctx.clock, ctx.cfg.publicDemo ? { ip: LOGIN_RULES.ip, user: { max: Infinity, windowMs: LOGIN_RULES.user.windowMs } } : LOGIN_RULES);
   const setupLimit = new FailureLimiter(ctx.clock, SETUP_RULES);
   const passwordLimit = new FailureLimiter(ctx.clock, { user: { max: 5, windowMs: 15 * 60_000 } });
   const refuse = (reply: FastifyReply, retryAfterSeconds: number): never => {
@@ -36,8 +39,10 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
 
   app.get('/api/v1/auth/state', async (req) => {
     const setupRequired = (await userCount(ctx.db)) === 0;
-    // Item 44: the demo says so on every page, and its sign-in page names the one demo account.
-    return { setupRequired, user: req.user, demo: ctx.cfg.demo ? { username: DEMO_USER, password: DEMO_PASSWORD } : null };
+    // Item 44: the demo says so on every page, and its sign-in page names the one demo account. Item 57:
+    // the public demo's label also says when it starts again from the beginning.
+    const pub = publicDemoInfo(ctx.cfg);
+    return { setupRequired, user: req.user, demo: ctx.cfg.demo ? { username: DEMO_USER, password: DEMO_PASSWORD, ...(pub ? { public: pub } : {}) } : null };
   });
 
   app.post<{ Body: { token: string; username: string; password: string } }>('/api/v1/auth/setup', {
