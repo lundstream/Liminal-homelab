@@ -200,6 +200,18 @@ machines. Put it in a repo-root `.env` file or the environment.
   its origin shown, cut out of every error); per-channel delivery is `events.channels`, always merged in
   SQL (D-203). Never send to a public ntfy server or Discord from a test session.
 - A job started in its window runs to its end and says when it ran past the window (D-190).
+- Item 48 (D-212): Ubuntu (apt), AlmaLinux (dnf), PowerShell scripts, detection by registry value or command and a
+  restore from a Proxmox Backup Server ran for real; Fedora, RHEL itself, Windows Server 2019 and 2022 and clusters
+  did not. A refused connection names the port that was asked and the product's default (`connectPinned`). On the
+  lab, a failure is made for real (stop the service, damage a chunk, a real deadline), never in the database.
+  `scripts/lab.mjs` will not overwrite a committed screenshot (it adds a suffix): pick a new name.
+- Item 49 (D-211): the installed list is part of `TargetState` only on its way in (`state.installed`);
+  `collectTargetState` splits it off and `syncInstalled` (`services/installed.ts`) stores it: never put it in
+  `target_states`. A change is the app's only when `explainChange` says so; a new job type that changes software
+  should record what it touches in its memo (`touches`, `jobs/action.ts`) and get a rule there with a test. The
+  fakes report `installed` (plus each pending Linux update's current version) and a fake patch writes the new
+  versions into it. Windows reads the uninstall entries in HKLM, never winget (it would reach the internet from
+  the machine). Ran for real on the lab with dpkg, rpm and the registry.
 - Item 50 (D-210): the certificate watch (`services/certificates.ts`, Settings, Certificates) reads only endpoints
   the app knows and host:port addresses the owner typed, never a range or anything found; the reader
   (`transport/tls-cert.ts`, registered in `index.ts`) completes a TLS handshake, takes the certificate and closes

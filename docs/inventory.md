@@ -116,6 +116,11 @@ and the overview's verdict are for what needs the owner. They are on this page.
 - The Windows registry script ran for real on a Windows 11 workstation in Windows PowerShell 5.1
   and PowerShell 7, through the app's own PowerShell bootstrap, read only (a test that runs on
   Windows).
-- rpm parsing, the storage, the rules above and the page: against fixtures and the fake homelab, and
-  the demo. Not yet over SSH on a real managed machine: the overview lists it under "Built, not yet
-  tried on a real machine" until then (docs/verification-log.md).
+- On the lab (27 November, item 49): lab-linux read from dpkg, lab-win from the registry and an
+  AlmaLinux 9 guest from rpm over the app's own connections, each count equal to the one read from
+  outside; changes made by root outside the app (with apt, with dnf, a registry entry) shown as
+  outside; the app's winget install and removal and its patches shown as the app's, with their jobs;
+  a rollback by root by hand shown as outside. The page in both themes at 1360 and 390 px.
+- Only against fixtures and the fake homelab: a list cut at its limit, a machine whose list cannot
+  be read, a Proxmox node with an SSH key, a Windows patch that changes a Microsoft program. Every
+  check: docs/verification-log.md.

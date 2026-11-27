@@ -85,22 +85,24 @@ en återställning.
 
 ## Vad som har körts på riktiga maskiner, och vad som bara har provats mot attrapper
 
-På riktigt, på en Proxmox VE 9.2-nod i ett labb med virtuella maskiner med Debian 13 och Windows Server
-2025: ögonblicksbilder, återställningar och att appen tar bort sina egna ögonblicksbilder; en
-kontrollerad säkerhetskopia som skyddsnät och återläsning av den; en LXC-container som rullats
-tillbaka; apt med omstart och en fallerande hälsokontroll som rullats tillbaka; Windows Update genom
-hjälpuppgiften med omstart, och en återställning efter en misslyckad installation; uppdateringar av
-Dockercontainrar, där en trasig rullades tillbaka; schemaläggarens fönster, godkännanden och missade
-tidsgränser; ett schemalagt Linuxskript som fallerade och rullades tillbaka; zip- och wingetinstallationer
-på Windows; status för säkerhetskopior från en Proxmox Backup Server; ntfy; rapporter skrivna av en lokal
-språkmodell; e-post till en uppsamlande e-postserver i labbet; vilka CVE:er väntande uppdateringar rättar,
-från Debians tracker och Microsofts uppdateringsguide, med de kända att utnyttjas; certifikat som snart går ut,
-lästa från en Proxmoxnod, appen själv och en adress som lagts till för hand.
+På riktigt, på en Proxmox VE 9.2-nod i ett labb med virtuella maskiner med Debian 13, Ubuntu 24.04,
+AlmaLinux 9 och Windows Server 2025: ögonblicksbilder, återställningar och att appen tar bort sina egna
+ögonblicksbilder; en kontrollerad säkerhetskopia som skyddsnät och återläsning av den, också från en
+Proxmox Backup Server; en LXC-container som rullats tillbaka; apt och dnf med omstart och en fallerande
+hälsokontroll som rullats tillbaka; Windows Update genom hjälpuppgiften med omstart, och en återställning
+efter en misslyckad installation; uppdateringar av Dockercontainrar, där en trasig rullades tillbaka;
+schemaläggarens fönster, godkännanden och missade tidsgränser; schemalagda Linux- och PowerShellskript
+med en hemlighet, där ett som fallerade rullades tillbaka; paketinstallationer på Linux, zip- och
+wingetinstallationer på Windows, upptäckta genom ett registervärde eller ett kommando; status för
+säkerhetskopior från en Proxmox Backup Server, en misslyckad kontroll och en server som inte svarar;
+ntfy; rapporter skrivna av en lokal språkmodell; e-post till en uppsamlande e-postserver i labbet; vilka
+CVE:er väntande uppdateringar rättar, från Debians tracker och Microsofts uppdateringsguide, med de kända
+att utnyttjas; certifikat som snart går ut, lästa från en Proxmoxnod, appen själv och en adress som lagts
+till för hand; vad som är installerat var, läst ur dpkg, rpm och registret i Windows.
 
-Hittills bara mot attrapper: kluster och migrering, dnf (Fedora, RHEL-familjen), Ubuntu,
-PowerShellskript på Windows, upptäckt av installerade program genom registervärde eller kommando,
+Hittills bara mot attrapper: kluster och migrering, Fedora och RHEL själva (dnf kördes på AlmaLinux),
 Windows Server 2019 och 2022, en domän med flera domänkontrollanter, e-post genom en publik leverantör,
-Discord, språkmodeller i molnet, en nod vars API inte svarar. Varje kontroll, med datum och
+Discord, språkmodeller i molnet, en Proxmoxnod vars API inte svarar. Varje kontroll, med datum och
 skärmbilder: [docs/verification-log.md](docs/verification-log.md). Appen märker själv på sin översikt
 det som är byggt men inte provat.
 

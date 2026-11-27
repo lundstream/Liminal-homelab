@@ -70,8 +70,8 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 44 | 45 | The repository as a stranger meets it: README.md and README.sv.md | done |
 | 45 | 46 | The install guide, tried as a stranger on a fresh lab guest | done |
 | 46 | 47 | Which known vulnerabilities are waiting on my machines | done |
-| 47 | 48 | Turn "only against fakes" into "real", where the lab allows it | not started |
-| 48 | 49 | What is installed where: a read-only software inventory | not started |
+| 47 | 48 | Turn "only against fakes" into "real", where the lab allows it | done |
+| 48 | 49 | What is installed where: a read-only software inventory | done |
 | 49 | 50 | Certificates that are about to expire | done |
 | 50 | 51 | Close: review, gate, merge, docs, tokens, lab left ready, final report | not started |
 | – | 10 | Proxmox host patching | on hold, waiting for real-machine test |
@@ -644,11 +644,23 @@ official, documented, keyless sources checked by their documentation and one rea
   the planner made an approval job for the two known exploited fixes in a 7-day ring (cancelled). Found: a cap
   that cut the kernel's 7577 CVEs to 5000 (fixed). Left off, nothing confirmed. Ubuntu only against recorded
   answers (no Ubuntu guest yet; item 48 adds one).
-- **48. Fakes made real where the lab allows: not started.** PowerShell scripts and detection on lab-win;
-  Ubuntu and a dnf guest; Proxmox Backup Server as the safety net; the status and backup cases that can be
-  produced for real.
-- **49. A read-only software inventory: not started.** Installed packages and programs per machine with
-  history, a search across machines, what changed outside the app, linked to pending updates and CVEs.
+- **48. Fakes made real where the lab allows: done.** On lab-win a PowerShell script on a schedule with a
+  secret (the secret in no file or event on the VM) and a failing version rolled back by a snapshot; zip
+  packages detected by a registry value and by a command; on lab-linux a package installed and removed. New
+  guests from official cloud images: Ubuntu 24.04 (apt) and AlmaLinux 9 (dnf), each a good patch and scenario B
+  rolled back; a guest that cannot snapshot rolled back from a lab-only Proxmox Backup Server and then patched
+  with a backup as its safety net. The status cases made for real: a stopped container, a missed deadline, an
+  approval, a failed verify, a backup server that does not answer. Found: the refusal message named Proxmox VE's
+  port for the backup server (fixed, a test). The labels and the READMEs' fakes list changed only for what ran;
+  everything created removed (docs/lab.md, D-212).
+- **49. A read-only software inventory: done.** The installed packages and programs per machine, read with
+  the state collection (dpkg, rpm, the Windows registry's uninstall entries; winget not asked, and said so),
+  stored with history (migration 0019), the app's own changes told from changes outside it, the Installed page
+  (`/installed`) with search, versions that differ, changes outside the app, and each package's pending update
+  and the CVEs it fixes; docs/inventory.md (D-211). Built on its own branch by a second agent and merged
+  (f2d4500). Real on the lab: lab-linux (dpkg), lab-win (registry) and lab-dnf (rpm), counts equal to the ones
+  read from outside; root's changes outside the app and the app's own (a winget install and removal, patches)
+  told apart; a rollback by hand counted as outside. Found: a word broken mid-way at 390 px (fixed).
 - **50. Certificates about to expire: done.** Settings, Certificates watches each Proxmox node's API, the backup
   server, the app's own certificate file and the host:port addresses the owner adds (never a range, a subnet or
   a URL; nothing discovered); a TLS handshake that reads the certificate and sends nothing else, every 6 hours

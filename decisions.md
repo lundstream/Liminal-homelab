@@ -2618,3 +2618,106 @@ vCPU, 2 GB, 20 GB on local-lvm, tag `liminal-lab`; only the lab admin's key and 
   renew and, for a node or the backup server, that the pinned fingerprint must be confirmed afterwards.
 - *Built beside the other items*: on a branch of its own (`item-50`, 1f9ea97) by a second agent of the same session, with its own databases and ports, merged into `next` (a6d2c32); this record was its notes.
 - *Real run on the lab* (after the merge): on lab-app a certificate made with `openssl req -x509 -days 10` and served by a throwaway `openssl s_server` on port 8444, added as an address in Settings, Certificates: "9 days left", issuer, names, fingerprint as `openssl x509` printed it; the overview line, the Status section, and the mail "certificate expires in 9 days" in the lab catcher at the first notifier round. pve-p1's API certificate (713 days, PVE Cluster Manager CA) and lab-app's own file (823 days) read beside it, both fingerprints those in docs/lab.md. The server's log: a completed TLS 1.3 handshake, then the close, no application data. Found there: a first `s_server` under `systemd-run` ended at the first connection because its stdin was closed (the lab's mistake, not the app's); with stdin held open it served every check. The address removed in the page, the server and its files removed.
+
+**D-211 Item 49: what is installed where, read with the state collection, and the app's own changes told
+from changes outside it.**
+- *Read in the collection that already runs*: the Linux state script gained one section, `##installed-dpkg`
+  (`dpkg-query -W` with status, package, version, architecture, source package) in the apt branch and
+  `##installed-rpm` (`rpm -qa` with `epoch:version-release` written as dnf writes it, architecture, source
+  rpm) in the dnf branch; the Windows state script gained a block that reads the uninstall entries in HKLM,
+  64-bit and 32-bit views (DisplayName, DisplayVersion, Publisher, InstallDate), leaving out entries without a
+  DisplayName, with `SystemComponent=1` or with a `ParentKeyName`, as Programs and Features does. Same SSH
+  session, nothing installed, no agent, no root and no elevation needed. Proxmox nodes with an SSH key get it
+  from the same script; Docker hosts have no list (their containers are on Targets).
+- *winget is left out, and said so*: `winget list` contacts its sources on the internet from the target and
+  needs the App Installer for the signed-in user, which the app's administrator over SSH often lacks; the
+  uninstall entries are what winget itself lists as installed for desktop programs. The page and the doc say
+  "what winget reports is not shown"; per-user (HKCU) entries and Store/MSIX apps are not read either.
+- *Bounded and safe on failure*: at most 20 000 entries per machine (`MAX_INSTALLED`), fields cut at fixed
+  lengths; a list cut off (no `rc=` line, no `##end`, over the limit) is stored as incomplete and nothing
+  missing from it counts as removed; an error, or an empty answer from a machine that had a list, keeps the
+  last list and shows the error; storing it never fails a collection. The list never goes into
+  `target_states` (it is split off in `collectTargetState`).
+- *Storage with history, never a copy per collection*: migration 0019: `installed_packages` (the current list,
+  unique per machine, name, architecture, version), `installed_changes` (added, removed, or one version out and
+  one in as "changed", with the collection that saw it and the one before, `by_app`, `job_id`, `why`), and
+  `installed_scans` (per machine: source, last and previous collection, the baseline, count, incomplete, last
+  error, `settled_job_ids`). The first list is the baseline: nothing in it is a change. Changes are kept 400
+  days. One machine's lists are stored one at a time (a transaction-scoped advisory lock), and a reading older
+  than the one stored is ignored, so overlapping collections (a patch job's own and the hourly one) never count
+  a change twice.
+- *The app's own change, or outside the app* (services/installed.ts `explainChange`, tested): a job explains a
+  change when its apply or rollback step ran between the two collections that saw it and (1) it rolled back a
+  snapshot or backup: every change in that time; (2) a Linux patch: every change (the job reads the list right
+  before and after it, and apt or dnf install what the upgrade needs besides the plan); (3) a Windows patch: a
+  change to an entry published by Microsoft (Windows Update also updates some Microsoft programs; KBs are not
+  entries); (4) a software install or removal: the package it named, plus on Linux packages added with an
+  install or removed with a removal; on Windows an entry named like the winget id or the package's name; for a
+  zip or script install whose entry is named otherwise, an entry added or changed (removed for a removal) in
+  that time, marked "its entry is not named like it". A plain script is the owner's own code: outside. A job
+  explains changes only up to the first collection after its change ended (`settled_job_ids`, exact also when
+  timestamps are equal); a job's change has ended when no apply or rollback step can still run. Action jobs now
+  keep what they touch in their memo (`touches`: kind, op, package name, winget id or zip name; never a secret).
+- *Not a Status reason or an overview line*: on machines where unattended-upgrades or a person installs
+  software, outside changes happen every day; the Status page and the verdict are for what needs the owner.
+  They are on the page (per machine at its last collection, and over 7 or 30 days).
+- *The page* is "Installed" at `/installed` (the menu already has the module page "Software"): search, a name's
+  detail (versions side by side, the pending update on each machine and the CVEs it fixes with source and fetch
+  time, the machines of the same kind without it, its changes), versions that differ, changed outside the app,
+  machines with their whole lists. Read-only GET routes only, so the demo needs nothing in its allow-list.
+- *Found on the way*: a test with all timestamps equal showed that a time window alone made a finished job
+  explain the next collection too; `settled_job_ids` fixed it. A collection made while a patch waits for its
+  health check must not settle the job, or the rollback after it would count as outside: settled only once no
+  apply or rollback step can still run (test). The first whole test run hung: inside the locked transaction the
+  job lookup asked the pool for a second connection, and with four collections at once (the test pool has four
+  connections) every transaction waited for a connection none would free; the lookup now runs in the same
+  transaction, and a test runs eight collections at once (it fails on the old code with "a deadlock"). The live
+  demo collects again at start, so "the last collection" is often empty there: the page's default is 7 days.
+- *Built beside the other items*: on a branch of its own (`item-49`, a4c11d0) by a second agent of the same
+  session, with its own databases and ports, merged into `next` (f2d4500); this record was its notes.
+- *Real run on the lab* (`next` 359ffed, 27 November): lab-linux from dpkg, lab-win from the registry and
+  lab-dnf (item 48's AlmaLinux guest) from rpm, each count equal to the one read from outside; changes made by
+  root outside the app (a package with apt and with dnf, a registry entry) shown as outside, added and removed;
+  the app's winget install and removal of 7-Zip and its patches of lab-linux and lab-dnf shown as the app's
+  with their jobs; root's rollback of lab-linux by hand shown as outside. Found there: the name's detail broke
+  "amd64" mid-word at 390 px (fixed, 13059bc). docs/verification-log.md.
+
+**D-212 Item 48: fakes made real on the lab, each with a case that fails, and the labels taken off only for what ran.**
+- *What ran for real* (docs/verification-log.md, 27 November): a PowerShell script through the helper on a
+  schedule with a secret, and a version that fails, rolled back by a real snapshot; zip packages detected by a
+  registry value and by a command (installed, nothing to do, removed); a Linux package installed and removed
+  through the Software module behind a snapshot; Ubuntu 24.04 with apt and AlmaLinux 9 with dnf, each a good
+  patch and scenario B rolled back; a guest whose disk cannot snapshot, rolled back from a backup on a Proxmox
+  Backup Server and then patched with a backup as its safety net; and the status cases: a stopped container, a
+  missed deadline, an approval waiting, a backup that failed verify, a backup server that does not answer.
+- *The labels came off only for what ran*: the app's note that Windows scripts and detection were verified only
+  against fakes (`windowsFakesOnly`, d78e217), and dnf, Ubuntu, PowerShell scripts and detection in the READMEs'
+  list of what ran only against fakes. Still listed there: Fedora and RHEL themselves (dnf ran on AlmaLinux, a
+  rebuild of RHEL; Fedora's dnf 5 did not run), Windows Server 2019 and 2022, clusters, a Proxmox VE node whose
+  API is down (the backup server's was). The overview's "Built, not yet tried on a real machine" (D-151) held
+  only the scheduled jobs and, for a while, item 49's page; it now names what is built and still untried
+  (clusters, several domain controllers, Discord, hosted language models, Ubuntu's notices, Fedora and RHEL,
+  Windows Server 2019 and 2022), which earlier sessions had listed only in the README.
+- *The guests* came from official cloud images, each checked against the checksum file published beside it
+  (`deploy/dev/lab/fetch-images-c7.sh`): Ubuntu 24.04's release build of 14 August 2026 and AlmaLinux 9.8's
+  GenericCloud build of 10 August 2026 from the project's archive. The brief allowed Rocky or Alma; AlmaLinux's
+  archive keeps the dated 9.8 build, one minor release behind, so real updates (9.8 to 9.9) waited. Neither
+  updates itself between runs (unattended-upgrades off on Ubuntu, `dnf-makecache.timer` off on AlmaLinux), as
+  on lab-linux. AlmaLinux's guest agent refuses `guest-exec`, so the host key the lab compares before the app
+  trusts it could not be read through the agent as on the Debian guests: the seed carried a host key made on the
+  workstation (its private half only in `.dev/lab/`, deleted with the guest).
+- *The backup server* was a lab-only Proxmox Backup Server again (VM 9010, as in item 39, and removed again); the
+  one already on the host was not touched or listed. The app read it with a token that has DatastoreAudit only
+  (D-200), and the restore ran as `liminal@pve` with the role as the guide gives it.
+- *Every failure was made for real, never by editing the database* (D-185): `docker stop` for the container; for
+  the deadline, a ring whose deadline counted from the day lab-linux's updates were really first seen; for the
+  verify, root damaged one chunk file in lab-pbs's datastore and ran a verify there; for the server, root
+  stopped `proxmox-backup-proxy` and started it again after.
+- *Found*: a stopped backup server was said to refuse "the API port (default 8006)", Proxmox VE's; the message now
+  names the port that was asked and the product's own default (8007 for the backup server), with a test
+  (359ffed). `scripts/lab.mjs` overwrote a committed screenshot of item 29 (restored); it now refuses a name that
+  is committed and adds a suffix.
+- *Removed afterwards* (docs/lab.md): the four guests, the storages `lab-pbs` and `lab-nosnap`, their seeds and
+  images, the token secrets and host key on the workstation; in the app the targets, the script, the packages and
+  the schedules of the item, and Settings, Backups. lab-linux went back to its `before-test` (item 49), which also
+  took away libncurses6, left by the `sl` test.

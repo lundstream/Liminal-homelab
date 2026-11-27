@@ -111,6 +111,81 @@ real browser and Docker on the owner's workstation; no lab machine is involved.
 - **Only against recorded answers**: Ubuntu (no Ubuntu guest on the lab during item 47), the 304 of
   If-Modified-Since and a changed monthly document (`modules/vuln-watch/fixes.test.ts`).
 
+### Item 48: fakes made real on the lab
+
+All on 27 November, Swedish time, with lab-app on `next` (a6d2c32) unless said otherwise; each guest added
+through the target form with its own key and its host key compared from inside before it was trusted;
+the app as `liminal@pve` and the `liminal` user, root only to build, break and check from outside. What was
+made and removed: docs/lab.md, D-212.
+
+- **Real, PowerShell on Windows** (lab-win, `W-*`): the helper 1.1.3 installed and verified (04:12); the script
+  `scenario-w` v1, scheduled for a time a few minutes ahead with a secret: "scenario-w v1 exited 0; healthy".
+  Then a search as root through the guest agent of `C:\ProgramData`, `C:\Windows\Temp`, `C:\Users` and the
+  PowerShell event logs for the secret's value (built at run time, so the pattern was on no command line):
+  **no file and no event held it**. v2 exits 3: "Rolled back after scenario-w: exit 3, expected 0; healthy
+  again", the snapshot `qmsnapshot`, `qmrollback`, `qmstart` by `liminal@pve`, v2's marker gone afterwards.
+- **Real, detection by registry value and by command** (lab-win, zip packages with a PowerShell install and
+  removal): registry: "Installed ... (HKLM\SOFTWARE\ScenarioW value Version is '1')", again "Already installed
+  ...; nothing to do", removed "(... does not exist)"; command: installed "(the detection command exited 0)",
+  again "Nothing to do", removed "(exited 1)". Each with a dry run first and a snapshot as the safety net.
+- **Real, a Linux package install** (lab-linux, `L-1-sl-*`): `sl` installed in 4 s and removed in 4 s, each
+  behind a real snapshot. Its dependency libncurses6 stayed (apt does not remove it); the rollback by hand in
+  item 49 took it away, and the app counted that as outside it.
+- **Real, Ubuntu with apt** (VM 9021 `lab-ubuntu`, Ubuntu 24.04.4 from the dated cloud image of 14 August 2026,
+  190 updates): preflight, dry run, "Installed 190 updates, rebooted; healthy" (`U-*`); from the snapshot
+  `before-test` again, scenario B (`UB-*`): "Rolled back after a failed health check; healthy again", from
+  outside: kernel 6.8.0-137, marker check 0, 190 held.
+- **Real, AlmaLinux with dnf** (VM 9022 `lab-dnf`, AlmaLinux 9.8 to 9.9, 183 updates): "Installed 183 updates,
+  rebooted; healthy" (`R-*`); scenario B (`RB-*`): rolled back, healthy, `qmsnapshot`, `qmrollback`, `qmstart`
+  by `liminal@pve`, kernel 5.14.0-687.36.1.el9_8 again, 183 held.
+- **Real, a guest that cannot snapshot, with a backup server** (VM 9023 `lab-nosnap`, Debian 13.0, its disk raw
+  on a directory storage; VM 9010 `lab-pbs`, Proxmox Backup Server 4.2 for the lab only, its storage `lab-pbs`
+  and the setting *Backup storage for guests that cannot snapshot* = `lab-pbs`): the preflight said "a backup to
+  lab-pbs will be taken and verified"; scenario B (`NB-*`): "Rolled back after a failed health check; healthy
+  again", tasks `vzdump`, `qmstop`, `qmrestore`, `qmstart` by `liminal@pve`, all OK, from outside the old kernel
+  and marker check 0; then a good patch with the backup as its safety net: "Installed 126 updates, rebooted;
+  healthy" (`N-5`).
+- **Real, the status cases**: a container stopped by root on lab-ubuntu as a Docker host (`docker stop web`):
+  "Not running in Docker: Exited (0)" on the Status page (`S48-status-container-stopped-*`); a missed deadline,
+  lab-linux in a ring whose deadline counted from the day its updates were first seen (25 November, so it had
+  passed in real time, D-185): "Past its patch deadline: 126 updates should have been installed by now"
+  (`S48-*-past-deadline-*`); an approval: the Status reason of item 47's approval job (`C47-status`); Settings,
+  Backups reading lab-pbs with `liminal@pbs`'s DatastoreAudit token (`B48-1` to `B48-4`), then root damaged one
+  chunk of lab-nosnap's backup inside lab-pbs and ran a verify: "Backup failed verify" (`B48-5`); root stopped
+  `proxmox-backup-proxy`: "The backup server cannot be read" on the overview and the Status page (`B48-6`,
+  `B48-7-*`), and *Read now* again after the restart: read.
+- **Found there and fixed**: a stopped backup server was said to refuse "the API port (default 8006)", Proxmox
+  VE's; the message now names the port asked and the product's default, 8007 (a test, 359ffed). `scripts/lab.mjs`
+  overwrote a committed screenshot of item 29 (restored; it now refuses and adds a suffix). Two more were
+  setup trouble, not the app: Proxmox wanted the Ubuntu image named `.qcow2`, and AlmaLinux's guest agent
+  refuses `guest-exec`, so lab-dnf got its host key in its seed instead of reading it through the agent.
+- **Still only against fakes**: Fedora and RHEL themselves (dnf ran on AlmaLinux), Windows Server 2019 and 2022,
+  clusters, a Proxmox VE node whose API is down.
+
+### Item 49: what is installed where
+
+- **Real, on the lab** (`next` 359ffed, then 13059bc for a phone fix; 27 November, 05:27 to 05:45 Swedish time):
+  the first collection read lab-linux from dpkg (324), lab-win from the registry (4) and lab-dnf from rpm (387);
+  from outside the same counts (`dpkg-query` with the same filter, `rpm -qa | wc -l`, the registry read through the
+  guest agent: Edge, WebView2, the compatibility database, the VirtIO tools) (`I49-01`). The libssl3t64 detail
+  showed lab-linux's pending update with "fixes 60 CVEs", the source and the fetch time of item 47's data (`I49-02`).
+- **Real, outside the app**: `apt-get install tree` as root on lab-linux, then a collection: "tree added, outside
+  the app" (`I49-03`); removed: "removed". The same with a test uninstall entry made in lab-win's registry ("Lab
+  test entry added", then "removed") and `dnf install tree` on lab-dnf ("added, outside the app").
+- **Real, the app's own changes**: 7-Zip installed and removed on lab-win by winget through the Software module
+  (`I49-04`, `I49-05`): "added, the app: install of 7-Zip (job)", then "removed, the app: removal of 7-Zip". A
+  good patch of lab-linux (`I49-06`, 126 updates): all 126 changes (125 versions and the new kernel) "the app:
+  patch" with its job, none outside. A good patch of lab-dnf (`I49-07`, 183 updates):
+  193 changes, all the app's with its job (175 versions, 17 added, 11 of them marked "needed by the upgrade", 1
+  removed); only root's `tree` stays outside.
+- **Real, a rollback by hand**: root rolled lab-linux back to `before-test`: 125 versions back and 2 removed (the
+  kernel and libncurses6), all outside the app, which is right: the app did not do it.
+- **The page on the lab** in both themes at 1360 px (`I49-search-*`, `I49-changes-*`, `I49-machines-*`) and at
+  390 px (`I49-*-390-*`): no sideways scroll. **Found**: the name's detail broke "amd64" and the source package
+  mid-word in a narrow column at 390 px (`I49-detail-390-*`); fixed (`I49b-detail-390-*`).
+- **Only against fixtures and fakes**: a list cut at its limit, a machine whose list cannot be read, a Proxmox node
+  with an SSH key, a Windows patch changing a Microsoft program.
+
 ### Item 50: certificates about to expire
 
 - **Against real TLS servers on 127.0.0.1** (the branch's own tests and a browser check by the agent that built

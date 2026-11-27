@@ -80,20 +80,23 @@ as usual. Snapshots are deleted 24 hours after a good job and kept 7 days after 
 
 ## What has run on real machines, and what only against fakes
 
-Real, on a lab Proxmox VE 9.2 node with Debian 13 and Windows Server 2025 VMs: snapshots, rollbacks
-and the app deleting its own snapshots; a verified backup as the safety net and its restore; an LXC
-container rolled back; apt with a reboot and a failing health check rolled back; Windows Update through
-the helper with a reboot, and a rollback after a failed install; Docker container updates, a broken
-one rolled back; the planner's windows, approvals and missed deadlines; a scheduled Linux script that
-failed and was rolled back; zip and winget installs on Windows; backup status from a Proxmox Backup
-Server; ntfy; reports written by a local language model; mail into a mail catcher; which CVEs pending updates
-fix, from Debian's tracker and Microsoft's update guide, with the known exploited ones; certificate expiry
-read from a Proxmox node, the app itself and an address added by hand.
+Real, on a lab Proxmox VE 9.2 node with Debian 13, Ubuntu 24.04, AlmaLinux 9 and Windows Server 2025
+VMs: snapshots, rollbacks and the app deleting its own snapshots; a verified backup as the safety net
+and its restore, also from a Proxmox Backup Server; an LXC container rolled back; apt and dnf with a
+reboot and a failing health check rolled back; Windows Update through the helper with a reboot, and a
+rollback after a failed install; Docker container updates, a broken one rolled back; the planner's
+windows, approvals and missed deadlines; scheduled Linux and PowerShell scripts with a secret, a
+failing one rolled back; package installs on Linux, zip and winget installs on Windows, detected by a
+registry value or a command; backup status from a Proxmox Backup Server, a failed verify and a server
+that does not answer; ntfy; reports written by a local language model; mail into a mail catcher; which
+CVEs pending updates fix, from Debian's tracker and Microsoft's update guide, with the known exploited
+ones; certificate expiry read from a Proxmox node, the app itself and an address added by hand; what
+is installed where, read from dpkg, rpm and the Windows registry.
 
-Only against fakes so far: clusters and migration, dnf (Fedora, RHEL family), Ubuntu, PowerShell
-scripts on Windows, detection by registry value or command, Windows Server 2019 and 2022, a domain
-with several domain controllers, mail through a public provider, Discord, hosted language models,
-a node whose API is down. Every check, with dates and screenshots:
+Only against fakes so far: clusters and migration, Fedora and RHEL themselves (dnf ran on AlmaLinux),
+Windows Server 2019 and 2022, a domain with several domain controllers, mail through a public
+provider, Discord, hosted language models, a Proxmox node whose API is down. Every check, with dates
+and screenshots:
 [docs/verification-log.md](docs/verification-log.md). The app labels what is built but untried on its
 own overview.
 
