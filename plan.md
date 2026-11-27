@@ -72,7 +72,7 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 46 | 47 | Which known vulnerabilities are waiting on my machines | done |
 | 47 | 48 | Turn "only against fakes" into "real", where the lab allows it | not started |
 | 48 | 49 | What is installed where: a read-only software inventory | not started |
-| 49 | 50 | Certificates that are about to expire | not started |
+| 49 | 50 | Certificates that are about to expire | done |
 | 50 | 51 | Close: review, gate, merge, docs, tokens, lab left ready, final report | not started |
 | – | 10 | Proxmox host patching | on hold, waiting for real-machine test |
 
@@ -649,8 +649,15 @@ official, documented, keyless sources checked by their documentation and one rea
   produced for real.
 - **49. A read-only software inventory: not started.** Installed packages and programs per machine with
   history, a search across machines, what changed outside the app, linked to pending updates and CVEs.
-- **50. Certificates about to expire: not started.** Only endpoints the app already talks to and addresses the
-  owner adds; days left, issuer, names; warnings and notifications; read the certificate only.
+- **50. Certificates about to expire: done.** Settings, Certificates watches each Proxmox node's API, the backup
+  server, the app's own certificate file and the host:port addresses the owner adds (never a range, a subnet or
+  a URL; nothing discovered); a TLS handshake that reads the certificate and sends nothing else, every 6 hours
+  and on *Check now*; days left, expiry, issuer, names, self-signed, fingerprint; a failed read keeps the last
+  good certificate. Fewer days than the owner's number (21) is an overview line, a Status reason or a row in the
+  Status page's Certificates section, and one notification per certificate and stage. Built on its own branch
+  by a second agent and merged (a6d2c32). Real on the lab: a 10-day certificate made on lab-app, "9 days left",
+  the overview line, the Status section and the mail; pve-p1's and the app's own read beside it; the test
+  server saw a handshake and nothing else (D-210).
 - **51. Close: not started.** Review by a separate agent, the gate, merge, gitleaks, the Swedish texts, the
   token count, the lab left for scenario B, the final report.
 

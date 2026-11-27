@@ -127,6 +127,7 @@ VM and testing a restore: [backup-restore.md](backup-restore.md).
 | [modules.md](modules.md) | Optional features: the manifest, what a module may do, the rules |
 | [log-analysis.md](log-analysis.md) | The log analysis module: backends, what is collected and sent, privacy, findings |
 | [demo.md](demo.md) | The demo: what is in it and what it refuses |
+| [certificates.md](certificates.md) | The certificate watch: what is read, how, and when it warns |
 | [verification-log.md](verification-log.md) | What ran on real machines and what only against fakes |
 | [rebrand.md](rebrand.md) | Changing the product name |
 

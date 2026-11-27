@@ -2556,3 +2556,65 @@ vCPU, 2 GB, 20 GB on local-lvm, tag `liminal-lab`; only the lab admin's key and 
   0000; the first real round on the lab stored exactly 5000 CVEs for lab-linux's kernel update, a cap in the
   host, while Debian's tracker says 7577 (counted again from the file on the workstation): the cap is now 50 000
   with a test of 8000.
+
+**D-210 Item 50: a watch on certificates, only of what the app already knows, by a handshake that sends nothing else.**
+- *What is watched.* Each Proxmox node under Targets (its address and `settings.apiPort`, 8006 by
+  default), the backup server of Settings, Backups (its host and port), the app's own certificate (the
+  file `cfg.tls.cert`, read from disk without a connection; none when the app serves http) and the
+  addresses the owner adds in Settings, Certificates as one host and one port, with a name (at most 50).
+  An address known twice is read once, under its first source (node, backup server, own, added); a
+  manual entry that duplicates one is refused when added, and if a node is added later on a manual
+  entry's address the entry is merged into it ("also added by you") and can still be removed. Nothing is
+  ever discovered: the host field takes one host name or one IP address; a URL, a path, a user, a
+  wildcard, a range (`1.2.3.4-20`) or a subnet (`/24`) is refused with a message, never expanded; the port
+  has its own field (1 to 65535). Addresses that start with `fake:` are left out everywhere (the dev fakes
+  and the demo).
+- *The connection.* `transport/tls-cert.ts`: `tls.connect` with the host name as SNI (none for an IP),
+  `rejectUnauthorized: false` because the certificate is only read (self-signed is normal at home and
+  nothing is sent that a wrong certificate could expose), the peer certificate taken on `secureConnect`,
+  then `end()` (the client's Finished and TLS's close_notify go out, then FIN) and `destroy()` after a
+  second at most. No HTTP request, no application data, no credential. Found in the tests: `destroy()`
+  right after `secureConnect` cut the client's Finished, so the server never completed its side of the
+  handshake (a handshake error in its log); `end()` lets it complete, and the test checks the server saw
+  a completed handshake and zero bytes of application data. One 10-second limit for the connection and
+  the handshake; Node's default minimum of TLS 1.2 is kept (a server that offers only older TLS is said
+  to, found in the tests: OpenSSL's "alert protocol version" was not mapped at first); OpenSSL's codes and
+  source paths are cut from errors. Like the backup client (D-200) it is registered in `index.ts`
+  (`setCertificateReader`), because services never import transports; the demo registers a reader that
+  refuses. The parser (`lib/x509.ts`, Node's `X509Certificate`) is shared with the own-file read:
+  subject CN, issuer (CN and O), subject alternative names (DNS and IP, at most 50), validity, SHA-256
+  fingerprint, and self-signed = issuer equals subject and its own key verifies the signature (not
+  `checkIssued`, which also wants keyCertSign and calls a typical self-signed leaf "not self-signed").
+  Every text in a certificate is untrusted: control characters removed, lengths cut, React writes it as
+  text.
+- *When.* A background task `certificates` every 6 hours (persisted, so a restart does not re-read), and
+  *Check now*; adding an address reads that address alone at once. Four at a time. All reads go through
+  one in-process queue, so Check now never races the task. The demo leaves the task out (`DEMO_SKIPS`),
+  `checkCertificates` returns at once in the demo, and none of the routes is on the demo's allow-list.
+- *Stored without a migration* (another item adds one at the same time): the setting
+  `certificates.warnDays` (DEFAULTS, 21, 1 to 365), the owner's list as the settings row
+  `certificates.manual` (like `portals.list`, with `updatedBy`), the results as `state:certificates.results`
+  (per key: last attempt, ok, error, failing since, the last good certificate and when it was read).
+  A failed read keeps the last good certificate with its date; days left are computed from `notAfter` on
+  every request, so they count down without a new read and an unreachable server's certificate still
+  warns.
+- *Where it is said.* The overview (D-100): *N certificates have expired* (critical), *N certificates
+  expire in fewer than 21 days* (warning), and *N certificates could not be read for more than a day*
+  (warning; not for a Proxmox node, whose API its discovery already reports), each linked to
+  `/settings#certificates`. The Status page (D-198): a node's certificate is a reason on its row through
+  `addStatusReasons` (expired: problem, "Certificate expired"; inside the number of days: needs a look,
+  "Certificate expires"; otherwise quietly healthy); the backup server, the app and the added addresses
+  are not machines, so they are a core section **Certificates** below the machines (and on the wall), drawn
+  like a module's section (item 40) through a new `addStatusSection` in machine-status.ts; its rows carry
+  their own badge word and the time beside the text (`when`: "until", "expired", "checked"), so the
+  browser shows it in its own time zone. Considered: a row per certificate in the machine table (they are
+  not machines, and the table's counts would change meaning) and leaving them off the Status page (the
+  wall is where a household looks).
+- *Notifications.* Two event types in `IMMEDIATE`: `certificate_expiring` (warning) and
+  `certificate_expired` (critical), so mail and ntfy and Discord send them like the other events that go
+  out at once (D-203). The dedupe key is `certificate:<stage>:<host:port or self>:<fingerprint>`: each
+  certificate and stage is told once; a renewed certificate is a new one; a certificate already expired
+  when first read is told as expired only; a node's event carries its target id. The body says where to
+  renew and, for a node or the backup server, that the pinned fingerprint must be confirmed afterwards.
+- *Built beside the other items*: on a branch of its own (`item-50`, 1f9ea97) by a second agent of the same session, with its own databases and ports, merged into `next` (a6d2c32); this record was its notes.
+- *Real run on the lab* (after the merge): on lab-app a certificate made with `openssl req -x509 -days 10` and served by a throwaway `openssl s_server` on port 8444, added as an address in Settings, Certificates: "9 days left", issuer, names, fingerprint as `openssl x509` printed it; the overview line, the Status section, and the mail "certificate expires in 9 days" in the lab catcher at the first notifier round. pve-p1's API certificate (713 days, PVE Cluster Manager CA) and lab-app's own file (823 days) read beside it, both fingerprints those in docs/lab.md. The server's log: a completed TLS 1.3 handshake, then the close, no application data. Found there: a first `s_server` under `systemd-run` ended at the first connection because its stdin was closed (the lab's mistake, not the app's); with stdin held open it served every check. The address removed in the page, the server and its files removed.

@@ -93,7 +93,9 @@ hjälpuppgiften med omstart, och en återställning efter en misslyckad installa
 Dockercontainrar, där en trasig rullades tillbaka; schemaläggarens fönster, godkännanden och missade
 tidsgränser; ett schemalagt Linuxskript som fallerade och rullades tillbaka; zip- och wingetinstallationer
 på Windows; status för säkerhetskopior från en Proxmox Backup Server; ntfy; rapporter skrivna av en lokal
-språkmodell; e-post till en uppsamlande e-postserver i labbet.
+språkmodell; e-post till en uppsamlande e-postserver i labbet; vilka CVE:er väntande uppdateringar rättar,
+från Debians tracker och Microsofts uppdateringsguide, med de kända att utnyttjas; certifikat som snart går ut,
+lästa från en Proxmoxnod, appen själv och en adress som lagts till för hand.
 
 Hittills bara mot attrapper: kluster och migrering, dnf (Fedora, RHEL-familjen), Ubuntu,
 PowerShellskript på Windows, upptäckt av installerade program genom registervärde eller kommando,

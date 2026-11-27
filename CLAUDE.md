@@ -200,6 +200,12 @@ machines. Put it in a repo-root `.env` file or the environment.
   its origin shown, cut out of every error); per-channel delivery is `events.channels`, always merged in
   SQL (D-203). Never send to a public ntfy server or Discord from a test session.
 - A job started in its window runs to its end and says when it ran past the window (D-190).
+- Item 50 (D-210): the certificate watch (`services/certificates.ts`, Settings, Certificates) reads only endpoints
+  the app knows and host:port addresses the owner typed, never a range or anything found; the reader
+  (`transport/tls-cert.ts`, registered in `index.ts`) completes a TLS handshake, takes the certificate and closes
+  (`end()`, never a write); the app's own certificate is read from its file. `fake:` addresses are skipped and the
+  demo reads nothing. A core feature that is not a machine reaches the Status page and the wall through
+  `addStatusSection`. Test fixtures: `server/src/test/tls/` (`make-fixtures.sh`; their keys show up in gitleaks).
 - Item 47 (D-209): what a pending update fixes comes from a module (`updates.annotate`, table `update_fixes`),
   never from the core fetching; `services/update-fixes.ts` reads it for the overview, Findings, Status and the
   planner. Say the source and fetch time with every CVE statement and never call a machine free of

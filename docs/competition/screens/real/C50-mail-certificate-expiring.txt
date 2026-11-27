@@ -1,0 +1,14 @@
+From: homelab@lab.invalid
+To: owner@lab.invalid
+Date: 2026-11-27T03:06:00Z
+Subject: [Liminal] lab test certificate: certificate expires in 9 days
+
+lab test certificate: certificate expires in 9 days
+
+The certificate of lab test certificate (192.168.1.220:8444) expires on 7 Dec 2026, 03:03 UTC, in 9 days: fewer than the 21 days set in Settings, Certificates. Issued by lab-expiring.test, Liminal lab for lab-expiring.test, 192.168.1.220 (self-signed). Renew it where it is served.
+Certificates: https://192.168.1.220/settings#certificates
+
+Time: 27 Nov 2026, 04:05
+--
+Liminal Homelab: https://192.168.1.220/
+Mail settings: https://192.168.1.220/settings

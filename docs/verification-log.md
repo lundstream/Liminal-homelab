@@ -111,6 +111,27 @@ real browser and Docker on the owner's workstation; no lab machine is involved.
 - **Only against recorded answers**: Ubuntu (no Ubuntu guest on the lab during item 47), the 304 of
   If-Modified-Since and a changed monthly document (`modules/vuln-watch/fixes.test.ts`).
 
+### Item 50: certificates about to expire
+
+- **Against real TLS servers on 127.0.0.1** (the branch's own tests and a browser check by the agent that built
+  it, D-210): self-signed and CA-issued certificates over real handshakes, a server that completes its side
+  and receives zero bytes of application data, a refused port, a server that speaks no TLS, one that offers
+  only TLS 1.1, one that never answers; Settings, Certificates, the overview, the Status page and the wall in
+  both themes at 1360 and 390 px.
+- **Real, on the lab** (`next` a6d2c32): on lab-app a certificate made with `openssl req -x509 -days 10`, served
+  by `openssl s_server` on port 8444, added in Settings, Certificates through the form: "9 days left",
+  Dec 7 2026, issuer and names as made, the SHA-256 as `openssl x509` printed it. Beside it pve-p1's API
+  certificate (713 days, PVE Cluster Manager CA) and lab-app's own file (823 days), fingerprints as in
+  docs/lab.md. The overview: "1 certificate expires in fewer than 21 days"; the Status page's Certificates
+  section; the event `certificate_expiring`, mailed to the lab catcher at the next round ("certificate expires
+  in 9 days", `C50-mail-certificate-expiring`). The test server's log: a completed TLS 1.3 handshake, then the
+  close; no application data. Both pages in both themes at 1360 and 390 px (`C50-*`): no console errors, no
+  sideways scroll. Then the address removed in the page (the overview line gone), the server and its files
+  removed from lab-app.
+- **Only against fakes**: ntfy and Discord delivery of the certificate events (the channels code that mail and
+  ntfy share ran for real in item 42), an expired certificate's second notification, a backup server's
+  certificate (no backup server on the lab during item 50).
+
 ## 2026-11-26 and 27, brief continuation 6: items 35 to 43 on the lab (branch next)
 
 The same lab host and guests (docs/lab.md). The app ran on lab-app from `next`, deployed with

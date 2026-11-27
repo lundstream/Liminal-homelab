@@ -86,7 +86,9 @@ container rolled back; apt with a reboot and a failing health check rolled back;
 the helper with a reboot, and a rollback after a failed install; Docker container updates, a broken
 one rolled back; the planner's windows, approvals and missed deadlines; a scheduled Linux script that
 failed and was rolled back; zip and winget installs on Windows; backup status from a Proxmox Backup
-Server; ntfy; reports written by a local language model; mail into a mail catcher.
+Server; ntfy; reports written by a local language model; mail into a mail catcher; which CVEs pending updates
+fix, from Debian's tracker and Microsoft's update guide, with the known exploited ones; certificate expiry
+read from a Proxmox node, the app itself and an address added by hand.
 
 Only against fakes so far: clusters and migration, dnf (Fedora, RHEL family), Ubuntu, PowerShell
 scripts on Windows, detection by registry value or command, Windows Server 2019 and 2022, a domain
