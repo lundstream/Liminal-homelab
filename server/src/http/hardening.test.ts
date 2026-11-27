@@ -122,6 +122,17 @@ test('the audit log lists entries newest first, by kind, page by page', async ()
   assert.equal((await get('?action=bad%27')).statusCode, 400);
 });
 
+test('an escaped address that runs an API route gets the same checks (found by the public demo\'s attack, item 57)', async () => {
+  // The router decodes %61 to "a": these run /api/v1/audit and /api/v1/targets. Before the fix the first answered 200
+  // with the audit log to anyone, and the second skipped the X-Liminal check.
+  for (const url of ['/%61pi/v1/audit', '/api/v1/%61udit', '/%61%70%69/v1/targets']) {
+    assert.equal((await app.inject({ method: 'GET', url })).statusCode, 401, url);
+  }
+  assert.equal((await app.inject({ method: 'POST', url: '/%61pi/v1/targets', payload: {} })).statusCode, 403, 'a change without the header');
+  assert.equal((await app.inject({ method: 'GET', url: '/%61pi/v1/audit', headers: { cookie } })).statusCode, 200, 'with a session it is the same route');
+  assert.equal((await app.inject({ method: 'GET', url: '/api/v1/heal%74h' })).statusCode, 200, 'a public route stays public');
+});
+
 test('paths from before /api/v1 answer 404, with or without a session', async () => {
   assert.equal((await app.inject({ method: 'GET', url: '/api/health' })).statusCode, 404);
   assert.equal((await app.inject({ method: 'GET', url: '/api/jobs', headers: { cookie } })).statusCode, 404);

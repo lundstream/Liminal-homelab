@@ -36,6 +36,16 @@ async function latestAuditId(ctx: AppContext): Promise<number> {
   return Number(row?.id ?? 0);
 }
 
+/**
+ * Whether a request runs an API route. Found while attacking the public demo (item 57): the router decodes %XX, so
+ * "/%61pi/v1/audit" runs /api/v1/audit while its raw address does not start with /api/v1/, and the session check, the
+ * header check and the demo's policy were skipped (the audit log was readable without signing in, on every
+ * installation). Decided by the route that will run as well as by the address.
+ */
+export function isApi(req: { url: string; routeOptions: { url?: string } }): boolean {
+  return req.url.startsWith('/api/v1/') || (req.routeOptions.url ?? '').startsWith('/api/v1/');
+}
+
 export async function buildApp(ctx: AppContext, opts: { logger?: boolean } = {}): Promise<FastifyInstance> {
   // HTTPS when the install script provided a certificate (always in production).
   const app = Fastify({
@@ -63,7 +73,7 @@ export async function buildApp(ctx: AppContext, opts: { logger?: boolean } = {})
 
   app.addHook('onRequest', async (req, reply) => {
     // Only /api/v1 has sessions and checks; other /api paths fall through to a plain 404.
-    if (!req.url.startsWith('/api/v1/')) return;
+    if (!isApi(req)) return;
     const url = req.url.split('?')[0];
     const resolved = await resolveSession(ctx.db, req.cookies[SESSION_COOKIE], ctx.clock.now());
     req.user = resolved?.user ?? null;
@@ -73,7 +83,7 @@ export async function buildApp(ctx: AppContext, opts: { logger?: boolean } = {})
     if (req.method !== 'GET' && req.method !== 'HEAD' && req.headers['x-liminal'] !== '1') {
       return reply.code(403).send({ error: 'Missing X-Liminal header' });
     }
-    if (!PUBLIC_API.has(url) && !req.user) {
+    if (!PUBLIC_API.has(req.routeOptions.url ?? url) && !req.user) {
       return reply.code(401).send({ error: 'Not signed in' });
     }
     // Item 44 (D-206): the demo lets through only what stays inside its pretend home.
@@ -87,7 +97,7 @@ export async function buildApp(ctx: AppContext, opts: { logger?: boolean } = {})
   // five minutes. Once the body is parsed, so a rule can look at it (a schedule that sets a secret), and
   // before it is validated, so nothing about the route is answered first.
   app.addHook('preValidation', async (req, reply) => {
-    if (!req.url.startsWith('/api/v1/')) return;
+    if (!isApi(req)) return;
     const rule = stepUpRule(req.method, req.routeOptions.url, req.body);
     const scope = requestScope.getStore();
     if (scope) scope.onTable = rule !== null;
