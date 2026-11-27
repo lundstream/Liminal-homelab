@@ -68,12 +68,15 @@ deleted from the history. Every Proxmox token secret in the repository is synthe
 (`7f0c5e8a-0000-4000-8000-000000000000` and the like); every password is a test or local
 development value (`correct horse battery`, `dev-smtp-password`, ...). The lab's real secrets live
 only in `.dev/lab/` on the workstation, which git ignores. To make sure no value from there ever
-reached git, run this once; it prints only file paths, never a value, and should print nothing
-and `0`:
+reached git, run this once (Git Bash); it takes only the secret values (the passwords, the
+Proxmox token secret, the app's secret key and the lab admin's private key: ten on 27 November),
+prints only file paths, never a value, and should print nothing and `0`. Taking every word of every
+file there, as an earlier version did, also matched names that are not secret and words from the
+run logs:
 
 ```sh
 cd /c/Dev/Liminal-homelab
-for f in .dev/lab/*; do case "$f" in *.pub) ;; *) grep -hv -- '-----' "$f" | grep -oE '[A-Za-z0-9+/=_.-]{12,}' ;; esac; done | sort -u > "$TEMP/lab-values.txt"
+{ grep -ohE '"(password|value)"[[:space:]]*:[[:space:]]*"[^"]+"' .dev/lab/*.json | sed -E 's/.*:[[:space:]]*"([^"]+)"$/\1/'; grep -hv -- '-----' .dev/lab/*.key .dev/lab/lab_admin_ed25519; } | sort -u > "$TEMP/lab-values.txt"
 git grep -F -l -f "$TEMP/lab-values.txt" $(git rev-list --all) -- . | sort -u
 git log --all --format=%B | grep -F -c -f "$TEMP/lab-values.txt"
 rm "$TEMP/lab-values.txt"
