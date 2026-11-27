@@ -47,8 +47,15 @@ HEALTH_WAIT="${HEALTH_WAIT:-240}"
 sql() { docker compose exec -T db psql -U liminal -d postgres -q -v ON_ERROR_STOP=1 -c "$1"; }
 value() { docker compose exec -T db psql -U liminal -d "$1" -tA -v ON_ERROR_STOP=1 -c "$2"; }
 exists() { [ "$(value postgres "SELECT 1 FROM pg_database WHERE datname = '$1'")" = "1" ]; }
-# Nobody may be connected to a database that is renamed or dropped.
-disconnect() { sql "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname IN ('$DB', '$NEW', '$OLD', '$FAILED') AND pid <> pg_backend_pid();" > /dev/null; }
+# Nobody may be connected to a database that is renamed or dropped: only the ones named are cut off, so the running
+# app keeps its own connections while a leftover copy, or the old database after a good restore, is dropped.
+disconnect() {
+  local names
+  names="$(printf "'%s'," "$@")"
+  sql "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname IN (${names%,}) AND pid <> pg_backend_pid();" > /dev/null
+}
+# Jobs that are running or waiting for their next step in a database: a swap would cut them off halfway.
+busy_jobs() { value "$1" "SELECT count(*) FROM jobs WHERE status IN ('running', 'waiting')" 2>/dev/null || echo 0; }
 
 # The app's own check (/api/v1/health, selfCheck): "ok" only when the API answers, every migration of this version is
 # applied, the database is not from a newer version, and the background work has run. Sets HEALTH_WHY otherwise.
@@ -81,16 +88,29 @@ if exists "$OLD"; then
   echo "ERROR: a database named $OLD is left from an earlier restore that did not finish, and it may be the only copy"
   echo "of the data from before it. Nothing was changed. Look at it before anything else, for example:"
   echo "  docker compose exec db psql -U liminal -d $OLD -c 'SELECT count(*) FROM targets'"
-  echo "If the app runs well on its current database and you no longer need it:"
-  echo "  docker compose exec db dropdb -U liminal $OLD"
+  if exists "$DB"; then
+    echo "If the app runs well on its current database and you no longer need it:"
+    echo "  docker compose exec db dropdb -U liminal $OLD"
+  else
+    echo "There is no database named $DB now, so this is the one the app had. Put it back and start the app:"
+    echo "  docker compose exec db psql -U liminal -d postgres -c 'ALTER DATABASE $OLD RENAME TO $DB'"
+    echo "  docker compose start app"
+  fi
   exit 1
 fi
 known="$(newest_known)"
 [ -n "$known" ] || { echo "ERROR: could not read which migrations this code has (server/drizzle/meta/_journal.json). Nothing was changed."; exit 1; }
+# Item 62 (the review): a swap stops the app, and a job in the middle of a change would be cut off on its machine.
+busy="$(busy_jobs "$DB")"
+if [ "$busy" != 0 ]; then
+  echo "ERROR: $busy job(s) are running or waiting for their next step. A restore now would cut them off halfway, on"
+  echo "their machines. Nothing was changed. Wait until they have finished (Jobs in the app), then restore."
+  exit 1
+fi
 
 # A half-loaded copy from an interrupted run is never data anyone needs: it is made again.
-if exists "$NEW"; then disconnect; sql "DROP DATABASE $NEW"; fi
-if exists "$FAILED"; then disconnect; sql "DROP DATABASE $FAILED"; fi
+if exists "$NEW"; then disconnect "$NEW"; sql "DROP DATABASE $NEW"; fi
+if exists "$FAILED"; then disconnect "$FAILED"; sql "DROP DATABASE $FAILED"; fi
 
 echo "Loading $file into a new database next to the current one (the app keeps running)"
 sql "CREATE DATABASE $NEW OWNER liminal"
@@ -114,23 +134,45 @@ if [ "$newest" -gt "$known" ]; then
   echo "Nothing was changed. Update the code first (git pull, deploy/update.sh), then restore it."
   exit 1
 fi
+# Item 62 (the review): a nightly backup often catches a job in the middle (the backup runs inside the default
+# windows). Restored as it is, the job would carry on at once from a step its machine has long left behind. It is
+# stopped in the copy before the app sees it, its safety net kept for a week; a job that had not started is cancelled.
+stopped="$(value "$NEW" "SELECT count(*) FROM jobs WHERE status IN ('queued', 'running', 'waiting')")"
+if [ "$stopped" != 0 ]; then
+  docker compose exec -T db psql -U liminal -d "$NEW" -q -1 -v ON_ERROR_STOP=1 \
+    -c "UPDATE job_steps SET status = 'failed', finished_at = now(), error = 'Stopped by a restore of the database: the backup was made while this step ran. Check the machine.' WHERE status = 'running' AND job_id IN (SELECT id FROM jobs WHERE status IN ('running', 'waiting'))" \
+    -c "UPDATE job_steps SET status = 'skipped' WHERE status = 'pending' AND job_id IN (SELECT id FROM jobs WHERE status IN ('queued', 'running', 'waiting'))" \
+    -c "UPDATE safety_nets SET expires_at = greatest(expires_at, now() + interval '7 days') WHERE deleted_at IS NULL AND job_id IN (SELECT id FROM jobs WHERE status IN ('running', 'waiting'))" \
+    -c "UPDATE jobs SET status = CASE WHEN started_at IS NULL THEN 'cancelled' ELSE 'stopped' END, finished_at = now(), lease_owner = NULL, lease_until = NULL, summary = CASE WHEN started_at IS NULL THEN 'Cancelled by a restore of the database: it had not started when the backup was made' ELSE 'Stopped by a restore of the database: the backup was made while it ran, so its machine may be in another state. Check the machine; its safety net is kept for a week' END WHERE status IN ('queued', 'running', 'waiting')"
+  echo "$stopped job(s) were in progress when the backup was made: stopped (or, not started, cancelled) in the restored copy."
+fi
 
 # ---- the swap ------------------------------------------------------------------------------------------------------
 # From here until the end, a failure or an interruption puts the old database back and starts the app on it.
 phase=swapping
 go_back() {
   set +e
+  # Item 62 (the review): going back must finish. A second Ctrl-C, or a dropped SSH session, would otherwise cut it off
+  # and leave the app stopped, or with no database named $DB at all.
+  trap '' INT TERM HUP
+  phase=back
   echo "Going back to the database the app had before the restore"
   docker compose stop app
-  disconnect
+  disconnect "$DB" "$NEW" "$OLD" "$FAILED"
+  local had=yes
   if exists "$OLD"; then
     if exists "$DB"; then sql "ALTER DATABASE $DB RENAME TO $FAILED"; fi
     sql "ALTER DATABASE $OLD RENAME TO $DB"
+  elif exists "$DB"; then
+    # There was no database before the restore (the swap only renamed the copy): nothing to go back to, so it stays.
+    had=no
   fi
   if exists "$FAILED"; then sql "DROP DATABASE $FAILED"; fi
   if exists "$NEW"; then sql "DROP DATABASE $NEW"; fi
   docker compose start app
-  if healthy; then
+  if [ "$had" = no ]; then
+    echo "There was no database before the restore, so the restored copy stays as $DB. Look at: docker compose logs app"
+  elif healthy; then
     echo "$BRAND_NAME runs again on the database it had before. The backup was NOT restored; $file is unchanged."
   else
     echo "WARNING: $BRAND_NAME does not pass its own check on the database it had either ($HEALTH_WHY)."
@@ -150,21 +192,34 @@ on_exit() {
 trap on_exit EXIT
 trap 'exit 130' INT TERM HUP
 
+busy="$(busy_jobs "$DB")"
+if [ "$busy" != 0 ]; then
+  phase=refused
+  sql "DROP DATABASE $NEW" || true
+  echo "ERROR: a job started while the backup was loading. Nothing was changed; restore again when it has finished."
+  exit 1
+fi
 echo "Stopping the app"
 docker compose stop app
-disconnect
-sql "ALTER DATABASE $DB RENAME TO $OLD"
+disconnect "$DB" "$NEW"
+if exists "$DB"; then
+  sql "ALTER DATABASE $DB RENAME TO $OLD"
+else
+  # Item 62 (the review): nothing to keep (the old restore.sh could leave this behind): the backup becomes the database.
+  echo "There is no database named $DB now: the restored copy becomes it."
+fi
 sql "ALTER DATABASE $NEW RENAME TO $DB"
 echo "Starting the app on the restored database"
 docker compose start app
 if healthy; then
   phase=finished
-  disconnect
-  sql "DROP DATABASE $OLD" || echo "WARNING: the database from before the restore is still there as $OLD; drop it with: docker compose exec db dropdb -U liminal $OLD"
+  if exists "$OLD"; then
+    disconnect "$OLD"
+    sql "DROP DATABASE $OLD" || echo "WARNING: the database from before the restore is still there as $OLD; drop it with: docker compose exec db dropdb -U liminal $OLD"
+  fi
   echo "$BRAND_NAME is running again with the restored data (its own check says ok)."
   exit 0
 fi
-phase=back
 echo "ERROR: the app did not pass its own check on the restored database: $HEALTH_WHY."
 go_back
 exit 1

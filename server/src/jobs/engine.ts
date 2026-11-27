@@ -295,6 +295,11 @@ export class JobRunner {
     // finish (or the two would wait for each other); once the one that runs alone has started, there is none.
     const types = exclusiveJobTypes();
     const alone = types.length ? sql.join(types.map((t) => sql`${t}`), sql`, `) : null;
+    // Item 62 (the review): never a job this runner is still driving. Its lease can run out while a step is still in
+    // flight (the database away for minutes, the clock stepping forward); claimed again by the same runner, both drive
+    // loops would hold the same lease and run the same step twice.
+    const driving = [...this.active.keys()];
+    const notMine = driving.length ? sql` AND j.id NOT IN (${sql.join(driving.map((id) => sql`${id}::uuid`), sql`, `)})` : sql``;
     const exclusive = alone ? sql`
           AND (j.type IN (${alone}) OR j.started_at IS NOT NULL OR NOT EXISTS (
             SELECT 1 FROM jobs x WHERE x.type IN (${alone}) AND x.id <> j.id AND x.status IN ('queued', 'running', 'waiting')))
@@ -308,7 +313,7 @@ export class JobRunner {
         WHERE j.status IN ('queued', 'running', 'waiting')
           AND (j.run_after IS NULL OR j.run_after <= ${now})
           -- Item 59a: a job that has not started never starts after its window closed, whatever ran first.
-          AND (j.started_at IS NOT NULL OR j.not_after IS NULL OR j.not_after > ${now})
+          AND (j.started_at IS NOT NULL OR j.not_after IS NULL OR j.not_after > ${now})${notMine}
           AND (j.lease_until IS NULL OR j.lease_until < ${now})
           AND (j.node_key IS NULL OR NOT EXISTS (
             SELECT 1 FROM jobs o WHERE o.node_key = j.node_key AND o.id <> j.id

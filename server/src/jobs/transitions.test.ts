@@ -40,6 +40,16 @@ registerJobType({
   finish: () => ({ status: 'succeeded', summary: 'Done' }),
 });
 
+// Item 62 (the review): a job type whose first step waits at a gate the test opens, and counts how often it ran.
+let gateRuns = 0;
+let openGate: () => void = () => undefined;
+registerJobType({
+  type: 'test_gated',
+  title: 'Gated test',
+  steps: [{ key: 'only', title: 'Only', inDryRun: true, async run() { gateRuns++; await new Promise<void>((r) => { openGate = r; }); } }],
+  finish: () => ({ status: 'succeeded', summary: 'Done' }),
+});
+
 before(async () => {
   ctx = await createTestContext();
   seedDemoWorld(ctx.world);
@@ -229,6 +239,23 @@ test('a runner that lost its job never fails it or raises its event', async () =
   assert.equal(after.status, 'running', 'not failed by the runner that lost it');
   assert.equal(after.leaseOwner, 'another-runner');
   assert.equal((await ctx.db.select().from(events).where(and(eq(events.jobId, j.id), eq(events.type, 'job_failed')))).length, 0);
+});
+
+test('item 62: a runner never claims again a job it is still driving, when its lease ran out during a step', async () => {
+  gateRuns = 0;
+  const j = await createJob(ctx, { type: 'test_gated', target: docker01, dryRun: false, trigger: 'manual', createdBy: userId });
+  await runner.tick();
+  for (let i = 0; i < 200 && gateRuns < 1; i++) await new Promise((r) => setTimeout(r, 10));
+  assert.equal(gateRuns, 1, 'the step started');
+  // The step is still in flight when its lease runs out (the database away for minutes, the clock stepping forward).
+  ctx.clock.advance(6 * 60_000);
+  await runner.tick();
+  await new Promise((r) => setTimeout(r, 200));
+  assert.equal(gateRuns, 1, 'the same runner did not start the step a second time');
+  openGate();
+  await runner.drain();
+  assert.equal((await job(j.id)).status, 'succeeded');
+  assert.equal(gateRuns, 1);
 });
 
 test('a job that expires before its window skips its steps with it', async () => {

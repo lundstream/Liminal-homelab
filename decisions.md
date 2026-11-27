@@ -3267,3 +3267,40 @@ were reworded to what item 18 did: the versions instead of the whole package. No
 "the versions that were tried are held back", which is true) and the code comments that say "exact version", which
 mean "this version and not the package".
 
+**D-225 Item 62: what the separate review of the session found, and how each was fixed.** A separate Claude Opus 5.5
+read everything on `next` since 4d22fac without the reasoning behind it, ran single test files against a database of
+its own, and proved its findings with throwaway tests and a stub of docker. It found five things; each is fixed with a
+test that fails without the fix.
+- *Going back in restore.sh could be cut off* by a second Ctrl-C, or a dropped SSH session, while it renamed the
+  databases: the app was left stopped, or with no database named `liminal`. `go_back` now ignores INT, TERM and HUP
+  from its first line, so it always finishes. Test: case 3b of `restore-checks.sh` (TERM twice while it goes back).
+- *A restore could never succeed when there was no `liminal` database* (exactly what the restore.sh of 4d22fac left
+  after a failed load, or a hand `dropdb`): the rename failed and the script went "back" to nothing. Now, with no
+  database, the restored copy simply becomes it, and a left `liminal_before_restore` with no `liminal` beside it is
+  named as the database the app had, with the two commands that put it back. Test: case 8.
+- *The restore cut the running app's connections* when it dropped a leftover copy, and right after a good restore when
+  it dropped the old database; a query in flight then failed, and in the runner that read as an internal error that
+  skipped the health check and rollback. Now only the databases being renamed or dropped are disconnected. Test: case 1
+  keeps a connection to `liminal` open while a leftover copy is dropped.
+- *Jobs caught in the middle*: the nightly backup runs at 03:30, inside the default windows, so a backup often holds a
+  job that is running or waiting; restored as it was, it carried on at once from a step its machine had left behind.
+  And a swap while a job ran cut it off halfway on its machine, with no record. Now the restore refuses while a job runs
+  or waits (checked before loading and again just before the swap), and in the restored copy every job that was in
+  progress is stopped ("Stopped by a restore of the database ... Check the machine"), its running step failed, its other
+  steps skipped and its safety net kept for a week; one that had not started is cancelled. Tests: cases 6 and 7.
+- *The runner could drive one job twice.* If a job's lease ran out while the same process still had it in a step (the
+  database away for five minutes, the clock stepping forward), the next tick claimed it again with the same runner id,
+  and both drive loops passed the new lease checks, so the step ran twice. This was on main before this session, but it
+  contradicted "two writers never both win". The claim now leaves out the jobs this runner is still driving. Test: in
+  `jobs/transitions.test.ts`, a step held at a gate, the clock moved six minutes, another tick: the step runs once.
+- *A design note, not changed*: a queued job keeps the start and end its window gave it when it was planned or approved;
+  a ring edited or deleted later does not move it. That is "the window it was planned for"; the Plan page shows the new
+  window for new jobs.
+- *Checked and found sound by the reviewer*: every path that makes or approves a job and the window it gets; the claim
+  and the expiry leave no gap; windows past midnight; the restore's happy path, truncated and newer dumps, leftovers and
+  a single signal; every job and step write conditional; no job hangs, and the self-update resumes after its rollback;
+  item 60 presentation only (the reports module's filter covers the new titles); the texts of item 61.
+- *Left for the owner*: the reviewer's throwaway test `server/src/jobs/review-reclaim.test.ts`, which the permission
+  system refused to let it delete; it asserts the double run and fails now that it is fixed. It is not committed, and
+  the session's test runs left it out. The final report has the command.
+

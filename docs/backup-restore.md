@@ -61,7 +61,17 @@ to work. In order:
    version, the background work runs). When it says ok, the old database is
    dropped. When it does not, the app is put back on the old database, started
    again, and the script says what the check said. If the script is interrupted
-   after the swap, it puts the old database back on its way out.
+   after the swap, it puts the old database back on its way out; once it has
+   begun going back, a second Ctrl-C or a dropped SSH session does not stop it.
+
+Jobs are never cut off or carried on by a restore. While a job runs or waits
+for its next step (Jobs in the app), the restore refuses and says so: wait until
+it has finished. A backup made while a job was in the middle (the nightly backup
+runs at 03:30, inside the default windows) holds that job half done: in the
+restored copy it is stopped, saying the restore stopped it and to check the
+machine, with its safety net kept for a week; a job that had not started is
+cancelled. When there is no database at all (left by an older version of this
+script after a failed restore), the restored copy simply becomes it.
 
 The restore needs room for a second copy of the database while it runs (the
 database is small: a few MB on the lab after a week). A database named
@@ -102,10 +112,12 @@ was never restored is a hope, not a backup.
 
 How the restore itself is tested: `deploy/dev/install-test/restore-checks.sh`
 (part of the install test) restores a truncated dump, a dump from a newer
-version, a dump the app cannot start on, a restore interrupted after the swap,
-and a good backup, and checks each time which data the app runs on and that its
+version, a dump the app cannot start on (also with TERM twice while it goes
+back), a restore interrupted after the swap, a good backup, a backup while a job
+runs (refused), a backup that caught a job in the middle, and a restore with no
+database at all, and checks each time which data the app runs on and that its
 own check says ok. It ran for real on the lab's app VM too
-(docs/verification-log.md, item 59).
+(docs/verification-log.md, items 59 and 62).
 
 ## Updating itself, and its rollback
 
