@@ -10,6 +10,7 @@ import { jobOutcome } from '../jobs/story';
 import type { HealthResult } from '../providers/types';
 import { evaluateAll, type SubjectPolicy } from './rings';
 import { unreachableTargets } from './notify';
+import { errorMessage } from '../lib/log';
 
 /** Worst first. A row's state is its worst reason's. */
 export const STATES = ['down', 'problem', 'busy', 'attention', 'ok', 'listed'] as const;
@@ -56,6 +57,34 @@ export type ExtraReasons = (ctx: AppContext) => Promise<Map<string, StatusReason
 const extras: ExtraReasons[] = [];
 export function addStatusReasons(fn: ExtraReasons) {
   extras.push(fn);
+}
+
+/**
+ * Item 50: a section the core adds below the machines, drawn like a module's (item 40), for what is
+ * not a machine (the certificates of the backup server, the app, addresses added by hand). `link` is
+ * the app's page where it is set up; a row's own `label` is the word on its badge.
+ */
+export interface CoreStatusSection {
+  module: 'core'; moduleName: string; title: string; note: string | null; link: string; linkText: string;
+  /** `at` is shown after `when` ("expires", "checked") in the browser's time zone; the text carries no time. */
+  rows: Array<{ name: string; state: 'ok' | 'warning' | 'critical' | 'unknown'; label: string; text: string; at: string | null; when: string; link: null }>;
+}
+const sectionFns: Array<(ctx: AppContext) => Promise<CoreStatusSection | null>> = [];
+export function addStatusSection(fn: (ctx: AppContext) => Promise<CoreStatusSection | null>) {
+  sectionFns.push(fn);
+}
+/** The core's sections, for the Status page and the wall view; a failing one is left out and logged. */
+export async function coreStatusSections(ctx: AppContext): Promise<CoreStatusSection[]> {
+  const out: CoreStatusSection[] = [];
+  for (const fn of sectionFns) {
+    try {
+      const s = await fn(ctx);
+      if (s) out.push(s);
+    } catch (err) {
+      ctx.log.warn('status section failed', { err: errorMessage(err) });
+    }
+  }
+  return out;
 }
 
 const DAY = 86400_000;

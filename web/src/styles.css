@@ -474,3 +474,10 @@ tr.focused { outline: 2px solid var(--focus); outline-offset: -2px; }
 .wall-portals h3 { margin: 6px 0 4px; font-size: 16px; color: var(--muted); }
 .wall-portals ul { list-style: none; padding: 0; margin: 0; }
 .wall-portals li { overflow-wrap: anywhere; }
+
+/* Item 50: Settings, Certificates. Layout only; colours come from the badges and alerts. */
+.cert-list { list-style: none; padding: 0; margin: 12px 0 18px; }
+.cert-list > li { padding: 12px 0; border-top: 1px solid var(--border); min-width: 0; overflow-wrap: anywhere; }
+.cert-list > li:first-child { border-top: 0; }
+.cert-head { display: flex; justify-content: space-between; align-items: baseline; gap: 4px 12px; flex-wrap: wrap; }
+.cert-list dl.kv dd { min-width: 0; }

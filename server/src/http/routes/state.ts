@@ -1,5 +1,5 @@
 import { computeStatus } from '../../services/status';
-import { machineStatus } from '../../services/machine-status';
+import { coreStatusSections, machineStatus } from '../../services/machine-status';
 import { activity } from '../../services/activity';
 import type { FastifyInstance } from 'fastify';
 import type { AppContext } from '../../context';
@@ -15,7 +15,8 @@ export async function stateRoutes(app: FastifyInstance, ctx: AppContext) {
   app.get('/api/v1/status', async () => ({ status: await computeStatus(ctx) }));
 
   /** The Status page (item 37): every machine and container, one state each, and why. */
-  app.get('/api/v1/status/machines', async () => ({ ...(await machineStatus(ctx)), sections: await ctx.modules.statusSections() }));
+  // Below the machines: the core's sections (item 50: certificates), then the modules' (item 40).
+  app.get('/api/v1/status/machines', async () => ({ ...(await machineStatus(ctx)), sections: [...(await coreStatusSections(ctx)), ...(await ctx.modules.statusSections())] }));
 
   /** The overview's activity strip: the last days of patches, rollbacks, holds, findings, approvals (item 22). */
   app.get<{ Querystring: { days?: number } }>('/api/v1/activity', {
