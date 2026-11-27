@@ -2390,3 +2390,22 @@ without it.
 Nothing was found in the fetching rules of the outside-services module, the channels' secrets and
 errors, the language-model counts, the rendering of addresses, the routes' authorization, the Status
 page, the deploy scripts or the token script.
+
+**D-205 Closing the session (item 43).** The review's fixes (D-204) went in before the gate, so the gate
+tested them: it passed on `next` at c2e3f1c (scenario B: rolled back after the failed check and healthy
+again; `qmsnapshot`, `qmrollback` and `qmstart` by `liminal@pve` OK; the old kernel 6.12.41 and libc6
+2.41-12 back; the marker check 0; 126 versions held, then offered again). Its record and two marked
+corrections of the entry draft are a docs-only commit (nothing outside `docs/` differs from c2e3f1c),
+and `next` was merged into main with a merge commit (a00965e), as D-178 and D-195 say. The pinned gitleaks
+over all branches: 30 findings, all of the harmless classes going-public.md lists (public host-key
+fingerprints in the lab's transcripts, the made-up scenario D secret, test values, a private-key stub), new
+this session only of those classes (two transcripts, a made-up backup-server secret in a test); and no
+value of `.dev/lab/` (passwords, token secrets, private keys) in any commit or in the tree.
+*The lab left for the owner*: main on lab-app; lab-pbs, its storage and files removed (D-200); no ring with
+members; the outside-services module off with nothing confirmed, the vulnerability watch off, no backup
+server, no channel; lab-linux and lab-win rolled back to their `before-test` and collected (126 updates
+pending on lab-linux, none held; 5 on lab-win, none held), then a fresh `before-test` on all three,
+lab-app's last. KB890830 on lab-win is no longer held: it was offered again for the calm overview of item
+36, and holding it again would be an owner's choice; docs/lab.md says what happens if it hangs again. The
+docs written after the merge (this record, the lab's state, the token count) are docs-only commits on
+`next`, merged the same way.

@@ -21,7 +21,7 @@ to 34: the website's promises on real machines, the licence and going public, th
 identity, the modules vulnerability watch and language-model reports, closing; `item-16` was
 merged into main after the release gate; work is on the branch `next`, and reaches main only
 through the gate: `node scripts/lab.mjs gate <label>`, then a merge commit, D-178; items 29 to
-34 are done, and `next` was merged into main after the gate passed on it on 26 November, D-195) and **docs/brief-continuation-6.md** (items 35 to 43: tokens counted completely, screenshots for the website, a status page and a wall view, the app's own patch state, backup status from Proxmox Backup Server, outside services, portals, ntfy and Discord, close; again on `next`, fast-forwarded to main, reaching main only through the gate; the owner is away, so decide, record, carry on). What has been verified for
+34 are done, and `next` was merged into main after the gate passed on it on 26 November, D-195) and **docs/brief-continuation-6.md** (items 35 to 43: tokens counted completely, screenshots for the website, a status page and a wall view, the app's own patch state, backup status from Proxmox Backup Server, outside services, portals, ntfy and Discord, close; again on `next`, fast-forwarded to main, reaching main only through the gate; the owner is away, so decide, record, carry on; items 35 to 43 are done, and `next` was merged into main (a00965e) after the gate passed on 27 November, D-205). What has been verified for
 real and what only against fakes is in **docs/verification-log.md**; add to it
 whenever something is checked against a real service. **docs/competition/** is the
 owner's SweClockers entry material, in Swedish (no dashes as punctuation): keep it

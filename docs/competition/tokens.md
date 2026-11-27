@@ -19,11 +19,12 @@ en avgränsad uppgift, till exempel en granskning. Varje svar från modellen rä
 | `3998e776` | Fortsättning 2 och 3 | 24 nov 21.03 till 25 nov 11.30 | 0 | 1 218 | 821 167 | 1 592 032 | 320 302 891 | 322 717 308 | 93,23 USD |
 | `8cf83d04` | Fortsättning 4: det första riktiga testet på labbet | 25 nov 21.31 till 26 nov 03.38 | 1 | 1 424 | 594 259 | 1 145 026 | 356 112 011 | 357 852 720 | 92,07 USD |
 | `5efa9355` | Fortsättning 5: webbplatsens löften, licensen, utseendet, två moduler | 26 nov 07.33 till 22.57 | 3 | 2 850 | 1 015 016 | 2 389 707 | 543 217 865 | 546 625 438 | 146,53 USD |
-| `8ee733ee` | Fortsättning 6 (i dag) | 26 nov 23.15 till 27 nov, se nedan | se `token-usage.md` | | | | | | |
+| `8ee733ee` | Fortsättning 6: tokens, status, egen patchstatus, säkerhetskopior, tjänster utanför, portaler, kanaler | 26 nov 23.15 till 27 nov 01.45 | 2 | 1 276 | 522 521 | 1 161 507 | 303 259 322 | 304 944 626 | 78,92 USD |
 | **De fyra första** | | | | **6 974** | **3 652 833** | **6 953 614** | **1 569 158 976** | **1 579 772 397** | **440,80 USD** |
+| **Alla fem** | | | | **8 250** | **4 175 354** | **8 115 121** | **1 872 418 298** | **1 884 717 023** | **519,72 USD** |
 
-Siffrorna för dagens session fylls i när den är slut (punkt 43e); fram till dess står den
-senaste mätningen i `token-usage.md`.
+Dagens session är mätt kl. 01.45 den 27 november, när punkt 43 var klar; det som skrevs därefter,
+slutrapporten till ägaren, är inte med. Skriptet och ccusage gav samma tal även för den sessionen.
 
 Listpriset är vad samma token skulle ha kostat genom API:t till ordinarie pris, enligt ccusage.
 Alla sessioner kördes inom ett abonnemang, så den kostnaden betalades aldrig.
@@ -93,9 +94,11 @@ den). Appen sparade tre anrop: 29 + 6, 1 234 + 304 och 1 744 + 262 token (prompt
 som Ollamas serverlogg har för hela prompten och svaret. Bilden är
 `screens/real/T35-3-tokens-used-dark.png`. De tre anropen är inte med i tabellen ovan.
 
-Jämfört med molnet är det litet: knappt 70 000 token lokalt mot 1,6 miljarder i molnet, eller
-drygt 17 000 token skrivna lokalt mot 3,6 miljoner. Den lokala modellen gör ett avgränsat jobb i
-den färdiga appen; det stora arbetet var att bygga den.
+Jämfört med molnet är det litet. Lokalt blev det sammanlagt 89 630 token: 71 656 i prompter och
+17 974 i svar, de 35 återfunna anropen och de tre som appen själv räknade i den riktiga körningen.
+I molnet blev det 1,9 miljarder för alla fem sessionerna, varav drygt 4,2 miljoner skrivna av
+modellen. Den lokala modellen gör ett avgränsat jobb i den färdiga appen; det stora arbetet var att
+bygga den.
 
 ## Det som inte är uppmätt
 

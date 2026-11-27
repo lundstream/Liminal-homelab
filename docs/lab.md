@@ -109,7 +109,7 @@ check free memory and free space on `local-lvm` before creating.
 
 | What | Where |
 | --- | --- |
-| The code | `/opt/liminal-homelab`, branch `main` since the close of item 34 (before: `item-16`, then `next`), cloned from the local bare repository `/srv/git/liminal-homelab.git` (its `origin`). No GitHub credentials anywhere in the lab: the code arrives as a git bundle over SSH (section 4) |
+| The code | `/opt/liminal-homelab`, branch `main` since the close of item 34 (before: `item-16`, then `next`; `next` again during items 35 to 43, and `main` from their close), cloned from the local bare repository `/srv/git/liminal-homelab.git` (its `origin`). No GitHub credentials anywhere in the lab: the code arrives as a git bundle over SSH (section 4) |
 | The app | as the README describes: Docker from Docker's repository, `/etc/liminal/secret.key` (a copy, as the README's step 1 asks, in `.dev/lab/lab-app-secret.key` on the workstation), the self-signed certificate in `/etc/liminal/tls/`, `.env`, the daily backup timer |
 | The admin | user `owner`, created on the setup page; password in `.dev/lab/lab.json` |
 | Mail catcher | container `lab-mailcatcher` (`axllent/mailpit:v1.33.0`, the image the dev environment already pins) on the app's compose network `liminal-homelab_default`; the app sends to `lab-mailcatcher:1025` without TLS or login (Settings, Mail and notifications); its inbox listens on 127.0.0.1:8025 of lab-app only. No mail leaves the lab: the owner's SMTP credentials were not available, so every mail of the test went to this catcher |
@@ -119,9 +119,9 @@ check free memory and free space on `local-lvm` before creating.
 
 | VM | Snapshot | When |
 | --- | --- | --- |
-| 9002 `lab-linux` | `before-test` | taken again at the close of item 34 (D-195), right after rolling back to the first one (scenario A step 3, 2026-11-25 21:55), so the same starting point: the `liminal` user, its sudo rule and the app's key in place, 125 upgradable packages (126 updates in the app: the new kernel adds one package), the apt timers off, no RAM state |
-| 9003 `lab-win` | `before-test` | taken again at the close of item 34, right after rolling back to the first one (after scenario C step 2, D-168, 2026-11-25 23:25): OpenSSH limited to lab-app, the app's key in place, updates pending (5 in the app at the close), no helper yet, no RAM state. Taken at 22:49 (Swedish time), lab-linux's at 22:49 too, lab-app's right after |
-| 9001 `lab-app` | `before-test` | taken last at the close of item 34: the app on `main` (the merge of `next` after its gate), tidied as section 4 says, lab-linux and lab-win at their new `before-test` and collected; file systems frozen by the guest agent, no RAM state. The first one (end of item 28, the code of `item-16`) was replaced |
+| 9002 `lab-linux` | `before-test` | taken again at the close of item 43 (27 November, 01:43), after rolling back to the one of item 34, itself taken (D-195) right after rolling back to the first one (scenario A step 3, 2026-11-25 21:55), so the same starting point: the `liminal` user, its sudo rule and the app's key in place, 125 upgradable packages (126 updates in the app: the new kernel adds one package), the apt timers off, no RAM state |
+| 9003 `lab-win` | `before-test` | taken again at the close of item 43 (27 November, 01:43), after rolling back to the one of item 34, itself taken right after rolling back to the first one (after scenario C step 2, D-168, 2026-11-25 23:25): OpenSSH limited to lab-app, the app's key in place, updates pending (5 in the app at the close), no helper yet, no RAM state. Taken at 22:49 (Swedish time), lab-linux's at 22:49 too, lab-app's right after |
+| 9001 `lab-app` | `before-test` | taken last at the close of item 43 (27 November, 01:44): the app on `main` (a00965e, the merge of `next` after its gate), tidied as section 4 says, lab-linux and lab-win at their new `before-test` and collected; file systems frozen by the guest agent, no RAM state. The first one (end of item 28, the code of `item-16`) was replaced |
 
 The app's own `liminal_…` snapshots come and go with its jobs (kept 24 hours after success,
 7 days after trouble, then deleted by the app).
@@ -170,8 +170,13 @@ default target (`mail-to-root`); that is the host's configuration, unchanged.
 ### Added in item 39 (brief continuation 6, 27 November)
 
 A Proxmox Backup Server for the lab only, so the app's backup status could be read from a real server.
-The host's own Proxmox Backup Server and its USB datastore were not touched, listed or used. To be
-removed at the close of the session (item 43); section 5 says how.
+The host's own Proxmox Backup Server and its USB datastore were not touched, listed or used. **All of
+it was removed again on 27 November at 01:37** (Swedish time), at the close of item 43: in the app
+first (Settings, Backups, *Remove*; its portal link removed; the vanished guest removed from the
+inventory), then as root: `pvesm remove lab-pbs` (its password file went with it),
+`qm stop 9010; qm destroy 9010 --purge --destroy-unreferenced-disks 1` (the backup of lab-linux was
+on that VM's disk), and `rm /var/lib/vz/template/iso/lab-pbs-seed.iso /root/liminal-lab/seed/lab-pbs.user-data`.
+On the workstation the two token secrets were deleted from `.dev/lab/`. The table says what was there.
 
 | What | How it was made |
 | --- | --- |
@@ -196,24 +201,24 @@ Everything below runs on the owner's workstation from the repository folder, wit
 
 ## 4. Resetting a scenario
 
-### How the lab was left (2026-11-26, close of item 34)
+### How the lab was left (2026-11-27, close of item 43)
 
-All three VMs are running, each at a `before-test` taken at the very end (section 2, D-195).
-lab-linux and lab-win were rolled back to their earlier `before-test` first, collected through
-the app on `main`, and left there:
+All three VMs are running, each at a `before-test` taken at the very end (section 2, 01:43 to 01:44
+Swedish time). lab-linux and lab-win were rolled back to their earlier `before-test` first, collected
+through the app on `main`, and left there. Everything item 39 added to the host (lab-pbs, its storage
+and files) was removed before; nothing else that this session made remains on the host.
 
 | VM | State | In the app |
 | --- | --- | --- |
-| 9001 `lab-app` | `main`, deployed with the README's update; modules *Software installation* and *Reports* on, *Vulnerability watch* and *Log analysis* off; `before-test` taken right after (section 2) | targets `pve-p1` (inventory only, D-179), `lab-linux`, `lab-win`, none in a ring, so nothing is patched by itself (the rings "Lab nightly" and "Lab windows" of item 29 are there without members); the guests of item 29 removed from the inventory as well; the script `scenario-d`, the packages `Scenario E` (zip) and `7-Zip` (winget) and the five schedules of item 28, all *Only when you click Run now*; Reports: schedule off, and Settings, Language model still names the owner's model behind the relay of item 33, which is closed, so no report can be written until a model is set; the vulnerability watch's two sources unconfirmed; snapshot retention 24 hours, no backup storage set |
-| 9002 `lab-linux` | at `before-test`: 125 upgradable packages, the apt timers off | 126 updates pending (47 security), none held |
-| 9003 `lab-win` | at `before-test`: OpenSSH and the app's key, no helper | 5 updates pending at the close, KB890830 (the removal tool that hung, D-172) among them and held back. Windows Update's list changes on its own between collections: 6 at 22:30 the same evening, as at the end of item 28 |
+| 9001 `lab-app` | `main` (a00965e), deployed with the README's update, which now also records the running containers in `/etc/liminal/state/running.json` (part of the app since item 38); modules *Software installation* and *Reports* on, *Vulnerability watch*, *Log analysis* and *Outside services* off, no module address confirmed; `before-test` taken right after (section 2) | targets `pve-p1` (inventory only, D-179), `lab-linux`, `lab-win`, none in a ring, so nothing is patched by itself (the rings "Lab nightly" and "Lab windows" are there without members); no backup server (Settings, Backups empty), no ntfy or Discord channel, Portals: the node and the app's own address, not on the wall view; the script `scenario-d` (its schedule pinned to v1, which passed last), the packages `Scenario E` and `7-Zip` and the five schedules of item 28, all *Only when you click Run now*; Reports: schedule off, and Settings, Language model names the owner's model behind the relay of item 33, which is closed; Settings, This app: the last scan of its own image, 52 high and none with a fix |
+| 9002 `lab-linux` | at `before-test`: 125 upgradable packages, the apt timers off, no marker | 126 updates pending (47 security), none held, no health check |
+| 9003 `lab-win` | at `before-test`: OpenSSH and the app's key, no helper | 5 updates pending (2 security), none held: KB890830, held since item 27, was offered again during item 36. Windows Update's list changes on its own between collections |
 
-The overview still says what the tests left: "1 update rolled back this week" (lab-linux, the
-closing gate's scenario B), scenario D's schedule failed in its last run (on purpose, item 26),
-the hold on lab-win, and the targets without a ring. The app's own
-`liminal_…` snapshots from the tests are still on 9002 and 9003. The app deletes them when
-their time is up (24 hours after a success, 7 days after trouble, D-194); one that is already
-gone counts as deleted, and a deletion that fails shows on the overview (D-183).
+The overview says what the tests left: "3 updates rolled back this week" (lab-linux: the closing
+gate's scenario B, and the two scenario B runs of item 37) and the targets without a ring. The app's
+own `liminal_…` snapshots from the tests are still on 9002 and 9003. The app deletes them when their
+time is up (24 hours after a success, 7 days after trouble, D-194); one that is already gone counts as
+deleted, and a deletion that fails shows on the overview (D-183).
 
 ### Starting a scenario again
 
@@ -240,9 +245,11 @@ Then in the app:
   version: **Edit**, v2, *Run now only*, **Save**, then **Run now** once its dry run has
   passed.
 - **C again**: the helper is not in `before-test`: **Helper**, **Install**, then
-  **Preflight**, **Patch**. Six updates are pending in the snapshot; KB890830 is held back
-  (D-172), so the job installs the other five, as the second run of C did (about 35 minutes
-  with the reboot). To try KB890830 again: lab-win's update count, **Offer again** next to it.
+  **Preflight**, **Patch**. Five updates are pending at the close of item 43 (Windows Update's
+  list changes on its own), and none is held: KB890830, the removal tool that hung in item 27 and
+  was rolled back (D-172), was offered again in item 36, so the job tries it as well. If it hangs
+  again, the app stops it and rolls back as before; the version is then held, and the next run
+  installs the others (about 35 minutes with the reboot).
 - **E again**: as C, then the packages `Scenario E` and `7-Zip` and their schedules exist;
   **Run now** on each schedule.
 
