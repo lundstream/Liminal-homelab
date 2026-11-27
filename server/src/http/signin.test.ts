@@ -101,11 +101,12 @@ test('without a second factor sign-in is one step; the browser gets a device coo
   assert.equal(ok.statusCode, 200, ok.body);
   assert.equal(ok.json().user.username, 'owner');
   const rows = await logRows();
-  assert.deepEqual(rows.map((r) => r.result), ['wrong_password', 'unknown_user', 'success']);
-  assert.equal(rows[1].username, 'Somebody-Else', 'the name as typed');
-  assert.equal(rows[2].browser, 'Firefox 133 on Linux');
-  assert.equal(rows[2].ip, '10.5.0.1');
-  assert.ok(rows[2].sessionId, 'the sign-in names the session it made');
+  // The first-run setup signed the owner in too.
+  assert.deepEqual(rows.map((r) => r.result), ['success', 'wrong_password', 'unknown_user', 'success']);
+  assert.equal(rows[2].username, 'Somebody-Else', 'the name as typed');
+  assert.equal(rows[3].browser, 'Firefox 133 on Linux');
+  assert.equal(rows[3].ip, '10.5.0.1');
+  assert.ok(rows[3].sessionId, 'the sign-in names the session it made');
 });
 
 test('the second factor is set up from Settings: a QR code and the secret once, switched on only by a current code', async () => {

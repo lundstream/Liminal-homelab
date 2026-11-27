@@ -122,11 +122,31 @@ minutes, then given up; the channel's row shows its last deliveries and why one 
 
 ## Sign-in
 
-- **Too many failed attempts**: five failures from one address, or ten for one
-  user name, lock sign-in for 15 minutes. Wait, or restart the app
-  (`docker compose restart app`), which clears the count.
+- **Too many failed attempts** (the answer says how long to wait): five failures
+  from one address stop sign-in from that address for 15 minutes. For a browser
+  that has never signed in here (no device cookie), five failures for one user
+  name from anywhere start a short delay that doubles from 30 seconds and stops
+  at 5 minutes. A browser you have signed in from before is not delayed by other
+  people's failures. Wait, or restart the app (`docker compose restart app`),
+  which clears every count.
 - **Forgotten password**: `docker compose exec app node server/dist/cli.js
   reset-password <username>` prints a new one and signs out every session.
+- **The phone with the authenticator app is lost**: sign in with one of the
+  recovery codes (in the code field) and set the second factor up again in
+  Settings, Account and segmentation. Codes lost too: on the app's VM, in
+  `/opt/liminal-homelab`, run `docker compose exec app node server/dist/cli.js
+  disable-2fa <username>`. It turns the second factor off, ends every session of
+  that user and writes the audit log (`auth.second_factor_disabled_cli`); the
+  password stays as it is. It works only from the machine's own console: nothing
+  on the web turns the second factor off without a code.
+- **"Confirm with your second factor"** (a small dialog): with the second factor
+  on, adding or changing a connection or a secret, and turning the second factor
+  off, ask for a code again; it then counts for 5 minutes in that browser.
+  Cancelled, the action says "Not done: this needs a code from your
+  authenticator app."
+- **"Password right, no code given" in the sign-in log** at a time you did not
+  sign in: someone knows the password. Change it (Settings, Account and
+  segmentation) and end the sessions you do not recognise there.
 
 ## The app
 

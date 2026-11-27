@@ -14,6 +14,7 @@ import { SelfStateSettings } from '../components/SelfState';
 import { ChannelSettings } from '../components/ChannelSettings';
 import { BackupSettings } from '../components/BackupSettings';
 import { CertificateSettings } from '../components/CertificateSettings';
+import { SecondFactorSection, SessionsSection, SignInLog } from '../components/AccountSecurity';
 
 type SettingsTab = 'notifications' | 'patching' | 'llm' | 'backups' | 'certificates' | 'modules' | 'self' | 'account' | 'audit';
 const TABS: Array<[SettingsTab, string]> = [['notifications', 'Mail and notifications'], ['patching', 'Patching and schedules'], ['llm', 'Language model'], ['backups', 'Backups'], ['certificates', 'Certificates'], ['modules', 'Modules'], ['self', 'This app'], ['account', 'Account and segmentation'], ['audit', 'Audit log']];
@@ -50,8 +51,14 @@ export function SettingsPage({ me }: PageProps) {
       {tab === 'backups' && <BackupSettings />}
       {tab === 'certificates' && <CertificateSettings />}
       {tab === 'account' && (
-        <div className="grid2">
-          <AccountSection username={me.username} />
+        <div className="stack-cards">
+          <div className="grid2">
+            <AccountSection username={me.username} />
+            {/* Item 55: the second factor, the sessions and the sign-in log. */}
+            <SecondFactorSection />
+          </div>
+          <SessionsSection />
+          <SignInLog />
           <ZonesSection />
         </div>
       )}

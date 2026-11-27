@@ -125,6 +125,7 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
     removeSetupToken(ctx.cfg.dataDir);
     await audit(ctx, { userId: user.id, action: 'user.setup', subjectType: 'user', subjectId: user.id, ip: req.ip });
     const s = await createSession(ctx.db, user.id, { ip: req.ip, userAgent: req.headers['user-agent'] }, ctx.clock.now());
+    await log(req, user.username, user.id, 'success', s.publicId);
     reply.setCookie(SESSION_COOKIE, s.token, cookieOpts(s.maxAgeSeconds));
     reply.setCookie(DEVICE_COOKIE, issueDeviceCookie(ctx.box, user.username, ctx.clock.now()), deviceCookieOpts);
     return { user: { id: user.id, username: user.username } };
