@@ -31,6 +31,9 @@ interface NotifySettings {
   weeklyDay: number;
   weeklyHour: number;
   immediateJobFailures: boolean;
+  /** Item 54: last night's summary in the morning, only when something happened (off by default). */
+  morningSummary?: boolean;
+  morningHour?: number;
 }
 
 const notifyBody = {
@@ -42,6 +45,8 @@ const notifyBody = {
     weeklyDay: { type: 'integer', minimum: 0, maximum: 6 },
     weeklyHour: { type: 'integer', minimum: 0, maximum: 23 },
     immediateJobFailures: { type: 'boolean' },
+    morningSummary: { type: 'boolean' },
+    morningHour: { type: 'integer', minimum: 0, maximum: 23 },
   },
 } as const;
 
@@ -51,6 +56,8 @@ async function notifySettings(ctx: AppContext) {
     weeklyDay: await getSetting(ctx, 'notify.weeklyDay'),
     weeklyHour: await getSetting(ctx, 'notify.weeklyHour'),
     immediateJobFailures: await getSetting(ctx, 'notify.immediateJobFailures'),
+    morningSummary: await getSetting(ctx, 'notify.morningSummary'),
+    morningHour: await getSetting(ctx, 'notify.morningHour'),
   };
   const last = weeklySlot(ctx.clock.now(), s.weeklyDay, s.weeklyHour);
   const next = new Date(last.getTime() + 7 * 86400_000);
@@ -82,6 +89,8 @@ export async function notifyRoutes(app: FastifyInstance, ctx: AppContext) {
     await setSetting(ctx, uid, 'notify.weeklyDay', req.body.weeklyDay);
     await setSetting(ctx, uid, 'notify.weeklyHour', req.body.weeklyHour);
     await setSetting(ctx, uid, 'notify.immediateJobFailures', req.body.immediateJobFailures);
+    if (req.body.morningSummary !== undefined) await setSetting(ctx, uid, 'notify.morningSummary', req.body.morningSummary);
+    if (req.body.morningHour !== undefined) await setSetting(ctx, uid, 'notify.morningHour', req.body.morningHour);
     await audit(ctx, { userId: uid, action: 'settings.notify', subjectType: 'settings', details: { ...req.body } });
     return { notify: await notifySettings(ctx) };
   });

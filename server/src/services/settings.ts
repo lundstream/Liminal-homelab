@@ -28,6 +28,10 @@ export const DEFAULTS = {
   'notify.weeklyHour': 8,
   /** Also mail at once when a job fails or stops for a reason other than its safety net. */
   'notify.immediateJobFailures': false,
+  /** Item 54: last night's summary as a morning message (mail, ntfy, Discord), only when something happened. */
+  'notify.morningSummary': false,
+  /** Its hour, in the installation's time zone (0 to 23). */
+  'notify.morningHour': 7,
   /** Item 16.4: the largest file (zip package) the app accepts, in MB; refused before anything is stored. */
   'files.maxUploadMb': 200,
   /** Item 50: a certificate with fewer days left than this is a warning (1 to 365). */

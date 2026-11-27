@@ -27,6 +27,8 @@ interface NotifySettings {
   weeklyDay: number;
   weeklyHour: number;
   immediateJobFailures: boolean;
+  morningSummary?: boolean;
+  morningHour?: number;
   nextWeekly: string;
   lastWeeklySentAt: string | null;
 }
@@ -187,7 +189,7 @@ export function NotificationsSection() {
   const submit = async () => {
     const res = await save.run(() => api.put<{ notify: NotifySettings }>('/api/v1/settings/notify', {
       unreachableHours: Number(form.unreachableHours), weeklyDay: Number(form.weeklyDay), weeklyHour: Number(form.weeklyHour),
-      immediateJobFailures: form.immediateJobFailures,
+      immediateJobFailures: form.immediateJobFailures, morningSummary: !!form.morningSummary, morningHour: Number(form.morningHour ?? 7),
     }));
     if (res) setForm(res.notify);
   };
@@ -227,6 +229,16 @@ export function NotificationsSection() {
         <input type="checkbox" checked={form.immediateJobFailures} onChange={(e) => setForm({ ...form, immediateJobFailures: e.target.checked })} />
         Also mail at once when a job fails or stops for another reason (otherwise it is in the weekly summary)
       </label>
+      <div className="row field" style={{ gap: 8, alignItems: 'center' }}>
+        <label className="check" style={{ margin: 0 }}>
+          <input type="checkbox" checked={!!form.morningSummary} onChange={(e) => setForm({ ...form, morningSummary: e.target.checked })} />
+          Every morning, what happened since the evening before (as on the overview), only when something did, at
+        </label>
+        <select aria-label="Morning summary hour" value={form.morningHour ?? 7} onChange={(e) => setForm({ ...form, morningHour: Number(e.target.value) })}>
+          {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}
+        </select>
+      </div>
+      <p className="small muted" style={{ marginTop: -4 }}>Off by default. Sent like the other notifications that go out at once: by mail and to the ntfy and Discord channels set up below.</p>
       <p className="small muted">
         Next weekly summary: {formatDate(form.nextWeekly)}.{form.lastWeeklySentAt ? <> Last sent <TimeAgo value={form.lastWeeklySentAt} />.</> : ''}
       </p>

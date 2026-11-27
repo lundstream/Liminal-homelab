@@ -168,8 +168,9 @@ export interface SubjectPolicy {
   evaluation: PolicyEvaluation;
 }
 
-export async function evaluateAll(ctx: AppContext): Promise<SubjectPolicy[]> {
-  const now = ctx.clock.now();
+/** Every subject's policy now, or (item 54, the plan ahead) at a later moment with what the app knows today. */
+export async function evaluateAll(ctx: AppContext, at?: Date): Promise<SubjectPolicy[]> {
+  const now = at ?? ctx.clock.now();
   const ringRows = await ctx.db.select().from(rings);
   const ringById = new Map(ringRows.map((r) => [r.id, toPolicy(r)]));
   const allTargets = await ctx.db.select().from(targets);

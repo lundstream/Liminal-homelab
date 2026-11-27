@@ -17,6 +17,7 @@ import { JobsPage } from '../pages/Jobs';
 import { JobDetailPage } from '../pages/JobDetail';
 import { ScheduleDetailPage, SchedulesPage } from '../pages/Schedules';
 import { MachinePage } from '../pages/Machine';
+import { PlanPage } from '../pages/Plan';
 import { ZonesProvider } from '../zones';
 import { ModulePage } from '../pages/ModulePage';
 import { useModules } from '../modules/useModules';
@@ -53,6 +54,8 @@ export const NAV_GROUPS: NavGroup[] = [
     { to: '/portals', label: 'Portals', match: ['/portals'] },
   ] },
   { id: 'patching', label: 'Patching', items: [
+    // Item 54: what will happen in the next 14 days comes first; Jobs is what did.
+    { to: '/plan', label: 'Plan', match: ['/plan'] },
     { to: '/jobs', label: 'Jobs', match: ['/jobs', '/jobs/:id'] },
     { to: '/schedules', label: 'Schedules and scripts', match: ['/schedules', '/schedules/:id'] },
     { to: '/rings', label: 'Rings and windows', match: ['/rings'] },
@@ -66,6 +69,7 @@ const ROUTES: RouteDef[] = [
   { path: '/', component: OverviewPage },
   { path: '/status', component: StatusPage },
   { path: '/portals', component: PortalsPage },
+  { path: '/plan', component: PlanPage },
   { path: '/jobs', component: JobsPage },
   { path: '/jobs/:id', component: JobDetailPage },
   { path: '/schedules', component: SchedulesPage },

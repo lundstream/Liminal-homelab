@@ -6,6 +6,7 @@ import { NotYetAvailable, StatusSummary, type StatusData } from '../components/S
 import { ErrorNote } from '../components/ui';
 import { ActivityStrip, ModuleCards, type ActivityData, type OverviewCardView } from '../components/Activity';
 import { SelfStateCard } from '../components/SelfState';
+import { LastNightCard } from '../components/LastNight';
 import type { InventoryTreeData, StateSummary } from '../types';
 import type { PageProps } from '../components/Shell';
 
@@ -34,6 +35,8 @@ export function OverviewPage(_props: PageProps) {
     <>
       <ErrorNote error={status.error || inv.error || st.error || onb.error || act.error || cards.error} />
       {status.data && <StatusSummary data={status.data.status} />}
+      {/* Item 54: what happened since the evening before, in sentences made from the job history. */}
+      <LastNightCard />
       {onb.data && <NextStepsCard data={onb.data} />}
       {act.data && <ActivityStrip data={act.data.activity} />}
       {cards.data && <ModuleCards cards={cards.data.cards} />}
