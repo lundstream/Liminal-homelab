@@ -427,6 +427,45 @@ export async function portalsDemo(shotName) {
   } finally { await page.close(); }
 }
 
+/** Item 42: Settings, Mail and notifications: an ntfy channel through the form, then Send a test. */
+export async function channelNtfy(url, shotName) {
+  const { shot } = await import('./lab.mjs');
+  const page = await browser({ width: 1360, height: 1000, scheme: 'dark' });
+  try {
+    await signIn(page);
+    await open(page, '/settings#notifications', 'Add the channel');
+    await page.fill('Name', 'Lab phone');
+    await page.fill('Topic address', url);
+    await page.click('Add the channel');
+    await page.waitText('Send a test', 20_000);
+    await sleep(1000);
+    await page.click('Send a test');
+    await page.waitText('A test was sent to Lab phone', 30_000);
+    await sleep(1000);
+    await shot(page, shotName);
+    const text = await page.evaluate('document.querySelector("main")?.innerText ?? ""');
+    say(text.includes(url) ? 'THE ADDRESS IS SHOWN ON THE PAGE' : 'the address is not shown on the page');
+    saveText(shotName, text);
+  } finally { await page.close(); }
+}
+
+/** Item 42: Settings: remove every channel. */
+export async function channelsRemove() {
+  const page = await browser({ height: 1000 });
+  try {
+    await signIn(page);
+    await open(page, '/settings#notifications', 'Add the channel');
+    await page.evaluate('window.confirm = () => true');
+    for (let i = 0; i < 10; i++) {
+      const n = await page.evaluate('[...document.querySelectorAll("button")].filter((b) => b.textContent.trim() === "Remove").length');
+      if (!n) break;
+      await page.click('Remove');
+      await sleep(1500);
+    }
+    say('channels removed');
+  } finally { await page.close(); }
+}
+
 const [cmd, ...rest] = process.argv.slice(2);
 const opt = (k, d) => { const i = rest.indexOf(`--${k}`); return i >= 0 ? rest[i + 1] : d; };
 const run = {
@@ -449,6 +488,8 @@ const run = {
   'outside-confirm': () => outsideConfirm(rest[0]),
   'outside-unconfirm': () => outsideUnconfirm(),
   'portals-demo': () => portalsDemo(rest[0]),
+  'channel-ntfy': () => channelNtfy(rest[0], rest[1]),
+  'channels-remove': () => channelsRemove(),
 }[cmd];
 if (import.meta.url === `file://${process.argv[1].replace(/\\/g, '/').replace(/^([A-Za-z]):/, '/$1:')}` || process.argv[1]?.endsWith('lab-c6.mjs')) {
   if (!run) { console.error('unknown command'); process.exit(2); }

@@ -329,3 +329,10 @@ Mot `lab-pbs`, en liten Proxmox Backup Server som byggdes som labbgäst bara fö
 | --- | --- |
 | `S41-1-portals.png`, `.txt` | Sidan Portals med de tre förslagen tillagda: Proxmox-noden, backupservern och appen själv; länkarna öppnas i en ny flik utan referens. |
 | `S41-2-wall-with-portals.png`, `.txt` | Väggvyn med portalerna, eftersom ägaren slagit på det. |
+
+### Punkt 42: ntfy och Discord
+
+| Fil | Vad den visar |
+| --- | --- |
+| `S42-1-channel-added.png`, `.txt` | Settings med en ntfy-kanal tillagd och ett testmeddelande skickat; adressen visas bara som sin server. |
+| `S42-2-ntfy-and-mail.txt` | En riktig händelse (scenario D v2 återställd) som ntfy tog emot och som mejlet i labbets e-postfångare: samma rubrik och samma text. |

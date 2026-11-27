@@ -193,6 +193,10 @@ machines. Put it in a repo-root `.env` file or the environment.
 - Item 41: Portals (`services/portals.ts`) are links only: checked when saved (http or https, no
   credentials), rendered with `target="_blank" rel="noopener noreferrer"`, never fetched or probed by
   the server; suggestions only from what the app knows (D-202).
+- Item 42: ntfy and Discord (`services/channels.ts`) get exactly the events `immediateLabel` sends by
+  mail, with `composeEventMail(..., { footer: false })`; a channel's address is a secret (sealed, only
+  its origin shown, cut out of every error); per-channel delivery is `events.channels`, always merged in
+  SQL (D-203). Never send to a public ntfy server or Discord from a test session.
 - A job started in its window runs to its end and says when it ran past the window (D-190).
 - Item 31, the look (docs/design.md, D-187): colours only as tokens in `web/src/styles.css` (night
   under `:root[data-theme='dark']` and the `prefers-color-scheme` block, morning under `:root`);

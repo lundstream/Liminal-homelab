@@ -117,6 +117,17 @@ The same lab host and guests (docs/lab.md). The app ran on lab-app from `next`, 
 - **Fake**: `javascript:`, `data:`, `ftp:`, `file:` and addresses with credentials refused; add, edit,
   group, remove; suggestions; `fetch` replaced to show nothing is asked: `services/portals.test.ts`.
 
+### Item 42: ntfy and Discord
+
+- **Real, ntfy only**, against an ntfy server started inside lab-app for the test (`binwiederhier/ntfy:v2.11.0`
+  on the app's compose network) and removed after: the channel added through Settings (the page shows only
+  its origin), *Send a test* received; a real event (scenario D v2 rolled back on lab-linux) mailed to the
+  lab catcher and published to ntfy with the same title and the same text up to the mail's footer, the
+  scenario's secret in neither (`S42-1`, `S42-2`). Settings in both themes at 1360 and 390 px. Then the
+  channel removed, scenario D back on v1, the container and image removed.
+- **Fake only**: Discord (no message was sent to Discord or to a public ntfy server); retries and giving
+  up, a redirect, the address kept out of errors and logs, mentions off: `services/channels.test.ts`.
+
 ## 2026-11-26, brief continuation 5: items 29 to 34 on the lab (branch next)
 
 The same lab host as items 24 to 28 (docs/lab.md), with three guests added for this item:

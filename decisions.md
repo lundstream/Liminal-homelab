@@ -2332,3 +2332,32 @@ created from current main" without a second branch name, a force-push or a histo
   suggested again.
 - *On the lab* (27 November): the three suggestions added through the form (pve-p1, lab-pbs, the app
   itself), the wall display turned on, the wall shot; both themes at 1360 and 390 px.
+
+**D-203 Item 42: ntfy and Discord next to mail.**
+- *Which events, which words.* Exactly the ones mailed at once (`immediateLabel`, now shared by the
+  mail and the channels: `IMMEDIATE`, failed jobs when the owner chose that, a module's mail-now events),
+  grouped by the same heading, with the text of `composeEventMail` minus the mail footer (it names the
+  mail settings) and plus one line with the app's address. Checked on the lab: ntfy's message is the
+  mail's text, word for word, up to the footer. Not the weekly summary: it is a report, not an event.
+  Whether or not mail is set up; a channel gets only events raised after it was added, and only from
+  the last day, so adding one never sends a backlog.
+- *The address is a secret* (a topic or a webhook URL lets anyone post or read): sealed per channel
+  (`channel:<id>`), the optional ntfy token separately; the API returns only the origin (`https://…/…`);
+  the audit log gets the origin only. An error never names it: every channel's address, path parts and
+  token are cut out of any error, and only a server's short `error`/`message` field is kept. Found in
+  the tests: a server's answer could echo another channel's topic.
+- *Checked when added*: Discord only `https://discord.com` (and discordapp.com, ptb, canary)
+  `/api/webhooks/<id>/<token>`; ntfy https, or http to an address on the owner's network (the rule of
+  D-194 for keys), ending in a topic; no credentials, no query. Sending: no redirect followed (a 3xx is a
+  failure), 15 seconds; ntfy by its JSON publishing (the topic and title in the body, so nothing
+  non-ASCII goes in a header); Discord with `allowed_mentions: { parse: [] }`, 2000 characters at most.
+- *Delivery per channel* is a new column `events.channels` (id to status, attempts, time, error), merged
+  in the database: found in the tests, writing the whole object from one channel overwrote another's
+  record and the next round sent again. Retries 1, 2, 4, 8, 16 minutes, then given up, as mail.
+- *Real run* only with ntfy, inside lab-app (the brief): `binwiederhier/ntfy:v2.11.0` (pinned; digest
+  4a7d0f0a…) on the app's compose network, its port on lab-app's loopback only; the channel added through
+  Settings with the address `http://lab-ntfy/<topic>` (on the owner's network: a name without a dot);
+  *Send a test* arrived; then scenario D's failing v2 run once: rolled back, mailed to the lab catcher
+  and published to ntfy with the same title and text, the scenario's secret in neither. Then the channel
+  removed in the app, scenario D back on v1 (passed), the ntfy container and image removed. Nothing was
+  sent to a public ntfy server or to Discord; Discord only against fakes.

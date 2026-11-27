@@ -64,7 +64,7 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 38 | 39 | Backup status from Proxmox Backup Server, read only | done |
 | 39 | 40 | External service status (module) | done |
 | 40 | 41 | A page of admin portals | done |
-| 41 | 42 | Notifications beyond mail: ntfy and Discord | not started |
+| 41 | 42 | Notifications beyond mail: ntfy and Discord | done |
 | 42 | 43 | Close: review, gate, merge, docs, lab left ready | not started |
 | – | 10 | Proxmox host patching | on hold, waiting for real-machine test |
 
@@ -589,7 +589,10 @@ address by the owner (the vulnerability watch's pattern, D-188).
 - **41. Portals: done.** Grouped links the owner adds, edits and removes; http or https only, no
   credentials; plain links in a new tab with noopener and noreferrer; never fetched; suggestions only from
   what the app knows; on the wall only when turned on. Real on the lab (D-202).
-- **42. ntfy and Discord: not started.**
+- **42. ntfy and Discord: done.** The events mailed at once, with the mail's words, to ntfy topics and Discord
+  webhooks, whether or not mail is set up; the address sealed, shown only by its origin, never in an error
+  or log; retries per channel. Real only with an ntfy server inside lab-app (removed after); Discord only
+  against fakes (D-203).
 - **43. Close: not started.**
 
 ### 9. Notifications and the weekly report: done
