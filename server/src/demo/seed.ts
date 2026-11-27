@@ -16,7 +16,7 @@ import { hashPassword } from '../auth/password';
 import { createExecutorRegistry } from '../executors/registry';
 import { CoreExecutor } from '../executors/core';
 import type { ProviderRegistry } from '../providers/registry';
-import { DEMO_TARGETS, demoNewUpdates } from '../providers/fake/demo-home';
+import { DEMO_TARGETS, demoHandInstall, demoNewUpdates, demoSelfUpdates } from '../providers/fake/demo-home';
 import { ModuleHost } from '../modules/host';
 import { createCredential } from '../services/credentials';
 import { createTarget, getTargetRow, testTarget, type TargetRow } from '../services/targets';
@@ -203,8 +203,10 @@ export async function seedDemo(base: SeedBase, providers: ProviderRegistry, now:
   // Day -16: files01 patched in its window, with a reboot.
   at(16, 3, 10);
   await patch('files01', 'policy');
-  // Day -9: docker01 patched; day -8: the proxy container updated to its new image.
+  // Day -9: docker01 patched; day -8: the proxy container updated to its new image. Before that, someone
+  // installed htop on files01 by hand: the Installed page shows it as a change outside the app (item 49).
   at(9, 3, 12);
+  demoHandInstall(world);
   await collectAllStates(ctx);
   await patch('docker01', 'policy');
   at(8, 3, 20);
@@ -242,8 +244,10 @@ export async function seedDemo(base: SeedBase, providers: ProviderRegistry, now:
   demoNewUpdates(world);
   await collectAllStates(ctx);
   await scanImages(ctx);
-  // A quarter of an hour ago: the planner found dc01's new update in its open window.
+  // A quarter of an hour ago: the planner found dc01's new update in its open window; Edge had updated
+  // itself there (the last collection's change outside the app, item 49).
   clock.set(new Date(now.getTime() - 15 * 60_000));
+  demoSelfUpdates(world);
   await collectAllStates(ctx);
   await planPolicyJobs(ctx);
   return userId;

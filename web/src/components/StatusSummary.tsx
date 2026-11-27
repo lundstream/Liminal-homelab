@@ -88,6 +88,11 @@ export function NotYetAvailable() {
           Windows, Linux package installs with a real snapshot (only a test container so far), and detection by registry value or command. Try one machine
           first.
         </li>
+        <li>
+          <strong>Installed</strong>: the scripts that read dpkg and the Windows registry ran for real (in a Debian 13 container and on a Windows 11
+          workstation), but not yet over SSH on a machine the app manages; rpm, and the rules that tell the app&apos;s own changes from changes made
+          outside it, have run only against fakes and fixtures.
+        </li>
       </ul>
     </section>
   );

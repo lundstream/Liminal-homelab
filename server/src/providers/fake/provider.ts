@@ -1,6 +1,6 @@
 import type {
   Access, ActionInspection, ActionResult, ApplyResult, AttachmentSource, CheckLine, CollectedLogs, CollectLogsOptions, ConnectionTest, ContainerState, DiscoveredItem, DiscoveryResult, TargetAction,
-  HealthCheckDef, HealthResult, HypervisorOps, JobIO, LogLine, ProbeResult, Provider, ReadinessOptions, SafetyNet, StateOptions, TargetKind, TargetState,
+  HealthCheckDef, HealthResult, HypervisorOps, InstalledList, InstalledPackage, JobIO, LogLine, ProbeResult, Provider, ReadinessOptions, SafetyNet, StateOptions, TargetKind, TargetState,
 } from '../types';
 import { guestNetPreflight, guestRollback, guestSafetyNet } from '../guest-safety';
 import { guestReadiness, safetyNetReadiness } from '../readiness';
@@ -11,13 +11,48 @@ import { SELF_LABEL } from '../docker-inventory';
 import { containerUpdates } from '../docker-state';
 import { lifecycleFor, windowsServerProduct } from '../../lib/eol';
 import { compareVersions } from '../../lib/version';
-import { FAKE_HELPER_VERSION, fakeName, type FakeWorld } from './world';
+import { FAKE_HELPER_VERSION, fakeName, type FakeHost, type FakeWorld } from './world';
 import { PowerShellError } from '../../transport/powershell';
 import { bound } from '../logs';
 import { HELPER_SINCE, helperAtLeast } from '../windows-helper';
 import { WINGET_MIN_BUILD, windowsFakesOnly, wingetCommand } from '../windows-action';
 import { packageCommand } from '../linux-action';
 import { wingetLine } from '../windows-patch';
+
+/** Item 49: the uninstall entry a winget id leaves on a real machine (its name is not the id). */
+export const FAKE_WINGET_ENTRIES: Record<string, { displayName: string; publisher: string }> = {
+  'Notepad++.Notepad++': { displayName: 'Notepad++ (64-bit x64)', publisher: 'Notepad++ Team' },
+  '7zip.7zip': { displayName: '7-Zip 25.01 (x64)', publisher: 'Igor Pavlov' },
+  'Mozilla.Firefox': { displayName: 'Mozilla Firefox (x64 en-US)', publisher: 'Mozilla' },
+};
+
+/**
+ * Item 49: what the fake machine reports as installed. Linux: its `installed` map, plus the current
+ * version of each pending update not in it; Windows: its `installed` map as uninstall entries.
+ */
+export function fakeInstalled(h: FakeHost, kind: TargetKind): InstalledList {
+  const source = kind === 'windows' ? 'registry' : 'dpkg';
+  if (h.installedError) return { source, packages: [], truncated: false, error: h.installedError };
+  const out = new Map<string, InstalledPackage>();
+  if (kind !== 'windows') {
+    for (const u of h.updates) {
+      const name = u.name.replace(/:[a-z0-9-]+$/, '');
+      const source = u.source?.name ?? h.installedInfo[name]?.source ?? null;
+      if (u.currentVersion && !(name in h.installed)) out.set(name, { name, version: u.currentVersion, arch: h.installedInfo[name]?.arch ?? 'amd64', source: source && source !== name ? source : null });
+    }
+  }
+  for (const [key, version] of Object.entries(h.installed)) {
+    const info = h.installedInfo[key] ?? {};
+    if (kind === 'windows') {
+      const entry = FAKE_WINGET_ENTRIES[key];
+      const name = info.displayName ?? entry?.displayName ?? key;
+      out.set(name, { name, version, arch: info.arch ?? 'x64', publisher: info.publisher ?? entry?.publisher ?? null, installedOn: info.installedOn ?? null });
+    } else {
+      out.set(key, { name: key, version, arch: info.arch ?? 'amd64', source: info.source ?? null });
+    }
+  }
+  return { source, packages: [...out.values()].sort((a, b) => a.name.localeCompare(b.name)), truncated: false, error: null };
+}
 
 /** Fake implementation of the provider contract, backed by a FakeWorld. */
 export class FakeProvider implements Provider {
@@ -154,6 +189,8 @@ export class FakeProvider implements Provider {
       warnings: [],
       refreshedAt: opts.refreshPackageLists ? now.toISOString() : null,
     };
+    state.installed = fakeInstalled(h, this.kind);
+    if (state.installed.error) state.warnings.push(`The installed ${this.kind === 'windows' ? 'programs' : 'packages'} could not be read: ${state.installed.error}`);
     if (this.kind === 'proxmox' && h.proxmox) {
       const p = h.proxmox;
       const running = p.runningKernel ?? '';
@@ -309,6 +346,8 @@ export class FakeProvider implements Provider {
       }
     }
     this.world.record(`${this.kind}:applied:${h.name}:${h.updates.filter((u) => !isHeld(u)).map((u) => `${u.name}@${u.newVersion}`).join(',')}`);
+    // Item 49: what a Linux patch installed is what the installed list shows next (Windows updates are KB numbers).
+    if (this.kind !== 'windows') for (const u of h.updates.filter((x) => !isHeld(x) && x.newVersion)) h.installed[u.name.replace(/:[a-z0-9-]+$/, '')] = u.newVersion!;
     h.updates = h.updates.filter(isHeld);
     h.broken = h.healthFailsAfterApply;
     h.rebootRequired = h.rebootAfterApply;

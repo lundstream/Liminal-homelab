@@ -45,6 +45,10 @@ overview.
   at once.
 - **Offer again**: git01's held versions, Overview, its update count, *Offer again*; the next job
   tries them and rolls back again, because that update still breaks the forge.
+- **Installed**: search `ssl` or `Edge`; *Changed outside the app* shows htop installed by hand on
+  files01, tcpdump on dns01 and Firefox and Edge updating themselves, while the history's patches
+  and git01's rollback count as the app's (docs/inventory.md). After *Patch now* on a machine, its
+  changes appear there as the app's, with the job.
 - **Status** and the **wall view** (`/wall`), **Rings**, **Findings**, **Jobs**, *Copy log as
   text* on a job.
 

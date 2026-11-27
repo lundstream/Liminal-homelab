@@ -66,8 +66,15 @@ export interface FakeHost {
   logs: FakeLogTemplate[];
   /** Item 16: how scripts behave here, by script name. */
   scripts: Record<string, FakeScript>;
-  /** Installed packages (name or winget id, and version). */
+  /**
+   * Installed packages (name or winget id, and version). Item 49: the state collection reports these,
+   * plus the current version of every pending Linux update; a patch sets the new versions here.
+   */
   installed: Record<string, string>;
+  /** Item 49: more about an installed entry (architecture, source, publisher; a Windows display name). */
+  installedInfo: Record<string, { arch?: string; source?: string | null; publisher?: string | null; installedOn?: string | null; displayName?: string }>;
+  /** Item 49: reading the installed list fails with this message. */
+  installedError: string | null;
   /** What the package manager or winget can install here (name, and the version it would install). */
   available: Record<string, string>;
   /** Files and registry keys that exist (zip detection rules). */
@@ -176,6 +183,8 @@ export class FakeWorld {
         logs: [],
         scripts: {},
         installed: {},
+        installedInfo: {},
+        installedError: null,
         available: kind === 'windows'
           ? { 'Notepad++.Notepad++': '8.8.7', '7zip.7zip': '25.01', 'Mozilla.Firefox': '145.0.1' }
           : { tree: '2.2.1-1', sl: '5.02-1+b1', htop: '3.4.1-5' },

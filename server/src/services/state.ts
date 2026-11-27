@@ -11,6 +11,7 @@ import { errorMessage } from '../lib/log';
 import { Semaphore } from '../lib/semaphore';
 import { audit } from '../lib/audit';
 import { syncHostFindings } from './findings';
+import { syncInstalled } from './installed';
 import { conflict } from '../http/errors';
 
 export interface CollectResult {
@@ -95,8 +96,19 @@ export async function collectTargetState(ctx: AppContext, row: TargetRow, opts: 
     return { targetId: row.id, ok: false, error, newUpdates: 0, resolved: 0 };
   }
 
+  // Item 49: the installed list goes to its own tables, with what changed; target_states stays small.
+  const { installed, ...rest } = state;
+  state = rest;
   await ctx.db.insert(targetStates).values({ targetId: row.id, attemptedAt: now, ok: true, error: null, state, collectedAt: now, failingSince: null })
     .onConflictDoUpdate({ target: targetStates.targetId, set: { attemptedAt: now, ok: true, error: null, state, collectedAt: now, failingSince: null } });
+  if (installed) {
+    try {
+      await syncInstalled(ctx, row, installed, now);
+    } catch (err) {
+      // The installed list never makes a collection fail: the updates above are what jobs need.
+      ctx.log.warn('storing the installed list failed', { err: errorMessage(err), target: row.name });
+    }
+  }
   // Container updates are keyed by container; host updates by package.
   const sync = await syncPendingUpdates(ctx, row.id, state.pendingUpdates, now, row.kind === 'docker' ? (u) => u.name : () => '');
   // Host findings follow the pending security updates (item 5); image findings come from scans.
