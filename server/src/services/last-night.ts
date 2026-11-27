@@ -49,23 +49,35 @@ export async function lastNight(ctx: AppContext, now = ctx.clock.now()): Promise
   const who = (j: (typeof rows)[number]) => `${j.subject ? `${j.subject} on ` : ''}${j.name ?? 'a removed machine'}`;
   const lines: NightLine[] = [];
 
+  // One sentence part per machine, however many jobs it had: the last one says what happened.
+  const byWho = (list0: typeof rows) => {
+    const m = new Map<string, typeof rows>();
+    for (const j of list0) m.set(who(j), [...(m.get(who(j)) ?? []), j]);
+    return [...m.entries()].map(([name, js]) => ({ name, jobs: js, last: js[js.length - 1] }));
+  };
+  const times = (n: number) => (n > 1 ? `${n} times; the last ` : '');
   const patched = rows.filter((j) => j.status === 'succeeded' && (j.type === 'patch' || j.type === 'container_update'));
   if (patched.length) {
+    const groups = byWho(patched);
     lines.push({
       kind: 'patched', tone: 'ok', link: patched.length === 1 ? `/jobs/${patched[0].id}` : '/jobs',
-      text: `Patched ${plural(patched.length, 'machine')}: ${list(patched.map((j) => `${who(j)} (${lower(firstLine(j.summary) || 'updated')})`))}.`,
+      text: `Patched ${plural(groups.length, 'machine')}: ${list(groups.map((g) => `${g.name} (${times(g.jobs.length)}${lower(firstLine(g.last.summary) || 'updated')})`))}.`,
     });
   }
-  for (const j of rows.filter((x) => x.status === 'rolled_back')) {
+  for (const g of byWho(rows.filter((x) => x.status === 'rolled_back'))) {
+    const j = g.last;
     const o = jobOutcome(j as never);
     const m = (j.memo ?? {}) as Record<string, unknown>;
-    const why = o.cause === 'apply' ? `the install failed (${firstLine(String(m.applyError ?? ''))})`
+    const why = o.cause === 'apply' ? `${j.type === 'patch' || j.type === 'container_update' ? 'the install' : 'it'} failed (${firstLine(String(m.applyError ?? ''))})`
       : o.cause === 'reboot' ? `the reboot failed (${firstLine(String(m.rebootError ?? ''))})`
         : o.failedChecks.length ? `the health check failed (${o.failedChecks.join('; ')})` : 'the health check failed';
     const healthy = o.kind !== 'rolled_back_unhealthy';
+    // Only an update has versions to hold back; a script or an install has none.
+    const held = j.type === 'patch' || j.type === 'container_update' ? ' and the versions it tried are held back' : '';
+    const what = j.type === 'patch' || j.type === 'container_update' ? '' : ` (${j.type === 'script' ? 'a script' : 'an install'})`;
     lines.push({
       kind: 'rolled_back', tone: healthy ? 'warn' : 'bad', link: `/jobs/${j.id}`,
-      text: `${who(j)} was rolled back after ${why}${healthy ? '; it is healthy again and the versions it tried are held back' : ', and it is still not healthy: look at it now'}.`,
+      text: `${g.name} was rolled back${what}${g.jobs.length > 1 ? ` ${g.jobs.length} times; the last time` : ''} after ${why}${healthy ? `; it is healthy again${held}` : ', and it is still not healthy: look at it now'}.`,
     });
   }
   for (const j of rows.filter((x) => x.status === 'stopped' || x.status === 'failed')) {
@@ -73,7 +85,13 @@ export async function lastNight(ctx: AppContext, now = ctx.clock.now()): Promise
   }
   const ran = rows.filter((j) => j.status === 'succeeded' && j.type !== 'patch' && j.type !== 'container_update' && j.type !== 'windows_helper');
   if (ran.length) {
-    lines.push({ kind: 'ran', tone: 'info', link: '/jobs', text: `Ran ${plural(ran.length, 'scheduled job')}: ${list(ran.map((j) => `${who(j)} (${lower(firstLine(j.summary) || 'done')})`))}.` });
+    const groups = byWho(ran);
+    lines.push({
+      kind: 'ran', tone: 'info', link: '/jobs',
+      text: ran.length <= 3
+        ? `Ran ${plural(ran.length, 'scheduled job')}: ${list(ran.map((j) => `${who(j)} (${lower(firstLine(j.summary) || 'done')})`))}.`
+        : `Ran ${ran.length} scheduled scripts and installs, all healthy: ${list(groups.map((g) => `${g.jobs.length} on ${g.name}`))}.`,
+    });
   }
   // Versions held back in the night by a rollback are part of its sentence; holds still open are told once here.
   const held = await ctx.db.select({ targetId: pendingUpdates.targetId, n: pendingUpdates.id }).from(pendingUpdates)
