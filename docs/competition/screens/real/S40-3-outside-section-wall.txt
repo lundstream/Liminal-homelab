@@ -1,0 +1,27 @@
+Item 40, 27 November 2026, about 00:53 Swedish time, on the lab: the Status page and the wall view with the section Outside services, after the owner's confirmation of GitHub's and Cloudflare's status page addresses on the module's page. Real answers from both services at that time.
+
+The page's text:
+
+Liminal
+12:53 AM
+2 machines need a look
+
+1 problem · 1 needs a look · 1 healthy · 2 listed only · updated 12:53 AM
+
+lab-linux
+Rolled back
+Rolled back by Patch: lab-linux after the health check failed: Command test /var/lib/dpkg/status -ot /var/tmp/before-patch: exit 1, expected 0; healthy again
+VM 9002 on pve-p1 · 12:14 AM
+lab-win
+No backup
+No backup on the backup server (192.168.1.188)
+VM 9003 on pve-p1 · 12:43 AM
+ON PLAN
+pve-p1
+lab-app
+lab-pbs
+OUTSIDE SERVICES
+GitHub
+up
+Cloudflare
+degraded: Partially Degraded Service: Changes to Cloudflare Workers are not producing Event Subscription events

@@ -1,0 +1,1 @@
+ALTER TABLE "events" ADD COLUMN "channels" jsonb DEFAULT '{}'::jsonb NOT NULL;

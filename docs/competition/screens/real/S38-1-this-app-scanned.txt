@@ -1,0 +1,70 @@
+Item 38, 27 November 2026, on the lab (lab-app, the app at 3e53249 on the branch next): Settings, This app, after Scan now. The bundled Trivy scanned the app's own file system offline with the database in its cache.
+
+The page's text:
+
+Settings
+Mail and notifications
+Patching and schedules
+Language model
+Modules
+This app
+Account and segmentation
+Audit log
+This app
+
+A patching tool should show its own patch state. What runs, when its own image was last scanned with the bundled Trivy, and what that found, said as plainly as for your machines. The scan reads the app's own files (the operating system packages of its image and its npm dependencies), offline, with the vulnerability database the image scans of your Docker hosts keep; it never downloads anything itself.
+
+11 critical or high findings have a fix. A newer version of the app or its base image carries the fix: update the app (git pull, then deploy/update.sh, which pulls the newest base image).
+WHAT RUNS
+Version	0.1.0
+Commit	3e53249f8a05f66ecd11dbfddea3eb8c6da8a812
+Image built	Nov 27, 2026, 12:25 AM
+CONTAINER	IMAGE	IMAGE ID	REGISTRY DIGEST
+app	liminal-homelab:local	26a54ab69442	
+sha256:26a54ab6944235f3d3484ab0948d86975ca00de35aac0824b3d311530886a9c8
+
+db	postgres:18-alpine	0115267ab5a5	
+sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+
+Recorded by deploy/update.sh at Nov 27, 2026, 12:25 AM, commit 3e53249.
+
+ITS OWN IMAGE
+Scan now
+Last scan Nov 27, 2026, 12:26 AM; it scans itself once a day.
+
+Findings of this scan, with Trivy's database of Nov 26, 2026, 08:04 AM.
+
+WHERE	CRITICAL	HIGH	MEDIUM	LOW	UNKNOWN
+Operating system (Debian)	0	53	79	76	15
+Dependencies (npm)	0	10	12	1	0
+Other (the bundled Trivy)	0	0	3	0	1
+All	0	63	94	77	16
+SEVERITY	CVE	PACKAGE	INSTALLED	FIXED IN	WHERE
+high	CVE-2026-102276	brace-expansion	2.0.2	5.0.10, 3.0.7, 2.1.5, 1.1.19	npm
+high	CVE-2026-102278	brace-expansion	2.0.2	5.0.11, 3.0.8, 2.1.6, 1.1.20	npm
+high	CVE-2026-13149	brace-expansion	2.0.2	5.0.7, 1.1.16, 2.1.2	npm
+high	CVE-2026-14257	brace-expansion	2.0.2	5.0.8, 3.0.3, 2.1.3, 1.1.17	npm
+high	CVE-2026-69152	brace-expansion	2.0.2	1.1.18, 2.1.4, 3.0.6, 5.0.9	npm
+high	CVE-2026-69192	ip-address	10.1.0	10.3.1	npm
+high	CVE-2026-124851	libzstd1	1.5.7+dfsg-1	1.5.7+dfsg-1+deb13u1	OS
+high	CVE-2026-9496	pacote	19.0.2	21.5.1	npm
+high	CVE-2026-9496	pacote	20.0.1	21.5.1	npm
+high	CVE-2026-33671	picomatch	4.0.3	4.0.4, 3.0.2, 2.3.2	npm
+high	CVE-2026-48815	sigstore	3.1.0	4.1.1	npm
+high	CVE-2026-76642	bsdutils	1:2.41.5-0+deb13u1	no fix yet	OS
+high	CVE-2026-78408	bsdutils	1:2.41.5-0+deb13u1	no fix yet	OS
+high	CVE-2026-78409	bsdutils	1:2.41.5-0+deb13u1	no fix yet	OS
+high	CVE-2026-78410	bsdutils	1:2.41.5-0+deb13u1	no fix yet	OS
+high	CVE-2026-54369	libacl1	2.3.2-2+b1	no fix yet	OS
+high	CVE-2026-76642	libblkid1	2.41.5-0+deb13u1	no fix yet	OS
+high	CVE-2026-78408	libblkid1	2.41.5-0+deb13u1	no fix yet	OS
+high	CVE-2026-78409	libblkid1	2.41.5-0+deb13u1	no fix yet	OS
+high	CVE-2026-78410	libblkid1	2.41.5-0+deb13u1	no fix yet	OS
+high	CVE-2026-76642	liblastlog2-2	2.41.5-0+deb13u1	no fix yet	OS
+high	CVE-2026-78408	liblastlog2-2	2.41.5-0+deb13u1	no fix yet	OS
+high	CVE-2026-78409	liblastlog2-2	2.41.5-0+deb13u1	no fix yet	OS
+high	CVE-2026-78410	liblastlog2-2	2.41.5-0+deb13u1	no fix yet	OS
+high	CVE-2026-76642	libmount1	2.41.5-0+deb13u1	no fix yet	OS
+Show all 200
+
+Liminal Homelab, copyright 2026 PostLiminal Systems. Free software under the GNU Affero General Public License, version 3: source code.

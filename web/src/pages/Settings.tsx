@@ -10,9 +10,12 @@ import { GeneralSettings } from '../components/GeneralSettings';
 import { LlmSettings } from '../components/LlmSettings';
 import { AuditLog } from '../components/AuditLog';
 import { ModuleSettings } from '../components/ModuleSettings';
+import { SelfStateSettings } from '../components/SelfState';
+import { ChannelSettings } from '../components/ChannelSettings';
+import { BackupSettings } from '../components/BackupSettings';
 
-type SettingsTab = 'notifications' | 'patching' | 'llm' | 'modules' | 'account' | 'audit';
-const TABS: Array<[SettingsTab, string]> = [['notifications', 'Mail and notifications'], ['patching', 'Patching and schedules'], ['llm', 'Language model'], ['modules', 'Modules'], ['account', 'Account and segmentation'], ['audit', 'Audit log']];
+type SettingsTab = 'notifications' | 'patching' | 'llm' | 'backups' | 'modules' | 'self' | 'account' | 'audit';
+const TABS: Array<[SettingsTab, string]> = [['notifications', 'Mail and notifications'], ['patching', 'Patching and schedules'], ['llm', 'Language model'], ['backups', 'Backups'], ['modules', 'Modules'], ['self', 'This app'], ['account', 'Account and segmentation'], ['audit', 'Audit log']];
 
 export function SettingsPage({ me }: PageProps) {
   const [tab, setTab] = useState<SettingsTab>(() => {
@@ -35,12 +38,15 @@ export function SettingsPage({ me }: PageProps) {
         <div className="grid2">
           <MailSection />
           <NotificationsSection />
+          <ChannelSettings />
         </div>
       )}
       {tab === 'patching' && <GeneralSettings />}
       {tab === 'llm' && <LlmSettings />}
       {tab === 'audit' && <AuditLog />}
       {tab === 'modules' && <ModuleSettings />}
+      {tab === 'self' && <SelfStateSettings />}
+      {tab === 'backups' && <BackupSettings />}
       {tab === 'account' && (
         <div className="grid2">
           <AccountSection username={me.username} />

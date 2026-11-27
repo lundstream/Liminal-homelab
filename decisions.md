@@ -2109,3 +2109,284 @@ docs/lab.md had not said exactly (lab-win's update list had changed from 6 to 5 
 the overview also lists the gate's own rollback). They were corrected in one more docs-only commit,
 merged the same way: nothing outside the docs differs from the gated commit e035be4. A second gate
 for it would only put another rollback on the overview the owner records.
+
+## Brief continuation 6 (items 35 to 43)
+
+Work is on `next`, which was fast-forwarded to main (54ac553) at the start: `next` was already an
+ancestor of main (merged by c160624 and 54ac553), so a fast-forward is "a branch named next,
+created from current main" without a second branch name, a force-push or a history rewrite.
+
+**D-196 Item 35: tokens counted completely, in the cloud and on the owner's network.**
+- *The script.* `scripts/token-usage.ps1` showed a subagent's log with its name cut to eight
+  characters, so two subagents of session 5 both read `agent-af`. A subagent's log is
+  `<project>/<session id>/subagents/agent-<17 hex>.jsonl`; it is now shown with its whole name, the
+  session that started it (`Huvudsession`) and its task from the `.meta.json` beside it, and is
+  counted when its parent session is counted, whether or not it mentions the repository itself (a
+  log that mentions it is still counted, as before). A second table gives each session with its
+  subagents, which is how ccusage counts a session. Each message id is still counted once, across
+  all files. Checked: for the same logs the totals are what the old script gave, and per session
+  exactly what ccusage gives (352 576 931, 322 717 308, 357 852 720 and 546 625 438). A new
+  `-Until` reproduces the owner's ccusage run of 26 November at 21:20 to the token: 1 546 875 777.
+  `-OutDir` lets a test run it on made-up logs (`server/src/test/token-usage-script.test.ts`, which
+  skips without PowerShell).
+- *The app counts its own calls.* Every call to the app's language model is a row in `llm_calls`:
+  time, kind, model, whether the address is on the owner's network, what it was for
+  (`<module>.<purpose>`, the module id put there by the host so a module cannot pose as another;
+  `settings.test` for the test button), the outcome, the duration, and the tokens as the provider
+  reports them: Ollama's `prompt_eval_count` and `eval_count`, an OpenAI-compatible endpoint's
+  `usage.prompt_tokens` and `usage.completion_tokens`, Anthropic's `usage.input_tokens` (plus the
+  cache reads and writes it counts apart) and `usage.output_tokens`. The provider's numeric usage
+  fields are kept as reported beside them. Never the prompt or the answer. A call with no answer is
+  counted with no tokens. Recording can never fail the call it records. *"The reports settings
+  page"* is read as Settings, Language model, where the model the reports use is set: the counts
+  belong to the core (the reports module cannot read them across the boundary, D-111), and that
+  page is where an owner looks for what the model costs. It shows the split into the owner's network
+  and outside it, totals per model and purpose, and the last 20 calls.
+- *Before the app counted (35c).* The app's own stored data has no token counts: neither the
+  reports nor the log analyses kept any. But the provider's own log does: Ollama's server log on
+  the workstation prints, for every request, the prompt's tokens, how many of them it had to
+  evaluate, and the answer's tokens. Those are real numbers, written when the calls were made, so
+  they were used instead of re-running the prompts. Every request to qwen2.5:14b or qwen3-vl:8b
+  from the workstation since 20 November (35) was matched, to the second, with a record in the app
+  or a command in the session logs: the 4 reports on lab-app (6 calls, 2 of them second attempts)
+  and its test of the model, the 11 reports in the dev database (18 calls), the 4 log analyses and
+  3 model tests in the dev database, and 3 integration-test calls. None was left over; the owner's
+  other programs use other models or other machines. Each call is in
+  `docs/competition/lokala-token.csv`, with the prompt's whole size and the part the server log says
+  was computed outside Ollama's cache (the local equivalent of cache reads).
+- *What Ollama's `prompt_eval_count` is.* The first draft of tokens.md said it was the computed part.
+  The real run on the lab (26 November, 23:34; three calls through the relay of item 33, opened for
+  the run and closed after) showed otherwise: the app recorded 1 744 for a second attempt whose
+  server-log line says 207 computed; 1 744 is the prompt's whole size there. So the app's prompt
+  tokens are whole prompts, the same measure as the recovered "prompt, whole" column, and tokens.md
+  says so. The three recorded calls matched the server log exactly (29 + 6, 1 234 + 304, 1 744 + 262).
+- *Not measured* (tokens.md says so): planning in chat with Claude, and ChatGPT's own estimate for
+  six rounds of design review.
+
+**D-197 Item 36: five screenshots from the lab, two of them on the website; the overview image left.**
+- *How each was made, for real.* (1) A first connection needs an address the app has never trusted,
+  and the app has no way to forget a trusted identity (no route removes one), so the dialog was
+  shown by adding a new Linux target for `lab-app`, the app's own VM (192.168.1.220), with a new key:
+  its test stopped at *Confirm identity*. The fingerprint shown was compared with the VM's key from
+  inside, not trusted, and the target was deleted again (its new key went with it), so nothing in the
+  app changed. (2) The preflight of lab-linux, every line passed. (3) The calm overview needed four
+  things to be true, each done as an owner would: lab-linux patched for real (126 updates, healthy;
+  that also ends "rolled back this week", which counts until a later success), scenario D's schedule
+  pinned back to v1 (a dry run, then *Run now*: passed), lab-win's held KB890830 offered again, both
+  machines in the rings Lab nightly and Lab windows (automatic, delay 7 days, deadline 14 days, so
+  nothing runs by itself during the session), and the inventory's new items acknowledged. (4) The
+  closing gate's rollback of 26 November. (5) The Rings page with those two rings. The rings lose
+  their members again in item 43.
+- *The website.* identity.png and preflight.png were replaced as the brief says, cut out of the
+  1360 px window at the dialog's own size like the files they replaced: 820 px wide, the height the
+  dialog has (478 and 865; the old ones were 581 and 850). The page sets `height: auto`, so nothing is
+  stretched. **overview.png was left as it was**, although the calm shot shows the calm state far
+  better: its caption says "The overview of the lab in the middle of a day of deliberate failures"
+  and its alt text says "five things need attention", and the brief forbids changing text there; a
+  calm image under that caption would make the page say something false. The same applies, more
+  mildly, to identity.png, whose caption and alt text describe a changed host key; it was replaced
+  because the brief asks for it without a condition. The final report gives the owner the exact text
+  for both captions and alt texts, and the overview swap, to apply together.
+- *Rolled out* as on 26 November: the site's Action built the image (success), Portainer's git
+  redeploy of stack 64 only (6.6 s; container fd0a09f25675 replaced by e4629b856b8b), `nginx -t` in
+  the new container passed, and identity.png, preflight.png and overview.png answer 200 with
+  `Cache-Control: no-cache` at the origin and through Cloudflare; headless Edge loads all of them.
+
+**D-198 Item 37: a Status page that says why, and a wall view, from what the app already knows.**
+- *One state per row, the worst reason decides.* Down (does not answer, stopped, gone, node offline,
+  not running), problem (rolled back, check failing, job failed, identity changed, sign-in fails),
+  being worked on (a job running now), needs a look (held back, past deadline, waiting for approval,
+  one failed collection, node unreachable, end of life), healthy, listed. Rows are ordered down,
+  problem, needs a look, being worked on, healthy, listed: a machine that is being patched is fine
+  right now, so it comes after the ones that need the owner; inside a row a running job outranks a
+  hold or a deadline, because it is what is happening.
+- *No new probing* (the brief). Health checks run only inside jobs, so "a named health check fails"
+  is the last job's: a job that rolled back and whose check after the rollback still failed gives
+  "Answers, but its health check still fails after the rollback by <job>: <check>: <what it said>".
+  The last job of each kind counts for 7 days, as on the overview's verdict, unless a later job of
+  the same kind succeeded. "Stopped in Proxmox" is the guest's status at the last discovery (hourly,
+  or *Discover now*), with the time it was seen. A Proxmox node whose API does not answer is down;
+  its guests get "its node does not answer, so no snapshot can be taken" (needs a look), because
+  they may still answer themselves.
+- *Every machine the app knows* includes the guests Proxmox reports that are not targets (listed,
+  not managed; templates left out) and the containers of each Docker host, with Liminal's own
+  containers marked as part of the app. A row links to the machine: Targets now takes
+  `?focus=<id>` and outlines that row. A container links to its Docker host; a guest that is not a
+  target to the overview's inventory.
+- *Times.* The server sends each reason's time with a word ("since", "until", "seen", "started")
+  and the browser shows it in its own time zone, so the text carries no time of its own.
+- *The wall view* is `/wall`, drawn by the app outside its frame when signed in: full screen, the
+  night look set on the page without changing the owner's theme, large type, a clock, updated every
+  30 seconds. It is behind the normal sign-in; no unauthenticated link was built (the brief), and
+  docs/status.md says why one would be a password in an address. Items 40 and 41 add their sections
+  below the machines.
+- *Found on the lab.* `lab.mjs check-add` joins every argument after the exit code into the
+  command, so a screenshot name passed after it became part of the check (`test ... S37-1-check-added`,
+  exit 2 before and after the update). The app did the right thing with a check that can never pass:
+  applied, checked three times, rolled back, checked three times, "still unhealthy after rollback",
+  and the Status page said so; that run is kept as the real "check failing" case. In Git Bash the
+  command's paths also need `MSYS_NO_PATHCONV=1`. Scenario B then ran as the guide says. On a 390 px
+  phone the four columns were cramped: the rows stack as small cards there.
+
+**D-199 Item 38: the app shows its own patch state, and its image was trimmed where the scan said.**
+- *What runs.* The version is the build's (as before); the commit and build time are build arguments
+  (`LIMINAL_COMMIT`, `LIMINAL_BUILT_AT`) set by `install.sh` and `update.sh`, last in the Dockerfile so a new
+  commit changes one layer. The containers' image ids and digests cannot be known from inside a container
+  without the Docker socket, which the app does not get (least privilege), so `deploy/lib/record-running.sh`
+  writes them after the stack starts to `/etc/liminal/state/running.json`, mounted read only into the
+  app; a malformed record is ignored, a record from another commit is said to be one. Found on the lab:
+  the script was committed from Windows without its executable bit; the scripts now call it through
+  `bash`, and the bit is set.
+- *Its own image, offline.* `trivy rootfs /` of the app's own file system, with `--skip-db-update`,
+  `--offline-scan` and the cache the image scans keep: the self-scan never fetches anything, so the
+  brief's rule for internet access does not come into play; the price is that its database is only as
+  fresh as the last image scan of a Docker host, and the page says how old it is (a warning past a week).
+  Considered: letting it update the database (a new fetch from ghcr.io, whose downloads redirect to
+  another host, which the module rule forbids), and scanning in `update.sh` on the host (only as fresh as
+  the owner's updates). Once a day in the background and on *Scan now*; a failed scan keeps the last good
+  findings with their date. Findings are counted per CVE and package, by place (OS, npm, other).
+- *The verdict.* As for guests: a finding with a fix asks the owner to update; one without a fix is
+  counted and listed but asks nothing ("Nothing to install: 52 high findings have no fix released yet"),
+  and its severities are named exactly.
+- *Fixed from the real scan* (26 to 27 November, Trivy database of 26 November): 0 critical, 63 high, 11 of
+  them with a fix. Ten were in the npm CLI that the Node base image bundles (pacote 19.0.2 and 20.0.1,
+  sigstore 3.1.0, ip-address 10.1.0, picomatch 4.0.3, brace-expansion 2.0.2 with five CVEs), under
+  `/usr/local/lib/node_modules/npm`; the app never runs npm, so the runtime image now leaves out npm, npx
+  and corepack (the app's own brace-expansion is 5.0.13 and was not flagged). One was libzstd1
+  1.5.7+dfsg-1, fixed in Debian's 1.5.7+dfsg-1+deb13u1, newer than the base image: the runtime stage now
+  runs `apt-get upgrade` when it is built. Rescanned on the lab: 52 high, none with a fix; the app healthy.
+  No dependency was added or changed. Not changed: `postgres:18-alpine` is shown by digest but neither
+  scanned (it would need a registry fetch) nor pulled by `update.sh` (it only pulls the base images it
+  builds on); keeping the database image current is `docker compose pull db` before an update, a choice
+  left to the owner and named in the final report.
+
+**D-200 Item 39: backup status from Proxmox Backup Server, read only, and a lab server of its own.**
+- *Read only by construction.* The client the service gets has one method, `get`; it is built in `index.ts`
+  (`transport/pbs-api.ts`: the Proxmox API client with PBS's token header and the same certificate
+  pinning), because services may not import transports (the executor boundary test). Paths read:
+  `/version`, `/access/permissions`, `/admin/datastore`, a datastore's `namespace` and `snapshots`.
+  The token needs `Datastore.Audit` only (role DatastoreAudit); the preflight reads the token's own
+  permissions and fails *Token rights* for anything more, naming each privilege and the fix. Found on
+  the lab: Proxmox Backup Server gives a token at most what its user has, so the user needs the role
+  too; the docs say so. The PBS is not a target (it is not patched, it is read like the mail server is
+  written to), so it lives in Settings, Backups with its secret sealed and kept only for the same
+  address and token (D-194), its certificate confirmed like a node's.
+- *Matching.* A guest's backups are the groups `vm/<vmid>` or `ct/<vmid>` in every namespace of every
+  datastore the token sees; the newest gives the age and the verify state. VMIDs are unique per Proxmox
+  cluster, so two clusters backing up to one server with the same VMIDs would mix; not handled in this
+  version. Read every hour and on *Read the backups now*; a failed read keeps the last list with its time.
+- *Shown* on the overview's inventory beside each guest, as one verdict line ("N guests have no backup
+  newer than 7 days", the number of days the owner's), and on the Status page: missing or too old needs a
+  look, a failed verification needs a look, a fresh verified backup is said quietly on a healthy row.
+  Guests that are not targets count on the overview too: a VM nobody patches still wants a backup.
+- *The lab server.* The host's own Proxmox Backup Server was not touched, listed or used. A new guest,
+  `lab-pbs` (VMID 9010, tag liminal-lab, 2 GB, 16 GB on local-lvm, current Debian 13), got Proxmox
+  Backup Server 4.2.14 from Proxmox's no-subscription repository, with the host's own public archive
+  keyring copied in. A datastore `lab-store` on its disk; a user and token for the host to back up with
+  (DatastoreBackup) and one for the app (DatastoreAudit), their secrets only in `.dev/lab/`; a new
+  storage definition `lab-pbs` on the host (nothing existing changed); lab-linux backed up once
+  (`vzdump 9002 --storage lab-pbs`) and verified on the server (0 errors). About 15 minutes from
+  creating the VM to the verified backup. Everything of it is removed in item 43.
+
+**D-201 Item 40: outside services, as a module that needs the internet and says so.**
+- *Which services.* Only official, documented status endpoints that need no account and no key, each
+  checked by its documentation and one real fetch from the workstation (27 November): GitHub
+  (githubstatus.com/api; `/api/v2/summary.json` 200, 4 KB, no redirect) and Cloudflare
+  (cloudflarestatus.com/api, "All endpoints are public and need no authentication"; 200, 224 KB, no
+  redirect). Microsoft 365 (admin center and Graph need a tenant sign-in; status.cloud.microsoft
+  documents no feed), Steam (the Web API needs a key and has no status interface; steamstat.us is a third
+  party) and Battle.net (OAuth; support pages behind a sign-in) have none and are left out, said in the
+  manifest, the module page and docs/status.md. The owner can add any Statuspage page by its address.
+- *Smaller than the documented summary.* Cloudflare's `summary.json` is 224 KB (every data centre);
+  the module asks `status.json` (the overall indicator) and, only when it is not "none",
+  `incidents/unresolved.json`, every ten minutes.
+- *The internet rule* (D-188's pattern): off by default; GitHub and Cloudflare are the manifest's
+  network list, shown in Settings, Modules before it is switched on; nothing is fetched until the owner
+  confirms each address (an added service's address is confirmed by adding it); requests go through
+  the core's endpoints (that origin only, `redirect: manual`: a 3xx is an error, never followed), with a
+  15-second timeout; answers are parsed for known fields only, control characters removed, cut short,
+  and shown as text. Cloudflare's page asks for an identifiable User-Agent with a contact; the module
+  sends a plain client name and no contact, so nothing about the owner leaves the home.
+- *On the Status page and the wall* through a new permission `ui.status` (`api.statusSection`), like the
+  overview cards (D-136): plain data, checked by the host (lengths, states, links only http or https
+  without credentials) and drawn by the core; links open in a new tab with noopener and noreferrer.
+  Module API version stays 1 (an addition).
+- *Real run* on lab-app (27 November, 00:53): the module switched on through Settings, Modules (with its
+  restart), both addresses confirmed on its page, *Check now*: GitHub "All Systems Operational",
+  Cloudflare "Partially Degraded Service" with its live incident about Workers events; the section on the
+  Status page and the wall. Then *Stop checking* on both and the module switched off again: no address
+  is confirmed and nothing is fetched.
+
+**D-202 Item 41: Portals, links and nothing more.**
+- *Stored* as one settings row (`portals.list`, at most 100 links; `portals.wall` for the wall), not a
+  table: a short list the owner edits by hand needs no migration. Each link: a group (default "Other"),
+  a name, an address and a note, control characters removed and lengths cut on the server.
+- *Checked* when saved: `new URL`, http or https, a host, no user name or password, at most 500
+  characters; the page renders a link only if it starts with http:// or https:// as well, and always
+  with `target="_blank" rel="noopener noreferrer"` (read back from the page on the lab). React writes
+  the name and note as text.
+- *Never fetched*: no route visits an address, and the test replaces `fetch` to show nothing is asked.
+  No reachability (the brief): a later version could ask the browser, never the server.
+- *Suggested* only from what the app knows: Proxmox targets (`https://<address>:<apiPort>/`), the backup
+  server (`https://<host>:<port>/`), the app address in Settings, Mail; an address already listed is not
+  suggested again.
+- *On the lab* (27 November): the three suggestions added through the form (pve-p1, lab-pbs, the app
+  itself), the wall display turned on, the wall shot; both themes at 1360 and 390 px.
+
+**D-203 Item 42: ntfy and Discord next to mail.**
+- *Which events, which words.* Exactly the ones mailed at once (`immediateLabel`, now shared by the
+  mail and the channels: `IMMEDIATE`, failed jobs when the owner chose that, a module's mail-now events),
+  grouped by the same heading, with the text of `composeEventMail` minus the mail footer (it names the
+  mail settings) and plus one line with the app's address. Checked on the lab: ntfy's message is the
+  mail's text, word for word, up to the footer. Not the weekly summary: it is a report, not an event.
+  Whether or not mail is set up; a channel gets only events raised after it was added, and only from
+  the last day, so adding one never sends a backlog.
+- *The address is a secret* (a topic or a webhook URL lets anyone post or read): sealed per channel
+  (`channel:<id>`), the optional ntfy token separately; the API returns only the origin (`https://…/…`);
+  the audit log gets the origin only. An error never names it: every channel's address, path parts and
+  token are cut out of any error, and only a server's short `error`/`message` field is kept. Found in
+  the tests: a server's answer could echo another channel's topic.
+- *Checked when added*: Discord only `https://discord.com` (and discordapp.com, ptb, canary)
+  `/api/webhooks/<id>/<token>`; ntfy https, or http to an address on the owner's network (the rule of
+  D-194 for keys), ending in a topic; no credentials, no query. Sending: no redirect followed (a 3xx is a
+  failure), 15 seconds; ntfy by its JSON publishing (the topic and title in the body, so nothing
+  non-ASCII goes in a header); Discord with `allowed_mentions: { parse: [] }`, 2000 characters at most.
+- *Delivery per channel* is a new column `events.channels` (id to status, attempts, time, error), merged
+  in the database: found in the tests, writing the whole object from one channel overwrote another's
+  record and the next round sent again. Retries 1, 2, 4, 8, 16 minutes, then given up, as mail.
+- *Real run* only with ntfy, inside lab-app (the brief): `binwiederhier/ntfy:v2.11.0` (pinned; digest
+  4a7d0f0a…) on the app's compose network, its port on lab-app's loopback only; the channel added through
+  Settings with the address `http://lab-ntfy/<topic>` (on the owner's network: a name without a dot);
+  *Send a test* arrived; then scenario D's failing v2 run once: rolled back, mailed to the lab catcher
+  and published to ntfy with the same title and text, the scenario's secret in neither. Then the channel
+  removed in the app, scenario D back on v1 (passed), the ntfy container and image removed. Nothing was
+  sent to a public ntfy server or to Discord; Discord only against fakes.
+
+**D-204 Item 43: a second reading of this session's work, and what it changed.** A separate reviewer
+read everything `next` added since 54ac553 (security and correctness; fetching from the internet, stored
+secrets, addresses the owner typed), with the rules and none of the author's reasoning, and reported two
+medium and five low findings. Each was checked against the code first; each fix has a test that fails
+without it.
+- *The backup token's extra rights could pass unseen (medium).* Proxmox Backup Server's
+  `/access/permissions` gives each privilege's *propagate* flag, not whether it is granted: a role given
+  without propagation comes back as `false`. The preflight read `false` as "not granted" (and the test
+  said so), so DatastorePowerUser without propagation passed as "only Datastore.Audit", and a
+  non-propagated DatastoreAudit failed. Now a privilege that is present is granted.
+- *Backups matched by VMID alone could belong to another guest (medium).* Two standalone nodes with the
+  same VMID, or several nodes in namespaces of one server, made one guest look backed up by another's
+  backups. Now a guest whose type and VMID another guest also has, or whose backups are in more than one
+  namespace, is *Backup unclear*: neither fine nor lacking, a line on the overview, a reason on the
+  Status page. Matching by namespace per node is left for a later version.
+- *A mistyped backup host broke the Portals page (low)*: `192.168.1.300` passed the address check and
+  made the suggestion throw. The check now asks the URL parser too, and the suggestion is guarded.
+- *An empty secret kept the old token for a new address (low)*, through the API only: now anything but
+  "left out" removes it unless it is a new secret.
+- *A database error during a self-scan could end the process (low)*: `scanSelf` now never rejects, and
+  the route catches as well.
+- *A module endpoint's answer was read whole before the limit (low)*: `readCapped` reads at most 8 MB and
+  cancels the stream.
+- *A busy day could starve the channels (low)*: they read the oldest 500 events of the day before
+  filtering; now only the events that may go out at once, newest first.
+Nothing was found in the fetching rules of the outside-services module, the channels' secrets and
+errors, the language-model counts, the rendering of addresses, the routes' authorization, the Status
+page, the deploy scripts or the token script.

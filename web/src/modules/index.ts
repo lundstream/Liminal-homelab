@@ -6,6 +6,7 @@ import { LogAnalysisPage } from './log-analysis/LogAnalysisPage';
 import { SoftwarePage } from './software/SoftwarePage';
 import { VulnWatchPage } from './vuln-watch/VulnWatchPage';
 import { ReportsPage } from './reports/ReportsPage';
+import { OutsideStatusPage } from './outside-status/OutsideStatusPage';
 
 export interface ModulePageProps {
   moduleId: string;
@@ -18,4 +19,5 @@ export const MODULE_PAGES: Record<string, Record<string, ComponentType<ModulePag
   software: { '': SoftwarePage },
   'vuln-watch': { '': VulnWatchPage },
   reports: { '': ReportsPage },
+  'outside-status': { '': OutsideStatusPage },
 };

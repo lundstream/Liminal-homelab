@@ -95,7 +95,7 @@ sina zip-filer med `node:zlib`.
 | System | Hur |
 | --- | --- |
 | Proxmox VE | REST-API med API-token och fastlåst TLS-certifikat: inventering, ögonblicksbilder, backup, återställning, start av gäster. |
-| Proxmox Backup Server | Som lagring för backup när en gäst inte kan ta ögonblicksbilder. |
+| Proxmox Backup Server | Som lagring för backup när en gäst inte kan ta ögonblicksbilder; från session 6 också läsande, för säkerhetskopiornas status per gäst. |
 | Linux (Debian, Ubuntu; Fedora och RHEL-familjen) | SSH med nyckel; apt eller dnf. |
 | Windows Server | Den inbyggda OpenSSH-servern och PowerShell; Windows Update Agent via en liten hjälpare som körs som SYSTEM. Från punkt 16 kör hjälparen också schemalagda skript och programinstallationer; zip-paket kopieras dit med SFTP. Windows Update, zip-paket och winget har körts på riktigt i labbet (session 4); PowerShell-skript genom hjälparen bara mot låtsasvärlden. |
 | winget (Windows Package Manager) | Programinstallation på Windows (punkt 16.4); winget.exe hämtas ur App Installer-paketets mapp, eftersom det inte finns i sökvägen för SYSTEM. Installerat, hoppat över och borttaget på riktigt i labbet (session 4, D-175). |
@@ -137,3 +137,25 @@ kommer från samma repo och läses in genom `brand.json`.
 | socat (Debian) på `lab-app` | Vidarebefordrar från appens containernät till SSH-tunneln mot ägarens Ollama, bara under punkt 33. |
 | Proxmox mall `debian-13-standard_13.6-1` | LXC-containern `lab-lxc` i labbet. |
 | Docker CE 29.10.1 från Dockers paketförråd | Docker-värden `lab-docker` i labbet. |
+
+## Session 6: tokens, säkerhetskopior, tjänster utanför och kanaler
+
+Session 6 lade inte till något bibliotek. Klienten till Proxmox Backup Server är samma kod som
+talar med Proxmox VE, statusflödena och kanalerna använder Nodes inbyggda `fetch`, och väggvyn och
+portalerna är vanliga React-sidor.
+
+| Det appen arbetar mot | Hur |
+| --- | --- |
+| Proxmox Backup Server (läsande) | API med en token som bara har rollen DatastoreAudit och ett fastlåst certifikat: senaste säkerhetskopian per gäst, dess ålder och om den verifierats. Appen skickar bara läsande anrop; förkontrollen fallerar om token får mer. Provat på riktigt mot en server byggd i labbet. |
+| GitHub (`www.githubstatus.com`) och Cloudflare (`www.cloudflarestatus.com`) | Deras egna statussidor (Atlassian Statuspage, dokumenterade, utan konto eller nyckel), bara om ägaren slår på modulen och bekräftar varje adress; var tionde minut. |
+| ntfy och Discord | Händelserna som mejlas direkt går också dit, med samma ord. Adressen är en hemlighet och förseglas. ntfy provat på riktigt mot en server i labbet; Discord bara mot låtsade svar. |
+
+| Verktyg eller program | Vad det användes till |
+| --- | --- |
+| ccusage (`npx --yes ccusage@latest session`) | Tokenantal och listpris per Claude Code-session, för att kontrollera `scripts/token-usage.ps1` (samma tal på token när). |
+| Ollamas egen serverlogg på arbetsstationen | Tokenantalen för de lokala anrop som gjordes innan appen själv räknade (punkt 35). |
+| Trivy 0.76.2 (den som följer med appen) | Skannar nu också appens egen avbild, utan att hämta något själv (punkt 38). |
+| Proxmox Backup Server 4.2.14 från Proxmox paketförråd (pbs-no-subscription) | Servern `lab-pbs` i labbet, bara för punkt 39; borttagen efteråt. |
+| binwiederhier/ntfy v2.11.0 | En ntfy-server inne i `lab-app`, bara under provet i punkt 42; borttagen efteråt. |
+| `scripts/lab-c6.mjs` | Driver punkt 35 till 42 i labbet genom appens gränssnitt i headless Edge: skärmbilderna, statussidan, skanningen, backupservern, modulen, portalerna och kanalerna. |
+| Portainers API (stack 64) | Webbplatsens nya bilder rullades ut som förra gången: "Pull and redeploy" på den enda stacken, inget annat på den värden. |

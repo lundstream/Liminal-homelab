@@ -94,6 +94,32 @@ of these:
 Recent events and what happened to their mail (sent, failed, retrying, mail off)
 are listed under Notifications.
 
+## Notifications: ntfy and Discord
+
+Settings, Mail and notifications, *Other channels* sends the events that are mailed at once
+(rollbacks, failed rollbacks, jobs stopped without a safety net, approvals, unreachable machines,
+missed deadlines and schedules, and failed jobs if you turned that on) to ntfy topics and Discord
+webhooks too, with the same words as the mail, whether or not mail is set up. Events raised before a
+channel was added are not sent to it.
+
+- **ntfy**: the topic's address, `https://ntfy.example.com/<topic>` (http only for a server on your own
+  network), and an access token if the server needs one. The app publishes with ntfy's JSON API: the
+  title is the mail's subject, the message the mail's text, a rollback is priority 5.
+- **Discord**: the webhook's address (the channel, *Edit*, *Integrations*, *Webhooks*, *Copy Webhook
+  URL*). Mentions are switched off, so a text that contains @everyone pings no one.
+
+The address of a channel is a secret (anyone who has it can post there or read the topic): it is stored
+encrypted, shown afterwards only as its server (`https://ntfy.example.com/…`), and never written to a
+log or an error. *Send a test* sends one message at once. A failure is retried after 1, 2, 4, 8 and 16
+minutes, then given up; the channel's row shows its last deliveries and why one failed:
+
+| Shown | Fix |
+| --- | --- |
+| *answered HTTP 401 / 403* | ntfy: the topic needs a token, or the token cannot write to it. Discord: the webhook was deleted; make a new one. |
+| *answered HTTP 404* | Discord: the webhook does not exist any more. |
+| *(a redirect; not followed)* | The address points somewhere that forwards; give the final address (https, the right host). |
+| *could not be reached* | Host or port wrong, or the app's VM cannot reach it. |
+
 ## Sign-in
 
 - **Too many failed attempts**: five failures from one address, or ten for one

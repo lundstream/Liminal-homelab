@@ -167,6 +167,19 @@ as root, with the lab key (`.dev/lab/ssh_config`).
 Every `vzdump` (the app's and root's) also sends Proxmox's own notification to the node's
 default target (`mail-to-root`); that is the host's configuration, unchanged.
 
+### Added in item 39 (brief continuation 6, 27 November)
+
+A Proxmox Backup Server for the lab only, so the app's backup status could be read from a real server.
+The host's own Proxmox Backup Server and its USB datastore were not touched, listed or used. To be
+removed at the close of the session (item 43); section 5 says how.
+
+| What | How it was made |
+| --- | --- |
+| VM 9010 `lab-pbs` | `create-linux-vm.sh 9010 lab-pbs debian-13-genericcloud-amd64-latest.qcow2 2048 16 local-lvm 2` with the seed `lab-pbs-seed.iso` (`deploy/dev/lab/lab-pbs.user-data`): 2 vCPU, 2 GB, 16 GB on `local-lvm`, tag `liminal-lab`, 192.168.1.188 by DHCP; the lab admin by key. Proxmox Backup Server 4.2.14 from `http://download.proxmox.com/debian/pbs` (trixie, pbs-no-subscription) with the host's own public `/usr/share/keyrings/proxmox-archive-keyring.gpg` copied in. Inside: the datastore `lab-store` (`/srv/lab-store`), the users `lab-pve@pbs` (token `pve`, role DatastoreBackup) and `liminal@pbs` (token `status`, role DatastoreAudit), each role on the user and the token; the secrets in `.dev/lab/pbs-token-*.json` only |
+| Storage `lab-pbs` on the host | `pvesm add pbs lab-pbs --server 192.168.1.188 --datastore lab-store --username 'lab-pve@pbs!pve' --password <secret> --fingerprint <lab-pbs's> --content backup` (a new definition; `local`, `local-lvm` and everything else unchanged) |
+| One backup | `vzdump 9002 --storage lab-pbs --mode snapshot`, then `proxmox-backup-manager verify lab-store` inside lab-pbs (0 errors). Proxmox's own notification of it went to the host's default target, unchanged |
+| Files | `/var/lib/vz/template/iso/lab-pbs-seed.iso`, `/root/liminal-lab/seed/lab-pbs.user-data` |
+
 ## 3. Reaching the lab from the workstation
 
 Everything below runs on the owner's workstation from the repository folder, with the files in

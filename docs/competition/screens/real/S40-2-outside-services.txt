@@ -1,0 +1,23 @@
+Outside services
+
+Whether services outside the home are up, from each service's own status page, every ten minutes. The result shows on the Status page and the wall view. Nothing is fetched from an address until you confirm it here. Each request goes only to that address, does not follow redirects, and gives up after 15 seconds; the answer is read as plain data. Microsoft 365, Steam and Battle.net publish no status feed that works without an account or a key, so they are not offered.
+
+SERVICE	ADDRESS	NOW	
+GitHub	https://www.githubstatus.com	up All Systems Operational
+checked Nov 27, 2026, 12:53 AM
+	
+Stop checking
+
+Cloudflare	https://www.cloudflarestatus.com	degraded Partially Degraded Service: Changes to Cloudflare Workers are not producing Event Subscription events
+checked Nov 27, 2026, 12:53 AM
+	
+Stop checking
+Check now
+2 of 2 confirmed.
+Add a service
+
+Any status page made with Atlassian Statuspage (most of them: they answer at /api/v2/status.json). Type its address; adding it is your confirmation that the app may fetch from it.
+
+Name
+Status page address
+Confirm this address and add

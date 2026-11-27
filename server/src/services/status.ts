@@ -9,6 +9,7 @@ import { noRingCounts } from './onboarding';
 import { unreachableTargets } from './notify';
 import { mailReady } from './mail';
 import { scheduleAttention } from './schedules';
+import { backupAttention } from './backups';
 
 export interface AttentionItem {
   key: string;
@@ -224,6 +225,9 @@ export async function computeStatus(ctx: AppContext): Promise<Status> {
       detail: 'Their review date has passed.',
     });
   }
+
+  // Item 39: guests without a backup newer than the owner's limit, and a backup server that cannot be read.
+  for (const b of await backupAttention(ctx)) items.push({ ...b, severity: 'warning', link: '/settings#backups' });
 
   const states = await ctx.db.select({ targetId: targetStates.targetId, state: targetStates.state, collectedAt: targetStates.collectedAt }).from(targetStates);
   const eol = states.filter((s) => s.state?.os?.eol?.isEol).map((s) => hostName.get(s.targetId) ?? '').filter(Boolean);

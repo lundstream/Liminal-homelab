@@ -290,6 +290,30 @@ export const vulnRatings = pgTable('vuln_ratings', {
   updatedAt: tz().notNull(),
 });
 
+/**
+ * Every call to the app's language model (item 35b): who asked, which model, and the tokens as
+ * the provider reported them. Never the prompt or the answer.
+ */
+export const llmCalls = pgTable('llm_calls', {
+  id: bigserial({ mode: 'number' }).primaryKey(),
+  at: tz().notNull(),
+  /** 'ollama' | 'openai' | 'anthropic' */
+  kind: text().notNull(),
+  model: text().notNull(),
+  /** Whether the address was on the owner's network at the time (local) or outside it (cloud). */
+  local: boolean().notNull(),
+  /** What the call was for: "reports.report", "log-analysis.analysis", "settings.test". */
+  purpose: text().notNull(),
+  /** 'ok', 'error' (the endpoint answered with an error), 'unavailable' (no answer). */
+  outcome: text().notNull(),
+  /** Null when the provider reported no count. */
+  promptTokens: integer(),
+  completionTokens: integer(),
+  /** The provider's own usage numbers, as reported (numbers only). */
+  usage: jsonb().$type<Record<string, number>>().notNull().default({}),
+  durationMs: integer().notNull(),
+}, (t) => [index('llm_calls_at_idx').on(t.at)]);
+
 /** One scan per image digest, shared by every container that runs it. */
 export const imageScans = pgTable('image_scans', {
   digestRef: text().primaryKey(),
@@ -423,6 +447,8 @@ export const events = pgTable('events', {
   lastMailAttemptAt: tz(),
   /** Item 15: a module asked for this event to be mailed at once. */
   mailNow: boolean().notNull().default(false),
+  /** Item 42: delivery to each notification channel (ntfy, Discord), by channel id. */
+  channels: jsonb().$type<Record<string, { status: 'sent' | 'failed'; attempts: number; at: string; error: string | null } | { status: 'retry'; attempts: number; at: string; error: string | null }>>().notNull().default({}),
 }, (t) => [index('events_pending_idx').on(t.createdAt).where(sql`${t.notifiedAt} is null`)]);
 
 // ---------------------------------------------------------------------------

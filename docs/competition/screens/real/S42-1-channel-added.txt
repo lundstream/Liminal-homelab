@@ -1,0 +1,112 @@
+Settings
+Mail and notifications
+Patching and schedules
+Language model
+Backups
+Modules
+This app
+Account and segmentation
+Audit log
+Mail
+
+Rollbacks, jobs stopped without a safety net, approvals, unreachable targets and missed deadlines are mailed right away; a summary comes once a week. Mail is the only channel; nothing else leaves the app.
+
+Send mail
+SMTP server
+Security
+STARTTLS (usually port 587)
+TLS (usually port 465)
+None (a relay on your LAN, port 25)
+Port
+User name (empty = no login)
+Password
+Sender
+Recipients (comma separated)
+App address for links in mails
+
+The password is encrypted with the app's key and is never shown again.
+
+Save
+Send a test mail
+Notifications
+Mail when a target is unreachable for (hours)
+Weekly summary on
+Sunday
+Monday
+Tuesday
+Wednesday
+Thursday
+Friday
+Saturday
+at (hour, server time)
+00:00
+01:00
+02:00
+03:00
+04:00
+05:00
+06:00
+07:00
+08:00
+09:00
+10:00
+11:00
+12:00
+13:00
+14:00
+15:00
+16:00
+17:00
+18:00
+19:00
+20:00
+21:00
+22:00
+23:00
+Also mail at once when a job fails or stops for another reason (otherwise it is in the weekly summary)
+
+Next weekly summary: Nov 30, 2026, 08:00 AM.
+
+Save
+Preview the weekly summary
+Send it now
+RECENT EVENTS
+EVENT	WHEN	MAIL
+lab-linux: update rolled back	52 min ago	mailed
+lab-linux: update rolled back	59 min ago	mailed
+lab-linux: update rolled back	2 h ago	mailed
+lab-linux: patch deadline missed	3 h ago	mailed
+lab-win: Windows helper install failed	17 h ago	weekly only
+lab-win: Windows helper install failed	17 h ago	weekly only
+lab-lxc: update rolled back	17 h ago	mailed
+lab-win: Windows helper install failed	17 h ago	weekly only
+lab-win: Windows helper install failed	17 h ago	weekly only
+lab-nosnap: update rolled back	17 h ago	mailed
+shop-app-1 on lab-docker: update rolled back	17 h ago	mailed
+lab-nosnap: job stopped	17 h ago	mailed
+lab-linux: updates wait for your approval	17 h ago	mailed
+lab-nosnap: Patch failed	17 h ago	weekly only
+lab-linux: update rolled back	17 h ago	mailed
+Other channels
+
+ntfy and Discord get the same events that are mailed at once (rollbacks, stopped jobs, approvals, unreachable machines, missed deadlines, and failures if you chose them), with the same words, whether or not mail is set up. A channel gets only events raised after it was added. Its address is a secret: it is stored encrypted, never shown again in full, and never written to a log.
+
+A test was sent to Lab phone.
+CHANNEL	ADDRESS	LAST DELIVERIES	
+Lab phone
+ntfy
+	http://lab-ntfy/…	none yet	
+Send a test
+Switch off
+Remove
+ADD A CHANNEL
+Kind
+ntfy
+Discord webhook
+Name
+Topic address
+The server and the topic. Over https, or http on your own network.
+Access token (optional)
+Add the channel
+
+Liminal Homelab, copyright 2026 PostLiminal Systems. Free software under the GNU Affero General Public License, version 3: source code.

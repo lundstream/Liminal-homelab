@@ -1,0 +1,26 @@
+Item 37, 27 November 2026, 00:08 Swedish time, on the lab: lab-linux after a real patch job whose health check could never pass. The check was meant to be scenario B's marker check, but the lab helper joined a stray argument (a screenshot name) onto its command, so `test` exited 2 before and after the update. The app applied 126 updates, saw the check fail three times, rolled the VM back to the job's snapshot through the liminal@pve token, checked again three times, and ended "still unhealthy after rollback": the Status page says the machine answers but its named health check still fails, and that 126 versions are held back. lab-win still shut down in Proxmox. Night theme, 1360 px.
+
+The page's text:
+
+Status
+Open the wall view
+
+Every machine and container Liminal knows, problems first. Nothing is probed for this page: each reason comes from the connection tests, the state collection, the discovery in Proxmox and Docker, and the job history with its health checks. It updates every 30 seconds.
+
+1 down · 1 problem · 1 healthy · 1 listed only · updated 12:08 AM
+
+STATE	MACHINE	WHY	EXPLAINED BY
+Stopped	lab-win
+Windows · VM 9003 on pve-p1
+	Stopped in Proxmox (the guest is stopped) · seen Nov 27, 2026, 12:01 AM	–
+Check failing	lab-linux
+Linux · VM 9002 on pve-p1
+	Answers, but its health check still fails after the rollback by Patch: lab-linux: Command test /var/lib/dpkg/status -ot /var/tmp/before-patch S37-1-ch: exit 2, expected 0 · at Nov 27, 2026, 12:07 AM
+126 versions held back after a rollback (openssl-provider-legacy, libzstd1, zlib1g and 123 more); newer versions are offered as usual · since Nov 27, 2026, 12:07 AM
+	Open the job
+Healthy	pve-p1
+Proxmox node
+	Its API answered at the last discovery · at Nov 27, 2026, 12:01 AM	–
+Running	lab-app
+VM · VM 9001 on pve-p1
+	Running in Proxmox; not added as a target, so only listed · seen Nov 27, 2026, 12:01 AM	–

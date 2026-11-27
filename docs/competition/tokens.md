@@ -1,42 +1,110 @@
 # Tokenförbrukning
 
-Siffrorna är uppmätta med ccusage, som läser Claude Codes egna loggar på
-arbetsstationen. Inget här är uppskattat.
+Allt i de två första avsnitten är uppmätt, inget är uppskattat. Molnet är Claude Code
+(Claude Opus 5.5), som skrev koden. Lokalt är språkmodellen på ägarens eget nätverk
+(qwen2.5:14b i Ollama), som appen själv använder för logganalys och rapporter. Det som
+inte går att mäta står för sig i det sista avsnittet, tydligt märkt.
 
-## Session 1: själva bygget
+## Molnet: Claude Code, per session
 
-Session `40c176fb`, från 20 november 2026 kl. 19.48 till 21 november 2026 kl. 00.28,
-modell Claude Opus 5.5. Under den sessionen byggdes punkt 1 till 9, 11 till 15, 17
-och 18 (`process.md`).
+Källa: Claude Codes egna sessionsloggar på arbetsstationen, lästa av
+`scripts/token-usage.ps1` (resultatet i `token-usage.md` och `token-usage.csv`) och av
+ccusage (`npx --yes ccusage@latest session --since 20261120`). En session räknas med
+sina underagenter (subagents), alltså andra instanser av Claude som sessionen startade för
+en avgränsad uppgift, till exempel en granskning. Varje svar från modellen räknas en gång.
 
-| Slag av token | Antal |
-| --- | ---: |
-| Indata (input) | 1 478 |
-| Utdata (output) | 1 221 326 |
-| Skrivning till cache (cache write) | 1 780 395 |
-| Läsning ur cache (cache read) | 349 421 640 |
-| **Totalt** | **352 424 839** |
+| Session | Omgång | Tid (svensk tid) | Underagenter | Indata | Utdata | Skrivning till cache | Läsning ur cache | Totalt | Listpris enligt ccusage |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `40c176fb` | Grundbygget (uppdraget, tillägget och fortsättning 1) | 20 nov 19.48 till 24 nov 20.58 | 0 | 1 482 | 1 222 391 | 1 826 849 | 349 526 209 | 352 576 931 | 108,97 USD |
+| `3998e776` | Fortsättning 2 och 3 | 24 nov 21.03 till 25 nov 11.30 | 0 | 1 218 | 821 167 | 1 592 032 | 320 302 891 | 322 717 308 | 93,23 USD |
+| `8cf83d04` | Fortsättning 4: det första riktiga testet på labbet | 25 nov 21.31 till 26 nov 03.38 | 1 | 1 424 | 594 259 | 1 145 026 | 356 112 011 | 357 852 720 | 92,07 USD |
+| `5efa9355` | Fortsättning 5: webbplatsens löften, licensen, utseendet, två moduler | 26 nov 07.33 till 22.57 | 3 | 2 850 | 1 015 016 | 2 389 707 | 543 217 865 | 546 625 438 | 146,53 USD |
+| `8ee733ee` | Fortsättning 6 (i dag) | 26 nov 23.15 till 27 nov, se nedan | se `token-usage.md` | | | | | | |
+| **De fyra första** | | | | **6 974** | **3 652 833** | **6 953 614** | **1 569 158 976** | **1 579 772 397** | **440,80 USD** |
 
-Till API:ts listpris motsvarar det ungefär 109 amerikanska dollar. Sessionen kördes
-inom ett abonnemang, så den kostnaden betalades aldrig.
+Siffrorna för dagens session fylls i när den är slut (punkt 43e); fram till dess står den
+senaste mätningen i `token-usage.md`.
+
+Listpriset är vad samma token skulle ha kostat genom API:t till ordinarie pris, enligt ccusage.
+Alla sessioner kördes inom ett abonnemang, så den kostnaden betalades aldrig.
+
+**Skriptet och ccusage stämmer på token när.** För varje session ovan ger
+`token-usage.ps1` exakt samma summa som ccusage, underagenterna inräknade. Ägaren körde ccusage
+den 26 november kl. 21.20 och fick 1 546 875 777 token för de fyra sessionerna; skriptet ger
+samma tal för loggarna fram till den tiden (`pwsh scripts/token-usage.ps1 -Until '2026-11-26 21:20'`).
+Sessionen `dfcba0fd` den 20 november hör till ett annat projekt och är inte med.
 
 ## Vad cacheläsningar är
 
-Claude Code skickar hela samtalet med varje anrop till modellen: instruktionerna, de
-filer som lästs, tidigare kommandon och deras svar. Det mesta av det har modellen
-redan sett i förra anropet. I stället för att behandla allt på nytt läses den redan
-kända delen ur en cache. Det räknas för sig och kostar en bråkdel av vanlig indata.
+Claude Code skickar hela samtalet med varje anrop till modellen: instruktionerna, de filer som
+lästs, tidigare kommandon och deras svar. Det mesta av det har modellen redan sett i förra
+anropet. I stället för att behandla allt på nytt läses den redan kända delen ur en cache. Det
+räknas för sig och kostar en bråkdel av vanlig indata.
 
-Därför är cacheläsningarna så många: en session på fyra timmar och fyrtio minuter,
-med ett anrop för varje steg, läser om sitt sammanhang vid varje steg. Det är inte 349 miljoner nya ord, utan samma
-växande samtal läst om och om igen. Det som modellen faktiskt skrev, all kod, alla
-tester och all dokumentation, är utdatan: drygt 1,2 miljoner token.
+Därför är cacheläsningarna så många: en session med hundratals steg läser om sitt växande
+sammanhang vid varje steg. Det är inte 1,5 miljarder nya ord, utan samma samtal läst om och om
+igen. Det som modellen faktiskt skrev, all kod, alla tester och all dokumentation, är utdatan:
+drygt 3,6 miljoner token för de fyra första sessionerna. Nytt arbete, alltså indata, utdata och
+skrivning till cache, är drygt 10,6 miljoner token.
 
-## Session 2: verifiering, förkontroll, livevy, översikt och tävlingsmaterial
+## Lokalt: språkmodellen på ägarens eget nätverk
 
-Session med arbetskatalogen `3998e776-a1ac-4594-ba72-38a54c57cd81`, 24 november 2026,
-modell Claude Opus 5.5. Punkt 19 till 23.
+Appen använder en språkmodell för två saker: logganalysen (punkt 13) och rapporterna
+(punkt 33). Under bygget var det ägarens egen Ollama på arbetsstationen, med modellen
+qwen2.5:14b. Ingen av de token som räknas här lämnade ägarens nätverk.
 
-> **ÄGAREN FYLLER I:** indata ____, utdata ____, skrivning till cache ____, läsning
-> ur cache ____, totalt ____, ungefär ____ dollar till listpris; tid från ____ till ____.
-> Hämta siffrorna med `npx ccusage session` och ta raden för den här sessionen.
+**Från och med punkt 35 räknar appen själv.** Varje anrop till språkmodellen sparas med
+leverantör, modell, vad anropet var till, datum och antalet token som servern själv rapporterar
+(Ollama: `prompt_eval_count` och `eval_count`; OpenAI-kompatibla tjänster och Anthropic: deras
+`usage`). Inget av det som skickades eller svarades sparas. Summorna, uppdelade på eget nätverk
+och utanför, står under Settings, Language model, *Tokens used*.
+
+**Före punkt 35 räknade appen inte.** Appens egna sparade data (rapporterna, logganalyserna)
+innehåller inga tokenantal. Men Ollamas egen serverlogg på arbetsstationen skriver för varje
+anrop hur många token prompten hade, hur många av dem som behövde beräknas och hur många token
+svaret blev. De siffrorna är riktiga, skrivna när anropen gjordes. Varje anrop till qwen2.5:14b
+eller qwen3-vl:8b från arbetsstationen sedan 20 november har parats ihop, på sekunden, med något
+i appens egna data: rapporterna på labbet (4 sparade rapporter, 6 anrop, varav 2 andra försök),
+rapporterna i utvecklingsmiljön (11 rapporter, 18 anrop), logganalyserna i utvecklingsmiljön
+(4 analyser och 3 test av modellen) och integrationstesterna i sessionsloggarna (3 anrop).
+Inget anrop blev över och inget saknades. Ägarens andra program använder andra modeller eller
+kommer från en annan dator och är inte med. Varje anrop finns i `lokala-token.csv`.
+
+| Var | Vad | Anrop | Prompt, hela | Prompt, beräknad | Svar |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Labbet, 26 nov | Rapporter (en schemalagd, tre på knapptryck) och ett test av modellen | 7 | 11 152 | 6 524 | 2 850 |
+| Utvecklingsmiljön, 26 nov | Rapporter, när regeln i koden skärptes (D-194) | 18 | 50 053 | 17 414 | 9 071 |
+| Utvecklingsmiljön, 21 och 24 nov | Logganalysen, med test av modellen | 7 | 4 300 | 3 343 | 848 |
+| Utvecklingsmiljön, 21 och 24 nov | Integrationstest av logganalysen | 3 | 3 144 | 3 144 | 4 633 |
+| **Totalt** | | **35** | **68 649** | **30 425** | **17 402** |
+
+*Prompt, hela* är alla token i det som skickades; det är det tal Ollama själv rapporterar som
+`prompt_eval_count`, och det appen nu sparar. *Prompt, beräknad* är de som Ollama behövde räkna
+fram; resten låg kvar i dess cache från ett tidigare anrop med samma början, som cacheläsningarna
+i molnet. Det syns bara i serverloggen. Att `prompt_eval_count` är hela prompten och inte bara den
+beräknade delen visade den riktiga körningen nedan: appen fick 1 744 från Ollama, och Ollamas logg
+skrev för samma anrop att 207 av dem beräknades.
+Ett av anropen, integrationstestet den 21 november, gick till qwen3-vl:8b i stället för
+qwen2.5:14b; det svaret blev 4 251 token långt, eftersom modellen tänker högt först.
+
+**Appens egen räkning, på riktigt.** Den 26 november kl. 23.34 kördes den nya versionen på labbet
+mot samma Ollama: *Test the model* och en rapport (två försök; regeln i koden släppte inte igenom
+den). Appen sparade tre anrop: 29 + 6, 1 234 + 304 och 1 744 + 262 token (prompt + svar), samma tal
+som Ollamas serverlogg har för hela prompten och svaret. Bilden är
+`screens/real/T35-3-tokens-used-dark.png`. De tre anropen är inte med i tabellen ovan.
+
+Jämfört med molnet är det litet: knappt 70 000 token lokalt mot 1,6 miljarder i molnet, eller
+drygt 17 000 token skrivna lokalt mot 3,6 miljoner. Den lokala modellen gör ett avgränsat jobb i
+den färdiga appen; det stora arbetet var att bygga den.
+
+## Det som inte är uppmätt
+
+> **Inte uppmätt, uppskattningar.** Siffrorna här kommer inte från någon logg.
+
+* **Planering i chatt med Claude.** Uppdragen skrevs fram i samtal med Claude i webbläsaren,
+  utanför Claude Code. De samtalen loggas inte på arbetsstationen.
+
+  > **ÄGAREN FYLLER I:** ungefär ____ token för planeringen i chatt med Claude, uppskattat så här: ____.
+
+* **Designgranskning i ChatGPT.** Sex omgångar av granskning av designen. ChatGPT:s egen
+  uppskattning är ungefär 120 000 token, i spannet 98 000 till 138 000.

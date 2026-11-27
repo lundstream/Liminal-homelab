@@ -1,0 +1,14 @@
+Release gate "next-c6", branch next (c2e3f1c), 2026-11-27T00:31:26.268Z
+Job a3a0b35e-1805-4385-b72e-e18514e63fe0: rolled_back: Rolled back after a failed health check; healthy again
+Proxmox task qmrollback by root@pam: OK
+Proxmox task qmstart by root@pam: OK
+Proxmox task qmsnapshot by liminal@pve: OK
+Proxmox task qmrollback by liminal@pve: OK
+Proxmox task qmstart by liminal@pve: OK
+lab-linux: 6.12.41+deb13-cloud-amd64
+lab-linux: libc6 2.41-12
+lab-linux: openssh-server 1:10.0p1-7
+lab-linux: 125
+lab-linux: marker check 0
+In the app: 126 pending, 126 held back
+GATE PASSED

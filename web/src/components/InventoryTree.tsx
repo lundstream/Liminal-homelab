@@ -38,6 +38,19 @@ const shortDigest = (d: unknown) => (typeof d === 'string' ? d.replace('sha256:'
 
 const StatesCtx = createContext<Map<string, StateSummary>>(new Map());
 
+/** Item 39: each guest's newest backup on the backup server, by inventory item id (only when one is set). */
+export interface GuestBackupView { last: string | null; ageDays: number | null; verified: 'ok' | 'failed' | null; lacking: boolean; unclear: string | null }
+const BackupsCtx = createContext<Map<string, GuestBackupView> | null>(null);
+function BackupMeta({ itemId }: { itemId: string }) {
+  const map = useContext(BackupsCtx);
+  const b = map?.get(itemId);
+  if (!map || !b) return null;
+  if (b.unclear) return <span title={b.unclear}><Badge kind="warn">backup unclear</Badge></span>;
+  if (!b.last) return <Badge kind="warn">no backup</Badge>;
+  const age = b.ageDays! < 1 ? 'today' : `${Math.floor(b.ageDays!)} d ago`;
+  return <span className="meta">{b.lacking ? <Badge kind="warn">backup {age}</Badge> : `backup ${age}`}{b.verified === 'ok' ? ' · verified' : b.verified === 'failed' ? ' · verify FAILED' : ' · not verified'}</span>;
+}
+
 function ContainerUpdate({ hostTargetId, name }: { hostTargetId: string; name: string }) {
   const states = useContext(StatesCtx);
   const [open, setOpen] = useState(false);
@@ -125,10 +138,12 @@ function TargetStateCell({ target, onChange }: { target: Target; onChange: () =>
   return <StateBadges target={target} summary={states.get(target.id)} onChanged={onChange} />;
 }
 
-export function InventoryTree({ data, states, onChange }: { data: InventoryTreeData; states: Map<string, StateSummary>; onChange: () => void }) {
+export function InventoryTree({ data, states, backups = null, onChange }: { data: InventoryTreeData; states: Map<string, StateSummary>; backups?: Map<string, GuestBackupView> | null; onChange: () => void }) {
   return (
     <StatesCtx.Provider value={states}>
-      <Tree data={data} onChange={onChange} />
+      <BackupsCtx.Provider value={backups}>
+        <Tree data={data} onChange={onChange} />
+      </BackupsCtx.Provider>
     </StatesCtx.Provider>
   );
 }
@@ -183,6 +198,7 @@ function Tree({ data, onChange }: { data: InventoryTreeData; onChange: () => voi
                           {(g.item.data.ips as string[] | undefined)?.length ? ` · ${(g.item.data.ips as string[]).join(', ')}` : ''}
                         </span>
                         {!g.targets.length && !g.item.data.template && <span className="meta faint">not managed</span>}
+                        {!g.item.data.template && <BackupMeta itemId={g.item.id} />}
                         <ItemFlags item={g.item} onChange={onChange} />
                       </div>
                       <TargetRows list={g.targets} onChange={onChange} />

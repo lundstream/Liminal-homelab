@@ -1,0 +1,29 @@
+Item 39, 27 November 2026, on the lab: the Status page and the wall view with the backup reasons: lab-linux's last backup verified, lab-win without a backup.
+
+The page's text:
+
+Status
+Open the wall view
+
+Every machine and container Liminal knows, problems first. Nothing is probed for this page: each reason comes from the connection tests, the state collection, the discovery in Proxmox and Docker, and the job history with its health checks. It updates every 30 seconds.
+
+1 problem · 1 needs a look · 1 healthy · 2 listed only · updated 12:43 AM
+
+STATE	MACHINE	WHY	EXPLAINED BY
+Rolled back	lab-linux
+Linux · VM 9002 on pve-p1
+	Rolled back by Patch: lab-linux after the health check failed: Command test /var/lib/dpkg/status -ot /var/tmp/before-patch: exit 1, expected 0; healthy again · at Nov 27, 2026, 12:14 AM
+126 versions held back after a rollback (openssl-provider-legacy, libzstd1, zlib1g and 123 more); newer versions are offered as usual · since Nov 27, 2026, 12:14 AM
+	Open the job
+No backup	lab-win
+Windows · VM 9003 on pve-p1
+	No backup on the backup server (192.168.1.188) · read Nov 27, 2026, 12:43 AM	–
+Healthy	pve-p1
+Proxmox node
+	Its API answered at the last discovery · at Nov 27, 2026, 12:43 AM	–
+Running	lab-app
+VM · VM 9001 on pve-p1
+	Running in Proxmox; not added as a target, so only listed · seen Nov 27, 2026, 12:43 AM	–
+Running	lab-pbs
+VM · VM 9010 on pve-p1
+	Running in Proxmox; not added as a target, so only listed · seen Nov 27, 2026, 12:43 AM	–

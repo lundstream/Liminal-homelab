@@ -21,6 +21,10 @@ export interface Config {
   disableBackground: boolean;
   trivyPath: string;
   trivyCacheDir: string;
+  /** Item 38: what deploy/update.sh recorded about the running containers (read only). */
+  runningStateFile: string;
+  /** Item 38: the commit and build time the image was built from (build arguments). */
+  build: { commit: string | null; builtAt: string | null };
   /** The installation's time zone (IANA name): schedules are stored and shown in it (item 16.1). */
   timeZone: string;
 }
@@ -61,6 +65,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     disableBackground: get('LIMINAL_DISABLE_BACKGROUND') === '1',
     trivyPath: get('LIMINAL_TRIVY_PATH') ?? 'trivy',
     trivyCacheDir: get('LIMINAL_TRIVY_CACHE') ?? (isProd ? '/data/trivy-cache' : path.join(devDir, 'trivy-cache')),
+    runningStateFile: get('LIMINAL_RUNNING_STATE') ?? (isProd ? '/run/liminal/state/running.json' : path.join(devDir, 'running.json')),
+    build: { commit: /^[0-9a-f]{7,40}$/.test(get('LIMINAL_COMMIT') ?? '') ? get('LIMINAL_COMMIT')! : null, builtAt: get('LIMINAL_BUILT_AT') || null },
     // The same zone as the maintenance windows (the process's local time, TZ in the compose file).
     timeZone: systemTimeZone({ TZ: get('TZ') }),
   };

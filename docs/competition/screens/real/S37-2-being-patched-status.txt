@@ -1,0 +1,24 @@
+Item 37, 27 November 2026 just after 00:00 Swedish time, on the lab (lab-app, the app on the branch next): the Status page and the wall view while lab-linux is being patched by a real job (scenario B's patch with the marker check). Night theme, 1360 px.
+
+The page's text:
+
+Status
+Open the wall view
+
+Every machine and container Liminal knows, problems first. Nothing is probed for this page: each reason comes from the connection tests, the state collection, the discovery in Proxmox and Docker, and the job history with its health checks. It updates every 30 seconds.
+
+1 being worked on · 2 healthy · 1 listed only · updated 12:00 AM
+
+STATE	MACHINE	WHY	EXPLAINED BY
+Being patched	lab-linux
+Linux · VM 9002 on pve-p1
+	Being patched now: Patch: lab-linux · started Nov 27, 2026, 12:00 AM	Open the job
+Healthy	lab-win
+Windows · VM 9003 on pve-p1
+	4 updates waiting for the ring's delay · until Dec 2, 2026, 11:27 PM	–
+Healthy	pve-p1
+Proxmox node
+	Its API answered at the last discovery · at Nov 26, 2026, 11:47 PM	–
+Running	lab-app
+VM · VM 9001 on pve-p1
+	Running in Proxmox; not added as a target, so only listed · seen Nov 26, 2026, 11:47 PM	–

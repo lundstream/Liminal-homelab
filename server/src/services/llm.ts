@@ -7,9 +7,9 @@
 // - An OpenAI-compatible endpoint: /chat/completions with a JSON response format.
 // - Anthropic: the Messages API, /v1/messages, with a JSON schema output format.
 // Secrets the core knows how to recognise are redacted from everything sent, for every module.
-import { eq } from 'drizzle-orm';
+import { desc, eq, sql } from 'drizzle-orm';
 import type { AppContext } from '../context';
-import { settings } from '../db/schema';
+import { llmCalls, settings } from '../db/schema';
 import { audit } from '../lib/audit';
 import { errorMessage } from '../lib/log';
 import { redactSecrets } from '../lib/redact';
@@ -32,6 +32,8 @@ export interface ChatRequest {
   /** A JSON schema the answer must follow (Ollama's format, Anthropic's output format); OpenAI-compatible endpoints get JSON mode. */
   schema?: Record<string, unknown>;
   timeoutMs?: number;
+  /** What the call is for, recorded with its token counts (item 35b): "reports.report", "settings.test". */
+  purpose?: string;
 }
 
 /** The model cannot be reached now: try again later. */
@@ -149,10 +151,58 @@ const origin = (u: string) => { try { return new URL(u).origin; } catch { return
 /** The start of an endpoint's answer for an error message, with recognised secrets removed. */
 const tail = (s: string, n = 300) => redactSecrets(s.replace(/\s+/g, ' ').trim().slice(0, n));
 
-/** Sends one conversation to the configured model and returns its text. */
+/**
+ * The token counts in an answer, as the provider names them (item 35b): Ollama's
+ * prompt_eval_count and eval_count, an OpenAI-compatible endpoint's usage.prompt_tokens and
+ * usage.completion_tokens, Anthropic's usage.input_tokens and usage.output_tokens. Anthropic's
+ * prompt is its input plus any cache reads and writes, which it counts apart. Only numbers are
+ * kept; null where the provider said nothing.
+ */
+export function usageOf(kind: LlmKind, body: unknown): { prompt: number | null; completion: number | null; raw: Record<string, number> } {
+  const b = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
+  const src = (kind === 'ollama' ? b : b.usage) as Record<string, unknown> | undefined;
+  const raw: Record<string, number> = {};
+  const names = kind === 'ollama' ? ['prompt_eval_count', 'eval_count']
+    : kind === 'openai' ? ['prompt_tokens', 'completion_tokens', 'total_tokens']
+      : ['input_tokens', 'output_tokens', 'cache_creation_input_tokens', 'cache_read_input_tokens'];
+  for (const n of names) {
+    const v = src?.[n];
+    if (typeof v === 'number' && Number.isFinite(v) && v >= 0) raw[n] = Math.round(v);
+  }
+  const has = (n: string) => n in raw;
+  if (kind === 'ollama') return { prompt: has('prompt_eval_count') ? raw.prompt_eval_count : null, completion: has('eval_count') ? raw.eval_count : null, raw };
+  if (kind === 'openai') return { prompt: has('prompt_tokens') ? raw.prompt_tokens : null, completion: has('completion_tokens') ? raw.completion_tokens : null, raw };
+  const prompt = has('input_tokens') ? raw.input_tokens + (raw.cache_creation_input_tokens ?? 0) + (raw.cache_read_input_tokens ?? 0) : null;
+  return { prompt, completion: has('output_tokens') ? raw.output_tokens : null, raw };
+}
+
+/** Sends one conversation to the configured model and returns its text; every call is recorded with its token counts. */
 export async function llmChat(ctx: AppContext, req: ChatRequest): Promise<{ text: string; model: string; kind: LlmKind }> {
   const c = await getLlmConfig(ctx);
   if (!c) throw new LlmError('No language model is set up (Settings, Language model)');
+  const started = Date.now();
+  let body: unknown = null;
+  let outcome: 'ok' | 'error' | 'unavailable' = 'ok';
+  try {
+    return await sendChat(ctx, c, req, (b) => { body = b; });
+  } catch (err) {
+    outcome = err instanceof LlmUnavailable ? 'unavailable' : 'error';
+    throw err;
+  } finally {
+    const u = usageOf(c.kind, body);
+    try {
+      await ctx.db.insert(llmCalls).values({
+        at: ctx.clock.now(), kind: c.kind, model: c.model, local: c.local, purpose: (req.purpose ?? 'unnamed').slice(0, 80), outcome,
+        promptTokens: u.prompt, completionTokens: u.completion, usage: u.raw, durationMs: Math.max(0, Date.now() - started),
+      });
+    } catch (err) {
+      // Counting must never break the call it counts.
+      ctx.log.warn('could not record a language-model call', { err: errorMessage(err) });
+    }
+  }
+}
+
+async function sendChat(ctx: AppContext, c: LlmConfigView, req: ChatRequest, seen: (body: unknown) => void): Promise<{ text: string; model: string; kind: LlmKind }> {
   const keyRow = await readRow<{ sealed: string }>(ctx, KEY_KEY);
   const key = keyRow?.sealed ? ctx.box.open(keyRow.sealed, SEAL_CONTEXT) : null;
   const system = redactSecrets(req.system);
@@ -201,6 +251,7 @@ export async function llmChat(ctx: AppContext, req: ChatRequest): Promise<{ text
   } catch {
     throw new LlmError(`The model's endpoint answered something that is not JSON: ${tail(text, 200)}`);
   }
+  seen(body);
   const out = (t: string) => ({ text: t, model: c.model, kind: c.kind });
   if (c.kind === 'ollama') {
     const content = (body.message as { content?: unknown } | undefined)?.content;
@@ -227,8 +278,37 @@ export async function testLlm(ctx: AppContext): Promise<{ ok: true; ms: number; 
   const r = await llmChat(ctx, {
     system: 'Answer with the JSON object {"ok": true} and nothing else.', messages: [{ role: 'user', content: 'Test.' }],
     schema: { type: 'object', properties: { ok: { type: 'boolean' } }, required: ['ok'], additionalProperties: false }, timeoutMs: 120_000,
+    purpose: 'settings.test',
   });
   return { ok: true, ms: Date.now() - started, answer: r.text.slice(0, 200), model: r.model };
+}
+
+export interface LlmUsageRow {
+  kind: string; model: string; local: boolean; purpose: string;
+  calls: number; counted: number; promptTokens: number; completionTokens: number; first: string; last: string;
+}
+/**
+ * The totals of every recorded call (item 35b), by provider, model, place and purpose, with the
+ * whole split into the owner's network (local) and outside it (cloud). `counted` is how many calls
+ * came back with token counts; a call without them (no answer, a timeout) adds nothing.
+ */
+export async function llmUsage(ctx: Pick<AppContext, 'db'>): Promise<{ rows: LlmUsageRow[]; local: { calls: number; promptTokens: number; completionTokens: number }; cloud: { calls: number; promptTokens: number; completionTokens: number }; recent: Array<{ at: string; kind: string; model: string; local: boolean; purpose: string; outcome: string; promptTokens: number | null; completionTokens: number | null; durationMs: number }> }> {
+  const rows = await ctx.db.select({
+    kind: llmCalls.kind, model: llmCalls.model, local: llmCalls.local, purpose: llmCalls.purpose,
+    calls: sql<number>`count(*)::int`,
+    counted: sql<number>`count(${llmCalls.promptTokens})::int`,
+    promptTokens: sql<number>`coalesce(sum(${llmCalls.promptTokens}), 0)::bigint`,
+    completionTokens: sql<number>`coalesce(sum(${llmCalls.completionTokens}), 0)::bigint`,
+    first: sql<string>`min(${llmCalls.at})`, last: sql<string>`max(${llmCalls.at})`,
+  }).from(llmCalls).groupBy(llmCalls.kind, llmCalls.model, llmCalls.local, llmCalls.purpose)
+    .orderBy(llmCalls.local, llmCalls.kind, llmCalls.model, llmCalls.purpose);
+  const norm = rows.map((r) => ({ ...r, promptTokens: Number(r.promptTokens), completionTokens: Number(r.completionTokens), first: new Date(r.first).toISOString(), last: new Date(r.last).toISOString() }));
+  const sum = (local: boolean) => norm.filter((r) => r.local === local).reduce((a, r) => ({ calls: a.calls + r.calls, promptTokens: a.promptTokens + r.promptTokens, completionTokens: a.completionTokens + r.completionTokens }), { calls: 0, promptTokens: 0, completionTokens: 0 });
+  const recent = await ctx.db.select({
+    at: llmCalls.at, kind: llmCalls.kind, model: llmCalls.model, local: llmCalls.local, purpose: llmCalls.purpose, outcome: llmCalls.outcome,
+    promptTokens: llmCalls.promptTokens, completionTokens: llmCalls.completionTokens, durationMs: llmCalls.durationMs,
+  }).from(llmCalls).orderBy(desc(llmCalls.at), desc(llmCalls.id)).limit(20);
+  return { rows: norm, local: sum(true), cloud: sum(false), recent: recent.map((r) => ({ ...r, at: r.at.toISOString() })) };
 }
 
 /**

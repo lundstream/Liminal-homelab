@@ -21,7 +21,7 @@ siffra, en maskin eller en CVE som appen inte gav den.
 
 Hela appen är skriven av Claude Opus 5.5 i Claude Code. Jag skrev uppdragen och
 bestämde omfattningen; AI:n skrev koden, testerna och dokumentationen, körde testerna
-och skrev ner varje designbeslut med motivering, 193 stycken. Uppdragen ligger
+och skrev ner varje designbeslut med motivering, 205 stycken *(rättat 27 nov: var 193)*. Uppdragen ligger
 ordagrant i repot, liksom historiken, misstagen och tokenförbrukningen. Koden blir
 öppen under GNU AGPL v3.
 
@@ -34,7 +34,7 @@ zip och winget. Varje fel som labbet hittade, och det var många som låtsasvär
 dolt, är rättat och har ett test. Ingen ändring når huvudgrenen utan att först ha klarat
 en återställning i labbet.
 
-Ärligt om läget: PowerShell-skript genom hjälparen, kluster och Proxmox Backup Server är
+Ärligt om läget: PowerShell-skript genom hjälparen, kluster och Proxmox Backup Server som lagring för skyddsnätet är *(rättat 27 nov: säkerhetskopiornas status läses nu på riktigt från en Proxmox Backup Server)*
 bara provade mot en låtsasvärld, och patchning av själva Proxmox-värden är inte byggd än.
 
 > **ÄGAREN FYLLER I:** hur det första riktiga testet gick, med länk till inspelningen.

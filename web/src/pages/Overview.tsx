@@ -1,10 +1,11 @@
 import { useMemo } from 'react';
 import { useApi } from '../hooks';
-import { InventoryTree } from '../components/InventoryTree';
+import { InventoryTree, type GuestBackupView } from '../components/InventoryTree';
 import { NextStepsCard, type OnboardingData } from '../components/NextSteps';
 import { NotYetAvailable, StatusSummary, type StatusData } from '../components/StatusSummary';
 import { ErrorNote } from '../components/ui';
 import { ActivityStrip, ModuleCards, type ActivityData, type OverviewCardView } from '../components/Activity';
+import { SelfStateCard } from '../components/SelfState';
 import type { InventoryTreeData, StateSummary } from '../types';
 import type { PageProps } from '../components/Shell';
 
@@ -18,6 +19,9 @@ export function OverviewPage(_props: PageProps) {
   const onb = useApi<OnboardingData>('/api/v1/onboarding', { refreshMs: 60_000 });
   const act = useApi<{ activity: ActivityData }>('/api/v1/activity?days=14', { refreshMs: 60_000 });
   const cards = useApi<{ cards: OverviewCardView[] }>('/api/v1/overview/cards', { refreshMs: 60_000 });
+  // Item 39: each guest's newest backup, when a backup server is set.
+  const bk = useApi<{ config: unknown; groupsAt: string | null; guests: Array<GuestBackupView & { itemId: string }> }>('/api/v1/backups', { refreshMs: 300_000 });
+  const backups = useMemo(() => (bk.data?.config && bk.data.groupsAt ? new Map(bk.data.guests.map((g) => [g.itemId, g])) : null), [bk.data]);
   const states = useMemo(() => new Map((st.data?.states ?? []).map((s) => [s.targetId, s])), [st.data]);
   const reload = () => {
     status.reload();
@@ -33,7 +37,8 @@ export function OverviewPage(_props: PageProps) {
       {onb.data && <NextStepsCard data={onb.data} />}
       {act.data && <ActivityStrip data={act.data.activity} />}
       {cards.data && <ModuleCards cards={cards.data.cards} />}
-      {inv.data && <InventoryTree data={inv.data} states={states} onChange={reload} />}
+      <SelfStateCard />
+      {inv.data && <InventoryTree data={inv.data} states={states} backups={backups} onChange={reload} />}
       <NotYetAvailable />
     </>
   );

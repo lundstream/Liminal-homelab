@@ -18,8 +18,11 @@ your network, that model.
 - **Patching with a safety net**: Linux (apt, dnf) and Windows guests, Docker
   containers. Snapshot or backup first, health check after, rollback on failure,
   the failed version held back.
+- **Backup status** (optional): the newest backup of each guest on a Proxmox Backup Server, its age
+  and whether it was verified, read only through a token that can only list backups.
 - **Mail**: rollbacks, stopped jobs, approvals, unreachable targets and missed
-  deadlines at once; a short weekly summary.
+  deadlines at once; a short weekly summary. The same events can also go to ntfy or a Discord
+  webhook (Settings, Mail and notifications, *Other channels*; docs/troubleshooting.md).
 - **Log analysis** (optional module, off by default): daily warnings and errors of
   chosen machines, reduced to patterns and read by a language model you choose
   (Ollama, an OpenAI-compatible endpoint, or Anthropic); findings and mail.
@@ -92,7 +95,9 @@ The install script is safe to run again: it keeps the key, certificate and
 
 The overview says, in one line, whether everything is on plan or how many things
 need attention, each with a link to where it is fixed. Mail tells you about the
-same things when they happen. A job page shows every step and log line; *Copy log
+same things when they happen. **Status** lists every machine and container with one state each
+and why (docs/status.md); its wall view is made for a screen on the wall. A job page shows every
+step and log line; *Copy log
 as text* puts the whole job on the clipboard (secrets removed) for a forum post or
 an issue.
 
@@ -108,7 +113,9 @@ git pull
 app migrates its database when it starts) and waits until it answers, printing
 the old and new version. To go back, check out the previous version
 (`git checkout <tag or commit>`), run `update.sh` again, and if the database must
-go back too, restore the backup it made (below).
+go back too, restore the backup it made (below). It also records what runs (the image ids and
+digests of the containers), and Settings, This app shows it beside the scan of the app's own image
+(docs/status.md).
 
 ## Backup and restore
 
@@ -146,6 +153,7 @@ Details, moving to a new VM and testing a restore: docs/backup-restore.md.
 | docs/least-privilege.md | What each credential needs and why |
 | docs/first-real-test.md | A careful first run on real machines, and rolling back by hand |
 | docs/troubleshooting.md | Connection tests, safety nets, mail, sign-in, the app itself |
+| docs/status.md | The Status page, the wall view, the app's own patch state, outside services, Portals |
 | docs/backup-restore.md | Backups, restore, moving to a new VM |
 | docs/trust-model.md | Zones, executors, what a compromise would expose |
 | docs/modules.md | Optional features: the manifest, what a module may do, the rules |

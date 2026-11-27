@@ -101,7 +101,7 @@ export async function writeReport(api: ModuleApi, from: Date, to: Date, trigger:
   try {
     for (let attempt = 1; attempt <= 2; attempt++) {
       rec.attempts = attempt;
-      const answer = await api.llm.chat({ system: SYSTEM, messages, schema: SCHEMA, timeoutMs: 10 * 60_000 });
+      const answer = await api.llm.chat({ system: SYSTEM, messages, schema: SCHEMA, timeoutMs: 10 * 60_000, purpose: attempt === 1 ? 'report' : 'report-retry' });
       rec.model = answer.model;
       let report: ModelReport;
       try {

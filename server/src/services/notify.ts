@@ -144,11 +144,13 @@ export function eventText(e: EventRow, base: string): string {
   return lines.join('\n');
 }
 
-function footer(base: string): string {
+function mailFooter(base: string): string {
   return `\n--\n${BRAND.name}${base ? `: ${base}/` : ''}\nMail settings: ${base ? `${base}/settings` : 'Settings, Mail'}`;
 }
 
-export function composeEventMail(group: EventRow[], label: string, base: string): { subject: string; text: string } {
+export function composeEventMail(group: EventRow[], label: string, base: string, opts: { footer?: boolean } = {}): { subject: string; text: string } {
+  // Item 42: the same text for ntfy and Discord, without the mail footer (it names the mail settings).
+  const footer = (b: string) => (opts.footer === false ? '' : mailFooter(b));
   if (group.length === 1) return { subject: group[0].title, text: eventText(group[0], base) + footer(base) };
   const parts = group.map((e) => `* ${indent(eventText(e, base)).trimStart()}`);
   return { subject: `${group.length} ${label}`, text: `${parts.join('\n\n')}\n${footer(base)}` };
@@ -160,14 +162,19 @@ export interface SendSummary {
   skipped: number;
 }
 
+/** Which events go out at once, and under which heading: the same for mail and the other channels (item 42). */
+export async function immediateLabel(ctx: Pick<AppContext, 'db'>): Promise<(e: { type: string; mailNow: boolean }) => string | undefined> {
+  const failuresToo = await getSetting(ctx, 'notify.immediateJobFailures');
+  return (e) => IMMEDIATE[e.type] ?? (failuresToo ? FAILURES[e.type] : undefined) ?? (e.mailNow ? 'notifications from modules' : undefined);
+}
+
 /** Mails pending events. Failures are retried with growing delays, then given up and logged. */
 export async function sendPendingMail(ctx: AppContext): Promise<SendSummary> {
   const now = ctx.clock.now();
   const pending = await ctx.db.select().from(events).where(isNull(events.notifiedAt)).orderBy(asc(events.createdAt)).limit(500);
   const summary: SendSummary = { sent: 0, failed: 0, skipped: 0 };
   if (!pending.length) return summary;
-  const failuresToo = await getSetting(ctx, 'notify.immediateJobFailures');
-  const labelOf = (e: { type: string; mailNow: boolean }) => IMMEDIATE[e.type] ?? (failuresToo ? FAILURES[e.type] : undefined) ?? (e.mailNow ? 'notifications from modules' : undefined);
+  const labelOf = await immediateLabel(ctx);
 
   const notMail = pending.filter((e) => !labelOf(e));
   if (notMail.length) {
@@ -307,7 +314,7 @@ export async function buildWeeklyReport(ctx: AppContext, from: Date, to: Date): 
       patched.length ? `${patched.length} job(s) installed updates on ${hosts} target(s). Nothing was rolled back, no job failed, and there are no open findings with a fix.`
         : 'Nothing needed patching. Nothing was rolled back, no job failed, and there are no open findings with a fix.',
       noRingLine ? `\nNote: ${noRingLine}` : '',
-    ].join('\n') + footer(base);
+    ].join('\n') + mailFooter(base);
     return { fine, subject: 'Weekly: all fine', text, from: from.toISOString(), to: to.toISOString(), counts };
   }
 
@@ -345,7 +352,7 @@ export async function buildWeeklyReport(ctx: AppContext, from: Date, to: Date): 
     held.length && `${held.length} held back`,
     ...moduleSections.filter((s) => s.attention).map((s) => s.title.toLowerCase()),
   ].filter(Boolean) as string[];
-  return { fine, subject: `Weekly: ${subjectParts.join(', ')}`, text: out.join('\n') + '\n' + footer(base), from: from.toISOString(), to: to.toISOString(), counts };
+  return { fine, subject: `Weekly: ${subjectParts.join(', ')}`, text: out.join('\n') + '\n' + mailFooter(base), from: from.toISOString(), to: to.toISOString(), counts };
 }
 
 /** Sends the weekly mail once per slot. The first slot after install is skipped (no backlog). */

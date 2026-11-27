@@ -57,6 +57,15 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 31 | 32 | Module: vulnerability watch | done |
 | 32 | 33 | Module: reports written with a language model | done |
 | 33 | 34 | Close the session | done |
+| 34 | 35 | Token accounting made complete (brief continuation 6) | done |
+| 35 | 36 | The screenshots the website and the entry still lack | done |
+| 36 | 37 | A status page that says why, and a wall view | done |
+| 37 | 38 | Liminal's own state, shown openly | done |
+| 38 | 39 | Backup status from Proxmox Backup Server, read only | done |
+| 39 | 40 | External service status (module) | done |
+| 40 | 41 | A page of admin portals | done |
+| 41 | 42 | Notifications beyond mail: ntfy and Discord | done |
+| 42 | 43 | Close: review, gate, merge, docs, lab left ready | not started |
 | – | 10 | Proxmox host patching | on hold, waiting for real-machine test |
 
 ## 1. Skeleton and continuity files: done
@@ -537,6 +546,54 @@ chain as patching, on by default, switchable off per job with a warning; targets
 without a snapshot path run only in approve mode unless allowed per job. Dry run
 first; everything audited and shown in the job history. Software installation
 later moves behind the module interface (item 15).
+
+### 35 to 43. Tokens, screenshots, status, own state, backups, outside services, portals, more channels (brief continuation 6)
+The owner is away all day; the session is the last large one before the entry closes (30 November;
+no new work after the evening of 28 November), so finished and verified beats ambitious. Work on
+`next` (fast-forwarded to main 54ac553), reaching main only through the gate in item 43. Every new
+page checked in both themes at 1360 and 390 px; every internet fetch off by default and confirmed per
+address by the owner (the vulnerability watch's pattern, D-188).
+
+- **35. Token accounting made complete: done.** The script names subagents in full, gives
+  their parent session and counts them through it; it agrees with ccusage to the token (D-196). The
+  app records every language-model call with the provider's own counts (`llm_calls`, Settings,
+  Language model, *Tokens used*). Earlier local calls recovered from Ollama's own server log, matched
+  one to one with the app's records (`docs/competition/lokala-token.csv`). tokens.md rewritten. Real on the
+  lab: three calls recorded with the same counts as Ollama's log; found that `prompt_eval_count` is the
+  whole prompt (D-196).
+- **36. Screenshots for the website and the entry: done.** Five shots (W-*) on the lab in the night
+  theme (D-197): a first connection, a preflight all passed, the calm overview (after a real patch of
+  lab-linux), a finished rollback, the planner. On postliminalsystems.com identity.png and preflight.png
+  replaced (088b72d), the Action green, stack 64 redeployed, `nginx -t` ok, the images 200 and
+  `no-cache`; overview.png left, because its caption describes failures and the text may not change.
+- **37. Status page and wall view: done.** Every machine and container with one state and why, from
+  connection tests, collection, discovery, job history and the planner; problems first; links to the
+  machine (Targets?focus) and the job. /wall: full screen, night look, large type, updates itself, behind
+  the sign-in. Real on the lab: being patched, stopped in Proxmox, a named check still failing after a
+  rollback, a rollback after a failed check (D-198). docs/status.md.
+- **38. Liminal's own state: done.** Version, commit (build argument), the containers' image ids and
+  digests (recorded by update.sh, read only), a daily offline Trivy scan of its own file system by
+  severity and place, stale, failed and old database said plainly; a card on the overview and Settings,
+  This app. The real scan found 11 fixable high CVEs: npm left out of the image, Debian's updates taken at
+  build; rescanned: none fixable (D-199).
+- **39. Backup status from Proxmox Backup Server: done.** Settings, Backups (a DatastoreAudit token,
+  sealed; the certificate confirmed; a preflight that fails on any right beyond Datastore.Audit); each
+  guest's newest backup, age and verify state, hourly, on the inventory, as a verdict line and a Status
+  reason; the client has only GET. Real against lab-pbs, a PBS built as a lab guest in 15 minutes: a real
+  backup of lab-linux, verified; the rights check failing and passing for real (D-200).
+- **40. External service status (module): done.** Module `outside-status`, off by default: GitHub and
+  Cloudflare (documented, keyless Statuspage feeds; checked by docs and one real fetch), any Statuspage page
+  the owner adds; nothing fetched before confirmation; a section on the Status page and wall (`ui.status`).
+  Microsoft 365, Steam and Battle.net have no such feed: left out and said. Real on the lab, then off and
+  unconfirmed (D-201).
+- **41. Portals: done.** Grouped links the owner adds, edits and removes; http or https only, no
+  credentials; plain links in a new tab with noopener and noreferrer; never fetched; suggestions only from
+  what the app knows; on the wall only when turned on. Real on the lab (D-202).
+- **42. ntfy and Discord: done.** The events mailed at once, with the mail's words, to ntfy topics and Discord
+  webhooks, whether or not mail is set up; the address sealed, shown only by its origin, never in an error
+  or log; retries per channel. Real only with an ntfy server inside lab-app (removed after); Discord only
+  against fakes (D-203).
+- **43. Close: not started.**
 
 ### 9. Notifications and the weekly report: done
 - Mail settings under Settings: SMTP host, port, security (TLS, STARTTLS, none),

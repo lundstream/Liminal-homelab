@@ -1,5 +1,5 @@
 // A scanner for tests: returns scripted vulnerabilities per image reference.
-import type { ImageScanRequest, ImageScanResult, ScannedVuln, VulnScanner } from '../scanner/types';
+import type { ImageScanRequest, ImageScanResult, ScannedVuln, SelfScanResult, VulnScanner } from '../scanner/types';
 import { PINNED_TRIVY_VERSION } from '../scanner/trivy';
 
 export class FakeScanner implements VulnScanner {
@@ -13,6 +13,15 @@ export class FakeScanner implements VulnScanner {
 
   async installedVersion() {
     return this.version;
+  }
+
+  /** Item 38: what a scan of the app's own file system returns, or the error it fails with. */
+  self: SelfScanResult | Error = { vulnerabilities: [], dbUpdatedAt: null };
+  selfScans = 0;
+  async scanSelf(): Promise<SelfScanResult> {
+    this.selfScans++;
+    if (this.self instanceof Error) throw this.self;
+    return { ...this.self, vulnerabilities: this.self.vulnerabilities.map((v) => ({ ...v })) };
   }
 
   async scanImage(req: ImageScanRequest): Promise<ImageScanResult> {

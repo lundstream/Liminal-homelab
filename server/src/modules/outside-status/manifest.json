@@ -1,0 +1,22 @@
+{
+  "id": "outside-status",
+  "name": "Outside services",
+  "version": "1.0.0",
+  "type": "integration",
+  "description": "Shows whether services outside the home that it depends on are up, on the Status page and the wall view, from each service's own official status feed. It needs the internet from the app's VM, which the rest of the app does not: it fetches only from the addresses below and the ones you add, after you confirm each one, every ten minutes. Microsoft 365, Steam and Battle.net publish no status feed that works without an account or a key, so they are not here.",
+  "apiVersion": 1,
+  "permissions": ["net.endpoints", "ui.status"],
+  "license": "",
+  "network": [
+    {
+      "name": "github",
+      "url": "https://www.githubstatus.com",
+      "purpose": "GitHub's own status page (Atlassian Statuspage), documented at https://www.githubstatus.com/api: the overall status and the unresolved incidents, two small JSON files every ten minutes. No account or key."
+    },
+    {
+      "name": "cloudflare",
+      "url": "https://www.cloudflarestatus.com",
+      "purpose": "Cloudflare's own status page (Atlassian Statuspage), documented at https://www.cloudflarestatus.com/api (\"All endpoints are public and need no authentication\"): the overall status and the unresolved incidents, two small JSON files every ten minutes."
+    }
+  ]
+}

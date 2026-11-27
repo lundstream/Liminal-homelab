@@ -1,0 +1,33 @@
+#cloud-config
+# lab-pbs (item 39, docs/lab.md): a small Proxmox Backup Server made for the lab only, so the app's
+# backup status can be read from a real server without touching the one the host already has. Built
+# from the current Debian 13 cloud image; Proxmox Backup Server is installed after the first boot from
+# Proxmox's no-subscription repository (the keyring is the host's own, copied in). make-seed.sh
+# replaces __NAME__ and __LAB_ADMIN_KEY__.
+hostname: __NAME__
+timezone: Europe/Stockholm
+users:
+  - name: labadmin
+    gecos: Lab admin (builds the lab; not used by the app)
+    groups: [sudo]
+    shell: /bin/bash
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    lock_passwd: true
+    ssh_authorized_keys:
+      - __LAB_ADMIN_KEY__
+ssh_pwauth: false
+package_update: true
+package_upgrade: true
+packages:
+  - qemu-guest-agent
+write_files:
+  - path: /etc/apt/sources.list.d/pbs.sources
+    content: |
+      Types: deb
+      URIs: http://download.proxmox.com/debian/pbs
+      Suites: trixie
+      Components: pbs-no-subscription
+      Signed-By: /usr/share/keyrings/proxmox-archive-keyring.gpg
+runcmd:
+  - systemctl enable --now qemu-guest-agent
+  - touch /etc/cloud/cloud-init.disabled

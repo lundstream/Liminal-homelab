@@ -26,6 +26,10 @@ before="$(version_of /api/v1/health)"
 echo "==> Backing up the database first"
 ./deploy/backup.sh
 echo "==> Building the image"
+# Item 38: the image says what it was built from (Settings, This app).
+LIMINAL_COMMIT="$(git rev-parse HEAD 2>/dev/null || true)"
+LIMINAL_BUILT_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+export LIMINAL_COMMIT LIMINAL_BUILT_AT
 docker compose build --pull
 echo "==> Restarting"
 docker compose up -d
@@ -34,6 +38,7 @@ for _ in $(seq 1 90); do
   after="$(version_of /api/v1/health)"
   if [ -n "$after" ]; then
     echo "$BRAND_NAME updated: ${before:-unknown} -> $after"
+    bash ./deploy/lib/record-running.sh || echo "WARNING: could not record what runs; the app shows it as not recorded"
     # Each build leaves layers behind; on the README's 20 GB VM ten updates left 3.9 GB of
     # build cache (found on the lab). Only images nothing uses and cache older than a day go.
     echo "==> Removing old build layers and unused images"

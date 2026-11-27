@@ -29,6 +29,22 @@ for you to read: it gets no tools, and nothing it writes is executed.
 The key (OpenAI-compatible, Anthropic) is encrypted with the app's secret key. The
 core adds it to each request; the module itself never sees it.
 
+### Tokens used (item 35)
+
+Every call to the model, from any module or the *Test the model* button, is recorded with the
+tokens its server reported: Ollama's `prompt_eval_count` and `eval_count`, an OpenAI-compatible
+endpoint's `usage.prompt_tokens` and `usage.completion_tokens`, Anthropic's `usage.input_tokens`
+(plus any cache reads and writes, which it counts apart) and `usage.output_tokens`. With them: the
+time, the model, whether the address is on your own network, what the call was for
+(`reports.report`, `log-analysis.analysis`, `settings.test`), the outcome and how long it took.
+What was sent and what came back are never stored. A call that got no answer is counted with no
+tokens. Settings, Language model, *Tokens used* shows the totals on your own network and outside it,
+per model and purpose, and the last 20 calls.
+
+Ollama's `prompt_eval_count` is the whole prompt, also the part it kept in its cache from an earlier
+request (checked on the lab: 1 744 reported, while its server log shows 207 computed). Its server log
+(`prompt eval time = ... / N tokens`) counts only what it computed.
+
 A local model server is not always on. When the backend does not answer, the
 analysis waits in a queue and runs when it answers again, for up to the number of
 days you set (default 3); after that it expires. An optional time window (for

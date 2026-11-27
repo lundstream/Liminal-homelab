@@ -19,6 +19,115 @@ How to repeat it: `scripts/verify-dev.mjs` drives the running dev API over HTTP
 (`linux`, `docker`, `compose`, `stop`, `mail`, `logs-on`, `logs`, `log <job id>`),
 and `scripts/read-mailpit.mjs <since>` prints the mails mailpit received.
 
+## 2026-11-26 and 27, brief continuation 6: items 35 to 43 on the lab (branch next)
+
+The same lab host and guests (docs/lab.md). The app ran on lab-app from `next`, deployed with
+`node scripts/lab.mjs deploy`; owner actions were clicks in headless Edge.
+
+### Item 35: tokens
+
+- **Real**: `scripts/token-usage.ps1` on the workstation's own Claude Code logs gives, per session with
+  its subagents, exactly what ccusage gives (four sessions, to the token), and with `-Until '2026-11-26
+  21:20'` the owner's ccusage figure 1 546 875 777. Against made-up logs: the test in
+  `server/src/test/token-usage-script.test.ts`.
+- **Real**: on lab-app (e76064f), through the item-33 relay to the owner's Ollama (qwen2.5:14b,
+  read only; opened for the run, closed after), *Test the model* and one report (two attempts,
+  dropped by the rule). `llm_calls` holds three rows, `settings.test` 29 + 6, `reports.report`
+  1 234 + 304, `reports.report-retry` 1 744 + 262, the same as Ollama's server log for those requests.
+  Found: Ollama's `prompt_eval_count` is the whole prompt, not the part it computed (D-196). Settings,
+  Language model, *Tokens used*: `T35-3-tokens-used-{dark,light}.png`.
+- **Fake**: the OpenAI-compatible and Anthropic usage fields, and a call with no answer, only against
+  the test server in `services/llm.test.ts`.
+- **Recovered**: the 35 earlier local calls from Ollama's server log, matched to the app's records
+  (`docs/competition/lokala-token.csv`, D-196).
+
+### Item 36: screenshots for the website and the entry
+
+- **Real**: five shots on lab-app in the night theme at 1360 px (`W-1` to `W-5`, D-197): a first
+  connection's identity dialog (a new target for lab-app's own address; the fingerprint compared from
+  inside; not trusted; the target deleted again), lab-linux's preflight with every line passed, the
+  overview on plan after a real patch of lab-linux (126 updates, healthy, job 49dc57f6) and scenario D
+  passing on v1, the closing gate's rollback job, and the Rings page with two rings and their windows.
+- **Real**: postliminalsystems.com 088b72d (identity.png, preflight.png), its Action green, Portainer's
+  git redeploy of stack 64 only, `nginx -t` ok, the three image addresses 200 with
+  `Cache-Control: no-cache` at the origin (192.168.1.20:6443) and through Cloudflare, and loaded in
+  headless Edge. overview.png left as it was (D-197).
+
+### Item 37: the Status page and the wall view
+
+- **Real**, on lab-app (e5ca1ae and after), each reason from the app's own data, in the night theme
+  at 1360 px (`S37-*`): lab-linux *Being patched* while its real patch job ran (`S37-2`); lab-win
+  *Stopped in Proxmox* after root shut it down (`qm shutdown 9003`) and *Discover now*, at the same
+  time as lab-linux's job (`S37-3`); lab-linux *Check failing*: a real job whose health check could never
+  pass (a stray argument in the lab helper's command, D-198) applied 126 updates, rolled back, and ended
+  "still unhealthy after rollback" (`S37-4`, `S37-5`); then scenario B as the guide says: *Rolled back*
+  after the marker check failed, healthy again, the check and the job named (`S37-7`, `S37-8`). The
+  untargeted lab-app VM *listed*. Both pages in both themes at 1360 and 390 px: no console errors, no
+  horizontal scroll.
+- **Fake**: a node whose API does not answer (down after the unreachable setting, its guests "node
+  unreachable"), a job waiting for approval, past the deadline, a container that is not running: in
+  `services/machine-status.test.ts`.
+
+### Item 38: the app's own state
+
+- **Real**, on lab-app: `update.sh` built the image with its commit and recorded both containers (image ids,
+  digests) in `/etc/liminal/state/running.json` (after the executable-bit fix, D-199); *Scan now* ran the
+  bundled Trivy 0.76.2 offline over the app's own file system in 20 s with the database of 26 November:
+  0 critical, 63 high (53 OS, 10 npm), 11 with a fix (`S38-1`). The ten npm ones were in the base image's
+  bundled npm, the OS one libzstd1; after the image change the rescan found 52 high, none with a fix, npm
+  gone, libzstd1 at deb13u1, the app healthy (`S38-2`, `S38-3`); the overview card (`S38-4`). Both
+  sections in both themes at 1360 and 390 px (one horizontal scroll at 390 px found and fixed).
+- **Fake**: a failed scan keeping the last good findings, a stale scan, an old database, a malformed or
+  foreign record: `services/self-state.test.ts`.
+
+### Item 39: backup status from Proxmox Backup Server
+
+- **Real**, against `lab-pbs` (VMID 9010, Proxmox Backup Server 4.2.14 built for the lab, D-200; the host's
+  own backup server untouched): lab-linux backed up to it by the host (`vzdump 9002 --storage lab-pbs`)
+  and verified there (0 errors). In the app, Settings, Backups: the certificate shown, compared with
+  `proxmox-backup-manager cert info` inside lab-pbs, trusted; the preflight passed with "Only
+  Datastore.Audit ... on /datastore/lab-store" (`S39-2`); with the role DatastorePowerUser added on purpose
+  the line *Token rights* failed naming Datastore.Backup and Datastore.Prune, and passed again once it was
+  removed (`S39-4`, `S39-5`); the read: lab-linux's backup of 00:37, verified; lab-app, lab-win and lab-pbs
+  without (`S39-3`, `S39-6`); the overview's line "3 guests have no backup newer than 7 days" and each
+  guest's backup in the inventory (`S39-7`); the Status page's reasons (`S39-8`). Both themes at 1360 and
+  390 px.
+- **Fake**: namespaces, a backup older than the limit, a failed verification, a server that cannot be
+  read keeping the last list, a new address dropping the secret: `services/backups.test.ts`.
+
+### Item 40: outside services
+
+- **Real, from the workstation**: one fetch each of GitHub's and Cloudflare's documented Statuspage
+  summaries (200, no redirect) after reading their API pages; Microsoft 365, Steam and Battle.net checked
+  by their documentation: no keyless status feed (D-201).
+- **Real, on lab-app**: the module switched on (Settings, Modules, restart), both addresses confirmed on its
+  page, *Check now*: GitHub "All Systems Operational", Cloudflare "Partially Degraded Service" with a live
+  incident (`S40-2`); the section on the Status page and the wall view (`S40-3`); both themes at 1360 and
+  390 px. Then both addresses unconfirmed and the module off.
+- **Fake**: nothing fetched before confirmation, a redirect not followed, an answer that is not
+  Statuspage JSON, an added service (https only) waiting for its confirmation, and the host refusing a
+  `javascript:` link: `modules/outside-status/module.test.ts`.
+
+### Item 41: Portals
+
+- **Real**, on lab-app: the three suggestions (pve-p1's API, lab-pbs, the app's own address) added through
+  the form; each link read back from the page with `target="_blank"` and `rel="noopener noreferrer"`;
+  the wall view with the portals once turned on (`S41-1`, `S41-2`); both themes at 1360 and 390 px. Nothing
+  was fetched by the server (it has no code that would).
+- **Fake**: `javascript:`, `data:`, `ftp:`, `file:` and addresses with credentials refused; add, edit,
+  group, remove; suggestions; `fetch` replaced to show nothing is asked: `services/portals.test.ts`.
+
+### Item 42: ntfy and Discord
+
+- **Real, ntfy only**, against an ntfy server started inside lab-app for the test (`binwiederhier/ntfy:v2.11.0`
+  on the app's compose network) and removed after: the channel added through Settings (the page shows only
+  its origin), *Send a test* received; a real event (scenario D v2 rolled back on lab-linux) mailed to the
+  lab catcher and published to ntfy with the same title and the same text up to the mail's footer, the
+  scenario's secret in neither (`S42-1`, `S42-2`). Settings in both themes at 1360 and 390 px. Then the
+  channel removed, scenario D back on v1, the container and image removed.
+- **Fake only**: Discord (no message was sent to Discord or to a public ntfy server); retries and giving
+  up, a redirect, the address kept out of errors and logs, mentions off: `services/channels.test.ts`.
+
 ## 2026-11-26, brief continuation 5: items 29 to 34 on the lab (branch next)
 
 The same lab host as items 24 to 28 (docs/lab.md), with three guests added for this item:

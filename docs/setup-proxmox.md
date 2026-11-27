@@ -69,3 +69,33 @@ net, and its patch jobs stop before changing anything.
 
 The node's pending updates, kernel and Proxmox version are shown. Patching the
 node is not in this version: nothing on the node is changed.
+
+## Backup status (Proxmox Backup Server, optional)
+
+The app can show, for each guest, its newest backup on a Proxmox Backup Server, how old it is and
+whether the server has verified it (Settings, Backups). It reads the list of backups and nothing else:
+it never reads backup data, and never prunes, deletes or changes anything on the server.
+
+As root on the backup server, a user with one token and the role **DatastoreAudit** on each datastore
+it should read. Proxmox Backup Server gives a token at most what its user has, so both get the role:
+
+```sh
+proxmox-backup-manager user create liminal@pbs
+proxmox-backup-manager user generate-token liminal@pbs status      # prints the secret once
+proxmox-backup-manager acl update /datastore/<datastore> DatastoreAudit --auth-id liminal@pbs
+proxmox-backup-manager acl update /datastore/<datastore> DatastoreAudit --auth-id 'liminal@pbs!status'
+proxmox-backup-manager cert info | grep Fingerprint                # to compare in the app
+```
+
+In the app, Settings, Backups: the server's address, port 8007, the token id `liminal@pbs!status` and its
+secret, and how many days old a guest's newest backup may be (default 7). **Test the server** shows the
+server's certificate: compare it with the fingerprint above and **Trust and continue**. The test then checks
+that the token is accepted, that it sees a datastore, and that it has **no more rights than it needs**: any
+privilege other than `Datastore.Audit` (DatastoreBackup, DatastorePowerUser, Admin and the like) fails
+the line *Token rights*, naming each one. Backups are read every hour, and on **Read the backups now**.
+Guests are matched by their type and VMID (`vm/9002`, `ct/105`), in every namespace of every datastore
+the token can see.
+When the same type and VMID belongs to two guests the app knows (two standalone nodes), or its
+backups are in more than one namespace (several nodes sharing one server), the app cannot tell whose
+they are: it says *Backup unclear* for that guest instead of calling it backed up or not. A guest's
+backups in two datastores of the same namespace (a mirror) are fine.

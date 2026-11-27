@@ -252,3 +252,87 @@ labbets riktiga data från grenen `next`.
 | `gate-next-2-dry-run.png`, `.txt` | Torrkörningen med 126 uppdateringar: "preflight passed; the plan is ready". |
 | `gate-next-3-rolled-back.png`, `.txt` | Jobbet 22.38 till 22.43: "Rolled back after a failed health check; healthy again". |
 | `gate-next.txt` | Kontrollen utifrån: Proxmox uppgifter `qmsnapshot`, `qmrollback` och `qmstart` av `liminal@pve` med OK, den gamla kärnan 6.12.41 och libc6 2.41-12 tillbaka, 125 paket att uppgradera, markörens kontroll 0, och i appen alla 126 versioner hållna. "GATE PASSED". |
+
+## Fortsättning 6: tokens, webbplatsens bilder, statussidan och resten (26 och 27 november)
+
+### Punkt 35: tokenräkningen
+
+| Fil | Vad den visar |
+| --- | --- |
+| `T35-1-test-the-model.png` | Settings, Language model: *Test the model* mot ägarens Ollama genom labbets relä. |
+| `T35-2-report.png`, `.txt` | En rapport på riktigt, två försök, kastad av regeln i koden; anropen räknades ändå. |
+| `T35-3-tokens-used-dark.png`, `-light.png` | *Tokens used*: tre anrop med de tal Ollama själv rapporterade, på eget nätverk. |
+
+### Punkt 36: bilderna som webbplatsen och bidraget saknade
+
+Alla i nattemat i ett 1360 pixlar brett fönster, med riktiga data från labbet. Varje bild har en textfil med samma namn som säger vad den visar och när.
+
+| Fil | Vad den visar |
+| --- | --- |
+| `W-1-identity-first-connection.png` | Identitetsdialogen när en maskin ansluts första gången (`lab-app`, appens egen VM): värdnyckelns fingeravtryck att jämföra; jämfört inifrån maskinen, inte betrodd, målet borttaget igen. Nu `identity.png` på webbplatsen. |
+| `W-2-preflight-all-passed.png` | Förkontrollen av `lab-linux` med varje rad godkänd. Nu `preflight.png` på webbplatsen. |
+| `W-3-overview-calm.png` | Översikten i lugnt läge: "Everything is on plan." efter en riktig patchning av `lab-linux`. |
+| `W-4-job-finished-rollback.png` | Jobbsidan för en färdig återställning: grindens scenario B den 26 november. |
+| `W-5-planner-ring-window.png` | Planeraren på sidan Rings: två ringar med medlemmar och underhållsfönster. |
+| `T36-patch-lab-linux.png`, `.txt` | Patchningen av `lab-linux` som gav det lugna läget: 126 uppdateringar, omstart, frisk. |
+
+### Punkt 37: statussidan och väggvyn
+
+Nattema, 1360 pixlar, riktiga händelser på labbet natten mot 27 november. Textfilerna säger vad som hände.
+
+| Fil | Vad den visar |
+| --- | --- |
+| `S37-0-status-calm.png`, `S37-0-wall-calm.png` | Statussidan och väggvyn när allt är friskt. |
+| `S37-2-being-patched-status.png`, `-wall.png` | `lab-linux` medan ett riktigt patchjobb kör. |
+| `S37-3-stopped-and-patching-status.png`, `-wall.png` | `lab-win` avstängd i Proxmox och `lab-linux` som patchas, samtidigt. |
+| `S37-4-rollback-job.png`, `.txt` | Jobbet med en kontroll som aldrig kunde bli godkänd: återställt, men fortfarande inte friskt. |
+| `S37-5-check-failing-and-stopped-status.png`, `-wall.png` | Statussidan säger att maskinen svarar men att en namngiven hälsokontroll fortfarande fallerar efter återställningen. |
+| `S37-6-marker-check.png` | Scenario B:s kontroll, nu rätt. |
+| `S37-7-rollback-healthy-job.png`, `.txt` | Scenario B: återställt efter den misslyckade kontrollen, friskt igen. |
+| `S37-8-rolled-back-healthy-status.png`, `-wall.png` | Statussidan och väggvyn: kontrollen och jobbet namngivna, versionerna spärrade. |
+
+### Punkt 38: appens eget tillstånd
+
+| Fil | Vad den visar |
+| --- | --- |
+| `S38-1-this-app-scanned.png`, `.txt` | Settings, This app efter den första riktiga skanningen av appens egen avbild: 63 höga, 11 med en rättning. |
+| `S38-2-this-app-after-fix.png`, `.txt` | Samma sida efter att avbilden byggts om (D-199): 52 höga, ingen med en rättning. |
+| `S38-3-this-app-final.png`, `.txt` | Den slutliga ordalydelsen: inget att installera. |
+| `S38-4-overview-card.png`, `.txt` | Kortet This app på översikten. |
+
+### Punkt 39: säkerhetskopiornas status från Proxmox Backup Server
+
+Mot `lab-pbs`, en liten Proxmox Backup Server som byggdes som labbgäst bara för detta (värdens egen backupserver rördes inte).
+
+| Fil | Vad den visar |
+| --- | --- |
+| `S39-1-new-certificate.png` | Servern visar sitt certifikat, som jämförs med serverns eget innan det godkänns. |
+| `S39-2-preflight.png`, `.txt` | Förkontrollen: token godtagen, bara Datastore.Audit, datalagret syns. |
+| `S39-3-what-it-holds.png`, `.txt` | Vad servern har: lab-linux säkerhetskopierad och verifierad, de andra utan. |
+| `S39-4-too-many-rights.png`, `.txt` | Med en roll för mycket med flit: raden Token rights fallerar och säger vilka rättigheter som är för många. |
+| `S39-5-rights-again.png`, `.txt` | Rollen borttagen: bara Datastore.Audit igen. |
+| `S39-6-what-it-holds-all.png`, `.txt` | Samma lista efter en ny inventering, med lab-pbs själv. |
+| `S39-7-overview-backups.png`, `.txt` | Översikten: raden om gäster utan säkerhetskopia nyare än 7 dagar, och varje gästs senaste kopia. |
+| `S39-8-backup-reasons-status.png`, `-wall.png` | Statussidan och väggvyn med säkerhetskopiorna som skäl. |
+
+### Punkt 40: tjänster utanför hemmet
+
+| Fil | Vad den visar |
+| --- | --- |
+| `S40-1-module-before-on.png` | Settings, Modules innan modulen slogs på: adresserna den behöver syns innan. |
+| `S40-2-outside-services.png`, `.txt` | Modulens sida efter att ägaren bekräftat GitHubs och Cloudflares adresser: GitHub uppe, Cloudflare med en pågående störning. |
+| `S40-3-outside-section-status.png`, `-wall.png` | Statussidan och väggvyn med avsnittet Outside services. |
+
+### Punkt 41: portaler
+
+| Fil | Vad den visar |
+| --- | --- |
+| `S41-1-portals.png`, `.txt` | Sidan Portals med de tre förslagen tillagda: Proxmox-noden, backupservern och appen själv; länkarna öppnas i en ny flik utan referens. |
+| `S41-2-wall-with-portals.png`, `.txt` | Väggvyn med portalerna, eftersom ägaren slagit på det. |
+
+### Punkt 42: ntfy och Discord
+
+| Fil | Vad den visar |
+| --- | --- |
+| `S42-1-channel-added.png`, `.txt` | Settings med en ntfy-kanal tillagd och ett testmeddelande skickat; adressen visas bara som sin server. |
+| `S42-2-ntfy-and-mail.txt` | En riktig händelse (scenario D v2 återställd) som ntfy tog emot och som mejlet i labbets e-postfångare: samma rubrik och samma text. |

@@ -1,0 +1,36 @@
+Datum,Tid,Var,Vad,Modell,Prompt hela (Ollamas prompt_eval_count),Prompt beräknad utanför cachen (serverloggen),Svar (eval_count),Tog
+2026-11-21,00:13:29,utveckling,"integrationstest av logganalysen (LIMINAL_IT_OLLAMA)",qwen2.5:14b,1048,1048,191,8.73s
+2026-11-21,00:14:04,utveckling,"integrationstest av logganalysen (LIMINAL_IT_OLLAMA)",qwen3-vl:8b,1048,1048,4251,26.51s
+2026-11-21,00:17:47,utveckling,"logganalysen: test av modellen",qwen2.5:14b,30,30,7,9.97s
+2026-11-21,00:17:51,utveckling,"logganalysen: en analys",qwen2.5:14b,1141,1138,260,2.29s
+2026-11-24,21:08:03,utveckling,"integrationstest av logganalysen (LIMINAL_IT_OLLAMA)",qwen2.5:14b,1048,1048,191,14.67s
+2026-11-24,21:33:07,utveckling,"logganalysen: test av modellen",qwen2.5:14b,30,30,7,7.16s
+2026-11-24,21:33:11,utveckling,"logganalysen: en analys",qwen2.5:14b,1146,1143,192,3.71s
+2026-11-24,21:33:33,utveckling,"logganalysen: test av modellen",qwen2.5:14b,30,1,7,256.61ms
+2026-11-24,21:33:37,utveckling,"logganalysen: en analys",qwen2.5:14b,860,399,192,3.51s
+2026-11-24,21:33:40,utveckling,"logganalysen: en analys",qwen2.5:14b,1063,602,183,3.38s
+2026-11-26,09:30:20,labbet,"Test the model i inställningarna",qwen2.5:14b,29,29,6,6.23s
+2026-11-26,09:30:32,labbet,"rapport, Write a report now",qwen2.5:14b,1682,1679,509,4.38s
+2026-11-26,09:30:37,labbet,"rapport, Write a report now",qwen2.5:14b,2390,200,533,4.21s
+2026-11-26,09:31:59,utveckling,"rapport i utvecklingsmiljön (report-dev.mjs)",qwen2.5:14b,2984,2886,468,4.32s
+2026-11-26,09:35:12,labbet,"rapport, Write a report now",qwen2.5:14b,1519,1214,389,3.4s
+2026-11-26,10:08:33,labbet,"schemalagd rapport (rapporten 10.08)",qwen2.5:14b,1667,1667,464,6.4s
+2026-11-26,10:08:36,labbet,"schemalagd rapport (rapporten 10.08)",qwen2.5:14b,2244,114,510,3.75s
+2026-11-26,10:18:31,utveckling,"rapport i utvecklingsmiljön (report-dev.mjs)",qwen2.5:14b,3043,3043,626,7.82s
+2026-11-26,10:18:40,utveckling,"rapport i utvecklingsmiljön (report-dev.mjs)",qwen2.5:14b,2446,2140,368,3.4s
+2026-11-26,10:30:24,labbet,"rapport, Write a report now",qwen2.5:14b,1621,1621,439,9.56s
+2026-11-26,11:24:22,utveckling,"rapport i utvecklingsmiljön (report-dev.mjs)",qwen2.5:14b,3119,3119,666,8.39s
+2026-11-26,11:24:27,utveckling,"rapport i utvecklingsmiljön (report-dev.mjs)",qwen2.5:14b,2255,1873,294,2.71s
+2026-11-26,11:24:29,utveckling,"rapport i utvecklingsmiljön (report-dev.mjs)",qwen2.5:14b,2635,87,307,2.44s
+2026-11-26,11:24:38,utveckling,"rapport i utvecklingsmiljön (report-dev.mjs)",qwen2.5:14b,2195,1768,366,3.24s
+2026-11-26,11:24:41,utveckling,"rapport i utvecklingsmiljön (report-dev.mjs)",qwen2.5:14b,2733,173,395,3.17s
+2026-11-26,11:25:15,utveckling,"rapport i utvecklingsmiljön (report-dev.mjs)",qwen2.5:14b,2128,1704,445,3.95s
+2026-11-26,11:25:18,utveckling,"rapport i utvecklingsmiljön (report-dev.mjs)",qwen2.5:14b,2839,267,456,3.66s
+2026-11-26,11:25:23,utveckling,"rapport i utvecklingsmiljön (report-dev.mjs)",qwen2.5:14b,2128,1,488,3.81s
+2026-11-26,11:25:27,utveckling,"rapport i utvecklingsmiljön (report-dev.mjs)",qwen2.5:14b,2705,90,484,3.87s
+2026-11-26,11:25:32,utveckling,"rapport i utvecklingsmiljön (report-dev.mjs)",qwen2.5:14b,2128,1,488,3.81s
+2026-11-26,11:25:35,utveckling,"rapport i utvecklingsmiljön (report-dev.mjs)",qwen2.5:14b,2705,90,484,3.86s
+2026-11-26,11:25:46,utveckling,"rapport i utvecklingsmiljön (report-dev.mjs)",qwen2.5:14b,3119,1,683,5.86s
+2026-11-26,11:25:52,utveckling,"rapport i utvecklingsmiljön (report-dev.mjs)",qwen2.5:14b,3886,85,685,5.61s
+2026-11-26,11:25:59,utveckling,"rapport i utvecklingsmiljön (report-dev.mjs)",qwen2.5:14b,3119,1,683,5.51s
+2026-11-26,11:26:04,utveckling,"rapport i utvecklingsmiljön (report-dev.mjs)",qwen2.5:14b,3886,85,685,5.61s

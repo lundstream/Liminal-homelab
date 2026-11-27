@@ -21,7 +21,7 @@ to 34: the website's promises on real machines, the licence and going public, th
 identity, the modules vulnerability watch and language-model reports, closing; `item-16` was
 merged into main after the release gate; work is on the branch `next`, and reaches main only
 through the gate: `node scripts/lab.mjs gate <label>`, then a merge commit, D-178; items 29 to
-34 are done, and `next` was merged into main after the gate passed on it on 26 November, D-195). What has been verified for
+34 are done, and `next` was merged into main after the gate passed on it on 26 November, D-195) and **docs/brief-continuation-6.md** (items 35 to 43: tokens counted completely, screenshots for the website, a status page and a wall view, the app's own patch state, backup status from Proxmox Backup Server, outside services, portals, ntfy and Discord, close; again on `next`, fast-forwarded to main, reaching main only through the gate; the owner is away, so decide, record, carry on). What has been verified for
 real and what only against fakes is in **docs/verification-log.md**; add to it
 whenever something is checked against a real service. **docs/competition/** is the
 owner's SweClockers entry material, in Swedish (no dashes as punctuation): keep it
@@ -168,6 +168,35 @@ machines. Put it in a repo-root `.env` file or the environment.
   `severity` is the scanner's; the NVD's rating reaches other modules only through `findings.rate`
   (table `vuln_ratings`, `KnownFinding.rating`), and anything that states a CVE's severity says whose
   it is (D-191).
+- Item 35: every language-model call goes through `llmChat` (`services/llm.ts`), which records it in
+  `llm_calls` with the provider's own token counts and never the text; give it a `purpose` (modules
+  get theirs prefixed with the module id by the host). Ollama's `prompt_eval_count` is the whole
+  prompt (D-196). `scripts/token-usage.ps1` counts the cloud tokens; it must agree with ccusage.
+- Item 37: the Status page (`services/machine-status.ts`, `/api/v1/status/machines`) shows one state
+  per machine and container and why, only from data the app already has (never a new probe); a
+  feature that adds a reason registers it with `addStatusReasons` (keyed by target or inventory item
+  id). The wall view is `/wall`, drawn by `App.tsx` outside the Shell, behind the sign-in (D-198).
+- Item 38: the app's own state (`services/self-state.ts`, Settings, This app, the overview card). The
+  self-scan is `trivy rootfs /` offline with the image scans' cache: it never downloads. The commit and
+  build time are build arguments; the running containers come from `/etc/liminal/state/running.json`,
+  written by `deploy/lib/record-running.sh` (install.sh, update.sh call it through `bash`). Files made on
+  Windows lose the executable bit: set it with `git update-index --chmod=+x`. The runtime image has no
+  npm and takes Debian's updates when built (D-199).
+- Item 39: backup status (`services/backups.ts`, Settings, Backups) reads a Proxmox Backup Server through a
+  client with only `get` (`transport/pbs-api.ts`, registered in `index.ts`: services never import
+  transports). The token needs DatastoreAudit only, on its user too; the preflight fails anything more
+  (D-200). Never point it at the backup server already on the lab host.
+- Item 40: the module `outside-status` (off by default) reads Statuspage feeds through the core's endpoints
+  only after the owner confirms each address; a module reaches the Status page and wall view through
+  `ui.status` / `api.statusSection`, checked by the host (`statusSections`). Leave it off with nothing
+  confirmed when the lab is left (D-201).
+- Item 41: Portals (`services/portals.ts`) are links only: checked when saved (http or https, no
+  credentials), rendered with `target="_blank" rel="noopener noreferrer"`, never fetched or probed by
+  the server; suggestions only from what the app knows (D-202).
+- Item 42: ntfy and Discord (`services/channels.ts`) get exactly the events `immediateLabel` sends by
+  mail, with `composeEventMail(..., { footer: false })`; a channel's address is a secret (sealed, only
+  its origin shown, cut out of every error); per-channel delivery is `events.channels`, always merged in
+  SQL (D-203). Never send to a public ntfy server or Discord from a test session.
 - A job started in its window runs to its end and says when it ran past the window (D-190).
 - Item 31, the look (docs/design.md, D-187): colours only as tokens in `web/src/styles.css` (night
   under `:root[data-theme='dark']` and the `prefers-color-scheme` block, morning under `:root`);
