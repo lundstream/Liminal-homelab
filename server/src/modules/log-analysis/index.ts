@@ -54,7 +54,7 @@ export const logAnalysis: ModuleDefinition = {
       },
     }]);
 
-    api.page({ path: '', title: 'Logs', nav: true });
+    api.page({ path: '', title: 'Logs', nav: true, group: 'machines' });
 
     api.background({ name: 'collect', intervalMs: 10 * 60_000, run: async () => void (await collectDue(api)) });
     api.background({ name: 'analyze', intervalMs: 5 * 60_000, run: async () => void (await analyzeQueued(api)) });

@@ -68,7 +68,7 @@ one that was in use when the backup was made.
 ## If the secret key is lost
 
 The database backup still restores everything except the stored secrets. Each
-credential then has to be entered again (Targets, Credentials): new SSH keys
+credential then has to be entered again (Machines, Credentials): new SSH keys
 installed on the targets, the Proxmox token secret, the SMTP password. Generate a
 new key first: `head -c 32 /dev/urandom | base64 > /etc/liminal/secret.key`, then
 `chown 1000:1000` and `chmod 400` it, and restart the app.

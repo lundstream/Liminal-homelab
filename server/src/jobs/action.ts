@@ -114,10 +114,10 @@ export function registerActionJobType(def: ActionJobDef) {
         lines.push({ name: 'Safety net', ok: true, warning: true, detail: netPlan });
       } else if (s.guestProblem) {
         if (!allowedWithout && !s.job.dryRun) {
-          throw new StopJob(`No safety net is possible: this target is ${s.guestProblem}, and this job was neither approved nor allowed to run without one. Link it to its Proxmox guest (Targets > Edit), or approve the job.`, 'safety_net_failed');
+          throw new StopJob(`No safety net is possible: this machine is ${s.guestProblem}, and this job was neither approved nor allowed to run without one. Link it to its Proxmox guest (Machines, its page, Edit), or approve the job.`, 'safety_net_failed');
         }
         io.memo.noNet = true;
-        netPlan = `None: this target is ${s.guestProblem}; ${s.job.dryRun && !allowedWithout ? 'a real run waits for your approval' : s.job.params.allowWithoutSnapshot ? 'the schedule allows running without one' : 'you approved running without one'}`;
+        netPlan = `None: this machine is ${s.guestProblem}; ${s.job.dryRun && !allowedWithout ? 'a real run waits for your approval' : s.job.params.allowWithoutSnapshot ? 'the schedule allows running without one' : 'you approved running without one'}`;
         lines.push({ name: 'Safety net', ok: true, warning: true, detail: netPlan });
       } else {
         netPlan = safetyNetPlanText(s.ref.guest!, undefined, pbs, retention);

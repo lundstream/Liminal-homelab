@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useApi } from '../hooks';
 import { Badge, ErrorNote, TimeAgo, formatDate } from '../components/ui';
-import { navigate } from '../router';
+import { Link, navigate, useLocation } from '../router';
 import { useZones } from '../zones';
 import type { PageProps } from '../components/Shell';
 
@@ -44,11 +44,16 @@ export const TYPE_LABEL: Record<string, string> = { patch: 'Patch', container_up
 
 export function JobsPage(_props: PageProps) {
   const [filter, setFilter] = useState<'all' | 'active' | 'finished'>('all');
-  const list = useApi<{ jobs: JobListRow[] }>(`/api/v1/jobs?status=${filter}`, { refreshMs: 10_000 });
+  // Item 53: /jobs?target=<id> lists one machine's jobs (its page links here).
+  const machine = useLocation().query.get('target');
+  const one = machine && /^[0-9a-f-]{36}$/.test(machine) ? machine : null;
+  const list = useApi<{ jobs: JobListRow[] }>(`/api/v1/jobs?status=${filter}${one ? `&targetId=${one}` : ''}`, { refreshMs: 10_000 });
   const zones = useZones();
+  const name = one ? list.data?.jobs.find((j) => j.targetId === one)?.targetName : null;
   return (
     <>
-      <h1>Jobs</h1>
+      <h1>Jobs{one ? `: ${name ?? 'one machine'}` : ''}</h1>
+      {one && <p className="small"><Link to={`/machines/${one}`}>{name ?? 'The machine'}</Link> · <Link to="/jobs">all machines</Link></p>}
       <div className="tabs">
         {(['all', 'active', 'finished'] as const).map((f) => (
           <button key={f} className={filter === f ? 'active' : ''} onClick={() => setFilter(f)}>{f[0].toUpperCase() + f.slice(1)}</button>
@@ -58,12 +63,12 @@ export function JobsPage(_props: PageProps) {
       <div className="card table-wrap">
         <table>
           <thead>
-            <tr><th>Target</th><th>Job</th><th>Status</th><th>Summary</th>{zones.multi && <th>Zone</th>}<th>Started</th><th>Trigger</th></tr>
+            <tr><th>Machine</th><th>Job</th><th>Status</th><th>Summary</th>{zones.multi && <th>Zone</th>}<th>Started</th><th>Trigger</th></tr>
           </thead>
           <tbody>
             {list.data?.jobs.map((j) => (
               <tr key={j.id} style={{ cursor: 'pointer' }} onClick={() => navigate(`/jobs/${j.id}`)}>
-                <td style={{ fontWeight: 550 }}>{j.targetName}{j.subject ? <span className="muted"> / {j.subject}</span> : null}</td>
+                <td style={{ fontWeight: 550 }}>{j.targetId ? <span onClick={(e) => e.stopPropagation()}><Link to={`/machines/${j.targetId}`}>{j.targetName}</Link></span> : j.targetName}{j.subject ? <span className="muted"> / {j.subject}</span> : null}</td>
                 <td className="nowrap">{TYPE_LABEL[j.type] ?? j.type}{j.dryRun && <> <Badge>dry run</Badge></>}</td>
                 <td><JobStatus status={j.status} /></td>
                 <td className="small">{j.summary ?? (j.runAfter && j.status === 'queued' ? `runs ${formatDate(j.runAfter)}` : '')}</td>
@@ -72,12 +77,12 @@ export function JobsPage(_props: PageProps) {
                 <td className="small muted">{j.trigger}</td>
               </tr>
             ))}
-            {list.data && !list.data.jobs.length && <tr><td colSpan={7} className="empty">No jobs yet.</td></tr>}
+            {list.data && !list.data.jobs.length && <tr><td colSpan={7} className="empty">{filter === 'active' ? 'Nothing is running or waiting now.' : <>No jobs yet. A job is every change the app makes, and every dry run. The safe first one: <Link to="/machines">Machines</Link>, a machine's <b>Preflight</b>, then <b>Next: dry run</b>; it changes nothing.</>}</td></tr>}
           </tbody>
         </table>
       </div>
       <p className="small faint" style={{ marginTop: 10 }}>
-        Patch jobs, container updates, Windows helper installs, and the scripts and software installs of schedules (see Schedules). Proxmox host
+        Patch jobs, container updates, Windows helper installs, and the scripts and software installs of schedules (see Schedules and scripts). Proxmox host
         patching is not in this version.
       </p>
     </>

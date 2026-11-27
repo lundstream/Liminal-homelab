@@ -126,14 +126,14 @@ ${emitJson('[ordered]@{ freeGb = [math]::Round($c.FreeSpace / 1GB, 1); wuaStart 
     detail: !status.installed ? 'Not installed: Windows does not allow installing updates from a remote session, the helper does it'
       : status.version !== bundled ? `Version ${status.version} installed, ${bundled} expected`
       : missing.length ? `Version ${status.version}, but folders are missing: ${missing.join(', ')}` : `Version ${status.version}`,
-    fix: helperOk ? undefined : 'Targets > this target > Helper > Install (it shows the scripts first and runs as a job).',
+    fix: helperOk ? undefined : 'Machines, its page, Helper, Install (it shows the scripts first and runs as a job).',
   });
   if (status.installed) {
     const usable = r.taskState === 'Ready' || r.taskState === 'Running';
     lines.push({
       name: 'Helper task', ok: usable,
       detail: r.taskState ? `\\Liminal\\LiminalHelper is ${r.taskState}` : 'The scheduled task is missing',
-      fix: usable ? undefined : r.taskState === 'Disabled' ? `On ${host}: Task Scheduler, task \\Liminal\\LiminalHelper > Enable` : 'Targets > this target > Helper > Install again.',
+      fix: usable ? undefined : r.taskState === 'Disabled' ? `On ${host}: Task Scheduler, task \\Liminal\\LiminalHelper > Enable` : 'Machines, its page, Helper, Install again.',
     });
   }
   const startOk = r.wuaStart !== 'Disabled' && r.wuaStart !== null;

@@ -75,7 +75,7 @@ export function PortalsPage(_props: PageProps) {
           </div>
         </div>
       )}
-      {d.data.portals.length === 0 && !editing && <p className="small">No links yet.</p>}
+      {d.data.portals.length === 0 && !editing && <p className="small">No links yet. Add the admin pages you open often (the router, the NAS, a service's settings) with <b>Add a link</b>; once machines are added under Machines, the app suggests their pages.</p>}
       <div className="portal-groups">
         {grouped(d.data.portals).map(([g, list]) => (
           <section key={g} className="card pad" aria-label={g}>

@@ -292,7 +292,7 @@ export class FakeProvider implements Provider {
       lines.push({ name: 'Reboot possible', ok: true, detail: 'systemctl reboot (kvm)' });
     } else if (this.kind === 'windows') {
       const ok = h.helperVersion === FAKE_HELPER_VERSION;
-      lines.push({ name: 'Windows helper', ok, detail: !h.helperVersion ? "Not installed" : ok ? `Version ${h.helperVersion}` : `Version ${h.helperVersion} installed, ${FAKE_HELPER_VERSION} expected`, fix: ok ? undefined : 'Targets > this target > Helper > Install (it shows the scripts first and runs as a job).' });
+      lines.push({ name: 'Windows helper', ok, detail: !h.helperVersion ? "Not installed" : ok ? `Version ${h.helperVersion}` : `Version ${h.helperVersion} installed, ${FAKE_HELPER_VERSION} expected`, fix: ok ? undefined : 'Machines, its page, Helper, Install (it shows the scripts first and runs as a job).' });
       lines.push({ name: 'Windows Update service', ok: true, detail: 'wuauserv start type Manual; the Windows Update API answers' });
       lines.push({ name: 'Free space on C:', ok: h.diskFreeMb >= 5120, detail: `${(h.diskFreeMb / 1024).toFixed(1)} GB free, 5 GB needed` });
       // Item 16.4: the same winget line as the real preflight.
@@ -411,7 +411,7 @@ export class FakeProvider implements Provider {
       if (untried) lines.push({ name: 'Verified only against fakes', ok: true, warning: true, detail: untried });
       const need = HELPER_SINCE[action.kind === 'script' ? 'script' : action.kind === 'winget' ? 'winget' : 'install-zip'];
       const ok = helperAtLeast(h.helperVersion, need);
-      lines.push({ name: 'Windows helper for this job', ok, detail: !h.helperVersion ? 'Not installed' : ok ? `Version ${h.helperVersion}` : `Version ${h.helperVersion} is older than ${need}`, fix: ok ? undefined : 'Targets > this target > Helper > Install (it shows the scripts first and runs as a job).' });
+      lines.push({ name: 'Windows helper for this job', ok, detail: !h.helperVersion ? 'Not installed' : ok ? `Version ${h.helperVersion}` : `Version ${h.helperVersion} is older than ${need}`, fix: ok ? undefined : 'Machines, its page, Helper, Install (it shows the scripts first and runs as a job).' });
       if (action.kind === 'winget') {
         command = wingetCommand(action);
         const build = Number((h.os.build ?? '26100').split('.')[0]);

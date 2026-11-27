@@ -47,12 +47,13 @@ database backup, and prints:
 4. Follow *Next steps* on the overview. In short:
    - **Settings, Mail and notifications**: SMTP server, sender, recipients; *Send a test mail*. Or
      an ntfy topic or a Discord webhook under *Other channels*.
-   - **Targets**: add the Proxmox node first ([setup-proxmox.md](setup-proxmox.md)), then the guests
+   - **Machines**: add the Proxmox node first ([setup-proxmox.md](setup-proxmox.md)), then the guests
      ([setup-linux.md](setup-linux.md), [setup-windows.md](setup-windows.md)) and Docker hosts
      ([setup-docker.md](setup-docker.md)). Each gets its own SSH key; the app shows the public half to
      install, then tests the connection.
-   - **Rings**: put targets and containers in a ring. Without a ring nothing is patched automatically.
-   - On **Targets**, **Preflight** on one machine; when it says *Ready*, **Next: dry run**, and read the
+   - **Patching, Rings and windows**: put machines and containers in a ring. Without a ring nothing is
+     patched automatically.
+   - On **Machines**, **Preflight** on one machine (or on its own page); when it says *Ready*, **Next: dry run**, and read the
      plan. Nothing is changed by either.
 
 For a careful first run against real machines, with a rollback you cause on purpose, follow
@@ -60,6 +61,28 @@ For a careful first run against real machines, with a rollback you cause on purp
 
 The install script is safe to run again: it keeps the key, certificate and `.env` that exist and only
 starts what is missing.
+
+## Finding your way
+
+The menu has four parts, named for what you want to do; each part's pages are in the row under it.
+
+| Menu | Pages | For |
+| --- | --- | --- |
+| **Overview** | Overview, Status (and its wall view) | Is everything all right, and what needs me? |
+| **Machines** | Machines, Installed software, Findings, Portals (and module pages such as Logs and Vulnerability watch) | What do I have, and how is each machine? |
+| **Patching** | Jobs, Schedules and scripts, Rings and windows (and the Software module) | What will happen, when, and what happened? |
+| **Settings** | Mail, patching, language model, backups, certificates, modules, this app, account, audit log | Setting it up |
+
+- **A machine's own page** (click its name anywhere: Machines, Status, the overview, Jobs, Findings,
+  Installed software, Rings) gathers everything the app knows about it: its state and why, the ring and
+  next window, the safety net a job would take, pending updates with the CVEs they fix, health checks,
+  backups, certificates, installed software, the schedules that include it, and its history as one
+  timeline. Its buttons are the ones on its row (Patch, Checks, Preflight, Test, Edit).
+- **Search**: press `/` or `Ctrl+K` on any page (or the *Search* button) and type part of a name: a
+  machine or container, a package, a CVE (at least `CVE-2026-1`), a job (by its machine or the start of
+  its id), a script, a schedule, a ring, or a page or setting ("mail", "token", "password"). Arrows move,
+  Enter opens, Escape closes.
+- Addresses from before the menu changed still work (`/targets` is the machines list).
 
 ## Every day
 

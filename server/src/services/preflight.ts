@@ -53,7 +53,7 @@ export async function preflightTarget(ctx: AppContext, userId: string, id: strin
     try {
       checks = await executor.readiness(ref, opts);
     } catch (err) {
-      checks = [{ name: 'Preflight', ok: false, detail: errorMessage(err), fix: 'Run the connection test (Targets > Test) and fix what it reports.' }];
+      checks = [{ name: 'Preflight', ok: false, detail: errorMessage(err), fix: 'Run the connection test (Machines, its page, Test) and fix what it reports.' }];
     }
     // Say why there is no guest link when the reason is not simply "not linked".
     if (guestProblem && guestProblem !== 'not linked to a Proxmox guest') {

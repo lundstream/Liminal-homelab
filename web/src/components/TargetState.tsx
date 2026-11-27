@@ -53,9 +53,18 @@ export function StateBadges({ target, summary, onChanged }: { target: Target; su
 }
 
 function UpdatesDialog({ target, summary, onClose, onChanged }: { target: Target; summary: StateSummary; onClose: () => void; onChanged?: () => void }) {
+  return (
+    <Modal title={`Pending updates: ${target.name}`} onClose={onClose} wide footer={<button className="primary" onClick={onClose}>Close</button>}>
+      <UpdatesPanel target={target} summary={summary} onChanged={onChanged} />
+    </Modal>
+  );
+}
+
+/** Item 53: the pending updates of a machine with what they fix, in the dialog and on the machine's own page. */
+export function UpdatesPanel({ target, summary, onChanged }: { target: Target; summary: StateSummary | undefined; onChanged?: () => void }) {
   const list = useApi<{ updates: PendingUpdateRow[] }>(`/api/v1/targets/${target.id}/updates`);
   const { busy, error, run } = useAction();
-  const s = summary.state;
+  const s = summary?.state ?? null;
   const collect = async () => {
     if (await run(() => api.post(`/api/v1/targets/${target.id}/collect`))) {
       list.reload();
@@ -84,14 +93,12 @@ function UpdatesDialog({ target, summary, onClose, onChanged }: { target: Target
     }
   };
   return (
-    <Modal title={`Pending updates: ${target.name}`} onClose={onClose} wide footer={
-      <>
-        <span className="small muted" style={{ marginRight: 'auto' }}>Collected <TimeAgo value={summary.collectedAt} /></span>
+    <>
+      <div className="row section updates-actions">
+        <span className="small muted" style={{ marginRight: 'auto' }}>{summary?.collectedAt ? <>Collected <TimeAgo value={summary.collectedAt} /></> : 'Not collected yet'}</span>
         {held.length > 1 && <button onClick={releaseAll} disabled={busy}>Offer all {held.length} again</button>}
         <button onClick={collect} disabled={busy}>{busy ? 'Collecting…' : 'Collect now'}</button>
-        <button className="primary" onClick={onClose}>Close</button>
-      </>
-    }>
+      </div>
       <ErrorNote error={error || list.error} />
       {s?.os && (
         <dl className="kv section">
@@ -146,12 +153,12 @@ function UpdatesDialog({ target, summary, onClose, onChanged }: { target: Target
               </tr>
             ))}
             {list.data && !list.data.updates.length && (
-              <tr><td colSpan={5} className="empty">Nothing pending.</td></tr>
+              <tr><td colSpan={5} className="empty">Nothing pending at the last collection. <b>Collect now</b> reads the machine again.</td></tr>
             )}
           </tbody>
         </table>
       </div>
-    </Modal>
+    </>
   );
 }
 

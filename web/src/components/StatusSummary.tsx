@@ -32,10 +32,10 @@ export function StatusSummary({ data }: { data: StatusData }) {
   const f = data.facts;
   const critical = data.items.some((i) => i.severity === 'critical');
   const empty = f.targets === 0;
-  const verdict = empty ? 'Nothing to watch yet: add your Proxmox node or a first machine under Targets.'
+  const verdict = empty ? 'Nothing to watch yet: add your Proxmox node or a first machine under Machines.'
     : data.onPlan ? 'Everything is on plan.' : `${data.items.length} ${data.items.length === 1 ? 'thing needs' : 'things need'} attention.`;
   const facts = [
-    `${f.targets} target${f.targets === 1 ? '' : 's'}`,
+    `${f.targets} machine${f.targets === 1 ? '' : 's'}`,
     `${f.containers} container${f.containers === 1 ? '' : 's'}`,
     f.upToDate ? `${f.upToDate} up to date` : '',
     f.waiting ? `${f.waiting} waiting for their ring delay` : '',

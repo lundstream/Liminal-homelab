@@ -42,10 +42,10 @@ function plan(shot) {
     case 'job': return { url: `/jobs/${a}`, wait: 'Copy log', name: b ?? `job-${a.slice(0, 8)}` };
     case 'findings': return { url: '/findings', wait: 'Findings', name: 'findings' };
     case 'rings': return { url: '/rings', wait: 'Rings', name: 'rings' };
-    case 'targets': return { url: '/targets', wait: 'Add target', name: 'targets' };
+    case 'targets': return { url: '/machines', wait: 'Add machine', name: 'targets' };
     case 'settings': return { url: '/settings', wait: 'Settings', name: 'settings' };
     case 'logs': return { url: '/m/log-analysis', wait: 'Machines', name: 'log-analysis' };
-    case 'preflight': return { url: '/targets', wait: 'Add target', name: `preflight-${a}`, preflight: a };
+    case 'preflight': return { url: '/machines', wait: 'Add machine', name: `preflight-${a}`, preflight: a };
     // Item 16: schedules, one schedule, the script library, the software page, and any path.
     case 'schedules': return { url: '/schedules', wait: 'New schedule', name: 'schedules' };
     case 'schedule': return { url: `/schedules/${a}`, wait: 'History', name: b ?? `schedule-${a.slice(0, 8)}` };

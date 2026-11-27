@@ -447,6 +447,8 @@ export interface ModulePage {
   title: string;
   /** Show it in the main menu. */
   nav?: boolean;
+  /** Item 53: the menu group it belongs in (what a person wants to do there); "machines" when left out. */
+  group?: 'overview' | 'machines' | 'patching';
 }
 
 export interface ModuleBackgroundTask {

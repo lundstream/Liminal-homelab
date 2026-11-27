@@ -177,7 +177,7 @@ export function saveText(name, text) {
 }
 /** Clicks a button in the Targets table row of a target. */
 export async function rowButton(page, targetName, button) {
-  await open(page, '/targets', 'Add target');
+  await open(page, '/machines', 'Add machine');
   await page.waitText(targetName, 20_000);
   const ok = await page.evaluate(`(() => {
     const row = [...document.querySelectorAll('tr')].find((r) => r.querySelector('td')?.textContent.trim().startsWith(${JSON.stringify(targetName)}));
@@ -281,7 +281,7 @@ async function proxmox() {
     await signIn(page);
     await apiLogin();
     const have = (await get('/api/v1/credentials')).credentials.some((c) => c.name === 'proxmox token');
-    await open(page, '/targets', 'Add target');
+    await open(page, '/machines', 'Add machine');
     if (!have) {
       await page.click('Credentials');
       await page.click('Add credential');
@@ -293,11 +293,11 @@ async function proxmox() {
       await page.click('Save', { within: '.modal' });
       await page.waitText('liminal@pve!patch');
       say('credential "proxmox token" saved through the form');
-      await page.click('Targets');
+      await page.click('Machines', { within: '.tabs' });
     }
     await page.goto(`${BASE}/targets`);
-    await page.waitText('Add target');
-    await page.click('Add target');
+    await page.waitText('Add machine');
+    await page.click('Add machine');
     await page.waitText('Type');
     await page.fill('Type', 'proxmox');
     await page.fill('Name', 'pve-p1');
@@ -305,7 +305,7 @@ async function proxmox() {
     await page.fill('API token', 'proxmox token');
     await page.fill('SSH key for the node', 'None (inventory only');
     await shot(page, 'proxmox-0-add-target');
-    await page.click('Add target', { within: '.modal' });
+    await page.click('Add machine', { within: '.modal' });
     await page.waitText('Confirm identity', 30_000);
     const shown = (await dialogText(page)).match(/[0-9A-F]{2}(?::[0-9A-F]{2}){31}/)?.[0];
     const real = root('openssl x509 -in /etc/pve/nodes/pve-p1/pve-ssl.pem -noout -fingerprint -sha256').split('=').pop().trim();
@@ -324,15 +324,15 @@ async function linux(name, address) {
   const page = await browser();
   try {
     await signIn(page);
-    await open(page, '/targets', 'Add target');
-    await page.click('Add target');
+    await open(page, '/machines', 'Add machine');
+    await page.click('Add machine');
     await page.waitText('SSH user on the target');
     await page.fill('Type', 'linux');
     await page.fill('Name', name);
     await page.fill('Address', address);
     await page.fill('SSH key', 'New key for this target (recommended)');
     await page.fill('SSH user on the target', 'liminal');
-    await page.click('Add target', { within: '.modal' });
+    await page.click('Add machine', { within: '.modal' });
     await page.waitText(`Install the key for ${name}`, 30_000);
     const pub = await page.evaluate('document.querySelector(".modal pre.log")?.textContent.trim()');
     if (!pub?.startsWith('ssh-ed25519 ')) throw new Error('no public key in the dialog');
@@ -494,7 +494,7 @@ export async function collect(name, shotName) {
     await open(page, '/', 'Inventory');
     await page.waitText(name, 20_000);
     const clicked = await page.evaluate(`(() => {
-      const row = [...document.querySelectorAll('.tree-row')].find((r) => r.querySelector('.name')?.textContent.trim() === ${JSON.stringify(name)} && /(Linux|Windows) target/.test(r.textContent));
+      const row = [...document.querySelectorAll('.tree-row')].find((r) => r.querySelector('.name')?.textContent.trim() === ${JSON.stringify(name)} && /(Linux|Windows) (target|machine)/.test(r.textContent));
       const b = row && [...row.querySelectorAll('button')].find((x) => /update|up to date|Collect now/.test(x.textContent));
       if (!b) return row ? 'no button in: ' + row.innerText.replace(/\\n/g, ' ') : 'no row';
       b.click();
@@ -523,7 +523,7 @@ export async function updatesShot(name, shotName, scheme = 'light', width = 1360
     await open(page, '/', 'Inventory');
     await page.waitText(name, 20_000);
     const clicked = await page.evaluate(`(() => {
-      const row = [...document.querySelectorAll('.tree-row')].find((r) => r.querySelector('.name')?.textContent.trim() === ${JSON.stringify(name)} && /(Linux|Windows) target/.test(r.textContent));
+      const row = [...document.querySelectorAll('.tree-row')].find((r) => r.querySelector('.name')?.textContent.trim() === ${JSON.stringify(name)} && /(Linux|Windows) (target|machine)/.test(r.textContent));
       const b = row && [...row.querySelectorAll('button')].find((x) => /update|up to date/.test(x.textContent));
       if (!b) return null; b.click(); return b.textContent.trim();
     })()`);
@@ -546,7 +546,7 @@ export async function releaseAll(name) {
     await open(page, '/', 'Inventory');
     await page.waitText(name, 20_000);
     const clicked = await page.evaluate(`(() => {
-      const row = [...document.querySelectorAll('.tree-row')].find((r) => r.querySelector('.name')?.textContent.trim() === ${JSON.stringify(name)} && /(Linux|Windows) target/.test(r.textContent));
+      const row = [...document.querySelectorAll('.tree-row')].find((r) => r.querySelector('.name')?.textContent.trim() === ${JSON.stringify(name)} && /(Linux|Windows) (target|machine)/.test(r.textContent));
       const b = row && [...row.querySelectorAll('button')].find((x) => /update|up to date/.test(x.textContent));
       if (!b) return false; b.click(); return true;
     })()`);
@@ -705,15 +705,15 @@ async function windows(name, address) {
   const page = await browser();
   try {
     await signIn(page);
-    await open(page, '/targets', 'Add target');
-    await page.click('Add target');
+    await open(page, '/machines', 'Add machine');
+    await page.click('Add machine');
     await page.waitText('SSH user on the target');
     await page.fill('Type', 'windows');
     await page.fill('Name', name);
     await page.fill('Address', address);
     await page.fill('SSH key', 'New key for this target (recommended)');
     await page.fill('SSH user on the target', 'Administrator');
-    await page.click('Add target', { within: '.modal' });
+    await page.click('Add machine', { within: '.modal' });
     await page.waitText(`Install the key for ${name}`, 30_000);
     const pub = await page.evaluate('document.querySelector(".modal pre.log")?.textContent.trim()');
     if (!pub?.startsWith('ssh-ed25519 ')) throw new Error('no public key in the dialog');

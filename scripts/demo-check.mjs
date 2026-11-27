@@ -49,7 +49,7 @@ const PAGES = [
   ['/schedules', 'New schedule', 'schedules'],
   ['/findings', 'Findings', 'findings'],
   ['/rings', 'Add ring', 'rings'],
-  ['/targets', 'Add target', 'targets'],
+  ['/machines', 'Add machine', 'machines'],
   ['/portals', 'Add a link', 'portals'],
   ['/settings', 'Settings', 'settings'],
   ['/wall', ' · updated ', 'wall'],

@@ -63,9 +63,9 @@ export async function onboarding(ctx: AppContext): Promise<Onboarding> {
       title: 'Add a machine and pass its connection test',
       done: connected.length > 0,
       detail: all.length === 0 ? 'Start with the Proxmox node, then the guests to patch.'
-        : connected.length ? `${connected.length} of ${all.length} target(s) connect.`
-        : `${all.length} target(s) added; none has passed its connection test yet. Run Test on the Targets page.`,
-      link: '/targets',
+        : connected.length ? `${connected.length} of ${all.length} machine(s) connect.`
+        : `${all.length} machine(s) added; none has passed its connection test yet. Run Test on the Machines page.`,
+      link: '/machines',
     },
     {
       key: 'proxmox',
@@ -73,7 +73,7 @@ export async function onboarding(ctx: AppContext): Promise<Onboarding> {
       done: proxmox.length > 0,
       detail: proxmox.length ? `${proxmox.map((p) => p.name).join(', ')} added.`
         : 'Patching takes a snapshot or backup of each guest first; that needs the Proxmox node and an API token.',
-      link: '/targets',
+      link: '/machines',
     },
     {
       key: 'link',
@@ -83,14 +83,14 @@ export async function onboarding(ctx: AppContext): Promise<Onboarding> {
       detail: guests.length === 0 ? 'Add the Linux and Windows machines to patch.'
         : unlinked.length ? `Not linked yet: ${unlinked.slice(0, 8).map((u) => u.name).join(', ')}${unlinked.length > 8 ? ', …' : ''}. Matching uses IP or host name; set it by hand under Edit if it does not match.`
         : 'Every guest has its VM, so it has a safety net.',
-      link: '/targets',
+      link: '/machines',
     },
     {
       key: 'rings',
-      title: 'Put targets and containers in a ring',
+      title: 'Put machines and containers in a ring',
       done: all.some((t) => t.kind !== 'proxmox') && noRing.targets === 0 && noRing.containers === 0,
       detail: noRing.targets || noRing.containers
-        ? `${noRing.targets} target(s) and ${noRing.containers} container(s) have no ring, so they are never patched automatically.`
+        ? `${noRing.targets} machine(s) and ${noRing.containers} container(s) have no ring, so they are never patched automatically.`
         : guests.length ? 'Everything has a ring or is excluded with a reason.' : 'Rings decide when updates are applied.',
       link: '/rings',
     },
@@ -99,8 +99,8 @@ export async function onboarding(ctx: AppContext): Promise<Onboarding> {
       title: 'Run a dry run',
       done: dryRuns.length > 0,
       detail: dryRuns.length ? 'A dry run has succeeded.'
-        : 'A dry run checks the target and shows exactly what a patch job would do, without changing anything.',
-      link: candidate ? `/targets` : '/jobs',
+        : 'A dry run checks the machine and shows exactly what a patch job would do, without changing anything.',
+      link: candidate ? `/machines/${candidate.id}` : '/jobs',
     },
   ];
   const next = steps.find((s) => !s.done) ?? null;

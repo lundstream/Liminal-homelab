@@ -61,7 +61,7 @@ const preflight: StepDef = {
     const lines: Array<{ name: string; ok: boolean; detail: string; warning?: boolean }> = [];
     if (s.target.kind !== 'linux' && s.target.kind !== 'windows') throw new StopJob(`Patch jobs are for Linux and Windows guests, not ${s.target.kind} targets`);
     if (s.guestProblem) {
-      throw new StopJob(`No safety net is possible: this target is ${s.guestProblem}. Link it to its Proxmox guest (Targets > Edit) so a snapshot can be taken.`, 'safety_net_failed');
+      throw new StopJob(`No safety net is possible: this machine is ${s.guestProblem}. Link it to its Proxmox guest (Machines, its page, Edit) so a snapshot can be taken.`, 'safety_net_failed');
     }
 
     // Decided before the provider checks, because its safety-net check uses them.

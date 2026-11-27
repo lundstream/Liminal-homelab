@@ -5,6 +5,7 @@ import { Badge, ErrorNote, Modal, TimeAgo, formatDate } from '../components/ui';
 import { useZones, ZoneSelect } from '../zones';
 import { KIND_LABEL, type Target } from '../types';
 import type { PageProps } from '../components/Shell';
+import { Link } from '../router';
 
 interface Ring {
   id: string;
@@ -104,7 +105,7 @@ export function RingsPage(_props: PageProps) {
   return (
     <>
       <div className="row between">
-        <h1>Rings and policy</h1>
+        <h1>Rings and windows</h1>
         <button onClick={() => setEditing('new')}>Add ring</button>
       </div>
       <ErrorNote error={rings.error || policy.error || act.error} />
@@ -127,7 +128,7 @@ export function RingsPage(_props: PageProps) {
                 <td className="nowrap">{windowText(r.window)}</td>
                 <td>{r.mode === 'automatic' ? <Badge kind="accent">automatic</Badge> : <Badge kind="warn">approve</Badge>}{r.fastKev && <div className="small faint">known exploited: no delay</div>}</td>
                 {zones.multi && <td>{r.zoneId ? zones.name(r.zoneId) : 'any zone'}</td>}
-                <td className="nowrap">{r.targets} target{r.targets === 1 ? '' : 's'}, {r.containers} container{r.containers === 1 ? '' : 's'}</td>
+                <td className="nowrap">{r.targets} machine{r.targets === 1 ? '' : 's'}, {r.containers} container{r.containers === 1 ? '' : 's'}</td>
                 <td className="right"><button className="small" onClick={() => setEditing(r)}>Edit</button></td>
               </tr>
             ))}
@@ -143,7 +144,7 @@ export function RingsPage(_props: PageProps) {
       <div className="card table-wrap">
         <table>
           <thead>
-            <tr><th>Target or container</th><th>Ring</th><th>Status</th><th>Pending</th><th>Next window</th><th>Deadline</th><th /></tr>
+            <tr><th>Machine or container</th><th>Ring</th><th>Status</th><th>Pending</th><th>Next window</th><th>Deadline</th><th /></tr>
           </thead>
           <tbody>
             {subjects.map((s) => {
@@ -152,7 +153,7 @@ export function RingsPage(_props: PageProps) {
               return (
                 <tr key={s.id}>
                   <td>
-                    <span style={{ fontWeight: 550 }}>{s.name}</span>{' '}
+                    <span style={{ fontWeight: 550 }}><Link to={`/machines/${s.targetId}${s.subjectType === 'container' ? '#containers' : ''}`}>{s.name}</Link></span>{' '}
                     <span className="small muted">{s.subjectType === 'container' ? `container on ${hostName(s.targetId)}` : KIND_LABEL[s.kind as keyof typeof KIND_LABEL]}</span>
                     {s.isNew && <> <Badge kind="info">new</Badge></>}
                     {s.excluded && s.excludeReason && <div className="small faint">Excluded: {s.excludeReason}</div>}
@@ -175,7 +176,7 @@ export function RingsPage(_props: PageProps) {
                 </tr>
               );
             })}
-            {policy.data && !subjects.length && <tr><td colSpan={7} className="empty">No targets or containers yet.</td></tr>}
+            {policy.data && !subjects.length && <tr><td colSpan={7} className="empty">No machines or containers yet. Add them under Machines; each then gets a ring here, which decides when it is patched.</td></tr>}
           </tbody>
         </table>
       </div>

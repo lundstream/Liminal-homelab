@@ -53,7 +53,7 @@ A test stops at the first stage that fails and says which:
 
 | What the job says | Meaning |
 | --- | --- |
-| *not linked to a Proxmox guest* (stopped) | The target has no VM link, so there is no safety net. Targets, Edit, *Runs in Proxmox guest*. |
+| *not linked to a Proxmox guest* (stopped) | The machine has no VM link, so there is no safety net. Machines, the machine, Edit, *Runs in Proxmox guest*. |
 | *The storage cannot snapshot ... and no backup storage* (stopped) | The guest's disks cannot snapshot and no backup storage is available. Add a backup storage (a PBS) or move the disks. |
 | *The backup ... did not complete* (stopped) | The vzdump log is in the job log. Usually a full storage. |
 | *a backup is not allowed* (stopped) | The Proxmox Backup Server guest is never its own safety net; it needs snapshot-capable storage. |

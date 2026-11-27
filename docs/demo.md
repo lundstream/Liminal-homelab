@@ -38,7 +38,7 @@ overview.
 
 - **Overview**: the verdict line says what needs you: an approval, a missed deadline, a rollback
   this week, held versions.
-- **Patch now on web-lab**: Targets, web-lab, *Patch now* (or *Dry run* first). The job page shows
+- **Patch now on web-lab**: Machines, web-lab, *Patch now* (or *Dry run* first). The job page shows
   each step live: snapshot, the packages one by one, the health check failing, the rollback, the
   check passing again. About a minute.
 - **Approve dc01**: Jobs, the job waiting for approval, *Approve*; its window is open, so it runs

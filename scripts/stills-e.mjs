@@ -68,7 +68,7 @@ if (where === 'lab') {
     await open(page, '/', 'Inventory');
     await page.waitText('lab-linux', 20_000);
     const clicked = await page.evaluate(`(() => {
-      const row = [...document.querySelectorAll('.tree-row')].find((r) => r.querySelector('.name')?.textContent.trim() === 'lab-linux' && /Linux target/.test(r.textContent));
+      const row = [...document.querySelectorAll('.tree-row')].find((r) => r.querySelector('.name')?.textContent.trim() === 'lab-linux' && /Linux (target|machine)/.test(r.textContent));
       const b = row && [...row.querySelectorAll('button')].find((x) => /update/.test(x.textContent));
       if (!b) return false; b.click(); return true;
     })()`);

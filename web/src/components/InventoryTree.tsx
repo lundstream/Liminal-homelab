@@ -1,7 +1,7 @@
 // The one tree: Proxmox node > guest > targets running in it > containers.
 import { createContext, useContext, useState } from 'react';
 import { api } from '../api';
-import { navigate } from '../router';
+import { Link, navigate } from '../router';
 import { StateBadges } from './TargetState';
 import { useAction } from '../hooks';
 import { Badge, ErrorNote, Modal, StatusBadge, TimeAgo } from './ui';
@@ -120,8 +120,8 @@ function TargetRows({ list, onChange }: { list: TreeTarget[]; onChange: () => vo
       {list.map(({ target, containers }) => (
         <li key={target.id}>
           <div className="tree-row">
-            <span className="name">{target.name}</span>
-            <span className="meta">{KIND_LABEL[target.kind]} target</span>
+            <span className="name"><Link to={`/machines/${target.id}`}>{target.name}</Link></span>
+            <span className="meta">{KIND_LABEL[target.kind]} machine</span>
             <StatusBadge status={target.status} title={target.statusMessage} />
             {target.kind === 'docker' && <span className="meta">{containers.length} container{containers.length === 1 ? '' : 's'}</span>}
             <TargetStateCell target={target} onChange={onChange} />
@@ -165,12 +165,12 @@ function Tree({ data, onChange }: { data: InventoryTreeData; onChange: () => voi
       </div>
       <div style={{ padding: '8px 10px' }}>
         <ErrorNote error={error} />
-        {empty && <div className="empty">Nothing discovered yet. Add a Proxmox node or a Docker host under Targets.</div>}
+        {empty && <div className="empty">Nothing discovered yet. Add your Proxmox node (or a Docker host) under Machines, Add machine: its guests and containers then appear here by themselves.</div>}
         {data.hypervisors.map((h) => (
           <ul className="tree" key={h.target.id}>
             {h.nodes.length === 0 && (
               <li className="tree-row">
-                <span className="name">{h.target.name}</span>
+                <span className="name"><Link to={`/machines/${h.target.id}`}>{h.target.name}</Link></span>
                 <StatusBadge status={h.target.status} title={h.target.statusMessage} />
                 <span className="meta">{h.target.lastDiscoveryError ? `Discovery failed: ${String(h.target.lastDiscoveryError)}` : 'Not discovered yet'}</span>
               </li>
@@ -216,12 +216,12 @@ function Tree({ data, onChange }: { data: InventoryTreeData; onChange: () => voi
               {data.standalone.map((s) => (
                 <li key={s.target.id}>
                   <div className="tree-row">
-                    <span className="name">{s.target.name}</span>
-                    <span className="meta">{KIND_LABEL[s.target.kind]} target · {s.target.address}</span>
+                    <span className="name"><Link to={`/machines/${s.target.id}`}>{s.target.name}</Link></span>
+                    <span className="meta">{KIND_LABEL[s.target.kind]} machine · {s.target.address}</span>
                     <StatusBadge status={s.target.status} title={s.target.statusMessage} />
                     <span className="meta faint">
                       {s.match.reason === 'ambiguous'
-                        ? `matches several guests (${s.match.candidates.join(', ')}); link it by hand in Targets`
+                        ? `matches several guests (${s.match.candidates.join(', ')}); link it by hand: the machine's page, Edit`
                         : 'no guest with this address or name (bare metal, or the Proxmox node is not added)'}
                     </span>
                   </div>

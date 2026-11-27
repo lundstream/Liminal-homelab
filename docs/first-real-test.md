@@ -15,7 +15,7 @@ All five run on `main`: the scheduled jobs of D and E (item 16) were merged into
 November 2026, after scenario B had passed on a lab with that code (the release gate,
 docs/brief-continuation-5.md). Every change reaches `main` the same way.
 
-**Before each scenario, run the preflight and a dry run.** Targets, the target's
+**Before each scenario, run the preflight and a dry run.** Machines, the machine's
 row, **Preflight**: it reads only and changes nothing, and every line it cannot
 pass says what to change and where. Fix those first. Then **Patch**, **Dry run
 now: check and show the plan**: it runs the job's own checks and writes the plan,
@@ -63,13 +63,13 @@ this guide lacks it, and the connection test then names it; add it with
 
 In the app:
 
-1. **Targets**, tab **Credentials**, **Add credential**. Type *Proxmox API token*,
+1. **Machines**, tab **Credentials**, **Add credential**. Type *Proxmox API token*,
    Name `proxmox token`, Token id `liminal@pve!patch`, Token secret: the secret.
    **Save**.
-2. Tab **Targets**, **Add target**. Type *Proxmox node*, Name `pve` (or your
+2. Tab **Machines**, **Add machine**. Type *Proxmox node*, Name `pve` (or your
    node's name), Address: the node's IP address, API token: `proxmox token`, SSH
    key for the node: *None (inventory only, no host patching)*. The form's button
-   is **Add target**.
+   is **Add machine**.
 3. The connection test opens by itself (later: the row's **Test**). It stops at
    *Confirm identity* with the TLS certificate's fingerprint. Compare it with the
    Proxmox UI: the node, **System**, **Certificates**, `pve-ssl.pem`, *Fingerprint*
@@ -121,9 +121,9 @@ The key comes next, from the app.
 
 ### 2. Add the target
 
-1. **Targets**, **Add target**. Type *Linux*, Name: the VM's name, Address: its
+1. **Machines**, **Add machine**. Type *Linux*, Name: the VM's name, Address: its
    IP address, SSH key: *New key for this target (recommended)*, SSH user on the
-   target: `liminal`. **Add target**. (The link to the Proxmox VM is made
+   machine: `liminal`. **Add machine**. (The link to the Proxmox VM is made
    automatically by the VM's address; *Runs in Proxmox guest* is in the target's
    **Edit** form, for the rare case it does not match.)
 2. A dialog *Install the key for <name>* shows the public key. **Copy** it, and in
@@ -381,10 +381,10 @@ guide only tried to create the rule, which did nothing there).
 
 ### 2. Add the target and authorize the key
 
-1. **Targets**, **Add target**. Type *Windows*, Name: the VM's name, Address: its
+1. **Machines**, **Add machine**. Type *Windows*, Name: the VM's name, Address: its
    IP address, SSH key: *New key for this target (recommended)*, SSH user on the
    target: an account in the local Administrators group, for example
-   `Administrator`. **Add target**.
+   `Administrator`. **Add machine**.
 2. The dialog shows the public key. **Copy** it. In the administrator PowerShell:
 
    ```powershell

@@ -71,7 +71,7 @@ export async function windowsInspectAction(ssh: SshSession, a: TargetAction, io:
   lines.push({
     name: 'Windows helper for this job', ok: helperOk,
     detail: !status.installed ? 'Not installed' : helperOk ? `Version ${status.version} runs ${type} jobs` : `Version ${status.version} is older than ${need}, which ${type} jobs need (this app ships ${bundled})`,
-    fix: helperOk ? undefined : 'Targets > this target > Helper > Install (it shows the scripts first and runs as a job).',
+    fix: helperOk ? undefined : 'Machines, its page, Helper, Install (it shows the scripts first and runs as a job).',
   });
   let installed: boolean | null = null;
   let detail = '';

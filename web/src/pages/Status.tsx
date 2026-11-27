@@ -96,7 +96,7 @@ export function StatusPage(_props: PageProps) {
       <ErrorNote error={s.error} />
       {s.data && (
         <>
-          <p className="small" aria-live="polite">{countsLine(s.data.counts)} · updated {shortTime(s.data.generatedAt)}</p>
+          <p className="small" aria-live="polite">{[countsLine(s.data.counts), `updated ${shortTime(s.data.generatedAt)}`].filter(Boolean).join(' · ')}</p>
           <div className="card table-wrap">
             <table className="status-table">
               <thead>
@@ -104,7 +104,7 @@ export function StatusPage(_props: PageProps) {
               </thead>
               <tbody>
                 {s.data.rows.map((r) => <StatusRow key={r.key} r={r} />)}
-                {s.data.rows.length === 0 && <tr><td colSpan={4} className="muted">No machines yet. Add one under Targets.</td></tr>}
+                {s.data.rows.length === 0 && <tr><td colSpan={4} className="muted">No machines yet. Add your Proxmox node first under Machines, Add machine; its guests appear here by themselves.</td></tr>}
               </tbody>
             </table>
           </div>
@@ -177,7 +177,7 @@ export function WallPage({ extra }: { extra?: ReactNode }) {
           <h1 className={`wall-verdict ${bad.length ? 'has-bad' : 'all-fine'}`}>
             {bad.length ? `${bad.length} ${bad.length === 1 ? 'machine needs' : 'machines need'} a look` : `All ${managed} ${managed === 1 ? 'machine' : 'machines'} on plan`}
           </h1>
-          <p className="wall-sub">{countsLine(s.data.counts)} · updated {shortTime(s.data.generatedAt)}</p>
+          <p className="wall-sub">{[countsLine(s.data.counts), `updated ${shortTime(s.data.generatedAt)}`].filter(Boolean).join(' · ')}</p>
           {bad.length > 0 && (
             <ul className="wall-cards">
               {bad.map((r) => (

@@ -96,7 +96,7 @@ export function SchedulesPage(_props: PageProps) {
   return (
     <>
       <div className="row between">
-        <h1>Schedules</h1>
+        <h1>Schedules and scripts</h1>
         {tab === 'schedules' && <button className="primary" onClick={() => setEditing('new')}>New schedule</button>}
       </div>
       <div className="tabs" role="tablist">
@@ -124,7 +124,7 @@ export function SchedulesPage(_props: PageProps) {
                   </tr>
                 ))}
                 {list.data && !list.data.schedules.length && (
-                  <tr><td colSpan={6} className="empty">No schedules yet. A schedule runs a script from the library, or installs a software package, on the machines you pick: now, once, on a recurring time, or in each machine's maintenance window.</td></tr>
+                  <tr><td colSpan={6} className="empty">No schedules yet. A schedule runs a script from the library, or installs a software package, on the machines you pick: now, once, on a recurring time, or in each machine's maintenance window. Start with a script under Script library, then New schedule. Patching needs no schedule: rings decide when.</td></tr>
                 )}
               </tbody>
             </table>
@@ -401,7 +401,7 @@ function ScheduleForm({ schedule, preset, onClose, onSaved }: { schedule: Schedu
               {t.name} <span className="faint">{t.kind}</span>
             </label>
           ))}
-          {!allTargets.length && <span className="muted">No Linux or Windows targets yet.</span>}
+          {!allTargets.length && <span className="muted">No Linux or Windows machines yet: add one under Machines first.</span>}
         </div>
       )}
       {targeting.kind === 'ring' && (

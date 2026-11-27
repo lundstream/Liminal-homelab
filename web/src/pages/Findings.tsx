@@ -161,13 +161,13 @@ export function FindingsPage(_props: PageProps) {
           </span>
         </div>
       )}
-      {view === 'open' && <PendingFixes targetLink={(id) => `/targets?focus=${id}`} />}
+      {view === 'open' && <PendingFixes targetLink={(id) => `/machines/${id}#updates`} />}
       <div className="tabs">
         {(['open', 'acknowledged', 'resolved'] as View[]).map((v) => (
           <button key={v} className={view === v ? 'active' : ''} onClick={() => setView(v)}>{v[0].toUpperCase() + v.slice(1)}</button>
         ))}
       </div>
-      {data.data && !groups.length && <div className="card empty">{view === 'open' ? 'No open findings.' : 'Nothing here.'}</div>}
+      {data.data && !groups.length && <div className="card empty">{view === 'open' ? 'No open findings. Findings are the known vulnerabilities on your machines: pending security updates (from apt, dnf and Windows Update), and the container images Trivy scans. They appear after the first state collection of a machine you add under Machines, and after the first image scan.' : view === 'acknowledged' ? 'Nothing acknowledged. A finding without a fix can be acknowledged with a reason and a date to look again.' : 'Nothing resolved yet. A finding is resolved when its update is installed or its image replaced.'}</div>}
       <div className="stack">
         {groups.map(([k, list]) => {
           const [targetId, subject] = k.split('|');
@@ -177,8 +177,8 @@ export function FindingsPage(_props: PageProps) {
             <div className="card" key={k} id={`group-${k}`}>
               <div className="row between" style={{ padding: '9px 14px', cursor: 'pointer' }} onClick={() => toggle(k)}>
                 <div className="row">
-                  <strong>{subject || targetName(targetId)}</strong>
-                  <span className="muted small">{subject ? `container on ${targetName(targetId)}` : [...new Set(list.map((f) => SOURCE[f.source] ?? f.source))].join(', ')}</span>
+                  <strong>{subject ? subject : <Link to={`/machines/${targetId}`}>{targetName(targetId)}</Link>}</strong>
+                  <span className="muted small">{subject ? <>container on <Link to={`/machines/${targetId}#containers`}>{targetName(targetId)}</Link></> : [...new Set(list.map((f) => SOURCE[f.source] ?? f.source))].join(', ')}</span>
                   {(['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'UNKNOWN'] as Severity[]).filter((s) => counts[s]).map((s) => (
                     <Badge key={s} kind={SEV_KIND[s]}>{counts[s]} {s.toLowerCase()}</Badge>
                   ))}

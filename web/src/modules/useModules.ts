@@ -20,7 +20,7 @@ export interface ModuleInfo {
   entitled: boolean;
   problem: string | null;
   restartNeeded: boolean;
-  pages: Array<{ path: string; title: string; nav?: boolean }>;
+  pages: Array<{ path: string; title: string; nav?: boolean; group?: 'overview' | 'machines' | 'patching' }>;
 }
 
 export const PERMISSION_TEXT: Record<ModulePermission, string> = {

@@ -9,7 +9,7 @@ your notifications when fewer days remain than the number you choose (21 by defa
 
 | Source | Address | How |
 | --- | --- | --- |
-| Each Proxmox node under Targets | its address and API port (8006 unless you set another) | a TLS handshake |
+| Each Proxmox node under Machines | its address and API port (8006 unless you set another) | a TLS handshake |
 | The backup server of Settings, Backups | its address and port (8007 by default) | a TLS handshake |
 | This app | the certificate file it serves (`LIMINAL_TLS_CERT`, `/etc/liminal/tls/cert.pem` on a standard install) | read from the file, no connection; nothing when the app serves plain http |
 | Addresses you add | one host name or IP address and one port, with a name if you like (at most 50) | a TLS handshake |
@@ -80,7 +80,7 @@ certificate read before, so an unreachable server's certificate is told when it 
 ## Renewing
 
 - **A Proxmox node**: renew or upload it on the node (System, Certificates in its web interface).
-  The app pins each node's certificate, so confirm the new fingerprint under Targets afterwards.
+  The app pins each node's certificate, so confirm the new fingerprint with the node's **Test** afterwards (Machines, the node).
 - **The backup server**: renew it there (Configuration, Certificates), then confirm the new
   fingerprint in Settings, Backups.
 - **This app**: put a new `cert.pem` and `key.pem` in `/etc/liminal/tls/` (owned by uid 1000, the

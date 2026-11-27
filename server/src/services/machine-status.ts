@@ -218,7 +218,7 @@ export async function machineStatus(ctx: AppContext): Promise<MachineStatus> {
     r.push(...activeReasons(own.active, t.name));
     // The connection test's verdict, kept on the target.
     const msg = firstLine(t.statusMessage);
-    if (t.status === 'untrusted') r.push({ state: 'problem', label: 'Identity changed', text: `Its identity is not the one trusted: compare it and confirm it under Targets${msg ? ` (${msg})` : ''}`, at: iso(t.lastCheckedAt), jobId: null });
+    if (t.status === 'untrusted') r.push({ state: 'problem', label: 'Identity changed', text: `Its identity is not the one trusted: compare it and confirm it with the machine's Test${msg ? ` (${msg})` : ''}`, at: iso(t.lastCheckedAt), jobId: null });
     else if (t.status === 'auth_failed') r.push({ state: 'problem', label: 'Sign-in fails', text: `It answers, but signing in fails${msg ? `: ${msg}` : ''}`, at: iso(t.lastCheckedAt), jobId: null });
     else if (t.status === 'unreachable') r.push({ state: 'down', label: 'Unreachable', text: `It does not answer${msg ? `: ${msg}` : ''}`, at: iso(t.lastCheckedAt), jobId: null });
     else if (t.status === 'error') r.push({ state: 'problem', label: 'Test failed', text: `The last connection test failed${msg ? `: ${msg}` : ''}`, at: iso(t.lastCheckedAt), jobId: null });
@@ -254,7 +254,8 @@ export async function machineStatus(ctx: AppContext): Promise<MachineStatus> {
     r.push(...heldReason(own.held));
     if (t.kind !== 'proxmox') r.push(...policyReasons(polTarget.get(t.id)));
     r.push(...(extra.get(t.id) ?? []));
-    rows.push(decide(`target:${t.id}`, t.kind, t.name, where, `/targets?focus=${t.id}`, r));
+    // Item 53: every list links to the machine's own page.
+    rows.push(decide(`target:${t.id}`, t.kind, t.name, where, `/machines/${t.id}`, r));
 
     // Its containers (Docker hosts).
     for (const c of items.filter((i) => i.targetId === t.id && i.kind === 'container' && !i.vanishedAt)) {
@@ -268,7 +269,7 @@ export async function machineStatus(ctx: AppContext): Promise<MachineStatus> {
       if (c.data.self) cr.push({ state: 'ok', label: 'Healthy', text: 'Part of this app', at: null, jobId: null });
       else cr.push(...policyReasons(polContainer.get(c.id)));
       cr.push(...(extra.get(c.id) ?? []));
-      rows.push(decide(`container:${c.id}`, 'container', c.name, `on ${t.name}`, `/targets?focus=${t.id}`, cr));
+      rows.push(decide(`container:${c.id}`, 'container', c.name, `on ${t.name}`, `/machines/${t.id}#containers`, cr));
     }
   }
 
@@ -279,7 +280,7 @@ export async function machineStatus(ctx: AppContext): Promise<MachineStatus> {
     const running = g.data.status === 'running';
     const nd = node ? nodeDown(node) : null;
     rows.push(decide(`guest:${g.id}`, g.kind as 'vm' | 'lxc', g.name, `${g.kind === 'lxc' ? 'Container' : 'VM'} ${String(g.data.vmid ?? '')} on ${String(g.data.node ?? node?.name ?? '')}`, '/', [
-      { state: 'listed', label: running ? 'Running' : 'Stopped', text: `${running ? 'Running' : `Stopped (${String(g.data.status ?? 'unknown')})`} in Proxmox; not added as a target, so only listed${nd ? `; its node ${node!.name} does not answer` : ''}`, at: iso(g.lastSeenAt), jobId: null, when: 'seen' },
+      { state: 'listed', label: running ? 'Running' : 'Stopped', text: `${running ? 'Running' : `Stopped (${String(g.data.status ?? 'unknown')})`} in Proxmox; not added under Machines, so only listed${nd ? `; its node ${node!.name} does not answer` : ''}`, at: iso(g.lastSeenAt), jobId: null, when: 'seen' },
     ]));
   }
 

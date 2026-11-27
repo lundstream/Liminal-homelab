@@ -2,7 +2,7 @@
 
 **Status** (in the menu after Overview) lists every machine and every container the app knows,
 with one state each and, when it is not healthy, why, in plain words. Problems come first. Each
-row links to the machine (its row under Targets) and, when a job explains the state, to that job.
+row links to the machine's own page (Machines) and, when a job explains the state, to that job.
 The page updates itself every 30 seconds.
 
 Nothing is probed for this page. There is no agent and no extra connection: every reason comes
@@ -107,7 +107,7 @@ without a referrer and without access to the page that opened it (`rel="noopener
   to anyone who sees the page); anything else is refused when saved.
 - **The app never visits them**: it does not fetch, probe or check whether they answer. They are links
   for your browser.
-- **Suggestions** come only from what the app already knows: each Proxmox node under Targets (its API
+- **Suggestions** come only from what the app already knows: each Proxmox node under Machines (its API
   port), the backup server of Settings, Backups, and the app's own address from Settings, Mail. Nothing
   is found by looking around the network, and nothing is added until you choose *Add…* and *Save*.
 - **On the wall view** only when you tick *Show these links on the wall view* on the page.

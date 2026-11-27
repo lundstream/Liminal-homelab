@@ -91,7 +91,7 @@ export function MailSection() {
     <div className="card pad">
       <h2 style={{ marginTop: 0 }}>Mail</h2>
       <p className="muted small">
-        Rollbacks, jobs stopped without a safety net, approvals, unreachable targets and missed deadlines are mailed right away; a summary
+        Rollbacks, jobs stopped without a safety net, approvals, unreachable machines and missed deadlines are mailed right away; a summary
         comes once a week. Mail is the only channel; nothing else leaves the app.
       </p>
       <ErrorNote error={save.error} />
@@ -207,7 +207,7 @@ export function NotificationsSection() {
       <ErrorNote error={save.error || act.error} />
       <div className="form-grid">
         <div className="field">
-          <label>Mail when a target is unreachable for (hours)</label>
+          <label>Mail when a machine is unreachable for (hours)</label>
           <input value={form.unreachableHours} inputMode="numeric" onChange={(e) => setForm({ ...form, unreachableHours: Number(e.target.value) || 0 })} />
         </div>
         <div className="field">

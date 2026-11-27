@@ -115,7 +115,7 @@ let tunnel;
 try {
   await signIn(page);
   await apiLogin();
-  await open(page, '/targets', 'Add target');
+  await open(page, '/machines', 'Add machine');
   await sleep(500);
   recording = true;
   const loop = frameLoop();
@@ -153,8 +153,8 @@ try {
   await sleep(5000);
 
   // Step 3: Patch now, and the job page live to its end.
-  await nav('Targets');
-  await page.waitText('Add target');
+  await nav('Machines');
+  await page.waitText('Add machine');
   await sleep(1500);
   mark('patch dialog opened');
   await rowButton('Patch');

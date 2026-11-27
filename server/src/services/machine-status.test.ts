@@ -73,11 +73,11 @@ test('every machine and container has a row; guests that are not targets are lis
   const d = await row('docker01');
   assert.equal(d.state, 'ok');
   assert.equal(d.where, 'VM 101 on pve');
-  assert.equal(d.link, `/targets?focus=${docker01.id}`);
+  assert.equal(d.link, `/machines/${docker01.id}`);
   assert.match(d.reasons[0].text, /Not in a ring/);
   const pbs = await row('pbs');
   assert.equal(pbs.state, 'listed');
-  assert.match(pbs.reasons[0].text, /Running in Proxmox; not added as a target/);
+  assert.match(pbs.reasons[0].text, /Running in Proxmox; not added under Machines/);
   assert.equal((await row('pve')).state, 'ok');
 
   const res = await app.inject({ method: 'GET', url: '/api/v1/status/machines', headers: { cookie } });
