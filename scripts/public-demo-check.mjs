@@ -165,6 +165,12 @@ async function checkEdge() {
   expect(/ 405 /.test(first(trace)), `TRACE is refused: ${first(trace)}`);
   const smuggle = await raw('POST /api/v1/auth/login HTTP/1.1\r\nHost: a\r\nContent-Length: 4\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\nGET /api/v1/audit HTTP/1.1\r\nHost: a\r\n\r\n');
   expect(/ 400 /.test(first(smuggle)), `Content-Length with Transfer-Encoding (request smuggling) is refused: ${first(smuggle)}`);
+  // Another spelling of /api/v1/audit (the router decodes escapes): the edge refuses it, and the app
+  // behind it would answer 401 without a session (found in item 57; it answered the log before).
+  for (const p of ['/%61pi/v1/audit', '/api/v1/%61udit', '/api%2fv1%2faudit']) {
+    const esc = await raw(`GET ${p} HTTP/1.1\r\nHost: a\r\nConnection: close\r\n\r\n`);
+    expect(/ 400 /.test(first(esc)), `the escaped path ${p} is refused: ${first(esc)}`);
+  }
   const big = await fetch(`${BASE}/api/v1/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-liminal': '1' }, body: JSON.stringify({ username: 'demo', password: 'x'.repeat(70 * 1024) }) });
   expect(big.status === 413, `a 70 KB body is refused: ${big.status}`);
   const host = await fetch(`${BASE}/api/v1/health`, { headers: { 'x-forwarded-host': 'evil.example', 'x-forwarded-proto': 'https' } });
