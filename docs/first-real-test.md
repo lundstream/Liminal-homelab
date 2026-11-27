@@ -122,7 +122,7 @@ The key comes next, from the app.
 ### 2. Add the target
 
 1. **Machines**, **Add machine**. Type *Linux*, Name: the VM's name, Address: its
-   IP address, SSH key: *New key for this target (recommended)*, SSH user on the
+   IP address, SSH key: *New key for this machine (recommended)*, SSH user on the
    machine: `liminal`. **Add machine**. (The link to the Proxmox VM is made
    automatically by the VM's address; *Runs in Proxmox guest* is in the target's
    **Edit** form, for the rare case it does not match.)
@@ -382,7 +382,7 @@ guide only tried to create the rule, which did nothing there).
 ### 2. Add the target and authorize the key
 
 1. **Machines**, **Add machine**. Type *Windows*, Name: the VM's name, Address: its
-   IP address, SSH key: *New key for this target (recommended)*, SSH user on the
+   IP address, SSH key: *New key for this machine (recommended)*, SSH user on the
    target: an account in the local Administrators group, for example
    `Administrator`. **Add machine**.
 2. The dialog shows the public key. **Copy** it. In the administrator PowerShell:
@@ -495,7 +495,7 @@ Debian 13 VM, and the same with a PowerShell script on Windows Server 2025 on 27
 
 - Scenario A done: the Linux VM is a target, linked to its Proxmox VM, with your
   `before-test` snapshot. Roll it back to `before-test` first if B left it changed.
-- The app is up to date with `main` (the menu has **Schedules**). If it is older, on the
+- The app is up to date with `main` (the menu **Patching** has **Schedules and scripts**). If it is older, on the
   app VM, as root:
 
   ```sh
@@ -507,7 +507,7 @@ Debian 13 VM, and the same with a PowerShell script on Windows Server 2025 on 27
 
 ### 1. The script
 
-**Schedules**, **Script library**, **New script**:
+**Patching**, **Schedules and scripts**, **Script library**, **New script**:
 
 - Name `scenario-d`, Language *Shell (Linux, as root)*.
 - Script:
@@ -610,7 +610,7 @@ value and by command ran there for real on 27 November.
   1.1.3 expected" (or an older 1.1). The row, **Helper**, **Install**: the job ends with
   version 1.1.3. If C ran on the current build, it is already 1.1.3.
 - **The Software module on**: **Settings**, **Modules**, *Software installation*, on,
-  then **Restart** (the app is back within a minute). The menu now has **Software**.
+  then **Restart** (the app is back within a minute). The menu **Patching** now has **Software**.
 - For the winget part: winget on the VM. Windows Server 2025 has it; on 2019 and 2022
   install App Installer for all users first, or skip the winget part. The VM's
   **Preflight** has a line *winget (software installs)*: it names the winget it found,
@@ -639,7 +639,7 @@ Keep the SHA-256 the last line prints.
 
 ### 2. Add it
 
-**Software**, **Add a package**:
+**Patching**, **Software**, **Add a package**:
 
 - Name `Scenario E`, *Windows: a zip package*.
 - *Zip file*: `C:\temp\scenario-e.zip`. The form shows its size and SHA-256: compare
@@ -666,13 +666,13 @@ exist"; a command rule is shown, but the command runs only in a real run, never 
    C:\ProgramData\LiminalHelper\inbox` lists nothing (cleaned up).
 2. **Run now** again. **You should see:** "Already installed: C:\Program
    Files\ScenarioE\hello.txt exists; nothing to do", and no snapshot taken.
-3. **Software**, the package, **Remove from…**: the form opens with *Uninstall*; tick
+3. **Patching**, **Software**, the package, **Remove from…**: the form opens with *Uninstall*; tick
    the VM, *Run now only*, **Save and dry run**, then **Run now**. It ends "Removed
    ...". On the VM the folder `C:\Program Files\ScenarioE` is gone.
 
 ### 4. winget
 
-**Software**, **Add a package**: Name `7-Zip`, *Windows: winget*, winget id
+**Patching**, **Software**, **Add a package**: Name `7-Zip`, *Windows: winget*, winget id
 `7zip.7zip`. **Save**, **Pick machines and a schedule**, the VM, *Run now only*,
 **Save and dry run**.
 

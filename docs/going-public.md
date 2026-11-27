@@ -49,6 +49,21 @@ server tokens of items 39 and 48 were deleted with their server and could not be
 the lab's setup script wrote them only into `.dev/lab/` and handed the storage's one to the host on
 standard input, never on a command line, and the app shows only that a secret is set.
 
+Run again on 27 November at 10:01 UTC, at the close of brief continuation 8 (items 52 to 58), over every
+branch after the merge into `main` (ba358ff), 141 commits scanned: 56 findings, all of the classes in
+section 2. The seven new ones: two from continuation 7's closing commit after its scan (its gate's
+host-key fingerprint, and this file naming a test value), and five from this session: the host-key
+fingerprint in the gate's text of item 58, RFC 6455's sample WebSocket key (`dGhlIHNhbXBsZSBub25jZQ==`) in
+`server/src/demo/edge.test.ts` and `scripts/public-demo-check.mjs`, and RFC 6238's test secret (the
+base32 of `12345678901234567890`) in `server/src/lib/qr.test.ts`: published test values. The check of
+the lab's secret files in `.dev/lab/` (16 values: the passwords, the Proxmox token secret, the app's
+secret key on lab-app, the lab admin's private key lines) against the whole patch history of every
+branch found none of the secret ones; what matched were names that are not secret (the app's
+address, the token id, two user names). The second factor's key of the lab runs (items 55 and 58)
+lived only in `.dev/lab/totp.json` while the runs lasted and was deleted after each; it is hidden in
+every screenshot. The two test versions of item 56 were tagged only in the lab's own repository on
+lab-app and went with its rollback to `before-56`.
+
 ## 2. Findings
 
 ### Secrets: none real
@@ -62,6 +77,8 @@ standard input, never on a command line, and the app shows only that a secret is
 | `pbs-secret-0f1e2d3c` | `server/src/services/backups.test.ts` | 1b95769 (26 Nov) | no: a test value for the backup server's token |
 | An OpenSSH private-key header | `server/src/jobs/diagnostics.test.ts` | a51cb4e (20 Nov) | no: a three-line stub without key material, testing the redaction |
 | Three private keys of test certificates (`long.key`, `expiring.key`, `expired.key`) | `server/src/test/tls/` | item 50 (27 Nov) | no: test material made by `make-fixtures.sh` for the certificate watch's tests against local TLS servers; they protect nothing and sign nothing outside the tests |
+| RFC 6455's sample `Sec-WebSocket-Key` | `server/src/demo/edge.test.ts`, `scripts/public-demo-check.mjs` | ce2bfb5 (27 Nov) | no: the standard's own example value, sent to check that the public demo's edge refuses an upgrade |
+| RFC 6238's test secret in base32 (`GEZDGNBV...`) | `server/src/lib/qr.test.ts` | 1e17bf9 (27 Nov) | no: the standard's published test key, encoded into QR codes in the tests |
 
 No `.pem`, `.key`, `.env`, `id_*` or `.dev/` file was ever committed, and no file was ever
 deleted from the history. Every Proxmox token secret in the repository is synthetic

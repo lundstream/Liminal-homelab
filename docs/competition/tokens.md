@@ -20,21 +20,24 @@ en avgränsad uppgift, till exempel en granskning. Varje svar från modellen rä
 | `8cf83d04` | Fortsättning 4: det första riktiga testet på labbet | 25 nov 21.31 till 26 nov 03.38 | 1 | 1 424 | 594 259 | 1 145 026 | 356 112 011 | 357 852 720 | 92,07 USD |
 | `5efa9355` | Fortsättning 5: webbplatsens löften, licensen, utseendet, två moduler | 26 nov 07.33 till 22.57 | 3 | 2 850 | 1 015 016 | 2 389 707 | 543 217 865 | 546 625 438 | 146,53 USD |
 | `8ee733ee` | Fortsättning 6: tokens, status, egen patchstatus, säkerhetskopior, tjänster utanför, portaler, kanaler | 26 nov 23.15 till 27 nov 01.47 | 2 | 1 294 | 535 791 | 1 170 859 | 311 422 509 | 313 130 453 | 78,92 USD (till kl. 01.45) |
-| `6dc5f002` | Fortsättning 7: demon, README, installationsguiden, CVE i väntande uppdateringar, det låtsade gjort riktigt, inventering, certifikat, avslut | 27 nov 02.01 till 06.43 | 3 | 2 948 | 1 179 453 | 2 670 460 | 607 767 025 | 611 619 886 | inte mätt |
+| `6dc5f002` | Fortsättning 7: demon, README, installationsguiden, CVE i väntande uppdateringar, det låtsade gjort riktigt, inventering, certifikat, avslut | 27 nov 02.01 till 06.48 | 3 | 2 996 | 1 207 077 | 2 702 529 | 620 731 247 | 624 643 849 | 166,19 USD |
+| `59b4f97d` | Fortsättning 8: inspelningen, appen vid första ögonkastet, planen, inloggningen, självuppdateringen, en publik demo, avslut | 27 nov 07.32 till 11.08 (mätt) | 4 | 2 628 | 1 260 351 | 3 033 013 | 538 396 902 | 542 692 894 | 152,21 USD (till kl. 11.08) |
 | **De fyra första** | | | | **6 974** | **3 652 833** | **6 953 614** | **1 569 158 976** | **1 579 772 397** | **440,80 USD** |
-| **Alla sex** | | | | **11 216** | **5 368 077** | **10 794 933** | **2 488 348 510** | **2 504 522 736** | **519,72 USD för de fem första till 27 nov kl. 01.45; resten inte mätt** |
+| **Alla sju** | | | | **13 892** | **6 656 052** | **13 860 015** | **3 039 709 634** | **3 060 239 593** | **838,12 USD: de fem första till 27 nov kl. 01.45, den sjätte hela, den sjunde till kl. 11.08** |
 
 Sessionen `8ee733ee` är nu räknad till sitt slut kl. 01.47, med slutrapporten; kl. 01.45 gav skriptet och
-ccusage samma tal, 304 944 626, och listpriset gäller det läget. Sessionen `6dc5f002` är mätt kl. 06.43
-den 27 november, efter punkt 51:s granskning, grind och sammanslagning; det som skrevs därefter, de sista
-dokumenten och slutrapporten, är inte med. Dess listpris är inte mätt: ccusage kunde inte köras inifrån
-sessionen. Ägaren kan få det med `npx --yes ccusage@latest session --since 20261127`.
+ccusage samma tal, 304 944 626, och listpriset gäller det läget. Sessionen `6dc5f002` är nu räknad till sitt slut kl. 06.48 den
+27 november, med slutrapporten; i session 8 kunde ccusage köras, och det gav samma tal som skriptet, 624 643 849, och
+listpriset 166,19 USD. Sessionen `59b4f97d` är mätt kl. 11.08 den 27 november, efter punkt 58:s granskning,
+rättelser, grind, sammanslagning och labbets städning; skriptet och ccusage gav då samma tal, 542 692 894. Det som
+skrevs därefter, de sista dokumenten och slutrapporten, är inte med. Fyra underagenter räknas till den: två som
+byggde punkt 55 och 57, granskaren i punkt 58 och en som prövade påståendena i README och bildtexterna åt granskningen.
 
 Listpriset är vad samma token skulle ha kostat genom API:t till ordinarie pris, enligt ccusage.
 Alla sessioner kördes inom ett abonnemang, så den kostnaden betalades aldrig.
 
 **Skriptet och ccusage stämmer på token när.** För varje session ovan ger
-`token-usage.ps1` exakt samma summa som ccusage, underagenterna inräknade (den sjunde är inte kontrollerad med ccusage). Ägaren körde ccusage
+`token-usage.ps1` exakt samma summa som ccusage, underagenterna inräknade. Ägaren körde ccusage
 den 26 november kl. 21.20 och fick 1 546 875 777 token för de fyra sessionerna; skriptet ger
 samma tal för loggarna fram till den tiden (`pwsh scripts/token-usage.ps1 -Until '2026-11-26 21:20'`).
 Sessionen `dfcba0fd` den 20 november hör till ett annat projekt och är inte med.
@@ -98,9 +101,11 @@ den). Appen sparade tre anrop: 29 + 6, 1 234 + 304 och 1 744 + 262 token (prompt
 som Ollamas serverlogg har för hela prompten och svaret. Bilden är
 `screens/real/T35-3-tokens-used-dark.png`. De tre anropen är inte med i tabellen ovan.
 
+Session 8 gjorde inga anrop till den lokala modellen: inget av det som byggdes då använder en språkmodell.
+
 Jämfört med molnet är det litet. Lokalt blev det sammanlagt 89 630 token: 71 656 i prompter och
 17 974 i svar, de 35 återfunna anropen och de tre som appen själv räknade i den riktiga körningen.
-I molnet blev det 2,5 miljarder för alla sex sessionerna, varav drygt 5,3 miljoner skrivna av
+I molnet blev det drygt 3 miljarder för alla sju sessionerna, varav drygt 6,6 miljoner skrivna av
 modellen. Den lokala modellen gör ett avgränsat jobb i den färdiga appen; det stora arbetet var att
 bygga den.
 
