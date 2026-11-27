@@ -412,7 +412,7 @@ export async function startRun(ctx: AppContext, s: ScheduleRow, opts: RunOptions
       const job = await kind.forTarget(ctx, s.what, row);
       const jobId = crypto.randomUUID();
       const secrets: Record<string, string> = {};
-      for (const [name, sealed] of Object.entries(s.secrets)) secrets[name] = ctx.box.seal(ctx.box.open(sealed, secretContext(s.id, name)), jobSecretContext(jobId, name));
+      for (const [name, sealed] of Object.entries(s.secrets)) secrets[name] = ctx.box.reseal(sealed, secretContext(s.id, name), jobSecretContext(jobId, name));
       const created1 = await createJob(ctx, {
         id: jobId, type: kind.jobType, target: row, dryRun, trigger: 'schedule', createdBy: opts.userId ?? null,
         params: {

@@ -18,18 +18,55 @@ export const users = pgTable('users', {
   passwordHash: text().notNull(),
   createdAt: tz().notNull().defaultNow(),
   lastLoginAt: tz(),
+  /**
+   * Item 55: the second factor's secret, sealed (`user:<id>:totp`). Set and with no `totpEnabledAt`, the
+   * owner is setting it up and it is not asked at sign-in yet.
+   */
+  totpSecret: text(),
+  totpEnabledAt: tz(),
+  /** The last time step a code was accepted for: a step is never accepted twice (RFC 6238 section 5.2). */
+  totpLastStep: integer(),
 }, (t) => [uniqueIndex('users_username_uq').on(sql`lower(${t.username})`)]);
 
 export const sessions = pgTable('sessions', {
   /** sha256 of the cookie token; the token itself is never stored. */
   id: text().primaryKey(),
+  /** Item 55: how the sessions list and "End" name a session; never the token or its hash. */
+  publicId: uuid().notNull().defaultRandom(),
   userId: uuid().notNull().references(() => users.id, { onDelete: 'cascade' }),
   createdAt: tz().notNull().defaultNow(),
   lastSeenAt: tz().notNull().defaultNow(),
   expiresAt: tz().notNull(),
   ip: text(),
   userAgent: text(),
-}, (t) => [index('sessions_user_idx').on(t.userId)]);
+  /** Item 55: when a code was last entered on this session before a dangerous action (it counts 5 minutes). */
+  stepUpAt: tz(),
+}, (t) => [index('sessions_user_idx').on(t.userId), uniqueIndex('sessions_public_id_uq').on(t.publicId)]);
+
+/** Item 55: ten recovery codes per user, each used once; only an HMAC of each is kept. */
+export const recoveryCodes = pgTable('recovery_codes', {
+  id: uuid().primaryKey().defaultRandom(),
+  userId: uuid().notNull().references(() => users.id, { onDelete: 'cascade' }),
+  codeHash: text().notNull(),
+  createdAt: tz().notNull().defaultNow(),
+  usedAt: tz(),
+}, (t) => [uniqueIndex('recovery_codes_user_hash_uq').on(t.userId, t.codeHash)]);
+
+export type SignInResult = 'success' | 'recovery_code' | 'code_asked' | 'wrong_password' | 'wrong_code' | 'unknown_user' | 'delayed';
+
+/** Item 55: every sign-in attempt, kept 90 days. The user name as typed (at most 64 characters). */
+export const signIns = pgTable('sign_ins', {
+  id: bigserial({ mode: 'number' }).primaryKey(),
+  ts: tz().notNull().defaultNow(),
+  username: text().notNull(),
+  userId: uuid().references(() => users.id, { onDelete: 'set null' }),
+  ip: text(),
+  /** The user agent, shortened ("Firefox 133 on Linux"). */
+  browser: text(),
+  result: text().$type<SignInResult>().notNull(),
+  /** The session it made (its public id), so the demo can show a visitor their own entries. */
+  sessionId: uuid(),
+}, (t) => [index('sign_ins_ts_idx').on(t.ts)]);
 
 // ---------------------------------------------------------------------------
 // Audit log: every action, with the user id (null = the system itself).
