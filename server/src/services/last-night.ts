@@ -115,7 +115,7 @@ export async function lastNight(ctx: AppContext, now = ctx.clock.now()): Promise
   const quiet = !lines.length;
   const counts = [
     patched.length && `${patched.length} patched`,
-    lines.filter((l) => l.kind === 'rolled_back').length && `${lines.filter((l) => l.kind === 'rolled_back').length} rolled back`,
+    rows.filter((j) => j.status === 'rolled_back').length && `${rows.filter((j) => j.status === 'rolled_back').length} rolled back`,
     lines.filter((l) => l.kind === 'stopped').length && `${lines.filter((l) => l.kind === 'stopped').length} stopped or failed`,
     lines.filter((l) => l.kind === 'decision').length && `${lines.filter((l) => l.kind === 'decision').length} for you to decide`,
   ].filter(Boolean);
