@@ -29,7 +29,8 @@ import crypto from 'node:crypto';
 import { DEMO_REFUSED, databaseEndpoint, installNetworkGuard } from './guard';
 import { DemoScanner } from './scanner';
 import { DEFAULTS as SETTING_DEFAULTS } from '../services/settings';
-import { certificateEndpoints } from '../services/certificates';
+import { certificateEndpoints, certificateOverview, checkCertificates } from '../services/certificates';
+import { machineStatus } from '../services/machine-status';
 
 let ctx: TestContext;
 let live: AppContext & { clock: TestContext['clock'] };
@@ -146,6 +147,18 @@ test('the history tells the story: good patches, a rollback, held versions, an a
   assert.doesNotMatch(status, /Mail is not set up/);
   const self = await selfState(live);
   assert.match(self.verdict.headline, /Not in the demo/);
+  // Item 60: the pretend home shows the changes. git01 passed its check after the rollback: healthy first, the
+  // rollback after it, in one short sentence with the whole text kept.
+  const gitRow = (await machineStatus(live)).rows.find((r) => r.name === 'git01')!;
+  assert.equal(gitRow.state, 'ok');
+  const rb = gitRow.reasons.find((r) => r.label === 'Rolled back')!;
+  assert.equal(rb.about, 'last-job');
+  assert.ok(rb.short && rb.short.length < rb.text.length, 'a short sentence, the whole text kept');
+  // Two made-up certificates as if read from addresses the owner added; the demo itself reads none.
+  const certs = (await certificateOverview(live)).certificates.filter((c) => c.source === 'manual');
+  assert.deepEqual(certs.map((c) => c.name).sort(), ['NAS', 'Reverse proxy']);
+  assert.ok(certs.every((c) => c.cert && c.ok), 'each with its certificate');
+  assert.equal(certs.find((c) => c.name === 'NAS')!.stage, 'expiring', 'one that expires soon, for the warning');
 });
 
 test('item 49: the Installed page has the story too: lists, versions that differ, the app\'s changes and changes outside it', async () => {
@@ -225,9 +238,12 @@ test('the demo cannot be pointed at a real machine: connections, mail, models, c
   const { createTarget } = await import('../services/targets');
   const [u] = await live.db.select().from(users);
   await assert.rejects(createTarget(live, u.id, { name: 'x', kind: 'linux', address: '10.0.0.9', newKey: { username: 'liminal' } }), /cannot be pointed at a real machine/);
-  // Item 50: the pretend home has no certificate to read: its node is fake:, no backup server, no TLS.
-  assert.deepEqual(await certificateEndpoints(live), []);
-  assert.deepEqual((await call('GET', '/api/v1/certificates')).json().certificates, []);
+  // Item 50: the pretend home has no certificate to read: its node is fake:, no backup server, no TLS. Item 60f: the
+  // only endpoints are the two made-up addresses of the seed, and a check reads nothing: their results stay as seeded.
+  assert.deepEqual((await certificateEndpoints(live)).map((e) => `${e.source} ${e.key}`).sort(), ['manual nas.home.arpa:5001', 'manual proxy.home.arpa:443']);
+  const before = JSON.stringify((await call('GET', '/api/v1/certificates')).json().certificates);
+  await checkCertificates(live);
+  assert.equal(JSON.stringify((await call('GET', '/api/v1/certificates')).json().certificates), before, 'nothing was read');
   // Looking around and the allowed actions work.
   assert.equal((await call('GET', '/api/v1/settings/general')).statusCode, 200);
   assert.equal((await call('POST', `/api/v1/targets/${(await target('files01')).id}/preflight`)).statusCode, 200);

@@ -3218,3 +3218,52 @@ holding the job.
   the correct behaviour on both). The races are made on purpose: one writer's read goes through, its write waits at a
   gate while the other writer runs, then the gate opens.
 
+**D-223 Item 60: the conclusion first everywhere, presentation only.** The reviewer rated the job page highest because it
+gives the conclusion first and the detail when wanted. These changes apply that elsewhere; nothing stored and nothing the
+planner decides changed (the Status page, the wall view and the machine page are computed on every request).
+- *Health now apart from the last job* (`services/machine-status.ts`): a reason can say `about: 'last-job'`. Such
+  reasons are told after the health now and never decide the row's state. Two kinds are: a rollback that passed its
+  check again ("Rolled back", the machine is healthy) and the versions it held back. Everything that says the machine is
+  not healthy now stays a reason of the health now: a rollback whose check still fails or whose machine does not answer,
+  and a failed or stopped job. Failed and stopped stay "not healthy" because they can leave a machine changed (a failed
+  rollback; a domain controller is stopped after a failed update without a rollback), so they cannot be called healthy.
+  The overview's verdict follows: "N machines healthy again after an update was rolled back" is a warning (it was a red
+  line), "N machines not healthy after a rollback" is critical; "Since yesterday evening" says "web-lab is healthy again:
+  it was rolled back after ..." The reports module skips the new title as it skipped the old one.
+- *One short sentence, the whole text one click away*: a reason has `short`, a line of last night `detail`. The Status
+  page, the machine page and the overview show the short sentence with *details*; the wall view shows only the short
+  sentence and a time, larger (26 px), with "Last job: ..." under a card and the last job's word beside a healthy
+  machine's name; the wall says "All N machines healthy" under the heading "Healthy" (it said "on plan"). The morning
+  message shares the code: each line is the short sentence with its detail under it, since a mail has no click.
+- *The night theme*: page `#0F1634` (was `#121A3A`), panels `#1C2753`, borders `#34417C`, quiet text `#B4BAD5`,
+  faint `#AAB1CF`. The table heads stay: the flare on them is the lowest pair (4.73:1) and would fall below 4.5:1 if they
+  were lighter. The brand's colours (mark, favicon, browser bar) are unchanged; the morning theme too.
+- *The updates dialog* is nearly as wide as the page (`Modal wide="page"`, at most 1400 px): the smaller change than
+  a page of its own.
+- *The plan*: days in a row with nothing planned are one line ("Mon, Nov 30 to Wed, Dec 2: nothing planned (windows
+  with nothing due: ...)"). The calendar keeps a cell per day.
+- *Certificates*: the expiry, the names and the issuer (a self-signed one says "itself") first; where it was read, the
+  issuer's full name, the dates, the fingerprint and when it was read are under *Technical details*.
+- *The demo shows each*: git01's rollback (healthy first), the folded quiet days (the ring *Windows servers* now opens
+  once a week, on the day the demo starts, still open as the visit begins), the wide dialog, and two made-up
+  certificates as if read from addresses the owner added (`seedDemoCertificates`: a NAS's self-signed one that expires
+  in ten days, a reverse proxy's from the home's own authority). The demo still reads no certificate: its check returns
+  at once, and its test now checks that a check leaves the seeded results as they were.
+- Left as it was: the inventory on the overview (as the brief says), the job page, the activity strip, every mail other
+  than the morning message.
+
+**D-224 Item 61: the texts say what the app knows, and no more.** The reviewer found that after the recorded rollback
+all 126 package versions of the run were held back, and that which single package made the check fail is not known,
+while the README, the entry text and parts of the app said "the version that failed is held back". The code was right
+(D-087: the versions a rolled-back job tried are held, each exactly, newer ones offered); the words claimed more. Every
+place that said or implied one known bad version now says: the versions that were part of the failed run are held back,
+newer ones are offered as usual, and the app does not know which package was at fault: README.md, README.sv.md,
+docs/setup-linux.md, docs/first-real-test.md, the competition texts, the rollback mail (`patch.ts`), the overview's
+verdict, the job page and the two tooltips ("held back" on an update and on a ring's member). Where a container
+rollback is described, it says that the previous image and its configuration are restored and that data in volumes is
+not rolled back (docs/setup-docker.md, the job page and the website already did; the READMEs' table and the entry text
+now do). Historical log lines in process.md that described item 18 as holding "exactly the version that was rolled back"
+were reworded to what item 18 did: the versions instead of the whole package. Not changed: the films (their caption says
+"the versions that were tried are held back", which is true) and the code comments that say "exact version", which
+mean "this version and not the package".
+

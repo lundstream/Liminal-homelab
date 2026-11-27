@@ -100,17 +100,29 @@ export function CertificateSettings() {
               <div><strong>{c.name}</strong> {c.sourceLabel !== c.name && <span className="small muted">{c.sourceLabel}{c.manualId && c.source !== 'manual' ? ', also added by you' : ''}</span>}</div>
               <DaysBadge c={c} />
             </div>
-            <div className="small mono wrap-any">{c.host ? `${c.host}:${c.port}` : 'its certificate file, read without a connection'}</div>
+            {/* Item 60f: the expiry, the names and the issuer first; the technical detail folded away until asked for. */}
             {c.cert && (
               <dl className="kv small" style={{ marginTop: 6 }}>
                 <dt>Expires</dt><dd>{formatDate(c.cert.notAfter)}{c.notYetValid && <> · <Badge kind="warn">not valid before {formatDate(c.cert.notBefore)}</Badge></>}</dd>
-                <dt>Issuer</dt><dd className="wrap-any">{c.cert.issuer}</dd>
-                <dt>Self-signed</dt><dd>{c.cert.selfSigned ? 'yes' : 'no'}</dd>
                 <dt>Names</dt><dd className="wrap-any">{c.cert.names.length ? c.cert.names.join(', ') : c.cert.subject ?? '–'}</dd>
-                <dt>Fingerprint</dt><dd className="mono wrap-any">{c.cert.fingerprint256}</dd>
-                <dt>Read</dt><dd>{formatDate(c.certAt)}</dd>
+                <dt>Issuer</dt><dd className="wrap-any">{c.cert.selfSigned ? 'itself (self-signed)' : c.cert.issuer}</dd>
               </dl>
             )}
+            <details className="cert-more small">
+              <summary>Technical details</summary>
+              <dl className="kv" style={{ marginTop: 6 }}>
+                <dt>Read from</dt><dd className="mono wrap-any">{c.host ? `${c.host}:${c.port}` : 'its certificate file, read without a connection'}</dd>
+                {c.cert && (
+                  <>
+                    <dt>Issuer</dt><dd className="wrap-any">{c.cert.issuer}</dd>
+                    <dt>Self-signed</dt><dd>{c.cert.selfSigned ? 'yes' : 'no'}</dd>
+                    <dt>Valid from</dt><dd>{formatDate(c.cert.notBefore)}</dd>
+                    <dt>SHA-256 fingerprint</dt><dd className="mono wrap-any">{c.cert.fingerprint256}</dd>
+                    <dt>Read</dt><dd>{formatDate(c.certAt)}</dd>
+                  </>
+                )}
+              </dl>
+            </details>
             <div className="small" style={{ marginTop: 6 }}>
               <span className="muted">Last checked {c.checkedAt ? formatDate(c.checkedAt) : 'not yet'}</span>
               {c.manualId && <> <button className="small danger" onClick={() => remove(c)} disabled={act.busy}>Remove</button></>}

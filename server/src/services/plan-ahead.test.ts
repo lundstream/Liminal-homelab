@@ -169,7 +169,10 @@ test('last night in sentences: patched, rolled back and why, held back, what wai
   const s = await lastNight(ctx);
   const text = s.lines.map((l) => l.text).join('\n');
   assert.match(text, /Patched 1 machine: night-ok \(installed 1 update/);
-  assert.match(text, /web-lab was rolled back after the health check failed \(.+\); it is healthy again and the versions it tried are held back\./);
+  // Item 60: how the machine is now first, in one short sentence; the check that failed is the line's detail.
+  assert.match(text, /^web-lab is healthy again: it was rolled back after the health check failed and the versions it tried are held back\.$/m);
+  const rb = s.lines.find((l) => l.kind === 'rolled_back')!;
+  assert.match(rb.detail ?? '', /^The health check failed \(.+\)\.$/);
   assert.match(text, /held back on web-lab/);
   assert.match(s.headline, /1 patched, 1 rolled back/);
   // The morning message goes out once, as an event the channels send at once.
@@ -177,7 +180,8 @@ test('last night in sentences: patched, rolled back and why, held back, what wai
   await maybeSendMorning(ctx);
   const sent = await ctx.db.select().from(events).where(eq(events.type, 'morning_summary'));
   assert.equal(sent.length, 1);
-  assert.match(sent[0].body, /web-lab was rolled back/);
+  assert.match(sent[0].body, /web-lab is healthy again: it was rolled back/);
+  assert.match(sent[0].body, /\n {2}The health check failed \(/, 'a mail has no click: the whole of it follows');
   // Off by default, and off means nothing.
   await setSetting(ctx, userId, 'notify.morningSummary', false);
   ctx.clock.set(new Date(2026, 11, 5, 7, 15));

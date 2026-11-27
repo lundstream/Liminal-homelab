@@ -82,7 +82,7 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 56 | 57 | The demo, safe enough to put on the internet (prepared, deployed nowhere) | done (attacked again by the reviewer of item 58) |
 | 57 | 58 | Close: review, gate, merge, docs, tokens, lab left ready, final report | done (main ba358ff, D-219) |
 | 58 | 59 | Three reported defects, each proven before it is fixed (brief continuation 9) | done (all three true; D-220 to D-222) |
-| 59 | 60 | The interface: health apart from the last job, short reasons, night contrast, wider updates dialog, the plan, certificates | not started |
+| 59 | 60 | The interface: health apart from the last job, short reasons, night contrast, wider updates dialog, the plan, certificates | done (D-223) |
 | 60 | 61 | What the texts say: what is held back after a rollback, what a container rollback restores, the entry text, the reviews | not started |
 | 61 | 62 | Close: review, gate, merge, stills, docs, tokens, lab left ready, final report | not started |
 | – | 10 | Proxmox host patching | on hold, waiting for real-machine test |
@@ -757,9 +757,13 @@ main only through the gate in item 62. Stability first: what is not clearly safe
   after (D-221). c. A cancel read before the runner's claim and written after it cancelled a job between its snapshot
   and its check; every job and step change is now conditional on the state it expects (D-222). 562 tests, 545 passed,
   17 skipped.
-- **60. The interface: not started.** Health now apart from the last job's result, short reasons with the full text a
-  click away, a little more contrast in the night theme, the updates dialog wider, idle days of the plan on one line,
-  the certificates' technical detail folded away.
+- **60. The interface: done.** Presentation only (D-223). A machine healthy again after a rollback is *Healthy* first,
+  the rollback and the held versions after it as *Last job*; a check still failing, a failed or stopped job stay "not
+  healthy" first; the overview's verdict and "Since yesterday evening" say it the same way. Reasons in one short sentence
+  with *details* for the whole of it; the wall view only short sentences and times, larger. The night theme a little
+  darker behind lighter panels and quiet text (contrast still 4.73:1 at the lowest). The updates dialog nearly page
+  wide, quiet days of the plan on one line, certificates' technical detail folded away. The demo shows each (a weekly
+  window for *Windows servers*, two made-up certificates); every demo page checked in both themes at 1360 and 390 px.
 - **61. What the texts say: not started.** After a rollback the versions of the failed run are held, not one known bad
   package; a container rollback restores the image and its configuration, not the data in volumes; the entry text; the
   two outside reviews in process.md and verktyg.md.

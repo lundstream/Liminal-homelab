@@ -77,11 +77,21 @@ export function PlanPage(_props: PageProps) {
             </div>
           )}
           <ol className="plan-list">
-            {days.map((d, i) => {
-              const all = byDay.get(dayKey(d)) ?? [];
-              const list = all.filter((e) => !idle(e));
-              const quiet = all.filter(idle);
-              if (!all.length) return null;
+            {quietRuns(days, byDay).map((run) => {
+              if (run.quiet) {
+                // Item 60e: days on which nothing is planned take one short line together, not a block each.
+                const first = run.days[0];
+                const last = run.days[run.days.length - 1];
+                const from = first.i === 0 ? (run.days.length === 1 ? `Today, ${dayName(first.d)}` : 'Today') : dayName(first.d);
+                const span = run.days.length === 1 ? from : `${from} to ${dayName(last.d)}`;
+                const rings = [...new Set(run.days.flatMap((x) => x.idle.map((e) => `${ringOf(e)} at ${time(e.at)}`)))];
+                return (
+                  <li key={first.i} className="plan-quiet-days small muted">
+                    {span}: nothing planned{rings.length > 0 && <> (windows with nothing due: {rings.join(', ')})</>}.
+                  </li>
+                );
+              }
+              const { d, i, list, idle: quiet } = run.days[0];
               return (
                 <li key={i}>
                   <h2>{i === 0 ? `Today, ${dayName(d)}` : dayName(d)}</h2>
@@ -101,6 +111,21 @@ export function PlanPage(_props: PageProps) {
       )}
     </>
   );
+}
+
+interface PlanDay { d: Date; i: number; list: PlanEntry[]; idle: PlanEntry[] }
+/** The 14 days as runs: each day with something planned on its own, and days in a row with nothing planned together. */
+export function quietRuns(days: Date[], byDay: Map<string, PlanEntry[]>): Array<{ quiet: boolean; days: PlanDay[] }> {
+  const runs: Array<{ quiet: boolean; days: PlanDay[] }> = [];
+  days.forEach((d, i) => {
+    const all = byDay.get(dayKey(d)) ?? [];
+    const day = { d, i, list: all.filter((e) => !idle(e)), idle: all.filter(idle) };
+    const quiet = day.list.length === 0;
+    const last = runs[runs.length - 1];
+    if (quiet && last?.quiet) last.days.push(day);
+    else runs.push({ quiet, days: [day] });
+  });
+  return runs;
 }
 
 function Entry({ e }: { e: PlanEntry }) {

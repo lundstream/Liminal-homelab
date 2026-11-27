@@ -32,6 +32,7 @@ import { CONTAINER_UPDATE } from '../jobs/container';
 import { approveJob, planPolicyJobs } from '../jobs/planner';
 import { wallOf } from '../policy/timing';
 import { DemoScanner } from './scanner';
+import { seedDemoCertificates } from '../services/certificates';
 import '../jobs/types';
 
 import { DEMO_PASSWORD, DEMO_USER } from './account';
@@ -192,10 +193,13 @@ export async function seedDemo(base: SeedBase, providers: ProviderRegistry, now:
   const byKind = (k: string) => ringRows.find((r) => r.kind === k)!;
   await updateRing(ctx, userId, byKind('test').id, { window: { days: [], start: hhmm(new Date(now.getTime() + 6 * HOUR), tz), durationMinutes: 120 } });
   await updateRing(ctx, userId, byKind('standard').id, { window: { days: [], start: hhmm(new Date(now.getTime() + 7 * HOUR), tz), durationMinutes: 180 } });
+  // Item 60e: once a week (the day it opened, open now), so the plan has days with nothing planned to show folded.
+  const opened = new Date(now.getTime() - 30 * 60_000);
+  const ow = wallOf(opened, tz);
   const windows = await createRing(ctx, userId, {
-    name: 'Windows servers', description: 'The domain controller: patched with approval, in a window that is open now in the demo.',
+    name: 'Windows servers', description: 'The domain controller: patched with approval, in a weekly window that is open now in the demo.',
     delayDays: 0, deadlineDays: 7, mode: 'approve', sortOrder: 40,
-    window: { days: [], start: hhmm(new Date(now.getTime() - 30 * 60_000), tz), durationMinutes: 240 },
+    window: { days: [new Date(Date.UTC(ow.y, ow.mo - 1, ow.d)).getUTCDay()], start: hhmm(opened, tz), durationMinutes: 240 },
   });
   for (const name of ['web-lab', 'dns01']) await setTargetRing(ctx, userId, t[name].id, byKind('test').id);
   for (const name of ['files01', 'docker01', 'git01']) await setTargetRing(ctx, userId, t[name].id, byKind('standard').id);
@@ -259,5 +263,7 @@ export async function seedDemo(base: SeedBase, providers: ProviderRegistry, now:
   demoSelfUpdates(world);
   await collectAllStates(ctx);
   await planPolicyJobs(ctx);
+  // Item 60f: two made-up certificates as if read from addresses the owner added (the demo reads none).
+  await seedDemoCertificates(ctx, userId);
   return userId;
 }

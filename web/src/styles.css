@@ -54,14 +54,14 @@
 /* Night: the website's sky. Healthy and restored is the aurora, failure the flare. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --bg: #121a3a;
-    --surface: #1b2550;
+    --bg: #0f1634;
+    --surface: #1c2753;
     --surface-2: #212c5b;
-    --border: #2c3868;
+    --border: #34417c;
     --border-strong: #3d4a82;
     --text: #e9ecf5;
-    --muted: #a7aecb;
-    --faint: #a0a8c8;
+    --muted: #b4bad5;
+    --faint: #aab1cf;
     --accent: #c9ccda;
     --accent-text: #121a3a;
     --accent-soft: #2c3768;
@@ -89,14 +89,14 @@
 }
 
 :root[data-theme='dark'] {
-  --bg: #121a3a;
-  --surface: #1b2550;
+  --bg: #0f1634;
+  --surface: #1c2753;
   --surface-2: #212c5b;
-  --border: #2c3868;
+  --border: #34417c;
   --border-strong: #3d4a82;
   --text: #e9ecf5;
-  --muted: #a7aecb;
-  --faint: #a0a8c8;
+  --muted: #b4bad5;
+  --faint: #aab1cf;
   --accent: #c9ccda;
   --accent-text: #121a3a;
   --accent-soft: #2c3768;
@@ -439,6 +439,8 @@ dl.kv dd { margin: 0; }
 .status-table td { vertical-align: top; }
 .status-name { font-weight: 600; }
 .status-why { min-width: 0; overflow-wrap: anywhere; max-width: 760px; }
+.status-last { margin-top: 6px; }
+.reason-full { display: block; margin-top: 4px; color: var(--muted); overflow-wrap: anywhere; }
 a.btn { display: inline-block; text-decoration: none; }
 a.btn:hover { background: var(--surface-2); text-decoration: none; }
 .wall { min-height: 100vh; padding: 28px 40px 48px; background: var(--bg); color: var(--text); font-size: 22px; line-height: 1.4; }
@@ -459,14 +461,15 @@ a.btn:hover { background: var(--surface-2); text-decoration: none; }
 .wall-card-head { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; flex-wrap: wrap; }
 .wall-card .badge { font-size: 16px; padding: 2px 10px; }
 .wall-name { font-family: var(--display); font-size: 30px; font-weight: 700; }
-.wall-reason { margin-top: 6px; }
+.wall-reason { margin-top: 6px; font-size: 26px; line-height: 1.3; }
+.wall-last { color: var(--warn); font-size: 18px; }
 .wall-meta { margin-top: 6px; color: var(--muted); font-size: 18px; }
 .wall-h2 { font-size: 18px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin: 10px 0 10px; }
 .wall-fine { list-style: none; padding: 0; margin: 0 0 28px; display: flex; flex-wrap: wrap; gap: 10px 26px; }
 .wall-fine li { display: inline-flex; align-items: center; gap: 10px; }
 .wall-fine .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--ok); }
 .wall-fine .status-listed .dot { background: var(--border-strong); }
-@media (max-width: 600px) { .wall { padding: 18px 16px 36px; font-size: 18px; } .wall-verdict { font-size: 34px; } .wall-name { font-size: 24px; } .wall-clock { font-size: 24px; } }
+@media (max-width: 600px) { .wall { padding: 18px 16px 36px; font-size: 18px; } .wall-verdict { font-size: 34px; } .wall-name { font-size: 24px; } .wall-clock { font-size: 24px; } .wall-reason { font-size: 20px; } }
 tr.focused { outline: 2px solid var(--focus); outline-offset: -2px; }
 @media (max-width: 640px) {
   .status-table thead { display: none; }
@@ -502,6 +505,8 @@ tr.focused { outline: 2px solid var(--focus); outline-offset: -2px; }
 .cert-list > li:first-child { border-top: 0; }
 .cert-head { display: flex; justify-content: space-between; align-items: baseline; gap: 4px 12px; flex-wrap: wrap; }
 .cert-list dl.kv dd { min-width: 0; }
+.cert-more { margin-top: 6px; }
+.cert-more summary, .more-text summary { cursor: pointer; color: var(--muted); }
 
 /* ---- item 53: the menu's groups, the search, a machine's page ---- */
 .top { position: sticky; top: 0; z-index: 10; }
@@ -569,3 +574,4 @@ td a:hover, .tree-row .name a:hover { text-decoration-color: currentColor; }
 }
 .plan-chip.plan-deadline.covered { background: var(--surface-2); color: var(--muted); }
 .plan-quiet { margin: 6px 0 0; }
+.plan-quiet-days { margin: 14px 0 0; padding: 6px 0; border-top: 1px solid var(--border); }

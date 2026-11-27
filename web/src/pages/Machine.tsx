@@ -6,7 +6,7 @@ import { useApi } from '../hooks';
 import { Link } from '../router';
 import { Badge, ErrorNote, StatusBadge, TimeAgo, formatDate } from '../components/ui';
 import { KIND_LABEL, type Credential, type StateSummary, type Target } from '../types';
-import { STATE_BADGE, type MachineRow, type StatusReason } from './Status';
+import { LastJob, ReasonText, STATE_BADGE, lastJobReasons, nowReasons, type MachineRow, type StatusReason } from './Status';
 import type { PageProps } from '../components/Shell';
 import { HealthChecksDialog, HelperDialog, PatchDialog, PreflightDialog } from '../components/TargetActions';
 import { TargetForm, TestDialog } from './Targets';
@@ -62,8 +62,7 @@ function Reason({ r }: { r: StatusReason }) {
   return (
     <li>
       <Badge kind={STATE_BADGE[r.state]}>{r.label}</Badge>{' '}
-      <span className="wrap-anywhere">{r.text}</span>
-      {r.at && <span className="faint small"> · {r.when ?? 'at'} {formatDate(r.at)}</span>}
+      <ReasonText r={r} />
       {r.jobId && <> · <Link to={`/jobs/${r.jobId}`} className="small">the job</Link></>}
     </li>
   );
@@ -127,7 +126,14 @@ export function MachinePage({ params }: PageProps) {
         {row ? (
           <>
             <p style={{ marginBottom: 6 }}><Badge kind={STATE_BADGE[row.state]}>{row.label}</Badge>{row.where && <span className="muted small"> · {row.where}</span>}</p>
-            <ul className="plain-list">{row.reasons.map((r, i) => <Reason key={i} r={r} />)}</ul>
+            {/* Item 60a: the health now first; what the last job did after it. */}
+            <ul className="plain-list">{nowReasons(row).map((r, i) => <Reason key={i} r={r} />)}</ul>
+            {lastJobReasons(row).length > 0 && (
+              <>
+                <h3 className="small muted" style={{ margin: '10px 0 4px' }}>From the last job</h3>
+                <ul className="plain-list">{lastJobReasons(row).map((r, i) => <Reason key={i} r={r} />)}</ul>
+              </>
+            )}
           </>
         ) : !m.status.error && <p className="muted">No state yet: the connection test has not run.</p>}
       </Section>
@@ -157,7 +163,7 @@ export function MachinePage({ params }: PageProps) {
               <thead><tr><th>Container</th><th>State</th><th>Why</th></tr></thead>
               <tbody>
                 {m.status.data!.containers.map((c) => (
-                  <tr key={c.key}><td>{c.name}</td><td><Badge kind={STATE_BADGE[c.state]}>{c.label}</Badge></td><td className="wrap-anywhere">{c.reasons[0]?.text}{c.jobId && <> · <Link to={`/jobs/${c.jobId}`}>the job</Link></>}</td></tr>
+                  <tr key={c.key}><td>{c.name}</td><td><Badge kind={STATE_BADGE[c.state]}>{c.label}</Badge></td><td className="wrap-anywhere">{nowReasons(c)[0] && <ReasonText r={nowReasons(c)[0]} />}{lastJobReasons(c)[0] && <div className="small"><LastJob r={lastJobReasons(c)[0]} /></div>}{c.jobId && <> · <Link to={`/jobs/${c.jobId}`}>the job</Link></>}</td></tr>
                 ))}
               </tbody>
             </table></div>

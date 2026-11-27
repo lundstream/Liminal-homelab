@@ -122,11 +122,13 @@ test('a rollback needs attention until a later job of the same kind succeeds', a
   assert.equal((await runToEnd(j.id)).status, 'rolled_back');
   let s = await computeStatus(ctx);
   const item = s.items.find((i) => i.key === 'rolled_back')!;
-  assert.equal(item.severity, 'critical');
+  // Item 60a: it passed its check again, so the machine is healthy: said first, and a warning, not a red line.
+  assert.equal(item.severity, 'warning');
+  assert.match(item.title, /^1 machine healthy again after an update was rolled back this week$/);
   assert.equal(item.link, `/jobs/${j.id}`);
   assert.match(item.detail, /docker01/);
   assert.ok(s.items.some((i) => i.key === 'held'), 'the version is held');
-  assert.equal(s.items[0].severity, 'critical', 'critical items come first');
+  assert.equal(s.items.some((i) => i.key === 'rolled_back_unhealthy'), false);
 
   // A second rollback of the same machine names it once, with how often (found on the lab, item 45).
   h.updates = [{ name: 'libfoo', currentVersion: '1.0', newVersion: '2.1', security: false, severity: null }];

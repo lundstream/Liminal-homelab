@@ -12,6 +12,7 @@ import { scheduleAttention } from './schedules';
 import { backupAttention } from './backups';
 import { kevWaiting, someCves } from './update-fixes';
 import { certificateAttention } from './certificates';
+import { jobOutcome } from '../jobs/story';
 
 export interface AttentionItem {
   key: string;
@@ -60,7 +61,7 @@ export async function computeStatus(ctx: AppContext): Promise<Status> {
   // schedule are told per schedule below, with a link to it (item 16.5).
   const recent = (await ctx.db.select({
     id: jobs.id, type: jobs.type, status: jobs.status, dryRun: jobs.dryRun, targetId: jobs.targetId, subject: jobs.subject,
-    finishedAt: jobs.finishedAt, summary: jobs.summary, targetName: targets.name, scheduleId: jobs.scheduleId,
+    finishedAt: jobs.finishedAt, summary: jobs.summary, targetName: targets.name, scheduleId: jobs.scheduleId, memo: jobs.memo,
   }).from(jobs).leftJoin(targets, eq(targets.id, jobs.targetId))
     .where(and(isNotNull(jobs.finishedAt), gte(jobs.finishedAt, new Date(now.getTime() - 7 * DAY))))
     // Jobs that finished in the same instant: the later one counts as the last (D-174).
@@ -75,11 +76,22 @@ export async function computeStatus(ctx: AppContext): Promise<Status> {
     return [...n].map(([name, c]) => (c > 1 ? `${name} (${c} times)` : name));
   };
   const rolledBack = recent.filter((j) => j.status === 'rolled_back' && !later(j));
-  if (rolledBack.length) {
+  // Item 60a: the machine's health first. A rollback whose check still fails leaves a machine that is not healthy; one
+  // that passed its check again leaves a healthy machine, and that the update was rolled back is said after it.
+  const stillBad = rolledBack.filter((j) => jobOutcome(j as never).kind === 'rolled_back_unhealthy');
+  const healthyAgain = rolledBack.filter((j) => !stillBad.includes(j));
+  if (stillBad.length) {
     items.push({
-      key: 'rolled_back', severity: 'critical', link: rolledBack.length === 1 ? `/jobs/${rolledBack[0].id}` : '/jobs',
-      title: `${plural(rolledBack.length, 'update')} rolled back this week`,
-      detail: `${names(each(rolledBack))}. The safety net was restored; the versions that failed are held back.`,
+      key: 'rolled_back_unhealthy', severity: 'critical', link: stillBad.length === 1 ? `/jobs/${stillBad[0].id}` : '/status',
+      title: `${plural(each(stillBad).length, 'machine')} not healthy after a rollback`,
+      detail: `${names(each(stillBad))}. The safety net was restored, but the health check still fails or the machine does not answer: look at it now.`,
+    });
+  }
+  if (healthyAgain.length) {
+    items.push({
+      key: 'rolled_back', severity: 'warning', link: healthyAgain.length === 1 ? `/jobs/${healthyAgain[0].id}` : '/jobs',
+      title: `${plural(each(healthyAgain).length, 'machine')} healthy again after ${healthyAgain.length === 1 ? 'an update was' : `${healthyAgain.length} updates were`} rolled back this week`,
+      detail: `${names(each(healthyAgain))}. The safety net was restored and the health check passed; the versions that failed are held back.`,
     });
   }
   const failed = recent.filter((j) => (j.status === 'failed' || j.status === 'stopped') && !later(j));

@@ -266,6 +266,29 @@ export async function certificateOverview(ctx: AppContext): Promise<CertificateO
 // The owner's part: the number of days, the addresses added by hand.
 // ---------------------------------------------------------------------------
 
+/**
+ * Item 60f: the demo reads no certificate, so its pretend home has two made-up ones to show the page with, as if read
+ * from two addresses the owner added: a NAS with a self-signed certificate that expires soon, and a reverse proxy with
+ * one from the home's own certificate authority. Only the demo's seed calls this; nothing here connects anywhere.
+ */
+export async function seedDemoCertificates(ctx: AppContext, userId: string): Promise<void> {
+  const now = ctx.clock.now();
+  const at = (days: number) => new Date(now.getTime() + days * DAY).toISOString();
+  const fingerprint = (s: string) => crypto.createHash('sha256').update(`demo:${s}`).digest('hex').toUpperCase().match(/../g)!.join(':');
+  const pretend = [
+    { label: 'NAS', host: 'nas.home.arpa', port: 5001, cert: { subject: 'CN=nas.home.arpa', issuer: 'CN=nas.home.arpa', names: ['nas.home.arpa'], notBefore: at(-355), notAfter: at(10), fingerprint256: fingerprint('nas'), selfSigned: true } },
+    { label: 'Reverse proxy', host: 'proxy.home.arpa', port: 443, cert: { subject: 'CN=proxy.home.arpa', issuer: 'O=Home, CN=Home Root CA', names: ['proxy.home.arpa', 'git.home.arpa', 'files.home.arpa'], notBefore: at(-30), notAfter: at(335), fingerprint256: fingerprint('proxy'), selfSigned: false } },
+  ];
+  const results = (await getState<Record<string, StoredResult>>(ctx, RESULTS_STATE)) ?? {};
+  const list: ManualEntry[] = [];
+  for (const p of pretend) {
+    list.push({ id: crypto.randomUUID(), host: p.host, port: p.port, label: p.label, addedAt: at(-12) });
+    results[keyOf(p.host, p.port)] = { host: p.host, port: p.port, checkedAt: at(0), ok: true, error: null, failingSince: null, cert: p.cert, certAt: at(0) };
+  }
+  await writeManual(ctx, list, userId);
+  await setState(ctx, RESULTS_STATE, results);
+}
+
 export async function setWarnDays(ctx: AppContext, userId: string, days: unknown): Promise<number> {
   const d = Number(days);
   if (!Number.isInteger(d) || d < 1 || d > 365) throw new CertificateError('The number of days is a whole number from 1 to 365');
@@ -400,9 +423,9 @@ addStatusReasons(async (ctx) => {
     if (c.source !== 'proxmox' || !c.targetId || !c.cert) continue;
     const stale = c.ok === false ? ` (as read ${dateOf(c.certAt!)}; the last check failed: ${c.error})` : '';
     const r: StatusReason = c.stage === 'expired'
-      ? { state: 'problem', label: 'Certificate expired', text: `Its API certificate expired ${ago(c.daysLeft!)}${stale}; renew it on the node (System, Certificates), then confirm the new fingerprint under Targets`, at: c.cert.notAfter, when: 'expired', jobId: null }
+      ? { state: 'problem', label: 'Certificate expired', short: `Its API certificate expired ${ago(c.daysLeft!)}`, text: `Its API certificate expired ${ago(c.daysLeft!)}${stale}; renew it on the node (System, Certificates), then confirm the new fingerprint under Targets`, at: c.cert.notAfter, when: 'expired', jobId: null }
       : c.stage === 'expiring'
-        ? { state: 'attention', label: 'Certificate expires', text: `Its API certificate expires in ${days(c.daysLeft!)}, fewer than the ${o.warnDays} days you set${stale}`, at: c.cert.notAfter, when: 'expires', jobId: null }
+        ? { state: 'attention', label: 'Certificate expires', short: `Its API certificate expires in ${days(c.daysLeft!)}`, text: `Its API certificate expires in ${days(c.daysLeft!)}, fewer than the ${o.warnDays} days you set${stale}`, at: c.cert.notAfter, when: 'expires', jobId: null }
         : { state: 'ok', label: 'Healthy', text: `Its API certificate is valid for ${days(c.daysLeft!)} more`, at: c.cert.notAfter, when: 'until', jobId: null };
     out.set(c.targetId, [r]);
   }

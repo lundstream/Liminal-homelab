@@ -38,10 +38,12 @@ An address the app knows from two places is read once and listed under the first
 
 ## What is shown
 
-For each certificate: the days left (a badge), when it expires, the issuer, whether it is
-self-signed (the issuer is its own subject and its own key verifies the signature), the names it is
-valid for (its subject alternative names), the SHA-256 fingerprint (as Proxmox shows it), when it was
-read, when it was last checked, and the last error. A check that fails keeps the certificate read
+For each certificate, first: the days left (a badge), when it expires, the names it is valid for (its
+subject alternative names) and the issuer ("itself" when it is self-signed: the issuer is its own
+subject and its own key verifies the signature), when it was last checked, and the last error. Under
+*Technical details* (since item 60): the address it was read from, the issuer's full name, whether it
+is self-signed, when it became valid, the SHA-256 fingerprint (as Proxmox shows it) and when it was
+read. A check that fails keeps the certificate read
 before, with its date, and says since when it fails; the days left keep counting down from it, so a
 certificate can still be warned about while its server does not answer.
 

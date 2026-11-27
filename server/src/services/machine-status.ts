@@ -29,6 +29,13 @@ export interface StatusReason {
   /** The word before the time: "since", "until", "seen"; "at" when left out. */
   when?: string;
   jobId: string | null;
+  /**
+   * Item 60a: 'last-job' marks what the last job did, not how the machine is now (a rollback that passed its check
+   * again, the versions it held back). It is told after the health now and never decides the row's state.
+   */
+  about?: 'last-job';
+  /** Item 60b: the reason in one short sentence in plain words, without commands, exit codes or job numbers. */
+  short?: string;
 }
 
 export interface MachineRow {
@@ -93,11 +100,14 @@ const firstLine = (s: string | null | undefined) => (s ?? '').split('\n')[0].rep
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
 
-function title(j: Pick<JobRow, 'type' | 'subject'>, targetName: string): string {
-  let t = j.type;
-  try { t = jobType(j.type).title; } catch { /* a type of a module that is off */ }
-  return `${t}: ${j.subject ? `${j.subject} on ` : ''}${targetName}`;
+function typeTitle(type: string): string {
+  try { return jobType(type).title; } catch { return type; /* a type of a module that is off */ }
 }
+function title(j: Pick<JobRow, 'type' | 'subject'>, targetName: string): string {
+  return `${typeTitle(j.type)}: ${j.subject ? `${j.subject} on ` : ''}${targetName}`;
+}
+/** What a job changed, in two words, for the short sentences (item 60b). */
+const CHANGE: Record<string, string> = { patch: 'An update', container_update: 'An image update', script: 'A script', 'software.package': 'An install' };
 
 /** The checks of a health result that failed, by name and detail. */
 function failed(h: unknown): string[] {
@@ -119,19 +129,35 @@ function jobReasons(finished: JobRow[], targetName: string, now: Date): StatusRe
       const why = o.cause === 'apply' ? `the install failed (${firstLine(String(m.applyError ?? ''))})`
         : o.cause === 'reboot' ? `the reboot failed (${firstLine(String(m.rebootError ?? ''))})`
           : o.failedChecks.length ? `the health check failed: ${o.failedChecks.join('; ')}` : 'the health check failed';
+      const shortWhy = o.cause === 'apply' ? 'it failed to install' : o.cause === 'reboot' ? 'the reboot failed' : 'the health check failed';
+      const change = CHANGE[j.type] ?? 'A job';
       if (o.kind === 'rolled_back_unhealthy') {
+        // Not healthy now: said first, as the machine's state (item 60a).
         const still = failed(m.recheck);
         const down = still.some((c) => c.startsWith('Reachable'));
         out.push({
           state: down ? 'down' : 'problem', label: down ? 'Not back' : 'Check failing', at, jobId: j.id,
+          short: down ? 'It does not answer after a rollback' : 'Its health check still fails after a rollback',
           text: down ? `Does not answer after the rollback by ${name}, after ${why}`
             : `Answers, but its health check still fails after the rollback by ${name}: ${still.join('; ') || 'a check failed'}`,
         });
       } else {
-        out.push({ state: 'problem', label: 'Rolled back', at, jobId: j.id, text: `Rolled back by ${name} after ${why}; healthy again` });
+        // Healthy again: that is the machine's state; the rollback is what its last job did (item 60a).
+        out.push({
+          state: 'attention', label: 'Rolled back', at, jobId: j.id, about: 'last-job',
+          short: `${change} was rolled back after ${shortWhy}; it passed its check again`,
+          text: `Rolled back by ${name} after ${why}; healthy again`,
+        });
       }
     } else {
-      out.push({ state: 'problem', label: j.status === 'stopped' ? 'Job stopped' : 'Job failed', at, jobId: j.id, text: `${name} ${j.status === 'stopped' ? 'stopped' : 'failed'}: ${firstLine(j.summary ?? j.error ?? j.status)}` });
+      // A failed or stopped job leaves a state nobody chose (a failed rollback, a domain controller left changed):
+      // not healthy, said first, as before.
+      const word = j.status === 'stopped' ? 'stopped' : 'failed';
+      out.push({
+        state: 'problem', label: j.status === 'stopped' ? 'Job stopped' : 'Job failed', at, jobId: j.id,
+        short: `The last ${typeTitle(j.type).toLowerCase()} job ${word}`,
+        text: `${name} ${word}: ${firstLine(j.summary ?? j.error ?? j.status)}`,
+      });
     }
   }
   return out;
@@ -165,13 +191,21 @@ function heldReason(rows: Array<{ name: string; heldAt: Date | null }>): StatusR
   if (!rows.length) return [];
   const first = rows.map((h) => h.heldAt!).sort((a, b) => a.getTime() - b.getTime())[0];
   const names = rows.slice(0, 3).map((h) => h.name).join(', ') + (rows.length > 3 ? ` and ${rows.length - 3} more` : '');
-  return [{ state: 'attention', label: 'Held back', text: `${plural(rows.length, 'version')} held back after a rollback (${names}); newer versions are offered as usual`, at: iso(first), jobId: null, when: 'since' }];
+  // What a rollback left behind (item 60a): told after the health now, never deciding the row.
+  return [{
+    state: 'attention', label: 'Held back', about: 'last-job', at: iso(first), jobId: null, when: 'since',
+    short: `${plural(rows.length, 'version')} held back after a rollback; newer versions are offered as usual`,
+    text: `${plural(rows.length, 'version')} held back after a rollback (${names}); newer versions are offered as usual`,
+  }];
 }
 
 function decide(key: string, kind: MachineRow['kind'], name: string, where: string | null, link: string, reasons: StatusReason[]): MachineRow {
   const rank = (s: MachineState) => STATES.indexOf(s);
-  const sorted = [...reasons].sort((a, b) => rank(a.state) - rank(b.state));
-  const main = sorted[0];
+  const byRank = (a: StatusReason, b: StatusReason) => rank(a.state) - rank(b.state);
+  // Item 60a: the machine's health now decides the row and is told first; what its last job did comes after.
+  const now = reasons.filter((r) => r.about !== 'last-job').sort(byRank);
+  const sorted = [...now, ...reasons.filter((r) => r.about === 'last-job').sort(byRank)];
+  const main = now[0];
   const state = main?.state ?? 'ok';
   // The job that explains the row: the main reason's, or the first that has one.
   const jobId = main?.jobId ?? sorted.find((r) => r.jobId && r.state !== 'ok')?.jobId ?? null;
@@ -208,7 +242,7 @@ export async function machineStatus(ctx: AppContext): Promise<MachineStatus> {
   // Whether each Proxmox target's API answers (its discovery), for its own row and its guests'.
   const nodeDown = (t: (typeof all)[number]): StatusReason | null => {
     const u = unreachable.get(t.id);
-    if (t.kind === 'proxmox' && u) return { state: 'down', label: 'Unreachable', text: `Its API does not answer: ${firstLine(u.error)}`, at: iso(u.since), jobId: null, when: 'since' };
+    if (t.kind === 'proxmox' && u) return { state: 'down', label: 'Unreachable', short: 'Its API does not answer', text: `Its API does not answer: ${firstLine(u.error)}`, at: iso(u.since), jobId: null, when: 'since' };
     return null;
   };
 
@@ -218,15 +252,15 @@ export async function machineStatus(ctx: AppContext): Promise<MachineStatus> {
     r.push(...activeReasons(own.active, t.name));
     // The connection test's verdict, kept on the target.
     const msg = firstLine(t.statusMessage);
-    if (t.status === 'untrusted') r.push({ state: 'problem', label: 'Identity changed', text: `Its identity is not the one trusted: compare it and confirm it with the machine's Test${msg ? ` (${msg})` : ''}`, at: iso(t.lastCheckedAt), jobId: null });
-    else if (t.status === 'auth_failed') r.push({ state: 'problem', label: 'Sign-in fails', text: `It answers, but signing in fails${msg ? `: ${msg}` : ''}`, at: iso(t.lastCheckedAt), jobId: null });
-    else if (t.status === 'unreachable') r.push({ state: 'down', label: 'Unreachable', text: `It does not answer${msg ? `: ${msg}` : ''}`, at: iso(t.lastCheckedAt), jobId: null });
-    else if (t.status === 'error') r.push({ state: 'problem', label: 'Test failed', text: `The last connection test failed${msg ? `: ${msg}` : ''}`, at: iso(t.lastCheckedAt), jobId: null });
+    if (t.status === 'untrusted') r.push({ state: 'problem', label: 'Identity changed', short: "Its identity is not the one trusted: confirm it with the machine's Test", text: `Its identity is not the one trusted: compare it and confirm it with the machine's Test${msg ? ` (${msg})` : ''}`, at: iso(t.lastCheckedAt), jobId: null });
+    else if (t.status === 'auth_failed') r.push({ state: 'problem', label: 'Sign-in fails', short: 'It answers, but signing in fails', text: `It answers, but signing in fails${msg ? `: ${msg}` : ''}`, at: iso(t.lastCheckedAt), jobId: null });
+    else if (t.status === 'unreachable') r.push({ state: 'down', label: 'Unreachable', short: 'It does not answer', text: `It does not answer${msg ? `: ${msg}` : ''}`, at: iso(t.lastCheckedAt), jobId: null });
+    else if (t.status === 'error') r.push({ state: 'problem', label: 'Test failed', short: 'The last connection test failed', text: `The last connection test failed${msg ? `: ${msg}` : ''}`, at: iso(t.lastCheckedAt), jobId: null });
 
     if (t.kind === 'proxmox') {
       const down = nodeDown(t);
       if (down) r.push(down);
-      else if (t.lastDiscoveryError) r.push({ state: 'attention', label: 'Discovery failed', text: `The last discovery through its API failed: ${firstLine(t.lastDiscoveryError)}`, at: iso(t.lastDiscoveryAt), jobId: null });
+      else if (t.lastDiscoveryError) r.push({ state: 'attention', label: 'Discovery failed', short: 'The last discovery through its API failed', text: `The last discovery through its API failed: ${firstLine(t.lastDiscoveryError)}`, at: iso(t.lastDiscoveryAt), jobId: null });
       for (const n of items.filter((i) => i.targetId === t.id && i.kind === 'node' && !i.vanishedAt)) {
         if (n.data.status && n.data.status !== 'online') r.push({ state: 'down', label: 'Node offline', text: `The node ${n.name} is ${String(n.data.status)} in Proxmox`, at: iso(n.lastSeenAt), jobId: null });
       }
@@ -235,8 +269,8 @@ export async function machineStatus(ctx: AppContext): Promise<MachineStatus> {
     // State collection: an outage after the setting's hours; a single failure before that.
     const u = unreachable.get(t.id);
     const st = states.get(t.id);
-    if (u && t.kind !== 'proxmox') r.push({ state: 'down', label: 'Unreachable', text: `No answer to the state collection: ${firstLine(u.error)}`, at: iso(u.since), jobId: null, when: 'since' });
-    else if (st && st.ok === false && t.kind !== 'proxmox') r.push({ state: 'attention', label: 'Collection failed', text: `The last state collection failed: ${firstLine(st.error)}`, at: iso(st.failingSince ?? st.collectedAt), jobId: null });
+    if (u && t.kind !== 'proxmox') r.push({ state: 'down', label: 'Unreachable', short: 'It does not answer', text: `No answer to the state collection: ${firstLine(u.error)}`, at: iso(u.since), jobId: null, when: 'since' });
+    else if (st && st.ok === false && t.kind !== 'proxmox') r.push({ state: 'attention', label: 'Collection failed', short: 'The last state collection failed', text: `The last state collection failed: ${firstLine(st.error)}`, at: iso(st.failingSince ?? st.collectedAt), jobId: null });
     if (st?.state?.os?.eol?.isEol) r.push({ state: 'attention', label: 'End of life', text: 'Past end of life: no more security updates from the vendor', at: null, jobId: null });
 
     // The Proxmox guest it runs in, as the last discovery saw it.
@@ -263,7 +297,7 @@ export async function machineStatus(ctx: AppContext): Promise<MachineStatus> {
       const sub = of(t.id, c.name);
       cr.push(...activeReasons(sub.active, t.name));
       if (u) cr.push({ state: 'attention', label: 'Host unreachable', text: `Its Docker host ${t.name} does not answer, so its state is not known`, at: iso(u.since), jobId: null });
-      else if (c.data.state && c.data.state !== 'running') cr.push({ state: 'down', label: 'Not running', text: `Not running in Docker: ${String(c.data.status ?? c.data.state)}`, at: iso(c.lastSeenAt), jobId: null });
+      else if (c.data.state && c.data.state !== 'running') cr.push({ state: 'down', label: 'Not running', short: 'Not running in Docker', text: `Not running in Docker: ${String(c.data.status ?? c.data.state)}`, at: iso(c.lastSeenAt), jobId: null });
       cr.push(...jobReasons(sub.finished, t.name, now));
       cr.push(...heldReason(sub.held));
       if (c.data.self) cr.push({ state: 'ok', label: 'Healthy', text: 'Part of this app', at: null, jobId: null });

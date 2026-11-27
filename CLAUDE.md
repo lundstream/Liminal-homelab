@@ -256,6 +256,12 @@ machines. Put it in a repo-root `.env` file or the environment.
   write that finds nothing means another writer won: stop, never overwrite. `deploy/restore.sh` loads into
   `liminal_restore`, swaps names and drops the old database only after `selfCheck` says ok; its test is
   `deploy/dev/install-test/restore-checks.sh` (in the install test). `selfCheck` fails on a database newer than the code.
+- Item 60 (D-223): a status reason with `about: 'last-job'` is what the last job did (a rollback that passed its check
+  again, the versions it held back): told after the health now, never deciding the row. Anything that leaves a machine
+  not healthy (a check failing after a rollback, a failed or stopped job) stays a reason of the health now. Give a
+  reason that carries a raw message a `short` sentence (no command, no exit code, no job number); the wall shows only
+  `short`. `node scripts/demo-check.mjs pages` now covers the plan, the certificates and a machine page; `dialog` opens
+  the updates dialog.
 - Item 56 (D-218, docs/self-update.md): the app updates itself only through `deploy/self-update.sh` (root on its VM, a
   systemd path unit) and the shared folder `/etc/liminal/self-update` (inbox: the app's requests; outbox: the updater's
   answers); every Proxmox action on "itself" is a `self.*` maintenance action of the node (`providers/self-guest.ts`),
