@@ -19,6 +19,50 @@ How to repeat it: `scripts/verify-dev.mjs` drives the running dev API over HTTP
 (`linux`, `docker`, `compose`, `stop`, `mail`, `logs-on`, `logs`, `log <job id>`),
 and `scripts/read-mailpit.mjs <since>` prints the mails mailpit received.
 
+## 2026-11-27 and 28, brief continuation 9: items 59 to 62 (branch next)
+
+An outside review (ChatGPT, reading main 4d22fac without running it) reported three defects. Each was shown by a test
+that fails on 4d22fac before anything was changed (D-220 to D-222).
+
+### Item 59a: a job runs in the window it was planned in
+
+- **Only against fakes** (`jobs/window-ring.test.ts`, one test in `services/schedules.test.ts`): on 4d22fac a container
+  in a ring with a Sunday window, approved "for the next window" on a Wednesday, was queued with no start time and ran
+  on Wednesday (a Docker host never has a ring, so the host's ring was never there); a machine taken out of its ring, a
+  deleted ring, a window schedule's job and the API's "next window" on a machine in no ring did the same. 5 of the 6
+  new tests and the schedule test failed on 4d22fac and pass now.
+
+### Item 59b: a restore never leaves the app without a working database
+
+- **Real, on the lab** (lab-app, `next` 3c09c90 deployed with the README's update after a snapshot `before-59b` of VM
+  9001 as root; 27 November 23:53:04 to 23:54:41 Swedish time): `sudo bash deploy/dev/install-test/restore-checks.sh` in
+  `/opt/liminal-homelab`, on the lab's real database (a 1.2 MB dump with the history of items 24 to 58): the dump cut to
+  95 % refused while the app kept running; a dump with a migration from a newer version refused before the app stopped;
+  a dump the app could not start on swapped, failed the app's own check and went back; a restore stopped with TERM after
+  the swap went back; the good backup restored with the old database dropped: `ALL RESTORE CHECKS PASSED`. **Checked
+  from outside** after it: `/api/v1/health` from the workstation said `selfCheck` ok on 3c09c90, and signed in, the app
+  listed lab-linux with its 126 pending updates (47 security, none held) as before. Then lab-app rolled back to
+  `before-59b` (main ba358ff again, its own check ok) and the snapshot deleted.
+- **Real, in Docker on the workstation** (the install test: a fresh `debian:trixie`, Docker from Docker's repository,
+  the app installed by `deploy/install.sh`, then `deploy/dev/install-test/restore-checks.sh`; 27 November about 23:40 to
+  23:53): with the restore.sh of 4d22fac mounted over the new one, the first case failed as the review said: a dump cut
+  to 95 % (its table of contents still read) made the old script stop the app, drop the database and fail while
+  loading; the app stayed stopped and the data from before was gone. With the new restore.sh all five cases passed:
+  the truncated dump refused while the app kept running; a dump with a migration from a newer version refused before the
+  app stopped ("its newest migration is 2026-11-28 22:48 UTC, this code's is 2026-11-27 07:01 UTC"); a dump the app
+  cannot start on swapped, failed the app's own check ("the API does not answer") and went back; a restore stopped with
+  TERM after the swap went back; the good backup restored, its own check ok, the old database dropped. After each:
+  which data the app runs on, its own check, and that no other database was left. Then the rest of the install test
+  (`ALL INSTALL CHECKS PASSED`).
+- **Only against the test database**: `services/health.test.ts`, the app's own check on a schema one migration ahead
+  (failed on 4d22fac: it said ok).
+
+### Item 59c: two writers never both win a job's state
+
+- **Only against fakes** (`jobs/transitions.test.ts`, the races made on purpose with a write held at a gate): on 4d22fac
+  a cancel read before the runner's claim and written after it cancelled a job that had taken its snapshot and installed
+  its updates; its health check and rollback were skipped. 8 of 9 tests failed on 4d22fac and pass now.
+
 ## 2026-11-27 and 28, brief continuation 8: items 52 to 58 (branch next)
 
 ### Item 52: the recording of scenario B

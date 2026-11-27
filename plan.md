@@ -81,7 +81,7 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 55 | 56 | Liminal updates itself with the safety net it gives others | done |
 | 56 | 57 | The demo, safe enough to put on the internet (prepared, deployed nowhere) | done (attacked again by the reviewer of item 58) |
 | 57 | 58 | Close: review, gate, merge, docs, tokens, lab left ready, final report | done (main ba358ff, D-219) |
-| 58 | 59 | Three reported defects, each proven before it is fixed (brief continuation 9) | in progress |
+| 58 | 59 | Three reported defects, each proven before it is fixed (brief continuation 9) | done (all three true; D-220 to D-222) |
 | 59 | 60 | The interface: health apart from the last job, short reasons, night contrast, wider updates dialog, the plan, certificates | not started |
 | 60 | 61 | What the texts say: what is held back after a rollback, what a container rollback restores, the entry text, the reviews | not started |
 | 61 | 62 | Close: review, gate, merge, stills, docs, tokens, lab left ready, final report | not started |
@@ -747,10 +747,16 @@ main 4d22fac without running it) reported three defects and small interface impr
 test before anything changes, and only what is true is fixed. Work on `next` (fast-forwarded to main 4d22fac), reaching
 main only through the gate in item 62. Stability first: what is not clearly safe is left and said.
 
-- **59. Three reported defects: in progress.** a. A container job approved "for the next window" used the host's ring
-  (true: a Docker host never has one, so every such job ran at once; D-220). b. A restore that fails while loading
-  leaves no database and the app stopped (true; D-221). c. A cancel can overwrite a job the runner has just claimed
-  (true; D-222).
+- **59. Three reported defects: done.** All three claims were true; each shown by a test that fails on main 4d22fac.
+  a. A container job approved "for the next window" used the host's ring, and a Docker host never has one, so every such
+  job ran at once; a machine taken out of its ring, a deleted ring, a window schedule's job and the API's "next window"
+  on a machine in no ring did the same. The ring a job is planned in is stored on it and used at approval (D-220).
+  b. A restore stopped the app and dropped the database before the dump had loaded; a cut dump left no data and the app
+  stopped. Now the dump loads next to the working database, the two swap, and the old one goes only after the app's
+  own check says ok; otherwise the app goes back. Real on the lab's app VM: five cases, all passed, lab-app rolled back
+  after (D-221). c. A cancel read before the runner's claim and written after it cancelled a job between its snapshot
+  and its check; every job and step change is now conditional on the state it expects (D-222). 562 tests, 545 passed,
+  17 skipped.
 - **60. The interface: not started.** Health now apart from the last job's result, short reasons with the full text a
   click away, a little more contrast in the night theme, the updates dialog wider, idle days of the plan on one line,
   the certificates' technical detail folded away.

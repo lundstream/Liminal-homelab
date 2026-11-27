@@ -214,6 +214,14 @@ No guest, storage or package was added to the host. What was made, and where it 
 | Item 56: two lab-only commits tagged v0.1.1 and v0.1.2 in lab-app's own repository `/srv/git/liminal-homelab.git` (brought as a git bundle; never on the workstation or GitHub); the app's snapshots `liminal_self_*` of VM 9001; the address of its versions confirmed in the app | 09:29 to 09:38 local | the tags, branches and the confirmation went with lab-app's rollback to `before-56`; the two snapshots deleted as root |
 | The release gate's and the recording's jobs on lab-linux, with the app's `liminal_…` snapshots | 07:40, 09:08, 10:51 local | the app deletes those snapshots when their time is up |
 
+### Added in items 59 to 62 (brief continuation 9, 27 and 28 November)
+
+No guest, storage or package was added to the host.
+
+| What | Made | Removed or kept |
+| --- | --- | --- |
+| Item 59b: a snapshot `before-59b` of lab-app (`qm snapshot 9001 before-59b`), then `next` 3c09c90 deployed and the restore checks run on the lab's database (a truncated dump, one from a newer version, one the app cannot start on, an interrupted restore, a good backup) | 27 November, 23:52 to 23:55 local | lab-app rolled back to `before-59b` (main ba358ff again) and the snapshot deleted (`qm delsnapshot 9001 before-59b`), 23:55 |
+
 ## 3. Reaching the lab from the workstation
 
 Everything below runs on the owner's workstation from the repository folder, with the files in
