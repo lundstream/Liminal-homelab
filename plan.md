@@ -75,7 +75,7 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 49 | 50 | Certificates that are about to expire | done |
 | 50 | 51 | Close: review, gate, merge, docs, tokens, lab left ready, final report | done |
 | 51 | 52 | The recording of scenario B, made for the owner; stills for the entry (brief continuation 8) | done (the plan's still follows item 54) |
-| 52 | 53 | The app, understandable at first sight: navigation, a page per machine, search, empty states, speed | not started |
+| 52 | 53 | The app, understandable at first sight: navigation, a page per machine, search, empty states, speed | done |
 | 53 | 54 | The plan, shown in time: the next 14 days, and last night | not started |
 | 54 | 55 | Signing in: a second factor, sessions, a sign-in log, a delay after failures | not started |
 | 55 | 56 | Liminal updates itself with the safety net it gives others | not started |
@@ -703,9 +703,13 @@ pretend home and, where the lab allows, a real run recorded in docs/verification
   with Swedish captions and the wall time, 188 s at twice the speed with a clock; H.264, 3.1 and 4.1 MB, in
   docs/competition/video/ with every caption's claim and evidence. Stills E-01 to E-07 and E-09 (docs/competition/screens/
   entry/); E-08, the plan, after item 54; the whole set taken again at the close. lab-linux reset afterwards (D-214).
-- **53. The app at first sight: not started.** Navigation grouped by what a person wants to do (every old address
-  still works), one page per machine with everything known about it and its history, a search on a key press, empty
-  pages and errors that say what to do, the same words for the same thing, 390 px fixed, load times measured.
+- **53. The app at first sight: done.** The menu in four parts by what a person wants to do (Overview, Machines,
+  Patching, Settings) with each part's pages in a row under it; old addresses still work. A page per machine
+  (`/machines/<id>`) with its state and why, ring and window, safety net, updates and CVEs, checks, backups,
+  certificates, installed software, schedules and one timeline; every list links to it. A search on `/` or Ctrl+K, by
+  keyboard alone. "Machine" as the one word in the UI; empty pages say what to do first. Checked in the dev app, an empty
+  installation, the lab and the demo in both themes at 1360 and 390 px; every page under half a second, nothing slow
+  (D-215).
 - **54. The plan in time: not started.** The next 14 days from the planner's own code (windows, what it would patch
   and why, schedules, approvals, deadlines, certificates); last night's summary on the overview in sentences made by
   code, and an optional morning mail, off by default.

@@ -2809,3 +2809,55 @@ to record the demo by hand and no longer has the time, so the session made it fr
   `before-test` and collected: 126 pending, none held, the apt timers off. lab-app keeps the run's job in its history (it is
   the stills' rollback and the video's job); it is not rolled back, because that would remove the record the stills and the
   videos point to.
+
+**D-215 Item 53: the app understandable at first sight: a menu by what a person wants to do, a page per machine, a
+search, empty pages that say what to do, one word for one thing.** The app grew from nine pages to fifteen in two
+days, each added where its item needed it, and the menu said how the code was organised (Portals, Installed, Rings and
+Targets side by side, module pages at the end). Gone through as a newcomer in the dev app, on an empty installation and
+on the lab.
+- *The menu*: four parts named for what a person wants to do, each with its pages in a row under it: **Overview** (is
+  everything all right: Overview, Status), **Machines** (what do I have and how is each: Machines, Installed software,
+  Findings, Portals), **Patching** (what will happen, when, and what did: Jobs, Schedules and scripts, Rings and
+  windows), **Settings**. A module's page names the part it belongs in (`api.page({ group })`, optional, "machines" when
+  left out): Logs and Vulnerability watch under Machines, Software under Patching, Reports under Overview. Considered: a
+  drop-down per part (a second click and hidden pages, worse on a phone), a side bar (a big change to every page for
+  the same grouping), and leaving the flat menu with better names (still fifteen words in a row). Each page's heading is
+  now its menu name (Installed software, Rings and windows, Schedules and scripts, Vulnerability watch).
+- *Every old address still works*: `/targets` and `/credentials` show the machines list as before; `/machines` is the
+  new name. Old links in mails and jobs (`/targets?focus=`) still land on the list; the Status page, the overview's
+  inventory, Jobs, the job page, Findings, Installed software and Rings now link to the machine's own page. An address
+  that is no page says so and where to go, instead of "Nothing here yet" (the old placeholder, which looked unfinished,
+  is removed).
+- *One word*: "machine" for what the app manages, everywhere a person reads it (the page, the button *Add machine*, the
+  overview's lines, the next steps, the fix hints of the preflight and of stopped jobs, which now say "Machines, its
+  page, Edit" instead of "Targets > Edit"). "Target" stays only in code and in the API's paths. The guides and the lab
+  scripts follow. Jobs written before keep their old summaries; they are history.
+- *A machine's page* (`/machines/<id>`, `GET /api/v1/machines/:id`, `services/machine-page.ts`): its state and why
+  (the Status page's own row, so the two never disagree), the ring and next window (the planner's own evaluation), the
+  safety net a job would take (from the link to its guest and the settings; the preflight still decides for real and the
+  page says so), pending updates with the CVEs they fix (the same panel as the overview's dialog), health checks,
+  backups, certificates on its address, installed software, the schedules that include it, and its history as one
+  timeline (its jobs, the events that are not a job's own, and changes outside the app per collection, newest first).
+  Each part is read on its own: a part that fails says so and the rest shows. A Docker host shows its containers instead
+  of updates. The page's buttons are the row's.
+- *Search* (`/` or `Ctrl+K` on any page, or the button): pages and settings are matched in the browser (with a few words
+  a person may type, "mail", "token", "password"); machines, containers, packages, CVEs (only a term of at least eight
+  characters that starts like a CVE id, because the fix lists hold tens of thousands), jobs (by machine, container, summary
+  or the start of the id), scripts, schedules and rings by the server, at most six per group, with ILIKE on a literal
+  (`%`, `_` and `\` in the term are text). The keyboard alone is enough: type, arrows, Enter, Escape; tried in headless
+  Edge with key events only.
+- *Empty pages and errors*: an empty installation was opened page by page. Findings, Portals, Installed software,
+  Schedules, Jobs, Rings, Status and the machines list now say what belongs there and what to do first; the Status page
+  lost a stray "·" when there was nothing to count; the default ring "Hypervisor" no longer says "(item 10)" (new
+  installations; an existing one keeps the text it was given, as the owner may have changed it). Links in tables and
+  lists are underlined, because in the night theme a machine's name looked like plain text.
+- *Measured* (`node scripts/check-ui.mjs time 3`, headless Edge, a full load of each page until its landmark shows,
+  median of three, which includes the driver's own 300 ms pause after a load): on the lab with its real data (61c1ead
+  on lab-app; lab-linux with 126 pending updates and 7987 CVEs known for them, 324 installed packages) every main page
+  in 0.34 to 0.49 s, the slowest API call the overview's `/api/v1/status` at 66 ms and the machine page's own call at 64
+  ms; in the demo 0.33 to 0.50 s, no call over 24 ms. Nothing was slow, so nothing was changed for speed. Every page in
+  both themes at 1360 and 390 px on the dev app, an empty installation, the lab and the demo: no sideways scroll, no
+  console error.
+- *Left as it is, on purpose*: the job summaries already stored; "target" in the API and the code; the overview's "This
+  app: needs a look" right after a new installation (the scan runs within hours; saying so is true); colours of
+  "rolled back" (red on the Status page, amber on the job page: one is the machine's state, the other a handled outcome).

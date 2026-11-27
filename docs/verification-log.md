@@ -39,6 +39,20 @@ and `scripts/read-mailpit.mjs <since>` prints the mails mailpit received.
 - **The lab after**: lab-linux rolled back to `before-test` and collected (126 pending, none held, no marker, apt timers
   disabled).
 
+### Item 53: the app at first sight
+
+- **Real browser, four places** (`scripts/check-ui.mjs`, headless Edge): the dev app with the fake homelab, a new
+  installation on an empty database (set up through its setup page), the lab (lab-app on `next` 61c1ead, deployed with the
+  README's update) and the demo (rebuilt). Every main page and a machine's page in both themes at 1360 and 390 px: no
+  sideways scroll, no console error. The empty installation showed what a newcomer meets first; the empty pages now say
+  what belongs there and what to do (D-215).
+- **The search with the keyboard only** (`/`, typing, arrow keys, Enter; key events sent by the driver): "lab" opened a job,
+  "CVE-2025" a finding, "openssl" the package's page, "mail" the mail settings.
+- **Load times** (full loads, median of three): lab 0.34 to 0.49 s per page, the slowest API call 66 ms; demo 0.33 to 0.50 s,
+  the slowest call 24 ms.
+- **Tests**: the machine page and the search through the HTTP API on the fake homelab (6), and the changed wording in the
+  Status, preflight and module tests.
+
 ## 2026-11-27 and 28, brief continuation 7: items 44 to 51 (branch next)
 
 ### Item 44: the demo

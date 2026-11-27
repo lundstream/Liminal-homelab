@@ -225,6 +225,14 @@ machines. Put it in a repo-root `.env` file or the environment.
   vulnerabilities. A module reads big JSON with `api.http.jsonValues` (only the paths it needs); compare Debian
   versions with `modules/vuln-watch/dpkg-version.ts`, not `lib/version.ts`. The Linux collection records each
   update's source package (`PendingUpdate.source`).
+- Item 53 (D-215): the menu is `NAV_GROUPS` in `web/src/components/Shell.tsx` (Overview, Machines, Patching, Settings,
+  each with a row of pages); a new page goes into the group a person would look for it in, and a module page names its
+  group (`api.page({ group })`). "Machine" is the word in UI text for what the app manages; "target" stays in code and
+  API paths. A machine's page is `/machines/<id>` (`services/machine-page.ts`, each part read on its own); every list that
+  names a machine links there. The search is `services/search.ts` (server: data by name, at most six per group, ILIKE on
+  a literal via `likeAny`) and `components/Search.tsx` (pages and settings tabs, `SETTINGS_TABS`). An empty page says
+  what belongs there and what to do first. `node scripts/check-ui.mjs pages|search|time` checks it in a real browser (dev,
+  `LIMINAL_UI_URL` for the demo or a fresh install, `LIMINAL_UI_LAB=1` for the lab).
 - Item 44, the demo (D-206): only `LIMINAL_DEMO=1` in the process environment turns it on (the demo image
   has it built in); never add a setting for it. In the demo the provider registry has no real provider, the
   targets service refuses non-`fake:` addresses, `demo/guard.ts` refuses every socket but the database's,
