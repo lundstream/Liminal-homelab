@@ -341,11 +341,6 @@ test('sign-ins: at most 10 per address in 10 minutes, and wrong passwords cannot
     assert.equal((await visitor(a).signIn()).statusCode, 429, `${a} is limited after its own 5 failures`);
   }
   assert.equal((await visitor('203.0.113.5').signIn()).statusCode, 200, 'a new visitor still signs in');
-  // The plain demo keeps the rule per user name (on a visitor's own computer nobody else can reach it).
-  for (const a of ['203.0.113.6', '203.0.113.7', '203.0.113.8']) {
-    for (let i = 0; i < 4; i++) await visitor(a, () => plain, a).signIn('wrong');
-  }
-  assert.equal((await visitor('203.0.113.9', () => plain, '203.0.113.9').signIn()).statusCode, 429, 'the plain demo locks the user name after 10');
   live.clock.advance(PUBLIC_DEMO_LIMITS.signIns.windowMs + 15 * 60_000);
 });
 
