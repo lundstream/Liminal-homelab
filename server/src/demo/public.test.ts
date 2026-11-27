@@ -370,6 +370,38 @@ test('X-Forwarded-For is trusted from the edge\'s address alone', async () => {
   live.clock.advance(16 * 60_000);
 });
 
+test('every other change counts too: at most 120 per address in 10 minutes', async () => {
+  const v = visitor('192.0.2.40');
+  await v.signIn();
+  const url = `/api/v1/pending-updates/${ZERO}/hold`;
+  for (let i = 0; i < PUBLIC_DEMO_LIMITS.actions.max; i++) {
+    const res = await v.call('DELETE', url);
+    assert.notEqual(res.statusCode, 429, `action ${i + 1}`);
+  }
+  const over = await v.call('DELETE', url);
+  assert.equal(over.statusCode, 429);
+  assert.match(over.json().error, /at most 120 actions from one address in 10 minutes/);
+  const other = visitor('192.0.2.41');
+  await other.signIn();
+  assert.notEqual((await other.call('DELETE', url)).statusCode, 429, 'another address');
+  assert.equal((await v.call('GET', '/api/v1/status')).statusCode, 200, 'reading is not an action');
+  live.clock.advance(PUBLIC_DEMO_LIMITS.actions.windowMs);
+  assert.notEqual((await v.call('DELETE', url)).statusCode, 429, 'a new window');
+});
+
+test('a percent-escaped path meets the same policy: hidden stays hidden, refused stays refused', async () => {
+  const v = visitor('192.0.2.30');
+  assert.equal((await v.signIn()).statusCode, 200);
+  const hidden = await v.call('GET', '/%61pi/v1/audit');
+  assert.equal(hidden.statusCode, 403, hidden.body.slice(0, 120));
+  assert.equal(hidden.json().error, PUBLIC_DEMO_HIDDEN);
+  const ring = await v.call('POST', '/%61pi/v1/rings', { name: 'x' });
+  assert.equal(ring.json().error, PUBLIC_DEMO_REFUSED);
+  const pw = await v.call('POST', '/api/v1/auth/%70assword', { currentPassword: DEMO_PASSWORD, newPassword: 'a much longer password' });
+  assert.equal(pw.json().error, DEMO_ACTION_REFUSED);
+  assert.equal((await visitor('192.0.2.31').call('GET', '/%61pi/v1/jobs')).statusCode, 401, 'and no session, no read');
+});
+
 test('addresses: IPv4 as it is, IPv6 by its /64', () => {
   assert.equal(addressKey('192.0.2.1'), '192.0.2.1');
   assert.equal(addressKey('::ffff:192.0.2.1'), '192.0.2.1');
@@ -418,6 +450,21 @@ test('the watch: a database emptied or replaced under the app, or one it cannot 
   await new Promise((r) => setTimeout(r, 200));
   stop2();
   assert.deepEqual(lost, ['the demo database cannot be read'], 'after three failed reads, once');
+  // A new, empty database (the db container started again): no settings table, at the first read.
+  const empty = { db: { select: () => { throw Object.assign(new Error('relation "settings" does not exist'), { code: '42P01' }); } } } as unknown as Pick<AppContext, 'db'>;
+  const fresh: string[] = [];
+  const stop3 = watchDemoDatabase(empty, seededAt, (why) => fresh.push(why), 1000);
+  await new Promise((r) => setTimeout(r, 1300));
+  stop3();
+  assert.deepEqual(fresh, ['the demo database was emptied or replaced'], 'at once, not after three reads');
+  // And for real: the tables gone under the app.
+  const real: string[] = [];
+  const stop4 = watchDemoDatabase(live, seededAt, (why) => real.push(why), 20);
+  await live.db.$client.query('ALTER TABLE settings RENAME TO settings_away');
+  await new Promise((r) => setTimeout(r, 120));
+  stop4();
+  await live.db.$client.query('ALTER TABLE settings_away RENAME TO settings');
+  assert.deepEqual(real, ['the demo database was emptied or replaced']);
 });
 
 // Last: the child process empties this file's database and plays the story again.

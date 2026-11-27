@@ -25,7 +25,14 @@ export const PUBLIC_DEMO_LIMITS = {
   jobStarts: { max: 10, windowMs: 10 * 60_000 },
   /** Jobs queued or running at once, everyone's together. A job that waits for approval is not counted. */
   jobsAtOnce: 4,
+  /**
+   * Every change a visitor may make (preflight, collect, offer again, a job start...) per address: each
+   * writes rows into a database that lives in memory until the next reset.
+   */
+  actions: { max: 120, windowMs: 10 * 60_000 },
 } as const;
+
+const CHANGES = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 /** The statuses that occupy the runner (ACTIVE without awaiting_approval). */
 const RUNNING: JobStatus[] = ['queued', 'running', 'waiting'];
@@ -124,6 +131,18 @@ export function installPublicDemo(app: FastifyInstance, ctx: AppContext): { rout
       return original.call(this, req, reply);
     };
 
+  // After the session and the policy (onRequest) and the schema: what is let through counts per address.
+  const actions = new WindowCounter(ctx.clock, PUBLIC_DEMO_LIMITS.actions.max, PUBLIC_DEMO_LIMITS.actions.windowMs);
+  app.addHook('preHandler', async (req, reply) => {
+    if (!CHANGES.has(req.method) || `${req.method} ${req.routeOptions.url}` === SIGN_IN) return;
+    const who = addressKey(req.ip);
+    const mine = actions.left(who);
+    if (mine.left < 1) {
+      tooMany(reply, mine.retryAfterSeconds, `The public demo takes at most ${actions.max} actions from one address in ${actions.windowMs / 60_000} minutes. Try again in ${minutes(mine.retryAfterSeconds)}.`);
+    }
+    actions.add(who);
+  });
+
   app.addHook('onRoute', (r: RouteOptions) => {
     for (const method of Array.isArray(r.method) ? r.method : [r.method]) {
       const key = `${method} ${r.url}`;
@@ -190,7 +209,9 @@ export function watchDemoDatabase(ctx: Pick<AppContext, 'db'>, seededAt: string,
     getState<{ seededAt?: string }>(ctx, 'demo.database').then((m) => {
       failures = 0;
       if (m?.seededAt !== seededAt) lost('the demo database was emptied or replaced');
-    }, () => {
+    }, (err: { code?: string; cause?: { code?: string } }) => {
+      // No settings table (42P01): a new, empty database, as after the db container started again.
+      if (err?.code === '42P01' || err?.cause?.code === '42P01') return lost('the demo database was emptied or replaced');
       if (++failures >= 3) lost('the demo database cannot be read');
     });
   }, intervalMs);
@@ -206,7 +227,7 @@ export async function startPublicDemoReset(ctx: AppContext, stop: (why: string, 
   const marker = await getState<{ seededAt?: string }>(ctx, 'demo.database');
   watchDemoDatabase(ctx, String(marker?.seededAt), (why) => {
     ctx.log.warn(`public demo: ${why}; exiting so it starts again from the beginning`);
-    stop(why, 1);
+    stop(`the public demo's database watch (${why})`, 1);
   });
   const timer = scheduleReset(minutesToReset * 60_000, () => stop(`the public demo's reset (every ${minutesToReset} minutes)`, 0));
   ctx.log.info('public demo: it starts again from the beginning at the time below', { resetsAt: timer.resetsAt.toISOString() });

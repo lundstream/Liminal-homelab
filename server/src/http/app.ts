@@ -55,9 +55,14 @@ export async function buildApp(ctx: AppContext, opts: { logger?: boolean } = {})
   if (ctx.cfg.publicDemo) app.decorate('publicDemoRoutes', installPublicDemo(app, ctx).routes);
 
   app.addHook('onRequest', async (req, reply) => {
-    // Only /api/v1 has sessions and checks; other /api paths fall through to a plain 404.
-    if (!req.url.startsWith('/api/v1/')) return;
-    const url = req.url.split('?')[0];
+    // Only /api/v1 has sessions and checks; other /api paths fall through to a plain 404. Decided by the
+    // route the router matched as well as the raw URL: the router decodes percent-escapes, so a request
+    // for `/%61pi/v1/audit` runs /api/v1/audit, and with the raw URL alone it skipped every check below
+    // (found in item 57: the audit log answered without a session).
+    const route = req.routeOptions.url;
+    const raw = req.url.split('?')[0];
+    if (!raw.startsWith('/api/v1/') && !route?.startsWith('/api/v1/')) return;
+    const url = route?.startsWith('/api/v1/') ? route : raw;
     req.user = await resolveSession(ctx.db, req.cookies[SESSION_COOKIE], ctx.clock.now());
     // Mutating API calls must come from our own UI: SameSite=Strict cookies plus
     // a custom header that a cross-site form cannot set.

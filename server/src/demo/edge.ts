@@ -59,6 +59,8 @@ const METHODS = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE']);
 const WITH_BODY = new Set(['POST', 'PUT', 'PATCH']);
 /** Hop-by-hop headers (RFC 9110 7.6.1) and the ones a client must not choose for the app. */
 const HOP = new Set(['connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization', 'proxy-connection', 'te', 'trailer', 'transfer-encoding', 'upgrade', 'expect', 'content-length']);
+/** %41-%5A, %61-%7A, %30-%39, %2D %2E %2F, %5C %5F, %7E, %00, in either case. */
+const NEEDLESS_ESCAPE = /%(?:[46][1-9a-f]|[57][0-9a]|3[0-9]|2[def]|5[cf]|7e|00)/i;
 const NOT_FROM_CLIENT = (k: string) => k.startsWith('x-forwarded-') || k === 'forwarded' || k === 'x-real-ip' || k === 'via';
 
 /** The edge's settings from the environment (server/src/edge.ts); anything malformed stops the start. */
@@ -175,6 +177,12 @@ export async function startEdge(o: EdgeOptions): Promise<Edge> {
     const url = req.url ?? '';
     if (!url.startsWith('/') || url.startsWith('//') || url.length > 4096) {
       refused('url', client);
+      return answer(req, res, 400, 'Only a path on this site is passed on.', {}, true);
+    }
+    // A path never needs a letter, digit, `-._~`, slash, backslash or NUL escaped; the app's router decodes
+    // such escapes, so `/%61pi/...` would be another spelling of `/api/...` (item 57). Refused here too.
+    if (NEEDLESS_ESCAPE.test(url.split('?')[0])) {
+      refused('escape', client);
       return answer(req, res, 400, 'Only a path on this site is passed on.', {}, true);
     }
     if (req.headers.upgrade) {

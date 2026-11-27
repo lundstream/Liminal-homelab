@@ -172,7 +172,14 @@ test('only plain HTTP with a path on this site: no other method, absolute URL, u
     assert.equal(tunnel.closed, true);
     const noHost = await raw(edge.port(), 'GET /api/v1/x HTTP/1.1\r\n\r\n');
     assert.match(noHost.data, /^HTTP\/1\.1 400/);
+    // Another spelling of a path: escapes the router would decode (found in item 57).
+    for (const p of ['/%61pi/v1/audit', '/api/v1/%41udit', '/api%2Fv1%2Faudit', '/api/v1/x%5c..', '/api/v1/%2e%2e/audit', '/api/v1/audit%00', '/api/v1/%7Eaudit']) {
+      assert.equal((await request(edge.port(), { path: p })).status, 400, p);
+    }
     assert.equal(echo.seen.length, 0, 'none of them reached the app');
+    // An escape that is needed passes, and the query is not the path's business.
+    assert.equal((await request(edge.port(), { path: '/api/v1/installed/search?q=%61b%20c' })).status, 200);
+    assert.equal((await request(edge.port(), { path: '/api/v1/x%20y' })).status, 200);
   });
 });
 
