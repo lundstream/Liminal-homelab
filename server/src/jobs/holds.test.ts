@@ -6,7 +6,7 @@ import { and, eq, isNull } from 'drizzle-orm';
 import { createTestContext, type TestContext } from '../test/helpers';
 import { addFakeTarget, seedUser } from '../test/fixtures';
 import { seedDemoWorld } from '../providers/fake/world';
-import { inventoryItems, jobs, pendingUpdates, rings } from '../db/schema';
+import { events, inventoryItems, jobs, pendingUpdates, rings } from '../db/schema';
 import { discoverAll } from '../services/inventory';
 import { collectAllStates } from '../services/state';
 import { evaluateAll, releaseHold, setContainerRings, setTargetRing } from '../services/rings';
@@ -69,6 +69,12 @@ test('a rolled-back package version is held; other updates proceed without it', 
   const [libfoo] = (await open(docker01.id)).filter((u) => u.name === 'libfoo');
   assert.ok(libfoo.heldAt, 'libfoo 2.0 is held');
   assert.equal(libfoo.heldByJobId, j.id);
+  // Item 61a: the mail says what the app knows: every version the run tried is held, not one known bad version.
+  const [mail] = await ctx.db.select().from(events).where(and(eq(events.jobId, j.id), eq(events.type, 'rollback_performed')));
+  assert.match(mail.body, /Every version this job tried is held back .* since which of them made the check fail is not known/);
+  assert.doesNotMatch(mail.body, /exact versions/i);
+  const { computeStatus } = await import('../services/status');
+  assert.match((await computeStatus(ctx)).items.find((i) => i.key === 'rolled_back')!.detail, /versions that were part of the failed run are held back, since which of them made the check fail is not known/);
 
   // Nothing else pending: the target is "held", and no job is planned.
   nextWindow();

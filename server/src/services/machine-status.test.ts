@@ -94,16 +94,29 @@ test('a rollback after a failed health check names the check and the job, and th
   const j = await createJob(ctx, { type: PATCH, target: docker01, dryRun: false, trigger: 'manual', createdBy: userId, nodeKey: 'pve:pve' });
   assert.equal((await runToEnd(j.id)).status, 'rolled_back');
   const d = await row('docker01');
-  assert.equal(d.state, 'problem');
-  assert.equal(d.label, 'Rolled back');
-  assert.equal(d.jobId, j.id);
-  assert.match(d.reasons[0].text, /^Rolled back by Patch: docker01 after the health check failed: Services: Not running any more: nginx\.service; healthy again$/);
-  assert.ok(d.reasons[0].at, 'with the time it happened');
-  assert.ok(d.reasons.some((r) => r.label === 'Held back' && /1 version held back after a rollback \(libfoo\)/.test(r.text)));
-  // Problems first.
+  // Item 60a: the rollback passed its check again, so the machine is healthy, and that is said first; what the last
+  // job did comes after, with the job to open, and never decides the row.
+  assert.equal(d.state, 'ok');
+  assert.equal(d.label, 'Healthy');
+  assert.equal(d.jobId, j.id, 'the job that explains it, still one click away');
+  assert.notEqual(d.reasons[0].about, 'last-job', 'the health now first');
+  const rb = d.reasons.find((r) => r.label === 'Rolled back')!;
+  assert.equal(rb.about, 'last-job');
+  assert.match(rb.text, /^Rolled back by Patch: docker01 after the health check failed: Services: Not running any more: nginx\.service; healthy again$/, 'the whole reason is kept');
+  // Item 60b: one short sentence in plain words, without the check's detail.
+  assert.equal(rb.short, 'An update was rolled back after the health check failed; it passed its check again');
+  assert.ok(rb.at, 'with the time it happened');
+  const held = d.reasons.find((r) => r.label === 'Held back')!;
+  assert.equal(held.about, 'last-job');
+  assert.match(held.text, /1 version held back after a rollback \(libfoo\)/);
+  assert.ok(d.reasons.indexOf(rb) > d.reasons.findIndex((r) => r.about !== 'last-job'), 'the last job after the health now');
   const s = await machineStatus(ctx);
-  assert.equal(s.rows[0].name, 'docker01');
-  assert.equal(s.counts.problem, 1);
+  assert.equal(s.counts.problem, 0, 'a machine healthy again is not a problem');
+  // The overview says the same, health first: a warning, not a red line.
+  const { computeStatus } = await import('./status');
+  const item = (await computeStatus(ctx)).items.find((i) => i.key === 'rolled_back')!;
+  assert.equal(item.severity, 'warning');
+  assert.match(item.title, /^1 machine healthy again after an update was rolled back this week$/);
 });
 
 test('a job running now says so, with the job; a job waiting for approval needs a look', async () => {
@@ -172,6 +185,22 @@ test('answers, but a named health check still fails after the rollback', async (
   assert.equal(a.label, 'Check failing');
   assert.equal(a.jobId, j.id);
   assert.match(a.reasons[0].text, /^Answers, but its health check still fails after the rollback by Patch: app01: tcp check: port 443 refused$/);
+  // Item 60a: not healthy, and that is said first, as the machine's state; short, with the whole text kept.
+  assert.equal(a.reasons[0].about, undefined);
+  assert.equal(a.reasons[0].short, 'Its health check still fails after a rollback');
+  const { computeStatus } = await import('./status');
+  const bad = (await computeStatus(ctx)).items.find((i) => i.key === 'rolled_back_unhealthy')!;
+  assert.equal(bad.severity, 'critical');
+  assert.match(bad.title, /^1 machine not healthy after a rollback$/);
+  assert.match(bad.detail, /^app01\. /);
+  // Item 62: a script that failed and was rolled back did not "fail to install" (found on the lab's wall view).
+  await ctx.db.insert(jobs).values({
+    type: 'script', status: 'rolled_back', targetId: docker01.id, zoneId: docker01.zoneId, executor: 'core', trigger: 'schedule',
+    summary: 'Rolled back: it exited with 1, expected 0', createdAt: at, startedAt: at, finishedAt: at,
+    memo: { applyError: 'It exited with 1, expected 0', rolledBack: true, recheck: { ok: true, checks: [] } },
+  });
+  const scripted = (await row('docker01')).reasons.find((r) => r.about === 'last-job' && /script/i.test(r.short ?? ''))!;
+  assert.equal(scripted.short, 'A script was rolled back after it failed; it passed its check again');
   // Older than a week, it is history.
   ctx.clock.advance(8 * 86400_000);
   await collectAllStates(ctx);

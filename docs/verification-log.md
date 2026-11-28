@@ -19,6 +19,81 @@ How to repeat it: `scripts/verify-dev.mjs` drives the running dev API over HTTP
 (`linux`, `docker`, `compose`, `stop`, `mail`, `logs-on`, `logs`, `log <job id>`),
 and `scripts/read-mailpit.mjs <since>` prints the mails mailpit received.
 
+## 2026-11-27 and 28, brief continuation 9: items 59 to 62 (branch next)
+
+An outside review (ChatGPT, reading main 4d22fac without running it) reported three defects. Each was shown by a test
+that fails on 4d22fac before anything was changed (D-220 to D-222).
+
+### Item 59a: a job runs in the window it was planned in
+
+- **Only against fakes** (`jobs/window-ring.test.ts`, one test in `services/schedules.test.ts`): on 4d22fac a container
+  in a ring with a Sunday window, approved "for the next window" on a Wednesday, was queued with no start time and ran
+  on Wednesday (a Docker host never has a ring, so the host's ring was never there); a machine taken out of its ring, a
+  deleted ring, a window schedule's job and the API's "next window" on a machine in no ring did the same. 5 of the 6
+  new tests and the schedule test failed on 4d22fac and pass now.
+
+### Item 59b: a restore never leaves the app without a working database
+
+- **Real, on the lab** (lab-app, `next` 3c09c90 deployed with the README's update after a snapshot `before-59b` of VM
+  9001 as root; 27 November 23:53:04 to 23:54:41 Swedish time): `sudo bash deploy/dev/install-test/restore-checks.sh` in
+  `/opt/liminal-homelab`, on the lab's real database (a 1.2 MB dump with the history of items 24 to 58): the dump cut to
+  95 % refused while the app kept running; a dump with a migration from a newer version refused before the app stopped;
+  a dump the app could not start on swapped, failed the app's own check and went back; a restore stopped with TERM after
+  the swap went back; the good backup restored with the old database dropped: `ALL RESTORE CHECKS PASSED`. **Checked
+  from outside** after it: `/api/v1/health` from the workstation said `selfCheck` ok on 3c09c90, and signed in, the app
+  listed lab-linux with its 126 pending updates (47 security, none held) as before. Then lab-app rolled back to
+  `before-59b` (main ba358ff again, its own check ok) and the snapshot deleted.
+- **Real, in Docker on the workstation** (the install test: a fresh `debian:trixie`, Docker from Docker's repository,
+  the app installed by `deploy/install.sh`, then `deploy/dev/install-test/restore-checks.sh`; 27 November about 23:40 to
+  23:53): with the restore.sh of 4d22fac mounted over the new one, the first case failed as the review said: a dump cut
+  to 95 % (its table of contents still read) made the old script stop the app, drop the database and fail while
+  loading; the app stayed stopped and the data from before was gone. With the new restore.sh all five cases passed:
+  the truncated dump refused while the app kept running; a dump with a migration from a newer version refused before the
+  app stopped ("its newest migration is 2026-11-28 22:48 UTC, this code's is 2026-11-27 07:01 UTC"); a dump the app
+  cannot start on swapped, failed the app's own check ("the API does not answer") and went back; a restore stopped with
+  TERM after the swap went back; the good backup restored, its own check ok, the old database dropped. After each:
+  which data the app runs on, its own check, and that no other database was left. Then the rest of the install test
+  (`ALL INSTALL CHECKS PASSED`).
+- **Only against the test database**: `services/health.test.ts`, the app's own check on a schema one migration ahead
+  (failed on 4d22fac: it said ok).
+
+### Item 59c: two writers never both win a job's state
+
+- **Only against fakes** (`jobs/transitions.test.ts`, the races made on purpose with a write held at a gate): on 4d22fac
+  a cancel read before the runner's claim and written after it cancelled a job that had taken its snapshot and installed
+  its updates; its health check and rollback were skipped. 8 of 9 tests failed on 4d22fac and pass now.
+
+### Item 62: the review's findings, the gate, the demo from a fresh clone
+
+- **Real, in Docker on the workstation** (the install test, 28 November about 00:45 to 01:10 Swedish time): the five
+  restore cases the separate review asked for (D-225), on the script after the fixes: a leftover copy dropped while a
+  connection to the app's database stays open; TERM twice while it goes back; a restore refused while a job runs; a
+  backup that caught a job in the middle restored with that job stopped ("Stopped by a restore of the database"), its
+  running step failed and the next skipped; a restore with no database at all. All passed, with the earlier cases and
+  the rest of the install test. With the restore.sh of 3c09c90 (before the review) mounted over it and `KEEP_GOING=1`:
+  the kept connection was cut, and after TERM twice while going back the app was left on the broken copy with
+  `liminal_before_restore` beside it; the cases after it then failed one after another from that leftover, as the
+  script warns in that mode.
+- **Only against fakes**: the runner no longer claims again a job it is still driving after its lease ran out
+  (`jobs/transitions.test.ts`; on 4d22fac and on 3c09c90 the step ran twice).
+- **Real, in Docker on the workstation**: the demo from a fresh clone of `next` (82b480a) from GitHub, with the
+  documented command plus its own project name, image tag and port (8093), since the owner's own demo was running on
+  8080 under the documented project name: it started, signed in as demo, and *Patch now* on web-lab failed its health
+  check and rolled back in 26 seconds ("Rolled back: web-lab is back in its earlier state and healthy"). Still E-09 was
+  taken from it. Its containers and image removed afterwards.
+- **Real, on the lab: the release gate**, twice. `c9-close` on 82b480a (28 November 00:56 to 01:01 Swedish time) and,
+  after two wordings were fixed, `c9-close2` on df61d4b (01:10 to 01:16): scenario B on lab-linux exactly as the guide
+  says, "Rolled back after a failed health check; healthy again", **checked from outside** each time: `qmsnapshot`,
+  `qmrollback`, `qmstart` by `liminal@pve` OK; kernel 6.12.41, libc6 2.41-12, openssh-server 1:10.0p1-7 as before, 125
+  upgradable, marker check 0; 126 held in the app, then offered again. The apt timers stayed off (D-195). Pictures
+  `gate-c9-close-*` and `gate-c9-close2-*` in docs/competition/screens/real/.
+- **Real, on the lab: the extended restore checks** on lab-app (df61d4b, after a snapshot `before-62` of VM 9001; 01:16:45
+  to 01:20:00): all ten cases of `restore-checks.sh` on the lab's real database, `ALL RESTORE CHECKS PASSED`. **Checked
+  from outside** after it: `selfCheck` ok, and signed in, lab-linux with its 126 pending updates. lab-app rolled back to
+  `before-62` and the snapshot deleted.
+- **Stills** E-01 to E-07 taken again from the lab after `c9-close2` (job 59ac9166), E-09 from the fresh demo; E-08 (the
+  plan) kept, since the lab has no ring members.
+
 ## 2026-11-27 and 28, brief continuation 8: items 52 to 58 (branch next)
 
 ### Item 52: the recording of scenario B

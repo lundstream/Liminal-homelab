@@ -3,6 +3,7 @@
 //   node scripts/demo-check.mjs pages <out dir>          every page, night and morning, 1360 and 390 px
 //   node scripts/demo-check.mjs patch <target> <out dir>  Targets, Patch, Patch now; follows the job page
 //   node scripts/demo-check.mjs shots <out dir> <theme>   the README's pictures (overview, job, status)
+//   node scripts/demo-check.mjs dialog <out dir> [machine]  a machine's pending updates in the dialog (item 60d)
 // The demo must be running (docker compose -f docker-compose.demo.yml up --build); LIMINAL_DEMO_URL
 // defaults to http://127.0.0.1:8080. Fails on console errors and sideways scrolling.
 import fs from 'node:fs';
@@ -58,6 +59,9 @@ const PAGES = [
   ['/portals', 'Add a link', 'portals'],
   ['/settings', 'Settings', 'settings'],
   ['/wall', ' · updated ', 'wall'],
+  // Item 60: the plan's quiet days, the certificates folded, a machine's health apart from its last job.
+  ['/plan', 'The plan assumes', 'plan'],
+  ['/settings#certificates', 'Technical details', 'certificates'],
 ];
 
 
@@ -76,7 +80,8 @@ async function pages(outDir) {
         await signIn(page);
         const first = await page.evaluate(`(async () => { const r = await fetch('/api/v1/jobs?status=all&limit=200'); const j = await r.json(); return j.jobs.filter((x) => x.status === 'rolled_back' || x.status === 'succeeded').map((x) => x.id + ' ' + x.status); })()`);
         const rolled = first.find((x) => x.endsWith('rolled_back'))?.split(' ')[0];
-        const list = rolled ? [...PAGES, [`/jobs/${rolled}`, 'Copy log as text', 'job-rolled-back']] : PAGES;
+        const git01 = await page.evaluate(`(async () => (await (await fetch('/api/v1/targets')).json()).targets.find((t) => t.name === 'git01')?.id ?? null)()`);
+        const list = [...PAGES, ...(rolled ? [[`/jobs/${rolled}`, 'Copy log as text', 'job-rolled-back']] : []), ...(git01 ? [[`/machines/${git01}`, 'it passed its check again', 'machine-git01']] : [])];
         for (const [p, landmark, name] of list) {
           await page.goto(`${BASE}${p}`);
           await page.waitText(landmark, 30_000);
@@ -133,6 +138,42 @@ async function patch(targetName, outDir) {
   } finally { await page.close(); }
 }
 
+/** Item 60d: a machine's pending updates with the CVEs they fix, in the dialog from the overview's update count. */
+async function dialog(outDir, machine = 'web-lab') {
+  fs.mkdirSync(outDir, { recursive: true });
+  const problems = [];
+  for (const scheme of ['light', 'dark']) {
+    for (const width of [1360, 390]) {
+      const page = await browser({ width, scheme });
+      try {
+        await signIn(page);
+        await page.goto(`${BASE}/`);
+        await page.waitText('Inventory', 30_000);
+        await sleep(1000);
+        const ok = await page.evaluate(`(() => {
+          // The innermost row that names the machine: a node's row holds every guest's.
+          const row = [...document.querySelectorAll('li, tr')].filter((r) => r.textContent.includes(${JSON.stringify(machine)}) && [...r.querySelectorAll('button')].some((b) => /update/.test(b.textContent)))
+            .sort((a, b) => a.textContent.length - b.textContent.length)[0];
+          const b = row && [...row.querySelectorAll('button')].find((x) => /update/.test(x.textContent));
+          if (!b) return false;
+          b.click();
+          return true;
+        })()`);
+        if (!ok) throw new Error(`no update count for ${machine}`);
+        await page.waitText(`Pending updates: ${machine}`, 20_000);
+        await sleep(1200);
+        const box = await page.evaluate(`(() => { const d = document.querySelector('.modal'); const r = d.getBoundingClientRect(); return { w: Math.round(r.width), page: innerWidth, sideways: d.scrollWidth > d.clientWidth + 1 }; })()`);
+        say(`${scheme} ${width}: the dialog is ${box.w} px of ${box.page}${box.sideways ? ', and scrolls sideways' : ''}`);
+        if (width === 1360 && box.w < 1200) problems.push(`${scheme} ${width}: the dialog is only ${box.w} px`);
+        await shot(page, path.join(outDir, `updates-dialog-${scheme}-${width}.png`));
+        if (page.errors.length) problems.push(`${scheme} ${width}: console errors: ${page.errors.join(' | ')}`);
+      } finally { await page.close(); }
+    }
+  }
+  say(problems.length ? `PROBLEMS:\n${problems.join('\n')}` : 'the updates dialog: both themes, 1360 and 390 px, no console errors');
+  if (problems.length) process.exitCode = 1;
+}
+
 async function shots(outDir, scheme = 'dark') {
   fs.mkdirSync(outDir, { recursive: true });
   const page = await browser({ width: 1360, height: 900, scheme });
@@ -147,9 +188,9 @@ async function shots(outDir, scheme = 'dark') {
   } finally { await page.close(); }
 }
 
-const commands = { pages: () => pages(rest[0]), patch: () => patch(rest[0], rest[1]), shots: () => shots(rest[0], rest[1]) };
+const commands = { pages: () => pages(rest[0]), patch: () => patch(rest[0], rest[1]), shots: () => shots(rest[0], rest[1]), dialog: () => dialog(rest[0], rest[1]) };
 if (!commands[cmd]) {
-  console.error('usage: node scripts/demo-check.mjs pages <out dir> | patch <target> <out dir> | shots <out dir> [dark|light]');
+  console.error('usage: node scripts/demo-check.mjs pages <out dir> | patch <target> <out dir> | shots <out dir> [dark|light] | dialog <out dir> [machine]');
   process.exit(2);
 }
 await commands[cmd]();

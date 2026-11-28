@@ -269,7 +269,7 @@ const cleanup: StepDef = {
         title: `${s.target.name}: update rolled back`,
         body: `${m.applyError ? sentence(`Applying updates failed: ${m.applyError}`) : m.rebootError ? sentence(`The reboot failed: ${m.rebootError}`) : 'The health check failed after updating.'} ` +
           `The guest was rolled back to ${(m.safetyNet as SafetyNet).description} and ${recheck?.ok ? 'is healthy again' : 'is STILL NOT HEALTHY: look at it now'}. ` +
-          'These exact versions are held back and not tried again automatically; newer versions are offered normally. Release a hold in the target\'s pending updates.',
+          'Every version this job tried is held back and not tried again automatically, since which of them made the check fail is not known; newer versions are offered normally. Release a hold in the target\'s pending updates.',
       });
     } else if (m.safetyNet) {
       const hours = await getSetting(s.ctx, 'patch.snapshotRetentionHours');

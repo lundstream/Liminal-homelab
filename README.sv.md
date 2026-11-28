@@ -88,14 +88,16 @@ söka efter en maskin, ett paket, en CVE, ett jobb eller en inställning. Mer:
 | Virtuell maskin eller LXC-container i Proxmox, på lagring som klarar ögonblicksbilder (LVM-thin, ZFS, Ceph, qcow2) | en ögonblicksbild i Proxmox utan minnesinnehåll | återställs till ögonblicksbilden, startas och kontrolleras igen |
 | Virtuell maskin i Proxmox på lagring som inte klarar ögonblicksbilder (LVM-thick, råa filer) | en säkerhetskopia med vzdump, kontrollerad att den finns på lagringen | säkerhetskopian läses tillbaka, maskinen startas och kontrolleras igen |
 | Windowsmaskin i Proxmox | en ögonblicksbild, som för alla virtuella maskiner; Windows Update körs genom en liten hjälpuppgift på maskinen | återställs till ögonblicksbilden |
-| Dockercontainer | den förra avbildningen och containerns inställningar sparas | den förra avbildningen och inställningarna läggs tillbaka |
+| Dockercontainer | den förra avbildningen och containerns inställningar sparas | den förra avbildningen och inställningarna läggs tillbaka; data i volymer rullas inte tillbaka |
 | En maskin som inte är en gäst i Proxmox | inget | ett uppdateringsjobb stannar innan det ändrar något |
 | Själva Proxmoxnoden | | inte i den här versionen: dess uppdateringar visas men installeras inte |
 | Appen själv, i en virtuell maskin i Proxmox som den når med sin egen token | en ögonblicksbild av sin egen maskin | Proxmox rullar tillbaka maskinen på begäran av den version som fungerade ([docs/self-update.md](docs/self-update.md)) |
 
-Versionen som fallerade hålls inne, så nästa körning försöker inte med den igen; nyare versioner
-erbjuds som vanligt. Ögonblicksbilder tas bort 24 timmar efter ett lyckat jobb och sparas 7 dagar efter
-en återställning.
+Efter en återställning hålls de versioner inne som ingick i körningen som misslyckades, så nästa körning
+försöker inte med dem igen; nyare versioner erbjuds som vanligt. Appen vet inte vilket paket som orsakade
+felet: när en körning installerade 126 uppdateringar och kontrollen fallerade hålls alla 126 versioner
+inne, och du kan erbjuda dem igen själv. Ögonblicksbilder tas bort 24 timmar efter ett lyckat jobb och
+sparas 7 dagar efter en återställning.
 
 ## Vad som har körts på riktiga maskiner, och vad som bara har provats mot attrapper
 
@@ -116,7 +118,9 @@ till för hand; vad som är installerat var, läst ur dpkg, rpm och registret i 
 plan för 14 dagar och ett riktigt underhållsfönster som gjorde det planen visade; en andra faktor med koder
 uträknade som en autentiseringsapp gör, och felaktiga lösenord från en annan adress som inte stängde ute
 ägaren; att appen uppdaterar sig själv från en versionstagg, och en version som fallerade sin kontroll och
-rullades tillbaka av Proxmox.
+rullades tillbaka av Proxmox; återläsning av appens egen databas från en säkerhetskopia, där en avklippt
+kopia, en kopia från en nyare version, en kopia som appen inte kan starta på och en återläsning som avbröts
+halvvägs alla lämnade appen på sin fungerande databas.
 
 Hittills bara mot attrapper: kluster och migrering, Fedora och RHEL själva (dnf kördes på AlmaLinux),
 Windows Server 2019 och 2022, en domän med flera domänkontrollanter, e-post genom en publik leverantör,
@@ -125,7 +129,9 @@ svar), en Proxmoxnod vars API inte svarar, logganalysen av en virtuell maskins j
 Windows eller en riktig nods misslyckade uppgifter (modellen var riktig, loggarna påhittade), QR koden
 skannad av en telefon, en självuppdatering när Proxmox inte svarar, med databasen utanför den virtuella
 maskinen eller i en installation som inte är en gäst i Proxmox, signerade versionstaggar, den publika
-demovarianten på en riktig server (den kördes bara på en arbetsdator). Varje kontroll, med datum och
+demovarianten på en riktig server (den kördes bara på en arbetsdator), och jobbmotorns skydd mot att starta
+utanför det planerade fönstret och mot att två ändrar ett jobb samtidigt (visade i tester, med
+kapplöpningarna framkallade med flit). Varje kontroll, med datum och
 skärmbilder: [docs/verification-log.md](docs/verification-log.md). Appen märker själv på sin översikt
 det som är byggt men inte provat.
 

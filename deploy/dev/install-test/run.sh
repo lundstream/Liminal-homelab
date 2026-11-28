@@ -52,6 +52,9 @@ marker="$(docker compose exec -T db psql -U liminal -d liminal -tA -c "SELECT va
 echo "marker after restore: $marker"
 [ "$marker" = '"before-backup"' ] || { echo "RESTORE FAILED"; exit 1; }
 
+log "restore never leaves the app without a working database (item 59b)"
+bash ./deploy/dev/install-test/restore-checks.sh
+
 log "update path"
 ./deploy/update.sh
 ls -1 backups

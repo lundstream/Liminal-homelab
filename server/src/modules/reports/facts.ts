@@ -34,7 +34,7 @@ export async function buildFacts(api: ModuleApi, from: Date, to: Date): Promise<
   }
   // The verdict's other lines (what the overview says needs the owner), without repeating the above.
   for (const a of p.attention) {
-    if (/rolled back this week|failed or stopped this week|waiting for your approval|cannot be reached|held back after a rollback/.test(a.title)) continue;
+    if (/rolled back this week|not healthy after a rollback|failed or stopped this week|waiting for your approval|cannot be reached|held back after a rollback/.test(a.title)) continue;
     add('waiting', `${a.title}: ${a.detail}`, a.link, []);
   }
 

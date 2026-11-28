@@ -16,7 +16,7 @@ import {
 import { describeTiming, formatWall, nextRun, runsBetween, validateTiming, type Timing } from '../policy/timing';
 import { nextWindowStart, windowContaining } from '../policy/policy';
 import { createJob, emitEvent, type JobRow } from '../jobs/engine';
-import { hasActiveJob, nodeKeyFor } from '../jobs/planner';
+import { hasActiveJob, nodeKeyFor, WINDOW_RING } from '../jobs/planner';
 import { WorkError, workKind, workKinds, type Platform, type WorkDescription } from '../jobs/work';
 import { refWithGuest, type TargetRow } from './targets';
 import { audit } from '../lib/audit';
@@ -339,6 +339,8 @@ interface RunOptions {
   scheduledFor?: Date | null;
   /** Window schedules: only these machines, and when their window closes. */
   only?: Map<string, Date>;
+  /** Window schedules: the ring whose window each machine runs in (item 59a: stored on its job). */
+  windowRings?: Map<string, string>;
   note?: string;
 }
 
@@ -419,6 +421,7 @@ export async function startRun(ctx: AppContext, s: ScheduleRow, opts: RunOptions
         params: {
           ...job.params, pin, schedule: { id: s.id, name: s.name, run: opts.kind }, secrets,
           safetyNet: s.safetyNet, allowWithoutSnapshot: s.allowWithoutSnapshot, newMachine, approvalReason: reasons.join('; ') || null,
+          ...(opts.windowRings?.has(row.id) ? { [WINDOW_RING]: opts.windowRings.get(row.id) } : {}),
         },
         awaitingApproval: awaiting, nodeKey: await nodeKeyFor(ctx, row), notAfter: opts.only?.get(row.id) ?? null,
         scheduleId: s.id, scheduleRunId: run.id, stepTitles: job.stepTitles,
@@ -523,15 +526,19 @@ async function windowTick(ctx: AppContext, s: ScheduleRow, now: Date): Promise<n
   const ringRows = await ctx.db.select().from(rings);
   const rows = res.included.length ? await ctx.db.select().from(targets).where(inArray(targets.id, res.included.map((t) => t.id))) : [];
   const open = new Map<string, Date>();
+  const windowRings = new Map<string, string>();
   for (const t of rows) {
     if (done.has(t.id)) continue;
     const ring = ringRows.find((r) => r.id === t.ringId);
     const start = ring ? windowContaining(ring.window, now) : null;
-    if (ring && start) open.set(t.id, new Date(start.getTime() + ring.window.durationMinutes * 60_000));
+    if (ring && start) {
+      open.set(t.id, new Date(start.getTime() + ring.window.durationMinutes * 60_000));
+      windowRings.set(t.id, ring.id);
+    }
   }
   let started = 0;
   if (open.size) {
-    await startRun(ctx, s, { kind: 'scheduled', scheduledFor: s.nextRunAt, only: open });
+    await startRun(ctx, s, { kind: 'scheduled', scheduledFor: s.nextRunAt, only: open, windowRings });
     started = 1;
     for (const id of open.keys()) done.add(id);
   } else if (s.nextRunAt && now.getTime() - s.nextRunAt.getTime() > MISSED_GRACE_MS) {

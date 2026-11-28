@@ -83,13 +83,16 @@ findings), *Patching* (the plan for the next 14 days, the jobs, schedules and ri
 | Proxmox VM or LXC container on storage that can snapshot (LVM-thin, ZFS, Ceph, qcow2) | a Proxmox snapshot without RAM state | rolled back to the snapshot, started, checked again |
 | Proxmox VM on storage that cannot snapshot (LVM-thick, raw files) | a backup with vzdump, checked to exist on the backup storage | the backup is restored, the VM started and checked again |
 | Windows VM on Proxmox | a snapshot, as for any VM; Windows Update runs through a small helper task on the VM | rolled back to the snapshot |
-| Docker container | the previous image and the container's configuration are kept | the previous image and configuration are put back |
+| Docker container | the previous image and the container's configuration are kept | the previous image and configuration are put back; data in volumes is not rolled back |
 | A machine that is not a Proxmox guest | none | a patch job stops before changing anything |
 | The Proxmox node itself | | not in this version: its updates are shown, not applied |
 | The app itself, in a Proxmox VM it reaches with its own token | a snapshot of its own VM | Proxmox rolls the VM back, at the request of the version that worked ([docs/self-update.md](docs/self-update.md)) |
 
-The version that failed is held back, so the next run does not try it again; newer versions are offered
-as usual. Snapshots are deleted 24 hours after a good job and kept 7 days after a rollback.
+After a rollback, the versions that were part of the failed run are held back, so the next run does not
+try them again; newer versions are offered as usual. The app does not know which package caused the
+failure: when one run installed 126 updates and the check failed, all 126 versions are held, and you can
+offer them again yourself. Snapshots are deleted 24 hours after a good job and kept 7 days after a
+rollback.
 
 ## What has run on real machines, and what only against fakes
 
@@ -107,7 +110,9 @@ ones; certificate expiry read from a Proxmox node, the app itself and an address
 is installed where, read from dpkg, rpm and the Windows registry; the planner's 14-day plan and a real
 maintenance window that did what it showed; a second factor with codes computed as an authenticator app
 does, and wrong passwords from another address that did not keep the owner out; the app updating
-itself from a version tag, and a version that failed its check rolled back by Proxmox.
+itself from a version tag, and a version that failed its check rolled back by Proxmox; restoring the app's
+own database from a backup, where a cut backup, one from a newer version, one the app cannot start on and
+a restore stopped halfway each left the app on its working database.
 
 Only against fakes so far: clusters and migration, Fedora and RHEL themselves (dnf ran on AlmaLinux),
 Windows Server 2019 and 2022, a domain with several domain controllers, mail through a public
@@ -116,7 +121,8 @@ recorded answers), a Proxmox node whose API is down, the log analysis on a VM's 
 logs or a real node's task failures (the model was real, the logs were made up), the QR code scanned by a
 phone, a self-update when Proxmox does not answer, with the database outside the VM or in an installation
 that is not a Proxmox guest, signed version tags, the public demo variant on a real server (it ran only on
-a workstation). Every check, with dates
+a workstation), and the job engine's guards against starting outside the planned window and against two
+writers changing a job at once (shown in tests, with the races made on purpose). Every check, with dates
 and screenshots:
 [docs/verification-log.md](docs/verification-log.md). The app labels what is built but untried on its
 own overview.

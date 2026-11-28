@@ -12,7 +12,15 @@ import { DemoBanner } from '../components/DemoBanner';
 import type { PageProps } from '../components/Shell';
 
 export type MachineState = 'down' | 'problem' | 'busy' | 'attention' | 'ok' | 'listed';
-export interface StatusReason { state: MachineState; label: string; text: string; at: string | null; when?: string; jobId: string | null }
+/**
+ * Item 60: `about: 'last-job'` marks what the last job did (a rollback that passed its check again, the versions it
+ * held back), told after the machine's health now and never deciding its state; `short` is the reason in one sentence
+ * in plain words, with `text` the whole of it (the command, the exit code) one click away.
+ */
+export interface StatusReason { state: MachineState; label: string; text: string; at: string | null; when?: string; jobId: string | null; about?: 'last-job'; short?: string }
+/** The machine's health now, first; then what its last job did. */
+export const nowReasons = (r: { reasons: StatusReason[] }) => r.reasons.filter((x) => x.about !== 'last-job');
+export const lastJobReasons = (r: { reasons: StatusReason[] }) => r.reasons.filter((x) => x.about === 'last-job');
 export interface MachineRow {
   key: string; kind: string; name: string; where: string | null; state: MachineState; label: string;
   reasons: StatusReason[]; link: string; jobId: string | null;
@@ -116,8 +124,9 @@ export function StatusPage(_props: PageProps) {
 }
 
 function StatusRow({ r }: { r: MachineRow }) {
-  const main = r.reasons[0];
-  const more = r.reasons.slice(1).filter((x) => x.state !== 'ok' && x.state !== 'listed');
+  const now = nowReasons(r);
+  const main = now[0];
+  const more = now.slice(1).filter((x) => x.state !== 'ok' && x.state !== 'listed');
   return (
     <tr className={`status-${r.state}`}>
       <td><Badge kind={STATE_BADGE[r.state]}>{r.label}</Badge></td>
@@ -126,19 +135,30 @@ function StatusRow({ r }: { r: MachineRow }) {
         <div className="small muted">{KIND[r.kind] ?? r.kind}{r.where ? ` · ${r.where}` : ''}</div>
       </td>
       <td className="status-why">
-        {main ? <Reason r={main} quiet={!notHealthy(r)} /> : <span className="muted">Healthy</span>}
-        {more.map((x, i) => <div key={i} className="small" style={{ marginTop: 4 }}><Reason r={x} /></div>)}
+        {main ? <ReasonText r={main} quiet={!notHealthy(r)} /> : <span className="muted">Healthy</span>}
+        {more.map((x, i) => <div key={i} className="small" style={{ marginTop: 4 }}><ReasonText r={x} /></div>)}
+        {lastJobReasons(r).map((x, i) => <div key={`last${i}`} className="small status-last"><LastJob r={x} /></div>)}
       </td>
       <td>{r.jobId ? <Link to={`/jobs/${r.jobId}`}>Open the job</Link> : <span className="faint">–</span>}</td>
     </tr>
   );
 }
 
-function Reason({ r, quiet }: { r: StatusReason; quiet?: boolean }) {
+/** What the last job did, after the health now: its word and its one sentence. */
+export function LastJob({ r }: { r: StatusReason }) {
+  return <><span className="muted">Last job:</span> <Badge kind={STATE_BADGE[r.state]}>{r.label}</Badge> <ReasonText r={r} /></>;
+}
+
+/** A reason in one short sentence, its time, and the whole text one click away (item 60b). */
+export function ReasonText({ r, quiet }: { r: StatusReason; quiet?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const more = !!r.short && r.short !== r.text;
   return (
-    <span className={quiet ? 'muted' : ''}>
-      {r.text}
+    <span className={`wrap-anywhere${quiet ? ' muted' : ''}`}>
+      {more ? r.short : r.text}
       {r.at && <span className="faint small"> · {r.when ?? 'at'} {formatDate(r.at)}</span>}
+      {more && <> <button type="button" className="link small" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'less' : 'details'}</button></>}
+      {more && open && <span className="reason-full small">{r.text}</span>}
     </span>
   );
 }
@@ -175,25 +195,41 @@ export function WallPage({ extra }: { extra?: ReactNode }) {
       {s.data && (
         <>
           <h1 className={`wall-verdict ${bad.length ? 'has-bad' : 'all-fine'}`}>
-            {bad.length ? `${bad.length} ${bad.length === 1 ? 'machine needs' : 'machines need'} a look` : `All ${managed} ${managed === 1 ? 'machine' : 'machines'} on plan`}
+            {bad.length ? `${bad.length} ${bad.length === 1 ? 'machine needs' : 'machines need'} a look` : `All ${managed} ${managed === 1 ? 'machine' : 'machines'} healthy`}
           </h1>
           <p className="wall-sub">{[countsLine(s.data.counts), `updated ${shortTime(s.data.generatedAt)}`].filter(Boolean).join(' · ')}</p>
           {bad.length > 0 && (
             <ul className="wall-cards">
-              {bad.map((r) => (
-                <li key={r.key} className={`wall-card status-${r.state}`}>
-                  <div className="wall-card-head"><span className="wall-name">{r.name}</span><Badge kind={STATE_BADGE[r.state]}>{r.label}</Badge></div>
-                  <div className="wall-reason">{r.reasons[0]?.text}</div>
-                  <div className="wall-meta">{r.where ?? KIND[r.kind]}{r.reasons[0]?.at ? ` · ${r.reasons[0].when ?? 'at'} ${wallTime(r.reasons[0].at)}` : ''}</div>
-                </li>
-              ))}
+              {bad.map((r) => {
+                // Item 60b: one short sentence and a time; no command, no exit code, no job number.
+                const main = nowReasons(r)[0];
+                const last = lastJobReasons(r)[0];
+                return (
+                  <li key={r.key} className={`wall-card status-${r.state}`}>
+                    <div className="wall-card-head"><span className="wall-name">{r.name}</span><Badge kind={STATE_BADGE[r.state]}>{r.label}</Badge></div>
+                    {main && <div className="wall-reason">{main.short ?? main.text}</div>}
+                    <div className="wall-meta">{r.where ?? KIND[r.kind]}{main?.at ? ` · ${main.when ?? 'at'} ${wallTime(main.at)}` : ''}</div>
+                    {last && <div className="wall-meta">Last job: {last.short ?? last.text}{last.at ? ` · ${wallTime(last.at)}` : ''}</div>}
+                  </li>
+                );
+              })}
             </ul>
           )}
           {fine.length > 0 && (
             <section aria-label="Healthy">
-              <h2 className="wall-h2">On plan</h2>
+              {/* A guest that is only listed is not known to be healthy: the heading says so when there is one (grey dot). */}
+              <h2 className="wall-h2">{fine.some((r) => r.state === 'listed') ? 'Healthy, and listed only' : 'Healthy'}</h2>
               <ul className="wall-fine">
-                {fine.map((r) => <li key={r.key} className={`status-${r.state}`}><span className="dot" aria-hidden="true" />{r.name}</li>)}
+                {fine.map((r) => {
+                  // Item 60a: healthy first; what the last job did (a rollback, versions held back) after it.
+                  const last = lastJobReasons(r)[0];
+                  return (
+                    <li key={r.key} className={`status-${r.state}`}>
+                      <span className="dot" aria-hidden="true" />
+                      <span>{r.name}{last && <span className="wall-last"> · {last.label.toLowerCase()}{last.at ? ` ${wallTime(last.at)}` : ''}</span>}</span>
+                    </li>
+                  );
+                })}
               </ul>
             </section>
           )}

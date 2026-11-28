@@ -31,8 +31,10 @@ below); later starts take seconds.
 
 There are rings with maintenance windows (the Test and Standard rings open a few hours after the
 demo starts, so a visit is not interrupted; the ring *Windows servers* waits for approval and its
-window is open now), findings from a pretend image scan, and the activity of the last weeks on the
-overview.
+weekly window is open now), findings from a pretend image scan, and the activity of the last weeks on the
+overview. Settings, Certificates has two made-up certificates, as if read from two addresses the owner
+added: a NAS whose self-signed certificate expires in ten days, and a reverse proxy's. The demo reads no
+certificate itself; these are written by its story.
 
 ## Things to try
 

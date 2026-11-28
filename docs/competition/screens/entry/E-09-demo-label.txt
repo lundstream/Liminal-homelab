@@ -2,6 +2,6 @@ E-09-demo-label.png
 
 Demons märkning: ett fast band ovanför menyn på varje sida som säger att detta är en demo med påhittade maskiner och att inget riktigt nås eller ändras. Demon startas med ett kommando (docker compose -f docker-compose.demo.yml up --build) och kan aldrig nå en riktig maskin.
 
-Tagen 2026-11-27T09:59:04.208Z (UTC), nattema, 1360 px bred, med koden från incheckningen de397a5.
+Tagen 2026-11-27T23:57:34.366Z (UTC), nattema, 1360 px bred, med koden från incheckningen 82b480a.
 Demon (LIMINAL_DEMO=1, docker-compose.demo.yml): ett låtsashem byggt på testernas attrapper, märkt som demo på varje sida.
 Inga fel i webbläsarens konsol medan den togs.

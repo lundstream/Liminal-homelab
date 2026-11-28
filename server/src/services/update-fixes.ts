@@ -77,6 +77,7 @@ addStatusReasons(async (ctx) => {
     const names = m.updates.filter((u) => u.kev.length).map((u) => u.name);
     out.set(m.targetId, [{
       state: 'attention', label: 'Exploited CVE waiting',
+      short: `A pending update fixes ${m.kev.length === 1 ? 'a vulnerability' : `${m.kev.length} vulnerabilities`} known to be exploited`,
       text: `A pending update fixes ${someCves(m.kev)}, known to be exploited (CISA): ${someCves(names, 2)}. Source: ${m.sources.join(', ')}`,
       at: m.fetchedAt, when: 'fetched', jobId: null,
     }]);

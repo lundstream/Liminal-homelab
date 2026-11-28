@@ -81,6 +81,10 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 55 | 56 | Liminal updates itself with the safety net it gives others | done |
 | 56 | 57 | The demo, safe enough to put on the internet (prepared, deployed nowhere) | done (attacked again by the reviewer of item 58) |
 | 57 | 58 | Close: review, gate, merge, docs, tokens, lab left ready, final report | done (main ba358ff, D-219) |
+| 58 | 59 | Three reported defects, each proven before it is fixed (brief continuation 9) | done (all three true; D-220 to D-222) |
+| 59 | 60 | The interface: health apart from the last job, short reasons, night contrast, wider updates dialog, the plan, certificates | done (D-223) |
+| 60 | 61 | What the texts say: what is held back after a rollback, what a container rollback restores, the entry text, the reviews | done (D-224) |
+| 61 | 62 | Close: review, gate, merge, stills, docs, tokens, lab left ready, final report | not started |
 | – | 10 | Proxmox host patching | on hold, waiting for real-machine test |
 
 ## 1. Skeleton and continuity files: done
@@ -736,6 +740,37 @@ pretend home and, where the lab allows, a real run recorded in docs/verification
   c8-close passed on de397a5; `next` merged into main (ba358ff); gitleaks over all branches: 56 findings, all harmless
   classes, no lab secret in the history. Swedish texts (process.md, verktyg.md), the stills retaken, the lab left in its
   normal state with fresh `before-test` snapshots.
+
+### 59 to 62. Fixes from two outside reviews (brief continuation 9)
+The last session before the entry is handed in on 30 November: no new features. An outside reviewer (ChatGPT, reading
+main 4d22fac without running it) reported three defects and small interface improvements; each claim is checked with a
+test before anything changes, and only what is true is fixed. Work on `next` (fast-forwarded to main 4d22fac), reaching
+main only through the gate in item 62. Stability first: what is not clearly safe is left and said.
+
+- **59. Three reported defects: done.** All three claims were true; each shown by a test that fails on main 4d22fac.
+  a. A container job approved "for the next window" used the host's ring, and a Docker host never has one, so every such
+  job ran at once; a machine taken out of its ring, a deleted ring, a window schedule's job and the API's "next window"
+  on a machine in no ring did the same. The ring a job is planned in is stored on it and used at approval (D-220).
+  b. A restore stopped the app and dropped the database before the dump had loaded; a cut dump left no data and the app
+  stopped. Now the dump loads next to the working database, the two swap, and the old one goes only after the app's
+  own check says ok; otherwise the app goes back. Real on the lab's app VM: five cases, all passed, lab-app rolled back
+  after (D-221). c. A cancel read before the runner's claim and written after it cancelled a job between its snapshot
+  and its check; every job and step change is now conditional on the state it expects (D-222). 562 tests, 545 passed,
+  17 skipped.
+- **60. The interface: done.** Presentation only (D-223). A machine healthy again after a rollback is *Healthy* first,
+  the rollback and the held versions after it as *Last job*; a check still failing, a failed or stopped job stay "not
+  healthy" first; the overview's verdict and "Since yesterday evening" say it the same way. Reasons in one short sentence
+  with *details* for the whole of it; the wall view only short sentences and times, larger. The night theme a little
+  darker behind lighter panels and quiet text (contrast still 4.73:1 at the lowest). The updates dialog nearly page
+  wide, quiet days of the plan on one line, certificates' technical detail folded away. The demo shows each (a weekly
+  window for *Windows servers*, two made-up certificates); every demo page checked in both themes at 1360 and 390 px.
+- **61. What the texts say: done (D-224).** After a rollback the versions that were part of the failed run are held, newer
+  ones are offered, and the app does not know which package was at fault: now said so in both READMEs, the guides, the
+  competition texts, the rollback mail, the overview's verdict, the job page and two tooltips. A container rollback
+  restores the previous image and its configuration, not the data in volumes: now in the READMEs' table and the entry
+  text too. The entry draft without editing notes or placeholder, with both films linked, 397 words. The two outside
+  reviews in process.md and verktyg.md, with what each of the three defects turned out to be.
+- **62. Close: not started.**
 
 ### 9. Notifications and the weekly report: done
 - Mail settings under Settings: SMTP host, port, security (TLS, STARTTLS, none),

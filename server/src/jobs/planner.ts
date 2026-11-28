@@ -107,7 +107,7 @@ export async function planPolicyJobs(ctx: AppContext): Promise<PlannedJob[]> {
         dryRun,
         trigger: 'policy',
         // Item 47: the due updates that came early because they fix a known exploited vulnerability.
-        params: { ring: ring.name, updates: s.evaluation.due.map((u) => u.name), ...(ring.fastKev ? { knownExploited: s.evaluation.due.filter((u) => u.kev).map((u) => u.name) } : {}) },
+        params: { ring: ring.name, [WINDOW_RING]: ring.id, updates: s.evaluation.due.map((u) => u.name), ...(ring.fastKev ? { knownExploited: s.evaluation.due.filter((u) => u.kev).map((u) => u.name) } : {}) },
         createdBy: null,
         awaitingApproval: approval,
         notAfter: approval ? null : windowEnd,
@@ -156,7 +156,7 @@ async function planContainerJobs(ctx: AppContext, now: Date, ringRows: Array<typ
         const approval = ring.mode === 'approve' && !dryRun;
         const job = await createJob(ctx, {
           type: CONTAINER_UPDATE, target: host, subject: s.name, dryRun, trigger: 'policy', createdBy: null, groupId,
-          params: { container: s.name, ring: ring.name, hostSnapshot: first && !!host.settings.snapshotHostBeforeBatch, updates: newest },
+          params: { container: s.name, ring: ring.name, [WINDOW_RING]: ring.id, hostSnapshot: first && !!host.settings.snapshotHostBeforeBatch, updates: newest },
           awaitingApproval: approval,
           notAfter: approval ? null : new Date(windowStart.getTime() + ring.window.durationMinutes * 60_000),
           nodeKey: `docker:${hostId}`,
@@ -179,22 +179,50 @@ async function planContainerJobs(ctx: AppContext, now: Date, ringRows: Array<typ
   return planned;
 }
 
-/** Approving sets the job to run in the next window of its ring (or now). */
+/**
+ * Item 59a (D-220): the ring whose window a job was planned in is stored on the job (`params.windowRingId`), and every
+ * later decision about when it may run uses that ring, never one looked up again: for a container the job's target is
+ * the Docker host, whose ring is not the container's, and a machine moved out of its ring kept a job that then ran at
+ * once. Jobs made before this was stored, and jobs planned without a window (a schedule at a set time), fall back to
+ * what the planner itself uses: a container's own ring, otherwise the machine's.
+ */
+export const WINDOW_RING = 'windowRingId';
+export async function plannedRingId(ctx: AppContext, job: JobRow): Promise<string | null> {
+  const stored = job.params?.[WINDOW_RING];
+  if (typeof stored === 'string') return stored;
+  if (job.type === CONTAINER_UPDATE && job.subject) {
+    const [c] = await ctx.db.select({ ringId: inventoryItems.ringId }).from(inventoryItems)
+      .where(and(eq(inventoryItems.targetId, job.targetId), eq(inventoryItems.kind, 'container'), eq(inventoryItems.name, job.subject), isNull(inventoryItems.vanishedAt)))
+      .limit(1);
+    return c?.ringId ?? null;
+  }
+  const [t] = await ctx.db.select({ ringId: targets.ringId }).from(targets).where(eq(targets.id, job.targetId));
+  return t?.ringId ?? null;
+}
+
+/** Approving sets the job to run in the next window of the ring it was planned in, or now. */
 export async function approveJob(ctx: AppContext, userId: string, jobId: string, runNow: boolean) {
   const [job] = await ctx.db.select().from(jobs).where(eq(jobs.id, jobId));
   if (!job) throw new Error('Job not found');
   if (job.status !== 'awaiting_approval') throw new Error('This job is not waiting for approval');
-  const [target] = await ctx.db.select().from(targets).where(eq(targets.id, job.targetId));
   let runAfter: Date | null = null;
   let notAfter: Date | null = null;
-  if (!runNow && target?.ringId) {
-    const [ring] = await ctx.db.select().from(rings).where(eq(rings.id, target.ringId));
-    if (ring) {
-      runAfter = nextWindowStart(ring.window, ctx.clock.now());
-      notAfter = new Date(runAfter.getTime() + ring.window.durationMinutes * 60_000);
+  if (!runNow) {
+    // "For the next window" never becomes "now" because no window was found (item 59a).
+    const ringId = await plannedRingId(ctx, job);
+    const [ring] = ringId ? await ctx.db.select().from(rings).where(eq(rings.id, ringId)) : [];
+    if (!ring) {
+      throw new Error(ringId
+        ? 'The ring this job was planned in has been deleted, so it has no maintenance window: approve it to run now, or cancel it'
+        : 'This job has no maintenance window (its machine is in no ring): approve it to run now, or cancel it');
     }
+    runAfter = nextWindowStart(ring.window, ctx.clock.now());
+    notAfter = new Date(runAfter.getTime() + ring.window.durationMinutes * 60_000);
   }
-  await ctx.db.update(jobs).set({ status: 'queued', approvedBy: userId, approvedAt: ctx.clock.now(), runAfter, notAfter }).where(eq(jobs.id, jobId));
+  // Item 59c (D-222): only a job still waiting for approval is approved; a cancel that came first wins.
+  const done = await ctx.db.update(jobs).set({ status: 'queued', approvedBy: userId, approvedAt: ctx.clock.now(), runAfter, notAfter })
+    .where(and(eq(jobs.id, jobId), eq(jobs.status, 'awaiting_approval'))).returning({ id: jobs.id });
+  if (!done.length) throw new Error('This job is not waiting for approval');
   await audit(ctx, { userId, action: 'job.approve', subjectType: 'job', subjectId: jobId, zoneId: job.zoneId, executor: job.executor, details: { runNow, runAfter: runAfter?.toISOString() ?? null } });
 }
 

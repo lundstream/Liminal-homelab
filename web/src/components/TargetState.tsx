@@ -54,7 +54,7 @@ export function StateBadges({ target, summary, onChanged }: { target: Target; su
 
 function UpdatesDialog({ target, summary, onClose, onChanged }: { target: Target; summary: StateSummary; onClose: () => void; onChanged?: () => void }) {
   return (
-    <Modal title={`Pending updates: ${target.name}`} onClose={onClose} wide footer={<button className="primary" onClick={onClose}>Close</button>}>
+    <Modal title={`Pending updates: ${target.name}`} onClose={onClose} wide="page" footer={<button className="primary" onClick={onClose}>Close</button>}>
       <UpdatesPanel target={target} summary={summary} onChanged={onChanged} />
     </Modal>
   );
@@ -142,7 +142,7 @@ export function UpdatesPanel({ target, summary, onChanged }: { target: Target; s
                   {short(u.newVersion)}
                   {u.heldAt && (
                     <div className="row" style={{ gap: 6, marginTop: 4 }}>
-                      <Badge kind="bad" title="This exact version failed and was rolled back; it is skipped until you release it. A newer version is offered as usual.">held back</Badge>
+                      <Badge kind="bad" title="This version was part of a run that was rolled back; which package made it fail is not known, so every version in the run is skipped until you release it. A newer version is offered as usual.">held back</Badge>
                       {u.heldByJobId && <Link to={`/jobs/${u.heldByJobId}`} className="small">job</Link>}
                       <button className="small" disabled={busy} onClick={() => release(u)}>Offer again</button>
                     </div>

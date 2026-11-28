@@ -21,9 +21,12 @@ name and the verdicts; IBM Plex Sans for text; IBM Plex Mono for logs, times and
 
 ## The palette
 
-Night is the website's sky: background `#121A3A`, panels `#1B2550`, text `#E9ECF5`, quiet text
-`#A7AECB`, the mark `#C9CCDA`, failure `#FF6B4A` (the flare), healthy or restored `#7FE3C0` (the
-aurora). Waiting is a warm amber `#F4C56E`, information a pale blue `#A9C1FF`.
+Night is the website's sky: background `#0F1634` (a little darker than the website's `#121A3A` since
+item 60, so the panels stand out from it), panels `#1C2753`, borders `#34417C`, text `#E9ECF5`, quiet
+text `#B4BAD5` (lighter since item 60, easier to read on the panels), the mark `#C9CCDA`, failure
+`#FF6B4A` (the flare), healthy or restored `#7FE3C0` (the aurora). Waiting is a warm amber `#F4C56E`,
+information a pale blue `#A9C1FF`. The table heads stay `#212C5B`: lighter, and the flare on them would
+fall below 4.5:1. The brand's own colours (the mark, the favicon, the browser bar) are unchanged.
 
 Morning is derived from the dawn tone `#FBE3C4` and the ink `#1A1730`, toned down so that long
 tables stay easy to read: the page is a pale dawn `#FAF5EE`, panels almost white `#FFFDF9`, table
@@ -41,29 +44,29 @@ both themes, and fails below 4.5:1 (the mark, a graphic, needs 3:1). The result 
 
 | Colour on background | Needs | Morning (light) | Night (dark) |
 | --- | --- | --- | --- |
-| --text on --bg | 4.5:1 | 16.01 (#1a1730 on #faf5ee) | 14.40 (#e9ecf5 on #121a3a) |
-| --text on --surface | 4.5:1 | 17.09 (#1a1730 on #fffdf9) | 12.46 (#e9ecf5 on #1b2550) |
+| --text on --bg | 4.5:1 | 16.01 (#1a1730 on #faf5ee) | 15.01 (#e9ecf5 on #0f1634) |
+| --text on --surface | 4.5:1 | 17.09 (#1a1730 on #fffdf9) | 12.14 (#e9ecf5 on #1c2753) |
 | --text on --surface-2 | 4.5:1 | 14.72 (#1a1730 on #f4ebdf) | 11.28 (#e9ecf5 on #212c5b) |
-| --muted on --bg | 4.5:1 | 7.60 (#514b66 on #faf5ee) | 7.74 (#a7aecb on #121a3a) |
-| --muted on --surface | 4.5:1 | 8.11 (#514b66 on #fffdf9) | 6.70 (#a7aecb on #1b2550) |
-| --muted on --surface-2 | 4.5:1 | 6.98 (#514b66 on #f4ebdf) | 6.07 (#a7aecb on #212c5b) |
-| --faint on --bg | 4.5:1 | 5.75 (#635d78 on #faf5ee) | 7.23 (#a0a8c8 on #121a3a) |
-| --faint on --surface | 4.5:1 | 6.14 (#635d78 on #fffdf9) | 6.26 (#a0a8c8 on #1b2550) |
-| --faint on --surface-2 | 4.5:1 | 5.28 (#635d78 on #f4ebdf) | 5.67 (#a0a8c8 on #212c5b) |
-| --accent on --bg | 4.5:1 | 11.27 (#27306a on #faf5ee) | 10.64 (#c9ccda on #121a3a) |
-| --accent on --surface | 4.5:1 | 12.04 (#27306a on #fffdf9) | 9.20 (#c9ccda on #1b2550) |
+| --muted on --bg | 4.5:1 | 7.60 (#514b66 on #faf5ee) | 9.22 (#b4bad5 on #0f1634) |
+| --muted on --surface | 4.5:1 | 8.11 (#514b66 on #fffdf9) | 7.46 (#b4bad5 on #1c2753) |
+| --muted on --surface-2 | 4.5:1 | 6.98 (#514b66 on #f4ebdf) | 6.93 (#b4bad5 on #212c5b) |
+| --faint on --bg | 4.5:1 | 5.75 (#635d78 on #faf5ee) | 8.36 (#aab1cf on #0f1634) |
+| --faint on --surface | 4.5:1 | 6.14 (#635d78 on #fffdf9) | 6.76 (#aab1cf on #1c2753) |
+| --faint on --surface-2 | 4.5:1 | 5.28 (#635d78 on #f4ebdf) | 6.28 (#aab1cf on #212c5b) |
+| --accent on --bg | 4.5:1 | 11.27 (#27306a on #faf5ee) | 11.09 (#c9ccda on #0f1634) |
+| --accent on --surface | 4.5:1 | 12.04 (#27306a on #fffdf9) | 8.97 (#c9ccda on #1c2753) |
 | --accent on --surface-2 | 4.5:1 | 10.36 (#27306a on #f4ebdf) | 8.33 (#c9ccda on #212c5b) |
-| --ok on --bg | 4.5:1 | 6.11 (#17694f on #faf5ee) | 11.06 (#7fe3c0 on #121a3a) |
-| --ok on --surface | 4.5:1 | 6.52 (#17694f on #fffdf9) | 9.57 (#7fe3c0 on #1b2550) |
+| --ok on --bg | 4.5:1 | 6.11 (#17694f on #faf5ee) | 11.52 (#7fe3c0 on #0f1634) |
+| --ok on --surface | 4.5:1 | 6.52 (#17694f on #fffdf9) | 9.32 (#7fe3c0 on #1c2753) |
 | --ok on --surface-2 | 4.5:1 | 5.61 (#17694f on #f4ebdf) | 8.66 (#7fe3c0 on #212c5b) |
-| --warn on --bg | 4.5:1 | 6.47 (#7f4e00 on #faf5ee) | 10.58 (#f4c56e on #121a3a) |
-| --warn on --surface | 4.5:1 | 6.91 (#7f4e00 on #fffdf9) | 9.15 (#f4c56e on #1b2550) |
+| --warn on --bg | 4.5:1 | 6.47 (#7f4e00 on #faf5ee) | 11.02 (#f4c56e on #0f1634) |
+| --warn on --surface | 4.5:1 | 6.91 (#7f4e00 on #fffdf9) | 8.92 (#f4c56e on #1c2753) |
 | --warn on --surface-2 | 4.5:1 | 5.95 (#7f4e00 on #f4ebdf) | 8.29 (#f4c56e on #212c5b) |
-| --bad on --bg | 4.5:1 | 6.16 (#a9311a on #faf5ee) | 6.04 (#ff6b4a on #121a3a) |
-| --bad on --surface | 4.5:1 | 6.58 (#a9311a on #fffdf9) | 5.22 (#ff6b4a on #1b2550) |
+| --bad on --bg | 4.5:1 | 6.16 (#a9311a on #faf5ee) | 6.29 (#ff6b4a on #0f1634) |
+| --bad on --surface | 4.5:1 | 6.58 (#a9311a on #fffdf9) | 5.09 (#ff6b4a on #1c2753) |
 | --bad on --surface-2 | 4.5:1 | 5.67 (#a9311a on #f4ebdf) | 4.73 (#ff6b4a on #212c5b) |
-| --info on --bg | 4.5:1 | 7.73 (#284a95 on #faf5ee) | 9.52 (#a9c1ff on #121a3a) |
-| --info on --surface | 4.5:1 | 8.26 (#284a95 on #fffdf9) | 8.24 (#a9c1ff on #1b2550) |
+| --info on --bg | 4.5:1 | 7.73 (#284a95 on #faf5ee) | 9.93 (#a9c1ff on #0f1634) |
+| --info on --surface | 4.5:1 | 8.26 (#284a95 on #fffdf9) | 8.03 (#a9c1ff on #1c2753) |
 | --info on --surface-2 | 4.5:1 | 7.11 (#284a95 on #f4ebdf) | 7.46 (#a9c1ff on #212c5b) |
 | --ok on --ok-soft | 4.5:1 | 5.66 (#17694f on #e0f1e9) | 7.86 (#7fe3c0 on #183a48) |
 | --warn on --warn-soft | 4.5:1 | 5.92 (#7f4e00 on #f9ead2) | 7.53 (#f4c56e on #3a3343) |
@@ -72,8 +75,8 @@ both themes, and fails below 4.5:1 (the mark, a graphic, needs 3:1). The result 
 | --accent on --accent-soft | 4.5:1 | 9.97 (#27306a on #e7e7f3) | 7.09 (#c9ccda on #2c3768) |
 | --text on --accent-soft | 4.5:1 | 14.16 (#1a1730 on #e7e7f3) | 9.59 (#e9ecf5 on #2c3768) |
 | --accent-text on --accent | 4.5:1 | 12.04 (#fffdf9 on #27306a) | 10.64 (#121a3a on #c9ccda) |
-| --mark on --surface | 3:1 | 12.04 (#27306a on #fffdf9) | 9.20 (#c9ccda on #1b2550) |
-| --mark on --bg | 3:1 | 11.27 (#27306a on #faf5ee) | 10.64 (#c9ccda on #121a3a) |
+| --mark on --surface | 3:1 | 12.04 (#27306a on #fffdf9) | 8.97 (#c9ccda on #1c2753) |
+| --mark on --bg | 3:1 | 11.27 (#27306a on #faf5ee) | 11.09 (#c9ccda on #0f1634) |
 
 all 66 pairs pass
 

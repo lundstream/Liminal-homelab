@@ -1,7 +1,8 @@
 // Small shared UI pieces.
 import { useEffect, useState, type ReactNode } from 'react';
 
-export function Modal(props: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
+/** `wide`: 820 px; `'page'` (item 60d): nearly as wide as the page, for a table that needs the room. */
+export function Modal(props: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean | 'page' }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') props.onClose();
@@ -11,7 +12,7 @@ export function Modal(props: { title: string; onClose: () => void; children: Rea
   }, [props.onClose]);
   return (
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && props.onClose()}>
-      <div className="card modal" role="dialog" aria-modal="true" aria-label={props.title} style={props.wide ? { maxWidth: 820 } : undefined}>
+      <div className="card modal" role="dialog" aria-modal="true" aria-label={props.title} style={props.wide === 'page' ? { maxWidth: 1400 } : props.wide ? { maxWidth: 820 } : undefined}>
         <header>
           <h2>{props.title}</h2>
           <button className="link" onClick={props.onClose} aria-label="Close">

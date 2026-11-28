@@ -13,7 +13,10 @@ import { emitEvent } from '../jobs/engine';
 export interface NightLine {
   kind: 'patched' | 'rolled_back' | 'stopped' | 'held' | 'ran' | 'decision';
   tone: 'ok' | 'warn' | 'bad' | 'info';
+  /** Item 60b: one short sentence in plain words. */
   text: string;
+  /** The whole of it (the command, the exit code), when the short sentence leaves something out. */
+  detail?: string;
   link: string | null;
 }
 export interface NightSummary {
@@ -68,20 +71,32 @@ export async function lastNight(ctx: AppContext, now = ctx.clock.now()): Promise
     const j = g.last;
     const o = jobOutcome(j as never);
     const m = (j.memo ?? {}) as Record<string, unknown>;
-    const why = o.cause === 'apply' ? `${j.type === 'patch' || j.type === 'container_update' ? 'the install' : 'it'} failed (${firstLine(String(m.applyError ?? ''))})`
+    const install = j.type === 'patch' || j.type === 'container_update' ? 'the install' : 'it';
+    const why = o.cause === 'apply' ? `${install} failed (${firstLine(String(m.applyError ?? ''))})`
       : o.cause === 'reboot' ? `the reboot failed (${firstLine(String(m.rebootError ?? ''))})`
         : o.failedChecks.length ? `the health check failed (${o.failedChecks.join('; ')})` : 'the health check failed';
+    // Item 60b: the short sentence names what failed, not the command; the whole of it is the line's detail.
+    const shortWhy = o.cause === 'apply' ? `${install} failed` : o.cause === 'reboot' ? 'the reboot failed' : 'the health check failed';
     const healthy = o.kind !== 'rolled_back_unhealthy';
     // Only an update has versions to hold back; a script or an install has none.
     const held = j.type === 'patch' || j.type === 'container_update' ? ' and the versions it tried are held back' : '';
     const what = j.type === 'patch' || j.type === 'container_update' ? '' : ` (${j.type === 'script' ? 'a script' : 'an install'})`;
+    const times = g.jobs.length > 1 ? ` ${g.jobs.length} times; the last time` : '';
+    // Item 60a: how the machine is now, first; what was rolled back, after it.
+    const say = (because: string) => (healthy
+      ? `${g.name} is healthy again: it was rolled back${what}${times} after ${because}${held}.`
+      : `${g.name} is not healthy: it was rolled back${what}${times} after ${because}, and it still fails. Look at it now.`);
     lines.push({
       kind: 'rolled_back', tone: healthy ? 'warn' : 'bad', link: `/jobs/${j.id}`,
-      text: `${g.name} was rolled back${what}${g.jobs.length > 1 ? ` ${g.jobs.length} times; the last time` : ''} after ${why}${healthy ? `; it is healthy again${held}` : ', and it is still not healthy: look at it now'}.`,
+      text: say(shortWhy), ...(why !== shortWhy ? { detail: `${why[0].toUpperCase()}${why.slice(1)}.` } : {}),
     });
   }
   for (const j of rows.filter((x) => x.status === 'stopped' || x.status === 'failed')) {
-    lines.push({ kind: 'stopped', tone: 'bad', link: `/jobs/${j.id}`, text: `${who(j)}: the job ${j.status === 'stopped' ? 'stopped' : 'failed'}: ${firstLine(j.summary ?? j.error ?? '')}` });
+    const why = firstLine(j.summary ?? j.error ?? '');
+    lines.push({
+      kind: 'stopped', tone: 'bad', link: `/jobs/${j.id}`, text: `${who(j)}: the job ${j.status === 'stopped' ? 'stopped' : 'failed'}.`,
+      ...(why ? { detail: why } : {}),
+    });
   }
   const ran = rows.filter((j) => j.status === 'succeeded' && j.type !== 'patch' && j.type !== 'container_update' && j.type !== 'windows_helper');
   if (ran.length) {
@@ -142,7 +157,8 @@ export async function maybeSendMorning(ctx: AppContext): Promise<NightSummary | 
   if (s.quiet) return s;
   await emitEvent(ctx, {
     type: 'morning_summary', severity: 'info', title: s.headline,
-    body: s.lines.map((l) => `- ${l.text}`).join('\n'), dedupeKey: `morning:${day}`,
+    // Item 60b: the same short sentences as the overview; a mail has no click, so the whole of each follows it.
+    body: s.lines.map((l) => `- ${l.text}${l.detail ? `\n  ${l.detail}` : ''}`).join('\n'), dedupeKey: `morning:${day}`,
   });
   return s;
 }

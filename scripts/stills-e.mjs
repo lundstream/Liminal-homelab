@@ -59,11 +59,11 @@ if (where === 'lab') {
 
     await open(page, '/status', 'Open the wall view');
     await sleep(2000);
-    await still(page, 'E-03-status', 'Statussidan: ett läge per maskin och varför, med vanliga ord och en länk till jobbet som förklarar det; problemen först. Inget undersöks på nytt för den: den visar det appen redan vet.');
+    await still(page, 'E-03-status', 'Statussidan: ett läge per maskin och varför, i en kort mening med hela texten ett klick bort och en länk till jobbet som förklarar det; problemen först. Hur maskinen mår nu sägs först, vad dess senaste jobb gjorde efter det: för lab-linux att en väntande uppdatering rättar sju sårbarheter som utnyttjas, och under det, som senaste jobb, att en uppdatering rullades tillbaka och klarade kontrollen igen (grinden hade efteråt erbjudit de spärrade versionerna igen, så inga hålls inne på bilden). Inget undersöks på nytt för sidan: den visar det appen redan vet.');
 
     await open(page, '/wall', 'lab-linux');
     await sleep(2000);
-    await still(page, 'E-04-wall', 'Väggvyn: statussidan för en skärm på väggen, i helskärm, med stor text i nattutseende, som uppdaterar sig själv.', { maxHeight: 900 });
+    await still(page, 'E-04-wall', 'Väggvyn: statussidan för en skärm på väggen, i helskärm, med stor text i nattutseende, som uppdaterar sig själv. Bara korta meningar och klockslag, inga kommandon och inga jobbnummer: på varje kort först hur maskinen mår nu, under det vad dess senaste jobb gjorde. Här behöver lab-linux och lab-win en titt för att en väntande uppdatering rättar sårbarheter som utnyttjas, och deras senaste jobb rullades tillbaka och klarade kontrollen igen.', { maxHeight: 900 });
 
     await open(page, '/', 'Inventory');
     await page.waitText('lab-linux', 20_000);
@@ -83,7 +83,7 @@ if (where === 'lab') {
 
     await open(page, '/settings#certificates', 'Check now');
     await sleep(2000);
-    await still(page, 'E-07-certificates', 'Inställningar, Certifikat: certifikaten som appen bevakar (varje Proxmox nods API, backupservern, appens egen fil och adresser som ägaren lagt till) med dagar kvar, utfärdare, namn och fingeravtryck, lästa med ett TLS handslag som inte skickar något annat.');
+    await still(page, 'E-07-certificates', 'Inställningar, Certifikat: certifikaten som appen bevakar (varje Proxmox nods API, backupservern, appens egen fil och adresser som ägaren lagt till) med dagar kvar, utgångsdatum, namn och utfärdare först; adressen, fingeravtrycket och de andra tekniska detaljerna ligger under en rubrik man öppnar. Lästa med ett TLS handslag som inte skickar något annat.');
   } finally { await page.close(); }
 } else if (where === 'demo') {
   const base = arg ?? 'http://localhost:8080';

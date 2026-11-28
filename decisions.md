@@ -3132,3 +3132,179 @@ were not true or not shown. Each was fixed with a test that fails on the code be
 - *Left for the owner*: the reviewer's own public demo containers on 127.0.0.1:8081 and its image, which the permission
   system refused to let it remove (the final report has the two commands).
 
+## Brief continuation 9 (items 59 to 62)
+
+**D-220 Item 59a: a job runs in the window of the ring it was planned in; the claim was true, and worse.** The outside
+review (ChatGPT, reading main 4d22fac without running it) said a container job approved "for the next window" used the
+Docker host's ring, and ran at once when the host had none. True, and in every case: a Docker host can never have a ring
+of its own (`setTargetRing` refuses it since item 18, its containers have rings), so `approveJob` found no ring for every
+container job and queued it with no start time and no end. A container in a ring with a Sunday window, approved on a
+Wednesday, ran on Wednesday. The same lookup had two more holes: a machine taken out of its ring (or whose ring was
+deleted) after the planner made its job ran at once when approved "for the next window", and so did the job of a window
+schedule; the API's "Patch in the next maintenance window" on a machine in no ring made a job that ran at once (the
+button is disabled then, but a page loaded earlier or a direct call got through).
+- The ring a job is planned in is stored on the job (`params.windowRingId`): the planner for machines and containers,
+  a window schedule for each machine, and "Patch in the next window". `plannedRingId` reads it; jobs made before it was
+  stored, and jobs made without a window (a schedule at a set time), fall back to what the planner uses: the container's
+  own ring, otherwise the machine's.
+- "Approve for next window" uses that ring's next window. When there is none (the ring was deleted, or the machine is in
+  no ring and the job was planned without one), it is refused with what to do (approve to run now, or cancel), instead
+  of running now. "Patch in the next window" on a machine in no ring is refused before any job is made.
+- The runner's claim itself never starts a job that has not started after its window closed (`not_after`), so the
+  order of the expiry and the claim in a tick no longer matters.
+- Using the ring's current window (not a copy taken when planned): an owner who edits a ring's window means it. A
+  stored copy would only matter for a deleted ring, and refusing is clearer there.
+- Tests that failed on main 4d22fac: `jobs/window-ring.test.ts` (the Sunday container approved on a Wednesday, a machine
+  taken out of its ring, a deleted ring, the API on a machine in no ring, the claim after the window; 5 of 6 failed, the
+  sixth states that a host has no ring) and one in `services/schedules.test.ts` (a window schedule's job).
+
+**D-221 Item 59b: a restore never removes the working database before its replacement works; the claim was true.**
+The review said `deploy/restore.sh` read the archive's table of contents, stopped the app and dropped the database, so
+a dump that then failed to load left no database and the app stopped. True: the old script did exactly that, under
+`set -e`, so it also ended without starting the app again. Its health check after a good restore accepted any answer
+of the API (the health route always says 200; only its `selfCheck` says whether the app works). And a dump made by a
+newer version loaded without complaint: the older code then ran on a schema it did not know, and its own check said ok,
+because it only compared "migrations applied" against "migrations this version has" in one direction.
+- The restore loads the dump into a new database next to the working one while the app keeps running. A dump that does
+  not load, a dump without the app's migration table, and a dump whose newest migration is newer than the newest the
+  running code knows (read from the app's image, else the checkout) are refused there; nothing has changed.
+- Only then the app stops, the two databases swap names (`ALTER DATABASE ... RENAME`, after ending every connection),
+  and the app starts on the restored one. The script waits for the app's own check to say "ok" (up to 4 minutes). Then
+  the old database is dropped. When the check does not pass, the app is stopped, the old database put back, the app
+  started and checked again, and the script says what the check said and that the backup was not restored.
+- An EXIT trap does the same going back when the script fails or is interrupted (INT, TERM, HUP) after the swap. A left
+  `liminal_before_restore` (a power cut during the swap) makes the next restore refuse and say how to look at it, since
+  it may be the only copy of the data from before; a left half-loaded copy is simply made again.
+- `selfCheck` says "failing: the database is from a newer version" when more migrations are applied than the code has,
+  so the restore's check, the self-update's check from outside and the Status page all see it.
+- Why rename, not load into `liminal` after a dump of it: the swap takes a moment and never leaves a state without a
+  complete database; the cost is room for a second copy while the restore runs (the database is a few MB).
+- The self-update's rollback (item 56) was checked against the same reasoning and holds: it never drops or replaces the
+  database. The snapshot of the whole VM, database included, is taken before anything changes; on a failed check the VM
+  goes back to it. The rollback command of the previous version reads the newer database without migrating it (it was
+  built so in item 56); if it cannot ask Proxmox, the snapshot is kept and named, and `update.sh` made a backup first.
+  A database outside the VM is refused by the self-update's preflight.
+- Tests that fail on main 4d22fac: `deploy/dev/install-test/restore-checks.sh` (in the install test: a truncated dump
+  whose table of contents still reads, a dump from a newer version, a dump the app cannot start on, a restore
+  interrupted after the swap, a good backup; each time which data the app runs on, its own check, and which databases
+  are left) and `services/health.test.ts` (the newer schema).
+
+**D-222 Item 59c: every change of a job's or step's state is conditional on the state it expects; the claim was true.**
+The review said a cancel could overwrite a job the runner had just claimed and skip the steps it was working on. True:
+`cancelJob` read the status, checked it, then wrote `cancelled` and skipped every pending step without a condition. A
+test that holds the cancel's write until the runner has claimed the job, taken its snapshot and installed the updates
+(it then waits for the reboot) shows the old code cancelling that job: its health check and rollback were skipped, the
+machine was left changed and unchecked, and its snapshot would have been deleted when its retention ran out (24 hours by
+default) as after a success. The same
+pattern was in `approveJob` (an approval read before a cancel and written after it put a cancelled job back in the
+queue, with its steps already skipped) and in the runner, whose step and job writes were not conditional on still
+holding the job.
+- `cancelJob` is one conditional statement (queued or waiting for approval, never started) and skips the steps in the
+  same transaction only when it won. A cancel that loses says so: the job has started and runs its chain to the end, with
+  its health check and, if that fails, the rollback to its safety net; its page says how it ended. So a cancel can never
+  stop a job between its snapshot and its check: such a job ends succeeded, rolled back, or failed with its safety net
+  kept for a week, as every job does.
+- `approveJob` writes only while the job still waits for approval.
+- Every runner write to a job it drives (memo, plan, waiting, its end) and to a step (skipped, running, its end) holds only
+  while the job is running under this runner's lease, and a step changes state only from the state it was read in. When
+  a write finds neither, another writer has the job (a second runner after a lost lease) and this runner stops driving
+  it: it writes no step end, no failure, no event. The end of a job and the skipping of its last steps are one
+  transaction. The claim's update also checks the status again, beside `FOR UPDATE SKIP LOCKED`.
+- The expiry of a job whose window closed before it started skips its steps in the same transaction (it left them
+  pending before).
+- Looked for elsewhere: the other read, check, write paths in the services are not state changes of jobs or steps; two
+  "Patch now" at the same moment can make two jobs for one machine, but the claim never starts two on one machine.
+- Tests that failed on main 4d22fac: `jobs/transitions.test.ts`, 8 of 9 (the ninth, a cancel that comes first wins, is
+  the correct behaviour on both). The races are made on purpose: one writer's read goes through, its write waits at a
+  gate while the other writer runs, then the gate opens.
+
+**D-223 Item 60: the conclusion first everywhere, presentation only.** The reviewer rated the job page highest because it
+gives the conclusion first and the detail when wanted. These changes apply that elsewhere; nothing stored and nothing the
+planner decides changed (the Status page, the wall view and the machine page are computed on every request).
+- *Health now apart from the last job* (`services/machine-status.ts`): a reason can say `about: 'last-job'`. Such
+  reasons are told after the health now and never decide the row's state. Two kinds are: a rollback that passed its
+  check again ("Rolled back", the machine is healthy) and the versions it held back. Everything that says the machine is
+  not healthy now stays a reason of the health now: a rollback whose check still fails or whose machine does not answer,
+  and a failed or stopped job. Failed and stopped stay "not healthy" because they can leave a machine changed (a failed
+  rollback; a domain controller is stopped after a failed update without a rollback), so they cannot be called healthy.
+  The overview's verdict follows: "N machines healthy again after an update was rolled back" is a warning (it was a red
+  line), "N machines not healthy after a rollback" is critical; "Since yesterday evening" says "web-lab is healthy again:
+  it was rolled back after ..." The reports module skips the new title as it skipped the old one.
+- *One short sentence, the whole text one click away*: a reason has `short`, a line of last night `detail`. The Status
+  page, the machine page and the overview show the short sentence with *details*; the wall view shows only the short
+  sentence and a time, larger (26 px), with "Last job: ..." under a card and the last job's word beside a healthy
+  machine's name; the wall says "All N machines healthy" under the heading "Healthy" (it said "on plan"). The morning
+  message shares the code: each line is the short sentence with its detail under it, since a mail has no click.
+- *The night theme*: page `#0F1634` (was `#121A3A`), panels `#1C2753`, borders `#34417C`, quiet text `#B4BAD5`,
+  faint `#AAB1CF`. The table heads stay: the flare on them is the lowest pair (4.73:1) and would fall below 4.5:1 if they
+  were lighter. The brand's colours (mark, favicon, browser bar) are unchanged; the morning theme too.
+- *The updates dialog* is nearly as wide as the page (`Modal wide="page"`, at most 1400 px): the smaller change than
+  a page of its own.
+- *The plan*: days in a row with nothing planned are one line ("Mon, Nov 30 to Wed, Dec 2: nothing planned (windows
+  with nothing due: ...)"). The calendar keeps a cell per day.
+- *Certificates*: the expiry, the names and the issuer (a self-signed one says "itself") first; where it was read, the
+  issuer's full name, the dates, the fingerprint and when it was read are under *Technical details*.
+- *The demo shows each*: git01's rollback (healthy first), the folded quiet days (the ring *Windows servers* now opens
+  once a week, on the day the demo starts, still open as the visit begins), the wide dialog, and two made-up
+  certificates as if read from addresses the owner added (`seedDemoCertificates`: a NAS's self-signed one that expires
+  in ten days, a reverse proxy's from the home's own authority). The demo still reads no certificate: its check returns
+  at once, and its test now checks that a check leaves the seeded results as they were.
+- Left as it was: the inventory on the overview (as the brief says), the job page, the activity strip, every mail other
+  than the morning message.
+
+**D-224 Item 61: the texts say what the app knows, and no more.** The reviewer found that after the recorded rollback
+all 126 package versions of the run were held back, and that which single package made the check fail is not known,
+while the README, the entry text and parts of the app said "the version that failed is held back". The code was right
+(D-087: the versions a rolled-back job tried are held, each exactly, newer ones offered); the words claimed more. Every
+place that said or implied one known bad version now says: the versions that were part of the failed run are held back,
+newer ones are offered as usual, and the app does not know which package was at fault: README.md, README.sv.md,
+docs/setup-linux.md, docs/first-real-test.md, the competition texts, the rollback mail (`patch.ts`), the overview's
+verdict, the job page and the two tooltips ("held back" on an update and on a ring's member). Where a container
+rollback is described, it says that the previous image and its configuration are restored and that data in volumes is
+not rolled back (docs/setup-docker.md, the job page and the website already did; the READMEs' table and the entry text
+now do). Historical log lines in process.md that described item 18 as holding "exactly the version that was rolled back"
+were reworded to what item 18 did: the versions instead of the whole package. Not changed: the films (their caption says
+"the versions that were tried are held back", which is true) and the code comments that say "exact version", which
+mean "this version and not the package".
+
+**D-225 Item 62: what the separate review of the session found, and how each was fixed.** A separate Claude Opus 5.5
+read everything on `next` since 4d22fac without the reasoning behind it, ran single test files against a database of
+its own, and proved its findings with throwaway tests and a stub of docker. It found five things; each is fixed with a
+test that fails without the fix.
+- *Going back in restore.sh could be cut off* by a second Ctrl-C, or a dropped SSH session, while it renamed the
+  databases: the app was left stopped, or with no database named `liminal`. `go_back` now ignores INT, TERM and HUP
+  from its first line, so it always finishes. Test: case 3b of `restore-checks.sh` (TERM twice while it goes back).
+- *A restore could never succeed when there was no `liminal` database* (exactly what the restore.sh of 4d22fac left
+  after a failed load, or a hand `dropdb`): the rename failed and the script went "back" to nothing. Now, with no
+  database, the restored copy simply becomes it, and a left `liminal_before_restore` with no `liminal` beside it is
+  named as the database the app had, with the two commands that put it back. Test: case 8.
+- *The restore cut the running app's connections* when it dropped a leftover copy, and right after a good restore when
+  it dropped the old database; a query in flight then failed, and in the runner that read as an internal error that
+  skipped the health check and rollback. Now only the databases being renamed or dropped are disconnected. Test: case 1
+  keeps a connection to `liminal` open while a leftover copy is dropped.
+- *Jobs caught in the middle*: the nightly backup runs at 03:30, inside the default windows, so a backup often holds a
+  job that is running or waiting; restored as it was, it carried on at once from a step its machine had left behind.
+  And a swap while a job ran cut it off halfway on its machine, with no record. Now the restore refuses while a job runs
+  or waits (checked before loading and again just before the swap), and in the restored copy every job that was in
+  progress is stopped ("Stopped by a restore of the database ... Check the machine"), its running step failed, its other
+  steps skipped and its safety net kept for a week; one that had not started is cancelled. Tests: cases 6 and 7.
+- *The runner could drive one job twice.* If a job's lease ran out while the same process still had it in a step (the
+  database away for five minutes, the clock stepping forward), the next tick claimed it again with the same runner id,
+  and both drive loops passed the new lease checks, so the step ran twice. This was on main before this session, but it
+  contradicted "two writers never both win". The claim now leaves out the jobs this runner is still driving. Test: in
+  `jobs/transitions.test.ts`, a step held at a gate, the clock moved six minutes, another tick: the step runs once.
+- *A design note, not changed*: a queued job keeps the start and end its window gave it when it was planned or approved;
+  a ring edited or deleted later does not move it. That is "the window it was planned for"; the Plan page shows the new
+  window for new jobs.
+- *Checked and found sound by the reviewer*: every path that makes or approves a job and the window it gets; the claim
+  and the expiry leave no gap; windows past midnight; the restore's happy path, truncated and newer dumps, leftovers and
+  a single signal; every job and step write conditional; no job hangs, and the self-update resumes after its rollback;
+  item 60 presentation only (the reports module's filter covers the new titles); the texts of item 61.
+- *Found in the lab's stills after the first gate (c9-close)*: the short sentence said a script that failed "failed to
+  install" (only updates and packages install; a script now "failed"), and the wall's heading "Healthy" also held a guest
+  that is only listed (now "Healthy, and listed only" when there is one). Both fixed, the first with a test; the gate
+  ran again on the result.
+- *Left for the owner*: the reviewer's throwaway test `server/src/jobs/review-reclaim.test.ts`, which the permission
+  system refused to let it delete; it asserts the double run and fails now that it is fixed. It is not committed, and
+  the session's test runs left it out. The final report has the command.
+

@@ -259,11 +259,32 @@ export class JobRunner {
 
   private async expireUnstarted() {
     const now = this.ctx.clock.now();
-    const expired = await this.ctx.db.update(jobs)
-      .set({ status: 'cancelled', summary: 'The maintenance window closed before the job could start', finishedAt: now })
-      .where(and(inArray(jobs.status, ['queued']), isNull(jobs.startedAt), lt(jobs.notAfter, now)))
-      .returning({ id: jobs.id });
+    // Item 59c: the jobs this statement cancelled, and only those, get their steps skipped, in the same transaction.
+    const expired = await this.ctx.db.transaction(async (tx) => {
+      const rows = await tx.update(jobs)
+        .set({ status: 'cancelled', summary: 'The maintenance window closed before the job could start', finishedAt: now })
+        .where(and(inArray(jobs.status, ['queued']), isNull(jobs.startedAt), lt(jobs.notAfter, now)))
+        .returning({ id: jobs.id });
+      if (rows.length) {
+        await tx.update(jobSteps).set({ status: 'skipped' })
+          .where(and(inArray(jobSteps.jobId, rows.map((r) => r.id)), eq(jobSteps.status, 'pending')));
+      }
+      return rows;
+    });
     for (const j of expired) await jobLog(this.ctx, j.id, null, 'Not started before the window closed; the next window gets a new job');
+  }
+
+  /**
+   * Item 59c (D-222): every write the runner makes to a job it drives, or to one of its steps, holds only while the
+   * job is still running under this runner's lease. Another writer that came first (a second runner after a lost
+   * lease) is never overwritten: the runner stops driving instead.
+   */
+  private holds(jobId: string) {
+    return and(eq(jobs.id, jobId), eq(jobs.status, 'running'), eq(jobs.leaseOwner, this.instanceId));
+  }
+  private stepHolds(jobId: string, stepId: string, from: Array<'pending' | 'running'>) {
+    return and(eq(jobSteps.id, stepId), inArray(jobSteps.status, from),
+      sql`EXISTS (SELECT 1 FROM jobs h WHERE h.id = ${jobId} AND h.status = 'running' AND h.lease_owner = ${this.instanceId})`);
   }
 
   private async claim(): Promise<JobRow | null> {
@@ -274,6 +295,11 @@ export class JobRunner {
     // finish (or the two would wait for each other); once the one that runs alone has started, there is none.
     const types = exclusiveJobTypes();
     const alone = types.length ? sql.join(types.map((t) => sql`${t}`), sql`, `) : null;
+    // Item 62 (the review): never a job this runner is still driving. Its lease can run out while a step is still in
+    // flight (the database away for minutes, the clock stepping forward); claimed again by the same runner, both drive
+    // loops would hold the same lease and run the same step twice.
+    const driving = [...this.active.keys()];
+    const notMine = driving.length ? sql` AND j.id NOT IN (${sql.join(driving.map((id) => sql`${id}::uuid`), sql`, `)})` : sql``;
     const exclusive = alone ? sql`
           AND (j.type IN (${alone}) OR j.started_at IS NOT NULL OR NOT EXISTS (
             SELECT 1 FROM jobs x WHERE x.type IN (${alone}) AND x.id <> j.id AND x.status IN ('queued', 'running', 'waiting')))
@@ -286,6 +312,8 @@ export class JobRunner {
         SELECT j.id FROM jobs j
         WHERE j.status IN ('queued', 'running', 'waiting')
           AND (j.run_after IS NULL OR j.run_after <= ${now})
+          -- Item 59a: a job that has not started never starts after its window closed, whatever ran first.
+          AND (j.started_at IS NOT NULL OR j.not_after IS NULL OR j.not_after > ${now})${notMine}
           AND (j.lease_until IS NULL OR j.lease_until < ${now})
           AND (j.node_key IS NULL OR NOT EXISTS (
             SELECT 1 FROM jobs o WHERE o.node_key = j.node_key AND o.id <> j.id
@@ -297,7 +325,7 @@ export class JobRunner {
         ORDER BY j.created_at
         LIMIT 1
         FOR UPDATE SKIP LOCKED
-      )
+      ) AND status IN ('queued', 'running', 'waiting')
       RETURNING id`);
     const id = (res.rows[0] as { id?: string } | undefined)?.id;
     if (!id) return null;
@@ -330,21 +358,32 @@ export class JobRunner {
 
   private async finish(jobId: string, status: JobStatus, summary: string, error: string | null = null) {
     const now = this.ctx.clock.now();
-    await this.ctx.db.update(jobSteps).set({ status: 'skipped', finishedAt: now })
-      .where(and(eq(jobSteps.jobId, jobId), eq(jobSteps.status, 'pending')));
     // A job started in its maintenance window runs to its end: stopping an install halfway, or
     // skipping the health check and the rollback, would leave the machine worse off. The owner is
     // told when it ran past the window (item 29: on the lab, a Windows patch in a 15-minute window
     // finished 21 minutes after it closed, and nothing said so).
     const [row] = await this.ctx.db.select({ notAfter: jobs.notAfter, startedAt: jobs.startedAt, dryRun: jobs.dryRun }).from(jobs).where(eq(jobs.id, jobId));
-    if (row?.notAfter && row.startedAt && !row.dryRun && now.getTime() - row.notAfter.getTime() >= 60_000) {
-      const late = Math.round((now.getTime() - row.notAfter.getTime()) / 60_000);
-      await jobLog(this.ctx, jobId, null, `The maintenance window closed at ${row.notAfter.toISOString().slice(11, 16)} UTC; the job had started in it and was finished, not stopped halfway (${late} min past the window)`, 'warn');
-      summary = `${summary}; finished ${late} min after its maintenance window closed`;
-    }
+    const late = row?.notAfter && row.startedAt && !row.dryRun && now.getTime() - row.notAfter.getTime() >= 60_000
+      ? Math.round((now.getTime() - row.notAfter.getTime()) / 60_000) : null;
+    if (late !== null) summary = `${summary}; finished ${late} min after its maintenance window closed`;
     summary = redactSecrets(redactJob(jobId, summary));
     error = error === null ? null : redactSecrets(redactJob(jobId, error));
-    await this.ctx.db.update(jobs).set({ status, summary, error, finishedAt: now, leaseOwner: null, leaseUntil: null }).where(eq(jobs.id, jobId));
+    // Item 59c: the job's end and its skipped steps are one transaction, and only while this runner holds the job.
+    const won = await this.ctx.db.transaction(async (tx) => {
+      const rows = await tx.update(jobs).set({ status, summary, error, finishedAt: now, leaseOwner: null, leaseUntil: null })
+        .where(this.holds(jobId)).returning({ id: jobs.id });
+      if (!rows.length) return false;
+      await tx.update(jobSteps).set({ status: 'skipped', finishedAt: now })
+        .where(and(eq(jobSteps.jobId, jobId), eq(jobSteps.status, 'pending')));
+      return true;
+    });
+    if (!won) {
+      this.ctx.log.warn('a job changed under the runner; it was not finished twice', { jobId, status });
+      return;
+    }
+    if (late !== null && row?.notAfter) {
+      await jobLog(this.ctx, jobId, null, `The maintenance window closed at ${row.notAfter.toISOString().slice(11, 16)} UTC; the job had started in it and was finished, not stopped halfway (${late} min past the window)`, 'warn');
+    }
     await jobLog(this.ctx, jobId, null, `Job ${status}: ${summary}`, status === 'succeeded' ? 'info' : 'warn');
     forgetJobSecrets(jobId);
   }
@@ -365,10 +404,11 @@ export class JobRunner {
     const step = def.steps[row.seq];
     if (!step) throw new Error(`Job ${job.id} has step ${row.seq} that its type does not define`);
 
-    const skip = async (reason: string) => {
-      await this.ctx.db.update(jobSteps).set({ status: 'skipped', finishedAt: now, output: { reason } }).where(eq(jobSteps.id, row.id));
-      return true;
-    };
+    // Item 59c: a step changes state only from the state it was read in, and only while this runner holds the job;
+    // when the write finds neither, someone else has the job and this runner stops driving it.
+    const stepSet = async (values: Partial<typeof jobSteps.$inferInsert>, from: Array<'pending' | 'running'>) =>
+      (await this.ctx.db.update(jobSteps).set(values).where(this.stepHolds(job.id, row!.id, from)).returning({ id: jobSteps.id })).length > 0;
+    const skip = async (reason: string) => stepSet({ status: 'skipped', finishedAt: now, output: { reason } }, ['pending', 'running']);
     if (job.dryRun && !step.inDryRun) return skip('dry run');
     if (step.when && !step.when(memo, job)) return skip('not needed');
 
@@ -380,9 +420,10 @@ export class JobRunner {
     const { executor, zone } = await this.ctx.executors.forZone(target.zoneId);
     const { ref, guestProblem } = await refWithGuest(this.ctx, target, executor.id);
     const attempt = row.attempt + 1;
-    await this.ctx.db.update(jobSteps).set({
+    const started = await stepSet({
       status: 'running', attempt, startedAt: row.startedAt ?? now, zoneId: zone.id, executor: executor.id,
-    }).where(eq(jobSteps.id, row.id));
+    }, [row.status === 'running' ? 'running' : 'pending']);
+    if (!started) return false;
     if (attempt === 1) await jobLog(this.ctx, job.id, row.seq, `${row.title} (zone ${zone.name}, executor ${executor.id})`);
     else await jobLog(this.ctx, job.id, row.seq, `${row.title}: continuing (attempt ${attempt})`);
 
@@ -394,7 +435,7 @@ export class JobRunner {
       params: job.params,
       memo,
       saveMemo: async () => {
-        await ctx.db.update(jobs).set({ memo }).where(eq(jobs.id, job.id));
+        await ctx.db.update(jobs).set({ memo }).where(this.holds(job.id));
       },
       log: (line: string) => jobLog(ctx, job.id, row.seq, line),
       now: () => ctx.clock.now(),
@@ -404,7 +445,7 @@ export class JobRunner {
       ctx, job, target, executor, ref, guestProblem, io, attempt,
       emit: (e) => emitEvent(ctx, { ...e, jobId: job.id, targetId: job.targetId }),
       setPlan: async (plan) => {
-        await ctx.db.update(jobs).set({ plan }).where(eq(jobs.id, job.id));
+        await ctx.db.update(jobs).set({ plan }).where(this.holds(job.id));
       },
     };
 
@@ -414,7 +455,7 @@ export class JobRunner {
     } catch (err) {
       const message = redactSecrets(redactJob(job.id, errorMessage(err)));
       await io.saveMemo();
-      await this.ctx.db.update(jobSteps).set({ status: 'failed', finishedAt: this.ctx.clock.now(), error: message }).where(eq(jobSteps.id, row.id));
+      if (!(await stepSet({ status: 'failed', finishedAt: this.ctx.clock.now(), error: message }, ['running']))) return false;
       // "Preflight failed: Preflight failed: ..." reads badly; name the step only once.
       const named = message.startsWith(`${row.title} failed`) ? message : `${row.title} failed: ${message}`;
       await jobLog(this.ctx, job.id, row.seq, named, 'error');
@@ -457,29 +498,44 @@ export class JobRunner {
     const out = outcome ?? { kind: 'done' as const };
     if (out.kind === 'wait') {
       const runAfter = new Date(this.ctx.clock.now().getTime() + Math.round(out.ms * this.waitScale));
-      await this.ctx.db.update(jobs).set({ status: 'waiting', runAfter, leaseOwner: null, leaseUntil: null }).where(eq(jobs.id, job.id));
-      if (attempt === 1 || attempt % 10 === 0) await jobLog(this.ctx, job.id, row.seq, `Waiting: ${out.reason}`);
+      const waiting = await this.ctx.db.update(jobs).set({ status: 'waiting', runAfter, leaseOwner: null, leaseUntil: null })
+        .where(this.holds(job.id)).returning({ id: jobs.id });
+      if (waiting.length && (attempt === 1 || attempt % 10 === 0)) await jobLog(this.ctx, job.id, row.seq, `Waiting: ${out.reason}`);
       return false;
     }
     const failed = out.kind === 'done' && out.failed ? redactSecrets(redactJob(job.id, out.failed)) : null;
-    await this.ctx.db.update(jobSteps).set({
+    const ended = await stepSet({
       status: out.kind === 'skip' ? 'skipped' : failed ? 'failed' : 'succeeded',
       finishedAt: this.ctx.clock.now(),
       output: out.kind === 'skip' ? { reason: out.reason } : (out.output ?? null),
       ...(failed ? { error: failed } : {}),
-    }).where(eq(jobSteps.id, row.id));
+    }, ['running']);
+    if (!ended) return false;
     if (failed) await jobLog(this.ctx, job.id, row.seq, `${row.title} found a problem: ${failed}`, 'warn');
     return true;
   }
 }
 
-/** A job is cancelled or approved by the owner. */
+/** The words for a cancel that came too late: the job had started, and finishes its chain. */
+export const CANCEL_TOO_LATE = 'This job has already started, so it was not cancelled: it runs its chain to the end, with its health check and, if that fails, the rollback to its safety net. Its page says how it ended.';
+
+/**
+ * A job is cancelled by the owner. Item 59c (D-222): the cancel decides in one statement, conditional on the job not
+ * having started, and skips the steps in the same transaction only when it won. A runner that claimed the job a moment
+ * before wins instead, and the job runs to its end; a cancel can never stop a job between its snapshot and its check.
+ */
 export async function cancelJob(ctx: AppContext, jobId: string) {
-  const [job] = await ctx.db.select().from(jobs).where(eq(jobs.id, jobId));
+  const won = await ctx.db.transaction(async (tx) => {
+    const rows = await tx.update(jobs).set({ status: 'cancelled', summary: 'Cancelled by the owner', finishedAt: ctx.clock.now() })
+      .where(and(eq(jobs.id, jobId), inArray(jobs.status, ['queued', 'awaiting_approval']), isNull(jobs.startedAt)))
+      .returning({ id: jobs.id });
+    if (!rows.length) return false;
+    await tx.update(jobSteps).set({ status: 'skipped' }).where(and(eq(jobSteps.jobId, jobId), eq(jobSteps.status, 'pending')));
+    return true;
+  });
+  if (won) return;
+  const [job] = await ctx.db.select({ status: jobs.status }).from(jobs).where(eq(jobs.id, jobId));
   if (!job) throw new Error('Job not found');
-  if (!['queued', 'awaiting_approval'].includes(job.status)) {
-    throw new Error('Only jobs that have not started can be cancelled; a running job finishes its chain (including rollback) safely');
-  }
-  await ctx.db.update(jobs).set({ status: 'cancelled', summary: 'Cancelled by the owner', finishedAt: ctx.clock.now() }).where(eq(jobs.id, jobId));
-  await ctx.db.update(jobSteps).set({ status: 'skipped' }).where(and(eq(jobSteps.jobId, jobId), eq(jobSteps.status, 'pending')));
+  if (TERMINAL.includes(job.status)) throw new Error(`This job has already ended (${job.status.replace('_', ' ')}); there is nothing to cancel`);
+  throw new Error(CANCEL_TOO_LATE);
 }

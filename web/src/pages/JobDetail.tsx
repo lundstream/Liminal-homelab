@@ -161,7 +161,7 @@ function Headline({ d, now }: { d: JobDetail; now: number }) {
       title = `Rolled back: ${target} is back in its earlier state and healthy`;
       text = `${outcome.cause === 'apply' ? (action ? 'It did not finish as expected' : 'Installing the updates failed') : outcome.cause === 'reboot' ? 'The machine did not come back from its reboot' : `After ${action ? 'it ran' : 'the update'} the health check failed`}${outcome.failedChecks.length ? ` (${outcome.failedChecks.join('; ')})` : ''}. ` +
         `The app ${container ? `restored ${net}` : `rolled ${job.targetName} back to ${net}, started it`} and checked it again: it is healthy. ` +
-        `${container ? 'The image it tried is held back and not tried again on its own; a newer image is offered as usual. Data inside volumes is not undone.' : action ? 'The schedule runs it again at its next run; fix the cause first, or pause the schedule.' : 'The versions it tried are held back and not tried again on their own; newer ones are offered as usual.'}`;
+        `${container ? 'The image it tried is held back and not tried again on its own; a newer image is offered as usual. Data inside volumes is not undone.' : action ? 'The schedule runs it again at its next run; fix the cause first, or pause the schedule.' : 'The versions it tried are held back and not tried again on their own (the app does not know which of them made the check fail); newer ones are offered as usual.'}`;
       break;
     case 'rolled_back_unhealthy':
       cls = 'critical';

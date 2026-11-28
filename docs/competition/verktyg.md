@@ -214,3 +214,16 @@ gren i en egen arbetskatalog med egna databaser och portar.
 | Två underagenter (Claude Opus 5.5) | Byggde punkt 55 och punkt 57 på egna grenar. |
 | En separat Claude Opus 5.5 som granskare | Granskningen i punkt 58, utan att se resonemanget bakom koden, och en till som prövade påståendena i README och i filmernas bildtexter mot bevisen. |
 | ccusage (senaste versionen via npx, på arbetsstationen) | Kunde köras i session 8 och gav samma antal token som `scripts/token-usage.ps1` för sessionerna 7 och 8, och deras listpris. |
+
+## Session 9: två granskningar utifrån
+
+Session 9 lade inte till något bibliotek och ingen ny funktion. Den prövade och rättade det som två
+granskningar utifrån hittade.
+
+| Verktyg eller program | Vad det användes till |
+| --- | --- |
+| ChatGPT (OpenAI), som ägaren använde | Den 27 november: en granskning av gränssnittet utifrån skärmbilderna i repot, och en granskning av koden på `main` vid 4d22fac utan att köra den. Den rapporterade tre fel; alla tre stämde och rättades, vart och ett med ett test som fallerar på den gamla koden (D-220 till D-222). ChatGPT skrev ingen kod i repot. |
+| Installationstestet (`deploy/dev/install-test/run.sh` i en privilegierad `debian:trixie` med Docker inuti) och `deploy/dev/install-test/restore-checks.sh` | Visade att den gamla återläsningen tog bort databasen innan kopian lästs in, och att den nya klarar en avklippt kopia, en kopia från en nyare version, en kopia appen inte kan starta på, ett avbrott och en bra kopia. Samma kontroller kördes sedan på labbets appmaskin. |
+| `scripts/demo-check.mjs` (`pages` och nya `dialog`) | Varje sida i demon i båda temana vid 1360 och 390 pixlar, nu också planen, certifikaten och en maskinsida, och dialogen med väntande uppdateringar. |
+| En separat Claude Opus 5.5 som granskare | Granskningen i punkt 62, utan att se resonemanget bakom koden: den körde enskilda testfiler mot en egen databas och bevisade sina fynd med provtester och en låtsad `docker`. Fem fynd, alla rättade (D-225). |
+| `node scripts/lab.mjs gate c9-close` | Grinden: scenario B i labbet på `next`, kontrollerat utifrån, innan `next` fick gå in i `main`. |
