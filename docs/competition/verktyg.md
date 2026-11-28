@@ -227,3 +227,18 @@ granskningar utifrån hittade.
 | `scripts/demo-check.mjs` (`pages` och nya `dialog`) | Varje sida i demon i båda temana vid 1360 och 390 pixlar, nu också planen, certifikaten och en maskinsida, och dialogen med väntande uppdateringar. |
 | En separat Claude Opus 5.5 som granskare | Granskningen i punkt 62, utan att se resonemanget bakom koden: den körde enskilda testfiler mot en egen databas och bevisade sina fynd med provtester och en låtsad `docker`. Fem fynd, alla rättade (D-225). |
 | `node scripts/lab.mjs gate c9-close` | Grinden: scenario B i labbet på `next`, kontrollerat utifrån, innan `next` fick gå in i `main`. |
+
+## Session 10: den andra granskningen utifrån
+
+Session 10 lade inte till något bibliotek och ingen ny funktion. Den prövade det som en andra granskning utifrån
+hittade, rättade det som stämde och skrev ner resten som kända begränsningar.
+
+| Verktyg eller program | Vad det användes till |
+| --- | --- |
+| ChatGPT (OpenAI), som ägaren använde | Den 28 november: en andra granskning av koden på `main` vid b7083fc, utan att köra den, mot sex löften som produkten ger. Den rapporterade sexton fel och fyra begränsningar; alla stämde. Felen rättades, vart och ett med ett test som fallerar på den gamla koden (D-226 till D-228), och begränsningarna skrevs ner i `docs/known-limitations.md` (D-229). ChatGPT skrev ingen kod i repot. |
+| En låtsad `docker` i `restore-checks.sh` | Ett litet skript först i sökvägen som kör den riktiga `docker` och, i det ögonblick ett fall anger, gör det som händer där: motorn tar ett jobb precis innan appen stoppas, frågan om jobben misslyckas, en inläsning går långsamt, maskinen dör mitt i namnbytet, ett namnbyte tillbaka misslyckas. Visade att återläsningen i b7083fc föll i fyra av fallen. |
+| `deploy/dev/update-check/run.sh` | `update.sh` i en `debian:trixie` med låtsade `docker`, `git` och `curl`: visade att den gamla rapporterade en uppdatering som lyckad fast appens egen kontroll fallerade. |
+| `docker pause` på labbets appmaskin | Frös appens container i det ögonblick motorn tog ett jobb och tinade den när fönstret hade stängt, så att jobbets nästa steg kom efter fönstret, på riktigt. |
+| `qm set --lock backup` på labbvärden | Låste labbets Linuxmaskin i Proxmox så att en ögonblicksbild av den vägras, på riktigt, för att visa att ett jobb då stannar utan att ändra något. |
+| En separat Claude Opus 5.5 som granskare | Granskningen i punkt 67 av allt sessionen gjorde, mot de sex löftena, utan att se resonemanget bakom koden: den körde enskilda testfiler och bevisade sina fynd med provtester. Tre fynd, alla rättade med tester (D-230), och ett fjärde, mycket ovanligt, nedskrivet som begränsning. |
+| `node scripts/lab.mjs gate c10-close` | Grinden: scenario B i labbet på `next`, kontrollerat utifrån, innan `next` fick gå in i `main`. |

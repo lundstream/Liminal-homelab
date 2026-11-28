@@ -3518,3 +3518,12 @@ one smaller point; each defect is fixed with a test that fails without the fix.
   linking; the container window branch; the sign-in re-read against `confirmSetup`'s lock; `safeAddress` everywhere a
   check is shown; the CLI and the setup token; the restore's phases, one-transaction renames on Postgres 18 and its lock;
   update.sh's acceptance; the updater's states with their job.
+- *The gate and two more real runs (28 November, 03:45 to 04:08 Swedish time)*: the gate `c10-close` passed on c03da7b, its
+  deploy accepted by update.sh's new check; a patch whose snapshot Proxmox refused (lab-linux locked by root) ended at
+  its safety-net step with nothing changed, checked from outside; a job approved for a window that closed before its first
+  change ended cancelled with nothing changed (the app's container frozen with `docker pause` the moment it claimed the
+  job, thawed after the window: `scripts/lab-c10.mjs`); restore case 14 failed with the restore.sh before the review's
+  fix and all sixteen cases passed with the fixed one, on lab-app's database under a snapshot that lab-app was rolled
+  back to. The demo from a fresh clone of `next` rolled its failing job back in 26 seconds, and its command line refused
+  every administrative command. The first window run stopped on a closed keep-alive connection after a minute's wait;
+  the script now sends such a request once more (`again`).

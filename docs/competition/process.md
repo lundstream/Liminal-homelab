@@ -727,6 +727,47 @@ utgångsdatum, namn och utfärdare först med de tekniska detaljerna under en ru
   de andra maskinerna, så de ligger kvar. Det gäller bara labbet, och `docs/lab.md` säger nu hur de tas
   bort för hand.
 
+### Den andra granskningen utifrån (punkt 63 till 67, session 10)
+
+Den 28 november lät ägaren ChatGPT granska koden på `main` vid b7083fc en gång till, utan att köra den, mot sex
+löften som produkten ger: inget ändras på en maskin utan ett skyddsnät först, och en hälsokontroll som fallerar leder
+till en återställning och en ny kontroll; inget jobb körs utanför det fönster det planerades för; ett jobb som avbryts,
+startas om eller fallerar halvvägs slutar alltid i ett känt läge; inget nås utan inloggning, och hemligheter syns
+aldrig i loggar, mejl, exporter eller kommandorader; att läsa tillbaka eller uppdatera appen lämnar den aldrig utan en
+fungerande databas; demon kan inte nå eller ändra något riktigt. Granskningen rapporterade sexton fel och fyra saker som
+skulle skrivas ner i stället för att rättas. Varje påstående prövades med ett test, eller genom att läsa koden, innan
+något ändrades. Alla tjugo stämde. Kolumnen längst till höger säger om rättelsen har körts på riktigt eller bara är
+visad i tester.
+
+| Påstående | Stämde | Vad som gjordes | På riktigt eller bara provat |
+| --- | --- | --- | --- |
+| 63 a: en motor som dör efter att en misslyckad ögonblicksbild sparats kunde låta nästa motor installera utan skyddsnät, och en misslyckad installation kunde hoppa över återställningen | ja | ett misslyckat steg och följden av det skrivs i en och samma transaktion, och en sista vakt vägrar första ändringen utan ett sparat skyddsnät (D-226) | i labbet: en låst maskin vägrade ögonblicksbilden och jobbet slutade innan något ändrades; motorn som dör är visad i tester |
+| 63 b: en containeruppdatering "i nästa fönster" fick inga tidsgränser och kördes genast | ja | containerns egen ring och båda gränserna, annars vägras begäran | bara i tester |
+| 63 c: ett jobb som startade strax före fönstrets slut, eller fortsatte nästa dag, började installera efter fönstret | ja | fönstret kontrolleras igen före skyddsnätet och första ändringen, också efter en omstart | i labbet: appen frystes när motorn tog jobbet och tinades efter fönstret, och jobbet avbröts innan något ändrades; omstarten nästa dag är visad i tester |
+| 63 d: en maskin som länkades om under ett jobb kunde rullas tillbaka över fel gäst | ja, och värre: en annan gästs backup lästes tillbaka | återställningen jämför skyddsnätets gäst med länken, och länk, anslutning och zon ändras inte under ett aktivt jobb | bara i tester |
+| 63 e: att ta bort en maskin under ett jobb tog med jobbet och skyddsnätets post | ja | vägras, med radlås så att inget jobb hinner göras emellan | bara i tester, med riktiga lås i Postgres |
+| 63 f: en kommandokontroll för en container kördes aldrig men räknades som godkänd | ja | vägras när den skapas, och en sparad stoppar förkontrollen | bara i tester |
+| 63 g: ett väntande jobb utan sparad ring godkändes för dagens ring | ja | "nästa fönster" vägras för ett sådant jobb | bara i tester |
+| 64 a: återläsningens sista titt på jobben kunde missa ett jobb som togs strax före stoppet, och ett fel räknades som noll | ja | appen stoppas före den sista titten, och ett fel stoppar återläsningen (D-227) | i installationstestet och på labbets appmaskin, med ögonblicket framkallat |
+| 64 b: en krasch mellan två namnbyten lämnade ingen databas med appens namn | ja | båda namnbytena i en transaktion, en återläsning i taget, båda kopiorna kvar när vägen tillbaka misslyckas, och nästa körning säger vad den hittade | i installationstestet och på labbets appmaskin, med kraschen framkallad |
+| 64 c: uppdateringen för hand sa att den lyckats fast appens egen kontroll fallerade | ja | godtas bara med rätt commit och godkänd egen kontroll, annars kommandona för att gå tillbaka | i labbet godtogs varje driftsättning så; felfallen bara med låtsade program |
+| 64 d: självuppdateringens besked saknade jobbets id, så jobbet väntade en timme | ja | varje besked bär jobbets id | bara i ett test |
+| 65 a: installationsnyckeln skrevs i loggen | ja | loggen säger bara var den finns (D-228) | på riktigt: den riktiga servern startades och hela dess utskrift lästes |
+| 65 b: en hälsokontrolls adress med lösenord eller signatur hamnade hel i granskningsloggen och jobbloggen | ja | adressen visas utan användardel och med frågevärdena ersatta, överallt | bara i tester, mot en riktig lokal webbserver |
+| 65 c: en kommandokontroll kunde skapas utan en färsk kod | ja | hälsokontroller kräver en färsk kod; alla andra vägar gicks igenom | bara i tester |
+| 65 d: en inloggning som började före den andra faktorn kunde ge en session med bara lösenordet | ja | sessionen görs först efter en ny, låst läsning av kontot | bara i tester |
+| 65 e: demons kommandorad kunde ändra en riktig databas | ja | varje kommando vägras i demoläget innan en databas öppnas | på riktigt i demons avbild |
+| 66 a: en omstart som redan skickats kan skickas igen av nästa motor | ja | nedskrivet; den enda ändringen: en motor som tappat jobbet slutar driva det (D-229) | ett test visar två omstarter |
+| 66 b: självuppdateringen har två vägar tillbaka som inte fungerar av sig själva | ja | nedskrivet, med kommandona för hand, och märkt som ett försök | genom att läsa koden |
+| 66 c: Windowshjälparen installeras utan skyddsnät | ja | nedskrivet; planen och dialogen säger det nu | genom att läsa koden |
+| 66 d: två avsiktliga undantag gör det ovillkorliga löftet osant | ja | löftet säger nu exakt vad som gäller, i appen, båda README och bidraget | genom att läsa koden, och ett test |
+
+Sessionens egen granskare (en separat Claude Opus 5.5) läste sedan allt som ändrats mot samma sex löften och hittade
+tre fel till, alla rättade med tester (D-230): en självuppdatering som rullats tillbaka för hand enligt de nya
+anvisningarna lämnade över samma version igen; en nyckel som flyttades till en annan zon eller byttes under ett aktivt
+jobb fick jobbets omstart och återställning att misslyckas; och i återläsningens sista titt räknades ett misslyckat
+svar på frågan "finns databasen" fortfarande som "inga jobb". En fjärde, mycket ovanlig sak skrevs ner som begränsning 6.
+
 ### Kända begränsningar (punkt 66, session 10)
 
 Den andra granskningen utifrån pekade också på fem saker som skrevs ner i stället för att rättas, eftersom en
@@ -792,7 +833,11 @@ en annan maskin i labbet som inte stängde ute ägarens webbläsare; och att app
 från en versionstagg, en gång bra och en gång tillbakarullad av Proxmox. Session 9 lade till, på riktigt:
 återläsningen av appens egen databas på labbets appmaskin, med fem fall (en avklippt kopia, en kopia från en
 nyare version, en kopia som appen inte kan starta på, en återläsning som avbryts och en bra kopia), med en
-ögonblicksbild före och maskinen återställd efteråt. Det som fortfarande bara är provat mot låtsasvärlden:
+ögonblicksbild före och maskinen återställd efteråt. Session 10 lade till, på riktigt: en uppdatering vars
+ögonblicksbild Proxmox vägrade, som slutade innan något ändrats; ett jobb godkänt för ett fönster som stängde
+före dess första ändring, som avbröts utan att röra maskinen; återläsningens nya skydd på labbets appmaskin,
+med varje ögonblick framkallat; uppdateringen för hand som bara godtas med rätt commit och en godkänd egen
+kontroll; och demons kommandorad som vägrar allt. Det som fortfarande bara är provat mot låtsasvärlden:
 
 * Proxmox: kluster, och en Proxmox VE-nod vars API inte svarar (backupserverns gjorde det på riktigt).
 * Flera domänkontrollanter i samma domän.
@@ -817,6 +862,11 @@ nyare version, en kopia som appen inte kan starta på, en återläsning som avbr
   ring det planerades i, och att två som skriver samtidigt aldrig båda vinner. De är visade i testerna,
   med låtsasmaskiner och med kapplöpningar som framkallas med flit; i labbet körde bara grinden, som
   inte prövar dem särskilt.
+* Rättelserna av session 10 som inte kördes i labbet: en motor som dör mellan två skrivningar, en maskin som
+  länkas om, flyttas eller tas bort under sitt jobb, en nyckel som flyttas under ett jobb, en kommandokontroll
+  för en container, godkännandet av ett jobb utan sparad ring, en adress med lösenord i en hälsokontroll och en
+  inloggning som började innan den andra faktorn slogs på. De är visade i tester, med kapplöpningarna
+  framkallade med flit.
 
 Appens översikt nämner de flesta av dem under "Built, not yet tried on a real machine". Etiketten "Verified
 only against fakes" på enskilda Windowsvägar togs bort när de vägarna kördes på riktigt.

@@ -10,15 +10,15 @@ webbapp i en egen virtuell maskin som håller Proxmox-gäster,
 Linux, Windows Server och Docker-containrar uppdaterade på egen hand, inom de
 underhållsfönster jag bestämmer, medan jag sover.
 
-Grundregeln är att inget ändras utan skyddsnät. Före varje uppdatering tas en
-ögonblicksbild i Proxmox, eller en kontrollerad backup där disken inte kan ta någon.
+Grundregeln är att en uppdatering aldrig ändrar en maskin utan skyddsnät. Före varje
+uppdatering tas en ögonblicksbild i Proxmox, eller en kontrollerad backup där disken inte kan ta någon.
 Efteråt körs en hälsokontroll, och om den fallerar rullar appen själv tillbaka maskinen,
-kontrollerar den igen och mejlar mig. Versionerna som ingick i körningen spärras sedan,
+kontrollerar den igen och mejlar mig; bara en domänkontrollant med andra bredvid sig lämnas åt mig. Versionerna som ingick i körningen spärras sedan,
 så att de inte prövas igen; appen vet inte vilket paket som orsakade felet,
 och nyare versioner erbjuds som vanligt. För en container läggs förra avbildningen och
 dess inställningar tillbaka; data i volymer rullas inte tillbaka. Inga agenter installeras:
-allt går över SSH och Proxmox API. Bland de valfria modulerna finns en sårbarhetsbevakning
-med NVD och CISA, och rapporter som en språkmodell på det egna nätverket skriver.
+allt går över SSH och Proxmox API. Valfria moduler ger bland annat en sårbarhetsbevakning
+och rapporter som en språkmodell på det egna nätverket skriver.
 
 Hela appen är skriven av Claude Opus 5.5 i Claude Code. Jag skrev uppdragen och
 bestämde omfattningen; AI:n skrev koden, testerna och dokumentationen och skrev ner
@@ -36,5 +36,5 @@ en återställning i labbet. Två filmer visar en sådan körning från början 
 klipp: [den korta](video/scenario-b-kort.mp4) och [hela körningen](video/scenario-b-hela.mp4).
 
 Ärligt om läget: kluster är bara provade mot en låtsasvärld, och patchning av själva
-Proxmox-värden är inte byggd än. En utomstående granskning av koden hittade tre riktiga
-fel; alla tre är rättade, med tester som visar felet.
+Proxmox-värden är inte byggd än. Två utomstående granskningar av koden hittade nitton fel,
+alla rättade med tester som visar felet, och några begränsningar som står beskrivna i repot.

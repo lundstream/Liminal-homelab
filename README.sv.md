@@ -124,7 +124,12 @@ uträknade som en autentiseringsapp gör, och felaktiga lösenord från en annan
 ägaren; att appen uppdaterar sig själv från en versionstagg, och en version som fallerade sin kontroll och
 rullades tillbaka av Proxmox; återläsning av appens egen databas från en säkerhetskopia, där en avklippt
 kopia, en kopia från en nyare version, en kopia som appen inte kan starta på och en återläsning som avbröts
-halvvägs alla lämnade appen på sin fungerande databas.
+halvvägs alla lämnade appen på sin fungerande databas. Sedan den andra granskningen utifrån: en uppdatering
+vars ögonblicksbild Proxmox vägrade (maskinen var låst), som slutade innan något ändrats; ett jobb godkänt
+för ett fönster som stängde före dess första ändring (appen frystes i samma ögonblick som den startade
+jobbet och tinades efter fönstret), som slutade utan att ändra maskinen; och återläsningens nya skydd (ett
+jobb som tas strax före stoppet, en fråga som misslyckas, två återläsningar samtidigt, maskinen som dör
+mellan namnbytena, vägen tillbaka som misslyckas), varje ögonblick framkallat på labbets appmaskin.
 
 Hittills bara mot attrapper: kluster och migrering, Fedora och RHEL själva (dnf kördes på AlmaLinux),
 Windows Server 2019 och 2022, en domän med flera domänkontrollanter, e-post genom en publik leverantör,
@@ -133,9 +138,10 @@ svar), en Proxmoxnod vars API inte svarar, logganalysen av en virtuell maskins j
 Windows eller en riktig nods misslyckade uppgifter (modellen var riktig, loggarna påhittade), QR koden
 skannad av en telefon, en självuppdatering när Proxmox inte svarar, med databasen utanför den virtuella
 maskinen eller i en installation som inte är en gäst i Proxmox, signerade versionstaggar, den publika
-demovarianten på en riktig server (den kördes bara på en arbetsdator), och jobbmotorns skydd mot att starta
-utanför det planerade fönstret och mot att två ändrar ett jobb samtidigt (visade i tester, med
-kapplöpningarna framkallade med flit). Varje kontroll, med datum och
+demovarianten på en riktig server (den kördes bara på en arbetsdator), och jobbmotorns skydd mot att vänta
+på fel rings fönster, mot att två ändrar ett jobb samtidigt, mot en motor som dör mellan två skrivningar och
+mot en maskin som länkas om, flyttas eller tas bort under sitt jobb, och en inloggning som började innan den
+andra faktorn slogs på (visade i tester, med kapplöpningarna framkallade med flit). Varje kontroll, med datum och
 skärmbilder: [docs/verification-log.md](docs/verification-log.md). Appen märker själv på sin översikt
 det som är byggt men inte provat.
 

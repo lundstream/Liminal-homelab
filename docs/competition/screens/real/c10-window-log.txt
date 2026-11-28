@@ -1,0 +1,13 @@
+2026-11-28T02:54:18.940Z info Preflight (zone Default, executor core)
+2026-11-28T02:56:16.462Z info Proxmox API: GET /api2/json/nodes/pve-p1/qemu/9002/feature feature=snapshot
+2026-11-28T02:56:16.486Z info Proxmox API: HTTP 200
+2026-11-28T02:56:16.489Z info Collecting the pending updates now (last collected 2 min ago)
+2026-11-28T02:56:18.492Z info ok: Reachable: SSH works
+2026-11-28T02:56:18.497Z info ok: Free space on /: 18087 MB free, 1024 MB needed
+2026-11-28T02:56:18.498Z info ok: Package manager: apt
+2026-11-28T02:56:18.499Z info ok: Root access: root or passwordless sudo
+2026-11-28T02:56:18.500Z info ok: No package operation running: idle
+2026-11-28T02:56:18.501Z info ok: Safety net: Snapshot of qemu 9002 on pve-p1 is possible
+2026-11-28T02:56:18.501Z info ok: Node free: No other job on pve-p1
+2026-11-28T02:56:18.511Z warn Not started: the maintenance window closed at 02:56 UTC, and safety net would have been the first change; nothing was changed on the machine
+2026-11-28T02:56:18.512Z warn Job cancelled: The maintenance window closed at 02:56 UTC before anything was changed on the machine; nothing was done, and the next window gets a new job
