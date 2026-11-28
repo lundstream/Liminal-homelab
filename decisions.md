@@ -3406,7 +3406,7 @@ its own with stubs for docker, git and curl (`deploy/dev/update-check/run.sh`), 
   <time>", "The database the app had before a restore of ..."), so a run after an interruption says exactly what it
   found, whether the app is running, and how to go on (go back, or keep the restored data). A swap that fails changes
   nothing and starts the app again; an interruption right after it is treated as a swapped state. On lab-app the cases
-  ran again for real under a snapshot, as in item 59 (the result is added below when it has run).
+  ran again for real under a snapshot, as in item 59: `next` c82a63e deployed to lab-app with the new update.sh (accepted: commit and own check), a snapshot `before-64`, then all fifteen cases on the lab's real database (28 November, 03:21 to 03:27 Swedish time), `ALL RESTORE CHECKS PASSED`, the app's own check ok after it and only `liminal` left; lab-app rolled back to `before-64` and the snapshot deleted.
 - *c. The manual update's acceptance (true).* `update.sh` read only the version from the health route, so a version
   whose own check failed ("failing: 41 of 42 migrations applied") or an old container still answering was reported as
   updated, exit 0. Now it waits (up to `UPDATE_WAIT`, 240 s, since a new start says "starting" for 90 s) for the commit

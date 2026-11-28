@@ -19,6 +19,46 @@ How to repeat it: `scripts/verify-dev.mjs` drives the running dev API over HTTP
 (`linux`, `docker`, `compose`, `stop`, `mail`, `logs-on`, `logs`, `log <job id>`),
 and `scripts/read-mailpit.mjs <since>` prints the mails mailpit received.
 
+## 2026-11-28, brief continuation 10: items 63 to 67 (branch next)
+
+A second outside review (ChatGPT, reading main b7083fc without running it) made claims against six promises. Each was
+shown by a test, or by reading, before anything changed (D-226 to D-229).
+
+### Items 63 and 65: jobs, the window, sign-in and secrets
+
+- **Only against fakes** (`jobs/safety-window.test.ts`, `http/promises-c10.test.ts`, one test in
+  `jobs/transitions.test.ts`; every test that shows a fault failed on b7083fc): a runner made to die right after it saved
+  a failed snapshot (or a failed install) as a failed step, and a second runner after the lease, on the fake world; the
+  last guard for patching, the chain of scripts and installs and a container update; a container "in the next window"
+  through the API; a job claimed a minute before its window closed (a preflight made slow with the fake clock) and one
+  resumed the next day; a machine linked to another guest under a job (on b7083fc VM 101's backup was restored over VM
+  104); a deletion that waits on a job's insert held open in a second connection (real Postgres locks); a command check
+  for a container; the approval of a job with no stored ring; a stale sign-in made with a database read let through and
+  then changed under it; a second reboot after a runner died (the written-down limitation, docs/known-limitations.md).
+- **Real, on the workstation**: the setup token test starts the real server (`src/index.ts`) on an empty test database
+  and reads all it prints; the demo's command line refused with `LIMINAL_DEMO=1` (a real child process against the test
+  database); an HTTP check named by `httpCheck` against a real local HTTP server.
+
+### Item 64: restoring and updating the app itself
+
+- **Real, in Docker on the workstation** (the install test, 28 November about 02:40 to 03:15 Swedish time): restore cases
+  9 to 13 with a stand-in `docker` on the PATH that runs the real one and makes the moment happen: a job claimed just
+  before the app stops, a failing query for the jobs, two restores at once, the script killed between the renames, a
+  rename that fails while going back. With the restore.sh of b7083fc mounted over it (`RESTORE_SH_FROM`, `KEEP_GOING=1`)
+  cases 1 to 8 passed and 9 to 12 failed: the restore swapped over the claimed job, went on when the query failed, ran
+  beside a second one, and after the kill there was no database named `liminal`. With the new script all fifteen
+  passed, and the rest of the install test (install, idempotent run, backup, restore, the update with the new
+  acceptance).
+- **Real, in a Debian container with stubs**: `deploy/dev/update-check/run.sh` (docker, git and curl stubbed): the
+  update.sh of b7083fc printed "updated" and exited 0 with a failing own check; the new one refuses it and an old commit
+  still answering, prints the commands that go back, and accepts "starting" then ok. `deploy/dev/self-update-test/run.sh`:
+  the self-update.sh of b7083fc wrote a refusal without the job's id; the new one names it.
+- **Real, on the lab**: `next` c82a63e deployed to lab-app with the README's update, whose new acceptance passed
+  ("updated ... (commit c82a63e...); its own check says ok", checked from outside on `/api/v1/health`); then, after a
+  snapshot `before-64` of VM 9001, all fifteen cases of `restore-checks.sh` on the lab's real database (03:21 to 03:27
+  Swedish time), `ALL RESTORE CHECKS PASSED`; after it, from outside: `selfCheck` ok and only the database `liminal`.
+  lab-app rolled back to `before-64` and the snapshot deleted.
+
 ## 2026-11-27 and 28, brief continuation 9: items 59 to 62 (branch next)
 
 An outside review (ChatGPT, reading main 4d22fac without running it) reported three defects. Each was shown by a test

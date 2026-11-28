@@ -86,7 +86,7 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 60 | 61 | What the texts say: what is held back after a rollback, what a container rollback restores, the entry text, the reviews | done (D-224) |
 | 61 | 62 | Close: review, gate, merge, stills, docs, tokens, lab left ready, final report | done (main b88e523, D-225) |
 | 62 | 63 | Jobs, the safety net and the window: seven reported defects, each proven before it is fixed (brief continuation 10) | done (all seven true; D-226) |
-| 63 | 64 | Restoring and updating the app itself: four reported defects | in progress (fixed and tested; the restore cases on lab-app follow) |
+| 63 | 64 | Restoring and updating the app itself: four reported defects | done (all four true; D-227) |
 | 64 | 65 | Sign-in, secrets and the demo: five reported defects | done (all five true; D-228) |
 | 65 | 66 | Limitations written down, not fixed: docs/known-limitations.md, and the promises made true | done (all four true; D-229) |
 | 66 | 67 | Close: review, gate with two more real runs, merge, gitleaks, docs, tokens, lab left ready, final report | not started |
@@ -804,11 +804,14 @@ through the gate in item 67. Stability first: a fix that is not clearly safe is 
   command check is refused for containers, and a saved one stops the preflight. g. "Approve for next window" is refused
   for a job without its planned ring. Item 66a's one change (a runner that lost its job stops driving it) went in with
   the same engine edit. 581 tests, 564 passed, 17 skipped.
-- **64. Restoring and updating the app itself: not started.** a. The restore stops the app before its last check of
-  running jobs, and a failed query stops it. b. Each pair of renames in one transaction, one restore at a time, both
-  copies kept when going back fails, a restart that says what it found; the restore cases again on lab-app under a
-  snapshot. c. update.sh accepts only the expected commit with a passing self-check, else exits with the commands that
-  go back. d. Every state the host updater writes for an update carries the job's id.
+- **64. Restoring and updating the app itself: done (D-227).** All four claims were true. a. The restore stops the app
+  before its last look at the jobs, and a failing query stops it. b. Each pair of renames is one transaction, one
+  restore runs at a time, going back that fails keeps both copies and prints the commands, and every database carries a
+  note so a run after a crash says what it found. c. update.sh accepts an update only with the built commit and a
+  passing own check, else exits 1 with the commands that go back. d. Every state the host updater writes for an update
+  names its job. Shown by restore cases 9 to 13 (a stand-in docker; b7083fc's restore.sh failed 9 to 12), the update
+  check with stubs and a case of the updater's inbox test; the install test passed in full; all fifteen restore cases
+  passed for real on lab-app's database under a snapshot, and lab-app was rolled back after.
 - **65. Sign-in, secrets and the demo: done (D-228).** All five claims were true; each shown by a test in
   `http/promises-c10.test.ts` that fails on the old code. a. The start logs where to find the setup token, never the
   token (the test reads the real server's whole output). b. An HTTP check's address is shown, audited and named without
