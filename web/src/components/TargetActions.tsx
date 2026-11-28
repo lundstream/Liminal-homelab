@@ -138,7 +138,7 @@ export function HealthChecksDialog({ target, onClose }: { target: Target; onClos
           <select value={kind} onChange={(e) => setKind(e.target.value as 'tcp' | 'http' | 'command')}>
             <option value="http">HTTP status</option>
             <option value="tcp">TCP port</option>
-            <option value="command">Command exit code</option>
+            {target.kind !== 'docker' && <option value="command">Command exit code</option>}
           </select>
         </div>
         <div className="field">

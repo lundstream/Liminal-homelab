@@ -30,6 +30,7 @@ const steps: StepDef[] = [
   {
     key: 'install',
     title: 'Install the helper',
+    changesMachine: true,
     async run(s) {
       const r = await s.executor.maintenance(s.ref, 'install-helper', {}, s.io);
       s.io.memo.installed = r.version;

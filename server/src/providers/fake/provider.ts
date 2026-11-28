@@ -596,6 +596,7 @@ export class FakeProvider implements Provider {
       async createSnapshot(_node, _type, vmid, name, description) {
         w.record(`hv:createSnapshot:${vmid}:${name}`);
         const g = guest(vmid);
+        if (g.createFails) throw new Error(g.createFails);
         const h = w.hostForGuest(vmid);
         g.snapshots = [...(g.snapshots ?? []), { name, description, image: h ? w.imageOf(h) : { updates: [], broken: false, rebootRequired: false } }];
       },

@@ -40,6 +40,14 @@ const preflight: StepDef = {
       onFailure: compose ? 'Point the tag back at the recorded image and recreate through compose' : 'Restore the original container',
       volumes: 'Image rollback does not undo data changes inside volumes',
     });
+    // Item 63f: a command check saved for a container (before the API refused them) is never run by the container's
+    // health check, so the job would pass without it: stop here, before anything changes, and say what to change.
+    const commands = (await healthChecksFor(s)).filter((c) => c.kind === 'command');
+    if (commands.length) {
+      const line = { name: 'Health checks', ok: false, detail: `${name} has ${commands.length === 1 ? 'a command check' : `${commands.length} command checks`}, and a command check is not run for a container: remove ${commands.length === 1 ? 'it' : 'them'} (DELETE /api/v1/health-checks/<id>) and add an HTTP or TCP check instead` };
+      lines.push(line);
+      await s.io.log(`FAILED: ${line.name}: ${line.detail}`);
+    }
     const failed = lines.filter((l) => !l.ok && !l.warning);
     if (failed.length) throw new StopJob(`Preflight failed: ${failed.map((f) => `${f.name}: ${f.detail}`).join('; ')}`, 'preflight_failed');
     if (!m.updateAvailable) m.nothingToDo = true;
@@ -82,6 +90,7 @@ const apply: StepDef = {
   key: 'apply',
   title: 'Update container',
   onError: 'continue',
+  changesMachine: true,
   when: (m) => !m.nothingToDo,
   async run(s) {
     const res = await s.executor.applyUpdates(s.ref, s.io);
@@ -163,6 +172,8 @@ registerJobType({
   type: CONTAINER_UPDATE,
   title: 'Container update',
   steps: [preflight, safetyNet, apply, health, rollback, recheck, cleanup],
+  // The recorded configuration and image (item 63a: checked again right before the update).
+  needsSafetyNet: () => true,
   finish(m, job) {
     if (job.dryRun) return { status: 'succeeded', summary: 'Dry run: preflight passed; the plan is ready' };
     if (m.heldBack) return { status: 'succeeded', summary: 'The newer image is held back after an earlier rollback' };

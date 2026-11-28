@@ -6,6 +6,7 @@ import { credentials, targets, zones } from '../db/schema';
 import { audit } from '../lib/audit';
 import { badRequest, conflict, notFound } from '../http/errors';
 import { assertCredentialZone } from './credentials';
+import { lockWithoutActiveJob } from './targets';
 
 export type ZoneRow = typeof zones.$inferSelect;
 
@@ -99,15 +100,19 @@ export async function moveTarget(
   if (t.zoneId === z.id) return t;
   if (input.credentialId) await assertCredentialZone(ctx, input.credentialId, z.id, 'Credential');
   if (input.sshCredentialId) await assertCredentialZone(ctx, input.sshCredentialId, z.id, 'SSH key');
-  const [row] = await ctx.db.update(targets).set({
-    zoneId: z.id,
-    credentialId: input.credentialId ?? null,
-    sshCredentialId: input.sshCredentialId ?? null,
-    status: 'unknown',
-    statusMessage: `Moved to zone ${z.name}; test the connection again`,
-    lastOkAt: null,
-    updatedAt: ctx.clock.now(),
-  }).where(eq(targets.id, targetId)).returning();
+  // Item 63d: another zone is another executor and other credentials: never under an active job.
+  const [row] = await ctx.db.transaction(async (tx) => {
+    await lockWithoutActiveJob(tx, targetId, 'move it to another zone');
+    return tx.update(targets).set({
+      zoneId: z.id,
+      credentialId: input.credentialId ?? null,
+      sshCredentialId: input.sshCredentialId ?? null,
+      status: 'unknown',
+      statusMessage: `Moved to zone ${z.name}; test the connection again`,
+      lastOkAt: null,
+      updatedAt: ctx.clock.now(),
+    }).where(eq(targets.id, targetId)).returning();
+  });
   await audit(ctx, {
     userId, action: 'target.move_zone', subjectType: 'target', subjectId: targetId, zoneId: z.id,
     details: { from: t.zoneId, to: z.id, credentialReplaced: !!input.credentialId },

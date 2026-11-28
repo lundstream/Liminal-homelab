@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { and, asc, desc, eq, gt, inArray, isNull, type SQL } from 'drizzle-orm';
 import type { AppContext } from '../../context';
-import { events, healthChecks, jobLogs, jobs, jobSteps, rings, targets } from '../../db/schema';
+import { events, healthChecks, inventoryItems, jobLogs, jobs, jobSteps, rings, targets } from '../../db/schema';
 import { ACTIVE, cancelJob, createJob, jobType } from '../../jobs/engine';
 import { PATCH } from '../../jobs/patch';
 import { CONTAINER_UPDATE } from '../../jobs/container';
@@ -86,14 +86,29 @@ export async function jobRoutes(app: FastifyInstance, ctx: AppContext) {
       if (req.body.targetIds.length !== 1 || !req.body.containers?.length) throw badRequest('Name one Docker host and its containers');
       const host = await getTargetRow(ctx, req.body.targetIds[0]);
       if (host.kind !== 'docker') throw badRequest('Container updates run on Docker host targets');
+      // Item 63b: "in the next window" is the window of each container's own ring (a Docker host has none), resolved
+      // for every container before the first job of the batch is made, so a refusal leaves none behind.
+      const windows = new Map<string, { runAfter: Date; notAfter: Date; ringId: string }>();
+      if (req.body.when === 'window') {
+        for (const name of req.body.containers) {
+          const [item] = await ctx.db.select({ ringId: inventoryItems.ringId }).from(inventoryItems)
+            .where(and(eq(inventoryItems.targetId, host.id), eq(inventoryItems.kind, 'container'), eq(inventoryItems.name, name), isNull(inventoryItems.vanishedAt))).limit(1);
+          const [ring] = item?.ringId ? await ctx.db.select().from(rings).where(eq(rings.id, item.ringId)) : [];
+          if (!ring) throw badRequest(`${name} is in no ring, so it has no maintenance window: update it now, or put it in a ring first`);
+          const runAfter = nextWindowStart(ring.window, ctx.clock.now());
+          windows.set(name, { runAfter, notAfter: new Date(runAfter.getTime() + ring.window.durationMinutes * 60_000), ringId: ring.id });
+        }
+      }
       const groupId = crypto.randomUUID();
       let first = true;
       for (const name of req.body.containers) {
         if (await hasActiveJob(ctx, host.id, name)) throw conflict(`${name} already has an active job`);
         const dryRun = req.body.dryRun ?? (await needsFirstDryRun(ctx, host.id, CONTAINER_UPDATE));
+        const w = windows.get(name);
         const job = await createJob(ctx, {
           type: CONTAINER_UPDATE, target: host, subject: name, dryRun, trigger: 'manual', createdBy: req.user!.id, groupId,
-          params: { container: name, hostSnapshot: first && !!host.settings.snapshotHostBeforeBatch }, nodeKey: `docker:${host.id}`,
+          params: { container: name, hostSnapshot: first && !!host.settings.snapshotHostBeforeBatch, ...(w ? { [WINDOW_RING]: w.ringId } : {}) },
+          nodeKey: `docker:${host.id}`, runAfter: w?.runAfter ?? null, notAfter: w?.notAfter ?? null,
         });
         first = false;
         await audit(ctx, { userId: req.user!.id, action: 'job.create', subjectType: 'job', subjectId: job.id, zoneId: job.zoneId, executor: job.executor, details: { type: CONTAINER_UPDATE, target: host.name, container: name, dryRun } });
@@ -192,6 +207,9 @@ export async function jobRoutes(app: FastifyInstance, ctx: AppContext) {
       if (!Number.isInteger(Number(c.expectStatus))) throw badRequest('An HTTP check needs the expected status');
     }
     if (req.body.kind === 'command' && (!String(c.command ?? '').trim() || !Number.isInteger(Number(c.expectExit)))) throw badRequest('A command check needs a command and the expected exit code');
+    // Item 63f: a container's health check runs from the app's side (running, restarts, its own healthcheck, HTTP and
+    // TCP): a command check would never run, and a job would pass without it. Refused instead of silently left out.
+    if (req.body.kind === 'command' && t.kind === 'docker') throw badRequest('Containers take an HTTP or TCP check: a command check is not run for a container. Add an HTTP or TCP check instead.');
     const config = req.body.kind === 'tcp' ? { port: Number(c.port), host: c.host ? String(c.host) : undefined }
       : req.body.kind === 'http' ? { url: String(c.url), expectStatus: Number(c.expectStatus), insecureTls: !!c.insecureTls }
       : { command: String(c.command), expectExit: Number(c.expectExit) };

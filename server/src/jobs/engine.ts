@@ -63,6 +63,12 @@ export interface StepDef {
   inDryRun?: boolean;
   /** 'continue' records the error in memo[`${key}Error`] and goes on (used before rollback). */
   onError?: 'fail' | 'continue';
+  /**
+   * Item 63: the step that begins to change the machine (installing, running a script, updating a container, asking
+   * the app's updater to install). Before it, the engine checks the window once more and, for a job type that promises
+   * a safety net, that one is recorded for this job (`JobTypeDef.needsSafetyNet`).
+   */
+  changesMachine?: boolean;
   run(s: StepContext): Promise<StepOutcome | void>;
 }
 
@@ -78,6 +84,12 @@ export interface JobTypeDef {
    * back to its snapshot: a job running beside it would go back to an earlier step on a machine already changed.
    */
   exclusive?: boolean;
+  /**
+   * Item 63a: true when this job promises a safety net before its `changesMachine` step. The engine then refuses to run
+   * that step unless the job's `safety_net` step succeeded and its memo holds the net, whatever an interrupted runner
+   * left behind. Left out (the Windows helper's install, a module's job): no such promise is made.
+   */
+  needsSafetyNet?: (memo: Record<string, unknown>, job: JobRow) => boolean;
 }
 
 const registry = new Map<string, JobTypeDef>();
@@ -164,12 +176,15 @@ export async function createJob(ctx: AppContext, input: CreateJobInput): Promise
   });
 }
 
-export async function emitEvent(ctx: AppContext, e: EventInput & { jobId?: string | null; targetId?: string | null }) {
+/** The database, or a transaction of it (item 63a: a failed step's event is written with its end). */
+type Writer = Pick<AppContext['db'], 'select' | 'insert' | 'update'>;
+
+export async function emitEvent(ctx: AppContext, e: EventInput & { jobId?: string | null; targetId?: string | null }, db: Writer = ctx.db) {
   if (e.dedupeKey) {
-    const [dup] = await ctx.db.select({ id: events.id }).from(events).where(eq(events.dedupeKey, e.dedupeKey)).limit(1);
+    const [dup] = await db.select({ id: events.id }).from(events).where(eq(events.dedupeKey, e.dedupeKey)).limit(1);
     if (dup) return;
   }
-  await ctx.db.insert(events).values({
+  await db.insert(events).values({
     // A job's open secret values never reach an event (and so never a mail) (item 16.2).
     type: e.type, severity: e.severity, title: redactJob(e.jobId, e.title), body: redactJob(e.jobId, e.body), jobId: e.jobId ?? null, targetId: e.targetId ?? null,
     dedupeKey: e.dedupeKey ?? null, createdAt: ctx.clock.now(), mailNow: !!e.mailNow,
@@ -180,9 +195,9 @@ export async function emitEvent(ctx: AppContext, e: EventInput & { jobId?: strin
 export const KEEP_AFTER_TROUBLE_MS = 7 * 86400_000;
 
 /** Keeps the job's safety nets for a week from now (never shortens one already kept longer). */
-export async function keepSafetyNetsAfterTrouble(ctx: AppContext, jobId: string): Promise<void> {
+export async function keepSafetyNetsAfterTrouble(ctx: AppContext, jobId: string, db: Writer = ctx.db): Promise<void> {
   const until = new Date(ctx.clock.now().getTime() + KEEP_AFTER_TROUBLE_MS);
-  await ctx.db.update(safetyNets).set({ expiresAt: until })
+  await db.update(safetyNets).set({ expiresAt: until })
     .where(and(eq(safetyNets.jobId, jobId), isNull(safetyNets.deletedAt), lt(safetyNets.expiresAt, until)));
 }
 
@@ -349,6 +364,11 @@ export class JobRunner {
         if (!proceed) return;
       }
     } catch (err) {
+      // Item 66a: another runner has the job (this one's lease ran out): it drives it now, this one stops.
+      if (err instanceof LostJob) {
+        this.ctx.log.warn('another runner took the job over; this one stopped driving it', { jobId });
+        return;
+      }
       this.ctx.log.error('job crashed', { jobId, err: errorMessage(err) });
       await this.finish(jobId, 'failed', `Internal error: ${errorMessage(err)}`, errorMessage(err));
     } finally {
@@ -356,20 +376,42 @@ export class JobRunner {
     }
   }
 
-  private async finish(jobId: string, status: JobStatus, summary: string, error: string | null = null) {
+  /**
+   * One transaction that holds only while this runner holds the job: `fn` returns false (or a write in it finds
+   * nothing) and everything it wrote is undone. Item 63a: a failed step and what follows from it are written together.
+   */
+  private async held(fn: (tx: Writer) => Promise<boolean>): Promise<boolean> {
+    try {
+      return await this.ctx.db.transaction(async (tx) => {
+        if (!(await fn(tx))) throw new NotHeld();
+        return true;
+      });
+    } catch (err) {
+      if (err instanceof NotHeld) return false;
+      throw err;
+    }
+  }
+
+  /**
+   * Ends the job. `first` runs in the same transaction before the job's end (item 63a: the step that failed, the
+   * safety net kept, the event), and `before` after it, before the job's last log lines.
+   */
+  private async finish(jobId: string, status: JobStatus, summary: string, error: string | null = null,
+    opts: { first?: (tx: Writer) => Promise<boolean>; before?: () => Promise<void> } = {}) {
     const now = this.ctx.clock.now();
     // A job started in its maintenance window runs to its end: stopping an install halfway, or
     // skipping the health check and the rollback, would leave the machine worse off. The owner is
     // told when it ran past the window (item 29: on the lab, a Windows patch in a 15-minute window
     // finished 21 minutes after it closed, and nothing said so).
     const [row] = await this.ctx.db.select({ notAfter: jobs.notAfter, startedAt: jobs.startedAt, dryRun: jobs.dryRun }).from(jobs).where(eq(jobs.id, jobId));
-    const late = row?.notAfter && row.startedAt && !row.dryRun && now.getTime() - row.notAfter.getTime() >= 60_000
+    const late = status !== 'cancelled' && row?.notAfter && row.startedAt && !row.dryRun && now.getTime() - row.notAfter.getTime() >= 60_000
       ? Math.round((now.getTime() - row.notAfter.getTime()) / 60_000) : null;
     if (late !== null) summary = `${summary}; finished ${late} min after its maintenance window closed`;
     summary = redactSecrets(redactJob(jobId, summary));
     error = error === null ? null : redactSecrets(redactJob(jobId, error));
     // Item 59c: the job's end and its skipped steps are one transaction, and only while this runner holds the job.
-    const won = await this.ctx.db.transaction(async (tx) => {
+    const won = await this.held(async (tx) => {
+      if (opts.first && !(await opts.first(tx))) return false;
       const rows = await tx.update(jobs).set({ status, summary, error, finishedAt: now, leaseOwner: null, leaseUntil: null })
         .where(this.holds(jobId)).returning({ id: jobs.id });
       if (!rows.length) return false;
@@ -379,13 +421,15 @@ export class JobRunner {
     });
     if (!won) {
       this.ctx.log.warn('a job changed under the runner; it was not finished twice', { jobId, status });
-      return;
+      return false;
     }
+    await opts.before?.();
     if (late !== null && row?.notAfter) {
       await jobLog(this.ctx, jobId, null, `The maintenance window closed at ${row.notAfter.toISOString().slice(11, 16)} UTC; the job had started in it and was finished, not stopped halfway (${late} min past the window)`, 'warn');
     }
     await jobLog(this.ctx, jobId, null, `Job ${status}: ${summary}`, status === 'succeeded' ? 'info' : 'warn');
     forgetJobSecrets(jobId);
+    return true;
   }
 
   /** Returns false when the job should stop being driven for now. */
@@ -406,8 +450,10 @@ export class JobRunner {
 
     // Item 59c: a step changes state only from the state it was read in, and only while this runner holds the job;
     // when the write finds neither, someone else has the job and this runner stops driving it.
-    const stepSet = async (values: Partial<typeof jobSteps.$inferInsert>, from: Array<'pending' | 'running'>) =>
-      (await this.ctx.db.update(jobSteps).set(values).where(this.stepHolds(job.id, row!.id, from)).returning({ id: jobSteps.id })).length > 0;
+    const stepWrite = async (db: Writer, values: Partial<typeof jobSteps.$inferInsert>, from: Array<'pending' | 'running'>) =>
+      (await db.update(jobSteps).set(values).where(this.stepHolds(job.id, row.id, from)).returning({ id: jobSteps.id })).length > 0;
+    const stepSet = (values: Partial<typeof jobSteps.$inferInsert>, from: Array<'pending' | 'running'>) => stepWrite(this.ctx.db, values, from);
+    const memoWrite = async (db: Writer) => (await db.update(jobs).set({ memo }).where(this.holds(job.id)).returning({ id: jobs.id })).length > 0;
     const skip = async (reason: string) => stepSet({ status: 'skipped', finishedAt: now, output: { reason } }, ['pending', 'running']);
     if (job.dryRun && !step.inDryRun) return skip('dry run');
     if (step.when && !step.when(memo, job)) return skip('not needed');
@@ -417,6 +463,38 @@ export class JobRunner {
       await this.finish(job.id, 'failed', 'The target was removed');
       return false;
     }
+
+    // Item 63c: a job begins to change its machine only inside its window. Checked right before the safety net and the
+    // first step that changes the machine, on every resume too (having started is no exemption). Once a change is under
+    // way the job finishes its chain, rollback included, whatever the time (D-190).
+    const changeBegun = steps.some((s) => def.steps[s.seq]?.changesMachine && ['running', 'succeeded', 'failed'].includes(s.status));
+    if (!job.dryRun && job.notAfter && now.getTime() >= job.notAfter.getTime() && row.status === 'pending' && !changeBegun
+      && (step.changesMachine || step.key === 'safety_net')) {
+      const closed = job.notAfter.toISOString().slice(11, 16);
+      const next = job.trigger === 'policy' ? 'the next window gets a new job' : 'start it again, or plan it for the next window';
+      await this.finish(job.id, 'cancelled', `The maintenance window closed at ${closed} UTC before anything was changed on the machine; nothing was done, and ${next}`, null, {
+        before: () => jobLog(this.ctx, job.id, row.seq, `Not started: the maintenance window closed at ${closed} UTC, and ${row.title.toLowerCase()} would have been the first change; nothing was changed on the machine`, 'warn'),
+      });
+      return false;
+    }
+    // Item 63a: the last guard. Whatever an interrupted runner left behind, a job that promises a safety net never
+    // begins to change its machine unless its safety net step succeeded and the net is recorded.
+    if (step.changesMachine && def.needsSafetyNet?.(memo, job)) {
+      const net = steps.find((s) => s.key === 'safety_net');
+      if (!memo.safetyNet || net?.status !== 'succeeded') {
+        const why = `No verified safety net is recorded for this job (its safety net step ${net ? `is ${net.status}` : 'is missing'}), so ${row.title.toLowerCase()} did not run and nothing was changed on the machine`;
+        await this.finish(job.id, 'stopped', why, why, {
+          first: async (tx) => {
+            await keepSafetyNetsAfterTrouble(this.ctx, job.id, tx);
+            await emitEvent(this.ctx, { type: 'safety_net_failed', severity: 'critical', title: `${target.name}: job stopped before any change`, body: why, jobId: job.id, targetId: job.targetId }, tx);
+            return true;
+          },
+          before: () => jobLog(this.ctx, job.id, row.seq, why, 'error'),
+        });
+        return false;
+      }
+    }
+
     const { executor, zone } = await this.ctx.executors.forZone(target.zoneId);
     const { ref, guestProblem } = await refWithGuest(this.ctx, target, executor.id);
     const attempt = row.attempt + 1;
@@ -434,8 +512,9 @@ export class JobRunner {
       attempt,
       params: job.params,
       memo,
+      // Item 66a: a runner that finds it no longer holds the job stops driving it (LostJob), instead of going on.
       saveMemo: async () => {
-        await ctx.db.update(jobs).set({ memo }).where(this.holds(job.id));
+        if (!(await memoWrite(ctx.db))) throw new LostJob(job.id);
       },
       log: (line: string) => jobLog(ctx, job.id, row.seq, line),
       now: () => ctx.clock.now(),
@@ -445,7 +524,8 @@ export class JobRunner {
       ctx, job, target, executor, ref, guestProblem, io, attempt,
       emit: (e) => emitEvent(ctx, { ...e, jobId: job.id, targetId: job.targetId }),
       setPlan: async (plan) => {
-        await ctx.db.update(jobs).set({ plan }).where(this.holds(job.id));
+        const rows = await ctx.db.update(jobs).set({ plan }).where(this.holds(job.id)).returning({ id: jobs.id });
+        if (!rows.length) throw new LostJob(job.id);
       },
     };
 
@@ -453,68 +533,94 @@ export class JobRunner {
     try {
       outcome = await step.run(sctx);
     } catch (err) {
+      if (err instanceof LostJob) throw err;
       const message = redactSecrets(redactJob(job.id, errorMessage(err)));
-      await io.saveMemo();
-      if (!(await stepSet({ status: 'failed', finishedAt: this.ctx.clock.now(), error: message }, ['running']))) return false;
+      const failedAt = this.ctx.clock.now();
+      const failStep = (tx: Writer) => stepWrite(tx, { status: 'failed', finishedAt: failedAt, error: message }, ['running']);
       // "Preflight failed: Preflight failed: ..." reads badly; name the step only once.
       const named = message.startsWith(`${row.title} failed`) ? message : `${row.title} failed: ${message}`;
-      await jobLog(this.ctx, job.id, row.seq, named, 'error');
+      const logNamed = () => jobLog(this.ctx, job.id, row.seq, named, 'error');
+      // Item 63a: the step's failure and its consequence are one transaction, written only while this runner holds
+      // the job. A runner that dies after it leaves a job that a successor reads the same way: stopped or failed with
+      // the rest skipped, or the error recorded for the rollback; never a failed step with the job still going on.
       if (err instanceof StopJob) {
-        await keepSafetyNetsAfterTrouble(this.ctx, job.id);
-        await sctx.emit({ type: err.eventType, severity: 'critical', title: `${target.name}: job stopped`, body: message });
-        await this.finish(job.id, 'stopped', firstLine(message), message);
+        await this.finish(job.id, 'stopped', firstLine(message), message, {
+          first: async (tx) => {
+            if (!(await memoWrite(tx)) || !(await failStep(tx))) return false;
+            await keepSafetyNetsAfterTrouble(this.ctx, job.id, tx);
+            await emitEvent(this.ctx, { type: err.eventType, severity: 'critical', title: `${target.name}: job stopped`, body: message, jobId: job.id, targetId: job.targetId }, tx);
+            return true;
+          },
+          before: logNamed,
+        });
         return false;
       }
       if (step.onError === 'continue') {
         memo[`${step.key}Error`] = message;
-        await io.saveMemo();
+        if (!(await this.held(async (tx) => (await memoWrite(tx)) && (await failStep(tx))))) return false;
+        await logNamed();
         return true;
       }
       // A failed job skips its clean-up step, which kept the safety net longer: keep it here, since
       // after a failed rollback it may be the owner's only way back (found in review).
-      await keepSafetyNetsAfterTrouble(this.ctx, job.id);
-      if (step.key === 'rollback') {
+      const event: EventInput = step.key === 'rollback'
         // A rollback that failed leaves the target in a state nobody chose (stopped, or still
         // changed): always mailed at once, never only in the weekly mail (item 29: on the lab a
         // refused restore left a VM stopped and raised only an unmailed "job failed").
-        await sctx.emit({
+        ? {
           type: 'rollback_failed', severity: 'critical', title: `${target.name}: rollback failed`,
           body: `${named}\n\nThe job could not put ${target.name} back. Check it now: it may be stopped, or still have the change that failed. The job page has the whole log.`,
-        });
-      } else if (step.key === 'recheck') {
-        // The rollback ran but the guest never answered again: as urgent as a failed rollback.
-        await sctx.emit({
-          type: 'rollback_failed', severity: 'critical', title: `${target.name}: not back after the rollback`,
-          body: `${named}\n\nThe job rolled ${target.name} back, but it did not come back. Check it now: it may not have started. Its safety net is kept for a week. The job page has the whole log.`,
-        });
-      } else {
-        await sctx.emit({ type: 'job_failed', severity: 'warning', title: `${target.name}: ${def.title} failed`, body: named });
-      }
-      await this.finish(job.id, 'failed', firstLine(named), message);
+        }
+        : step.key === 'recheck'
+          // The rollback ran but the guest never answered again: as urgent as a failed rollback.
+          ? {
+            type: 'rollback_failed', severity: 'critical', title: `${target.name}: not back after the rollback`,
+            body: `${named}\n\nThe job rolled ${target.name} back, but it did not come back. Check it now: it may not have started. Its safety net is kept for a week. The job page has the whole log.`,
+          }
+          : { type: 'job_failed', severity: 'warning', title: `${target.name}: ${def.title} failed`, body: named };
+      await this.finish(job.id, 'failed', firstLine(named), message, {
+        first: async (tx) => {
+          if (!(await memoWrite(tx)) || !(await failStep(tx))) return false;
+          await keepSafetyNetsAfterTrouble(this.ctx, job.id, tx);
+          await emitEvent(this.ctx, { ...event, jobId: job.id, targetId: job.targetId }, tx);
+          return true;
+        },
+        before: logNamed,
+      });
       return false;
     }
 
-    await io.saveMemo();
     const out = outcome ?? { kind: 'done' as const };
     if (out.kind === 'wait') {
       const runAfter = new Date(this.ctx.clock.now().getTime() + Math.round(out.ms * this.waitScale));
-      const waiting = await this.ctx.db.update(jobs).set({ status: 'waiting', runAfter, leaseOwner: null, leaseUntil: null })
+      const waiting = await this.ctx.db.update(jobs).set({ status: 'waiting', runAfter, leaseOwner: null, leaseUntil: null, memo })
         .where(this.holds(job.id)).returning({ id: jobs.id });
       if (waiting.length && (attempt === 1 || attempt % 10 === 0)) await jobLog(this.ctx, job.id, row.seq, `Waiting: ${out.reason}`);
       return false;
     }
     const failed = out.kind === 'done' && out.failed ? redactSecrets(redactJob(job.id, out.failed)) : null;
-    const ended = await stepSet({
+    // The step's end and what it noted are one write too (item 63a).
+    const ended = await this.held(async (tx) => (await memoWrite(tx)) && (await stepWrite(tx, {
       status: out.kind === 'skip' ? 'skipped' : failed ? 'failed' : 'succeeded',
       finishedAt: this.ctx.clock.now(),
       output: out.kind === 'skip' ? { reason: out.reason } : (out.output ?? null),
       ...(failed ? { error: failed } : {}),
-    }, ['running']);
+    }, ['running'])));
     if (!ended) return false;
     if (failed) await jobLog(this.ctx, job.id, row.seq, `${row.title} found a problem: ${failed}`, 'warn');
     return true;
   }
 }
+
+/** Item 66a: thrown inside a step when this runner no longer holds its job; the runner stops driving it. */
+export class LostJob extends Error {
+  constructor(jobId: string) {
+    super(`Job ${jobId} is held by another runner now`);
+  }
+}
+
+/** Undoes a transaction of the runner that found the job no longer held (never seen outside `held`). */
+class NotHeld extends Error {}
 
 /** The words for a cancel that came too late: the job had started, and finishes its chain. */
 export const CANCEL_TOO_LATE = 'This job has already started, so it was not cancelled: it runs its chain to the end, with its health check and, if that fails, the rollback to its safety net. Its page says how it ended.';

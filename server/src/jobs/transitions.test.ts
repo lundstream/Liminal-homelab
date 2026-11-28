@@ -40,6 +40,22 @@ registerJobType({
   finish: () => ({ status: 'succeeded', summary: 'Done' }),
 });
 
+// Item 66a (brief continuation 10): a step that saves its notes after another runner took the job over.
+const afterSave: string[] = [];
+registerJobType({
+  type: 'test_lost',
+  title: 'Lost job test',
+  steps: [{
+    key: 'only', title: 'Only', inDryRun: true, async run(s) {
+      await s.ctx.db.update(jobs).set({ leaseOwner: 'another-runner', leaseUntil: new Date(s.ctx.clock.now().getTime() + 600_000) }).where(eq(jobs.id, s.job.id));
+      s.io.memo.note = 'written by the runner that lost the job';
+      await s.io.saveMemo();
+      afterSave.push(s.job.id);
+    },
+  }],
+  finish: () => ({ status: 'succeeded', summary: 'Done' }),
+});
+
 // Item 62 (the review): a job type whose first step waits at a gate the test opens, and counts how often it ran.
 let gateRuns = 0;
 let openGate: () => void = () => undefined;
@@ -239,6 +255,16 @@ test('a runner that lost its job never fails it or raises its event', async () =
   assert.equal(after.status, 'running', 'not failed by the runner that lost it');
   assert.equal(after.leaseOwner, 'another-runner');
   assert.equal((await ctx.db.select().from(events).where(and(eq(events.jobId, j.id), eq(events.type, 'job_failed')))).length, 0);
+});
+
+test('item 66a: a runner that finds, when it saves a step\'s notes, that it lost the job stops driving it there', async () => {
+  const j = await createJob(ctx, { type: 'test_lost', target: docker01, dryRun: false, trigger: 'manual', createdBy: userId });
+  await runner.drain();
+  assert.deepEqual(afterSave, [], 'the step did not go on after its notes could not be saved');
+  const after = await job(j.id);
+  assert.equal(after.leaseOwner, 'another-runner');
+  assert.equal(after.status, 'running');
+  assert.equal(after.memo.note, undefined, 'nothing was written over the other runner\'s job');
 });
 
 test('item 62: a runner never claims again a job it is still driving, when its lease ran out during a step', async () => {

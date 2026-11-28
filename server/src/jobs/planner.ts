@@ -183,22 +183,16 @@ async function planContainerJobs(ctx: AppContext, now: Date, ringRows: Array<typ
  * Item 59a (D-220): the ring whose window a job was planned in is stored on the job (`params.windowRingId`), and every
  * later decision about when it may run uses that ring, never one looked up again: for a container the job's target is
  * the Docker host, whose ring is not the container's, and a machine moved out of its ring kept a job that then ran at
- * once. Jobs made before this was stored, and jobs planned without a window (a schedule at a set time), fall back to
- * what the planner itself uses: a container's own ring, otherwise the machine's.
+ * once. Item 63g (brief continuation 10): a job without it (made by an older version, or at a set time rather than in a
+ * window) has no window that is known to be the one it was planned for. The ring its machine is in today may not be it,
+ * so it is not guessed: approving it "for the next window" is refused, and the owner approves it to run now or cancels it.
  */
 export const WINDOW_RING = 'windowRingId';
-export async function plannedRingId(ctx: AppContext, job: JobRow): Promise<string | null> {
+export function plannedRingId(job: JobRow): string | null {
   const stored = job.params?.[WINDOW_RING];
-  if (typeof stored === 'string') return stored;
-  if (job.type === CONTAINER_UPDATE && job.subject) {
-    const [c] = await ctx.db.select({ ringId: inventoryItems.ringId }).from(inventoryItems)
-      .where(and(eq(inventoryItems.targetId, job.targetId), eq(inventoryItems.kind, 'container'), eq(inventoryItems.name, job.subject), isNull(inventoryItems.vanishedAt)))
-      .limit(1);
-    return c?.ringId ?? null;
-  }
-  const [t] = await ctx.db.select({ ringId: targets.ringId }).from(targets).where(eq(targets.id, job.targetId));
-  return t?.ringId ?? null;
+  return typeof stored === 'string' ? stored : null;
 }
+export const RING_NOT_RECORDED = 'The maintenance window this job was planned for is not recorded on it (it was made by an older version, or at a set time rather than in a window): approve it to run now, or cancel it and let it be planned again.';
 
 /** Approving sets the job to run in the next window of the ring it was planned in, or now. */
 export async function approveJob(ctx: AppContext, userId: string, jobId: string, runNow: boolean) {
@@ -209,13 +203,10 @@ export async function approveJob(ctx: AppContext, userId: string, jobId: string,
   let notAfter: Date | null = null;
   if (!runNow) {
     // "For the next window" never becomes "now" because no window was found (item 59a).
-    const ringId = await plannedRingId(ctx, job);
-    const [ring] = ringId ? await ctx.db.select().from(rings).where(eq(rings.id, ringId)) : [];
-    if (!ring) {
-      throw new Error(ringId
-        ? 'The ring this job was planned in has been deleted, so it has no maintenance window: approve it to run now, or cancel it'
-        : 'This job has no maintenance window (its machine is in no ring): approve it to run now, or cancel it');
-    }
+    const ringId = plannedRingId(job);
+    if (!ringId) throw new Error(RING_NOT_RECORDED);
+    const [ring] = await ctx.db.select().from(rings).where(eq(rings.id, ringId));
+    if (!ring) throw new Error('The ring this job was planned in has been deleted, so it has no maintenance window: approve it to run now, or cancel it');
     runAfter = nextWindowStart(ring.window, ctx.clock.now());
     notAfter = new Date(runAfter.getTime() + ring.window.durationMinutes * 60_000);
   }

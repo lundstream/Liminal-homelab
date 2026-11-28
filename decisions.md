@@ -3308,3 +3308,72 @@ test that fails without the fix.
   system refused to let it delete; it asserts the double run and fails now that it is fixed. It is not committed, and
   the session's test runs left it out. The final report has the command.
 
+
+**D-226 Item 63: jobs, the safety net and the window; all seven claims were true.** The second outside review (ChatGPT,
+reading main b7083fc without running it) made seven claims about jobs against promises 1 to 3. Each was made to happen
+in `jobs/safety-window.test.ts` before anything changed, and each test failed on b7083fc for the reason given; two
+further tests there state correct behaviour and passed on both (an approved script without a net still runs; a job
+whose change has begun finishes after its window). A runner that "dies" is a context whose database calls all fail from
+the moment the test names (after the step was saved as failed, after the preflight): what was written stays, as after a
+power cut, and a second runner takes the job over after the lease.
+- *a. A failed step and its consequence in one transaction (true, both splits).* On b7083fc a snapshot that failed was
+  saved as a failed step in one write and the job's stop in another: a runner that died between them left the job
+  running, and its successor went on to the first pending step, the install, with no safety net. An install that failed
+  was saved as failed before its error reached the memo, so a successor skipped the rollback, passed the health check
+  and called the job succeeded. Now `finish` takes a `first` part that runs in its transaction, conditional on this
+  runner holding the job: the step's failure, the memo, the safety net kept for a week, the event and the job's end are
+  one write; an `onError: 'continue'` failure and its recorded error are one write; and a step's end and its memo are one
+  write too. *The last guard*: a step that begins to change the machine is marked `changesMachine` (the install of a
+  patch, a container's update, a script's or package's run, the Windows helper's install, the self-update's hand-over),
+  and a job type that promises a safety net says so (`needsSafetyNet`: patching and container updates always, the chain
+  of scripts and installs unless its preflight recorded that it may run without one, the self-update always). Before such
+  a step the engine refuses unless the job's safety-net step succeeded and its memo holds the net; it stops the job
+  ("No verified safety net is recorded for this job ... nothing was changed"), mailed at once as `safety_net_failed`.
+  The self-update's resume, which found its snapshot already taken, now records the net in its memo too (it did not, and
+  the guard would have stopped it).
+- *b. A container "in the next window" (true).* The API's container branch ignored `when` entirely, so "window" made a
+  job with no bounds that the next tick ran, and a container in no ring passed too. Now every container's ring is found
+  before the first job of the batch, the job gets that ring and both bounds, and a container in no ring refuses the whole
+  request. Every other way a job is made was checked: "Patch in the next window" (already checked, D-220), the planner
+  for machines and containers (bounds from the open window, or the approval's), window schedules (the window's end and
+  ring), schedules at a set time and every "now" (no window by the owner's choice), a module's job and the self-update
+  and the helper (started by the owner, now), the demo's story (the demo only). None other skipped the window.
+- *c. The window checked again before the first change (true).* A job claimed a minute before its window closed ran its
+  preflight and installed after the window; a job resumed the next day did the same, since having started exempted it.
+  Now the engine checks the job's `notAfter` right before its safety-net step and its first `changesMachine` step, on
+  every resume too, as long as no change has begun: then the job ends `cancelled`, "The maintenance window closed at
+  HH:MM UTC before anything was changed on the machine; nothing was done", and the planner makes a new job in the next
+  window (a job the owner started: start it again). A snapshot already taken is deleted after its retention, as after a
+  success. Once the change has begun the job finishes its chain, rollback included, and says it ran past the window
+  (D-190). What is promised, in the ring form and docs/troubleshooting.md: no job begins to change a machine outside its
+  window, and a job that has begun is allowed to finish.
+- *d. The rollback acts on the guest the net was taken of (true, and worse).* With a backup as the net, a job whose
+  machine was linked to another guest while it waited for its health check restored the first guest's backup over the
+  other guest's VM (the test saw `restoreBackup` on VM 104 with VM 101's backup). The node, kind and VM ID were already
+  stored with the net (its `ref` and the `safety_nets` row); the Proxmox node's target is now stored with it too.
+  `guestRollback` compares them with the live link first and refuses with what to do by hand when they differ. And a
+  machine with an active job (queued, waiting for approval, running or waiting) can no longer be linked to another guest,
+  moved to another zone, or given another address, port, credential, SSH key or API port; discovery leaves its link
+  alone until the job has ended. A name or other setting may still change.
+- *e. No deletion under an active job (true).* Deleting a machine after its install and before its health check
+  cascaded through the job, its steps, logs and safety-net record; the machine kept the change. Now deleting a machine,
+  a Proxmox node with an active job on a machine in one of its guests or holding a job's safety net, or forgetting a
+  vanished guest or container whose job is active, is refused with what to do. `lockWithoutActiveJob` locks the
+  machine's row (and for a node the rows of the machines in its guests) `FOR UPDATE` before it looks, in the transaction
+  that deletes or changes; making a job takes a key-share lock on its machine's row through its foreign key, so the two
+  wait for each other and no job can be made between the check and the deletion. The test holds a job's insert open
+  while the deletion starts: on b7083fc the deletion waited, then removed the new job with the machine. Deleting a ring
+  is not refused: it removes no job or record, and a waiting job's approval then says the ring is gone (D-220).
+- *f. A command check on a container (true).* The container health check runs from the app's side and leaves command
+  checks out, and the API accepted one (the UI's dialog never set a container). The smaller fix: such a check is refused
+  when it is made (for a Docker host and its containers), the dialog no longer offers it for a Docker host, and a
+  container job that finds one saved earlier stops at its preflight, before anything changes, saying to remove it and
+  add an HTTP or TCP check.
+- *g. Approval of a job whose ring is not known (true).* A waiting job without the ring it was planned in (made before
+  item 59, main 4d22fac and earlier, or by a schedule at a set time) was approved for the ring its machine is in today.
+  Now "Approve for next window" is refused for it, with what to do: approve it to run now, or cancel it and let it be
+  planned again. (The reviewer's "created before b7083fc" means before item 59's change; b88e523 already stored it.)
+- *Item 66a's one change was made in the same edit of the engine*: a runner whose memo or plan write finds that it no
+  longer holds the job throws `LostJob` and stops driving it (D-229 has the limitation it belongs to). Test:
+  `transitions.test.ts`, "item 66a", which failed on b7083fc's engine.
+- Tests: 581, 564 passed, 17 skipped.

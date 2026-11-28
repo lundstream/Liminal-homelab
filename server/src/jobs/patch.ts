@@ -151,6 +151,7 @@ const apply: StepDef = {
   key: 'apply',
   title: 'Apply updates',
   onError: 'continue',
+  changesMachine: true,
   when: (m) => !m.nothingToDo,
   async run(s) {
     const res = await s.executor.applyUpdates(s.ref, s.io);
@@ -286,6 +287,8 @@ registerJobType({
   type: PATCH,
   title: 'Patch',
   steps: [preflight, safetyNet, apply, reboot, health, rollback, recheck, cleanup],
+  // Patching never changes a machine without a verified safety net (item 63a: checked again right before it does).
+  needsSafetyNet: () => true,
   finish(m, job) {
     if (job.dryRun) return { status: 'succeeded', summary: 'Dry run: preflight passed; the plan is ready' };
     if (m.nothingToDo) {

@@ -61,6 +61,8 @@ A test stops at the first stage that fails and says which:
 | *Preflight* failed | The failing check is named: free space, another package operation running, the helper missing or outdated. |
 | *rolled back* | The health check failed after updating and the safety net was restored. The versions it tried are held back (the target's updates show *held back*; *Offer again* releases them). Newer versions are offered as usual. |
 | *The maintenance window closed before the job could start* | The window was too short or another job on the same node ran long. The next window gets a new job. |
+| *The maintenance window closed at HH:MM UTC before anything was changed on the machine* | The job started in its window, but its preflight (or a restart of the app) took it past the window's end before its first change. No job begins to change a machine outside its window; a job that has begun is allowed to finish, with its health check and rollback. The next window gets a new job (a job you started yourself: start it again). |
+| *No verified safety net is recorded for this job* | The job reached the step that changes the machine without a safety net that its own safety-net step recorded (for example after the app was stopped at the wrong moment). Nothing was changed. Run the job again; its preflight says whether a snapshot or backup can be made. |
 | Waiting for approval | The ring uses approve mode: open the job and approve it. |
 
 A Proxmox call that fails shows in the log as the call itself

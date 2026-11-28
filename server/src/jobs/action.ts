@@ -194,6 +194,7 @@ export function registerActionJobType(def: ActionJobDef) {
     key: 'apply',
     title: 'Run',
     onError: 'continue',
+    changesMachine: true,
     when: (m) => !m.nothingToDo,
     async run(s) {
       const action = await def.resolve(s);
@@ -296,6 +297,8 @@ export function registerActionJobType(def: ActionJobDef) {
     type: def.type,
     title: def.title,
     steps: [preflight, safetyNet, apply, health, rollback, recheck, cleanup],
+    // A net unless the preflight recorded that this job may run without one (switched off, or approved: item 63a).
+    needsSafetyNet: (m) => !m.noNet,
     finish(m, job) {
       if (job.dryRun) {
         return { status: 'succeeded', summary: m.nothingToDo ? `Dry run: ${String(m.nothingSummary)}` : 'Dry run: preflight passed; the plan is ready' };

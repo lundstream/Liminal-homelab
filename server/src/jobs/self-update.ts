@@ -85,6 +85,9 @@ const safetyNet: StepDef = {
       }
       if (mine) {
         await s.io.log(`Snapshot ${name} is there already (the app was restarted while it was taken)`);
+        // Item 63a: the hand-over runs only with the net in the memo; found by listing, it is a verified one.
+        s.io.memo.safetyNet = { kind: 'snapshot', description: `Proxmox snapshot ${name}`, ref: { name, node: p.node, vmid: p.vmid, type: 'qemu' } };
+        await s.io.saveMemo();
         await record(retention);
         return { kind: 'done', output: { safetyNet: `Proxmox snapshot ${name}` } };
       }
@@ -108,6 +111,7 @@ const handOver: StepDef = {
   key: 'hand_over',
   title: 'Hand over to the updater',
   when: notRolledBack,
+  changesMachine: true,
   async run(s) {
     const p = params(s);
     if (!s.io.memo.requestedAt) {
@@ -181,6 +185,8 @@ registerJobType({
   steps: [preflight, safetyNet, handOver, update, health, afterRollback],
   // Its rollback brings back the database of its snapshot: nothing else may run beside it (item 58).
   exclusive: true,
+  // Its own snapshot first, always (item 63a: checked again right before the hand-over).
+  needsSafetyNet: () => true,
   finish(memo, job) {
     const p = job.params as unknown as P;
     if (memo.rolledBack) {
