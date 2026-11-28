@@ -85,6 +85,11 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 59 | 60 | The interface: health apart from the last job, short reasons, night contrast, wider updates dialog, the plan, certificates | done (D-223) |
 | 60 | 61 | What the texts say: what is held back after a rollback, what a container rollback restores, the entry text, the reviews | done (D-224) |
 | 61 | 62 | Close: review, gate, merge, stills, docs, tokens, lab left ready, final report | done (main b88e523, D-225) |
+| 62 | 63 | Jobs, the safety net and the window: seven reported defects, each proven before it is fixed (brief continuation 10) | not started |
+| 63 | 64 | Restoring and updating the app itself: four reported defects | not started |
+| 64 | 65 | Sign-in, secrets and the demo: five reported defects | not started |
+| 65 | 66 | Limitations written down, not fixed: docs/known-limitations.md, and the promises made true | not started |
+| 66 | 67 | Close: review, gate with two more real runs, merge, gitleaks, docs, tokens, lab left ready, final report | not started |
 | – | 10 | Proxmox host patching | on hold, waiting for real-machine test |
 
 ## 1. Skeleton and continuity files: done
@@ -779,6 +784,39 @@ main only through the gate in item 62. Stability first: what is not clearly safe
   failing job back. `next` merged into main (b88e523); gitleaks over all branches: 58 findings, the 56 known harmless
   ones and the two new gates' host key fingerprints; no lab secret in any version. Stills E-01 to E-07 and E-09 taken
   again (E-08 kept). 563 tests, 546 passed, 17 skipped.
+
+### 63 to 67. The last fixes before the entry is handed in (brief continuation 10)
+The last session that changes code; no new features. An outside reviewer (ChatGPT, reading main b7083fc without running
+it) reported defects against six promises the product makes. Each claim is shown by a test on b7083fc before anything
+changes; items 63 to 65 fix the true ones with the smallest change (refusing rather than adding a mechanism), item 66
+writes its claims down as known limitations instead. Work on `next` (fast-forwarded to main b7083fc), reaching main only
+through the gate in item 67. Stability first: a fix that is not clearly safe is left, written down and said.
+
+- **63. Jobs, the safety net and the window: not started.** a. A failed step and its consequence in one transaction,
+  and a last guard: no step that changes a machine runs without a verified safety net recorded for the job. b. A manual
+  container update "in the next window" gets its container's ring and both time bounds, or is refused; every other way a
+  job is made checked. c. The window checked again right before the first change, also on resume. d. The rollback uses
+  the guest identity stored with the safety net; no relink, move or connection change while a job is active. e. No
+  target, provider or ring member deleted while a job for it is active, without a gap. f. A command check on a container
+  refused, or counted. g. Next-window approval refused when the ring the job was planned in is not known.
+- **64. Restoring and updating the app itself: not started.** a. The restore stops the app before its last check of
+  running jobs, and a failed query stops it. b. Each pair of renames in one transaction, one restore at a time, both
+  copies kept when going back fails, a restart that says what it found; the restore cases again on lab-app under a
+  snapshot. c. update.sh accepts only the expected commit with a passing self-check, else exits with the commands that
+  go back. d. Every state the host updater writes for an update carries the job's id.
+- **65. Sign-in, secrets and the demo: not started.** a. The setup token never in the log. b. An HTTP check's address
+  without its user part and query values wherever a check is named, logged, mailed or exported. c. Creating a health
+  check needs a fresh code; every route that stores something run on a machine or sent to an address checked against the
+  table. d. A sign-in re-reads the user in the transaction that makes the session; turning the second factor on ends the
+  other sessions in the same transaction. e. The admin command line refuses every command in demo mode.
+- **66. Limitations written down: not started.** docs/known-limitations.md (English, linked from both READMEs and
+  SECURITY.md) and its Swedish mirror in process.md: a remote action cannot be taken back by a lost lease (and a runner
+  that no longer owns its job stops driving it, if safe); the self-update's two ways back that do not work (marked
+  experimental); the Windows helper's install without a safety net; the two deliberate exceptions to the safety net, and
+  every text that promises it without exception made true.
+- **67. Close: not started.** A separate reviewer against the six promises; the gate with the real scenario B, a patch
+  whose snapshot fails for real and a job whose window closes before its first change; the demo from a fresh clone;
+  merge, gitleaks over all branches, the Swedish texts, tokens, the lab left in its normal state, the final report.
 
 ### 9. Notifications and the weekly report: done
 - Mail settings under Settings: SMTP host, port, security (TLS, STARTTLS, none),
