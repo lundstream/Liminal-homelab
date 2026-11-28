@@ -14,6 +14,7 @@ import { discoverAll, forgetItem, linkTargetToGuest } from '../services/inventor
 import { collectAllStates } from '../services/state';
 import { deleteTarget, getTargetRow, updateTarget, type TargetRow } from '../services/targets';
 import { createZone, moveTarget } from '../services/zones';
+import { moveCredential, updateCredential } from '../services/credentials';
 import { createRing, setContainerRings, setTargetRing } from '../services/rings';
 import { createJob, JobRunner } from './engine';
 import { PATCH } from './patch';
@@ -363,6 +364,21 @@ test('63d: a machine with an active job cannot be linked to another guest, moved
   guest('liminal').ips = guest('liminal').ips.filter((ip) => !ips.includes(ip));
   own.ips = ips;
   await runToEnd(j.id);
+});
+
+test('item 67 (the review): a machine\'s credential cannot be moved to another zone or replaced under its active job', async () => {
+  ctx.world.host('docker01').rebootAfterApply = true;
+  const j = await patchJob();
+  await runUntilWaiting(j.id);
+  const credId = docker01.credentialId!;
+  const zone = await createZone(ctx, userId, { name: 'C10 review elsewhere' });
+  await assert.rejects(moveCredential(ctx, userId, credId, zone.id), /active job/);
+  await assert.rejects(updateCredential(ctx, userId, credId, { username: 'someone-else' }), /active job/);
+  await assert.rejects(updateCredential(ctx, userId, credId, { generate: true }), /active job/);
+  await updateCredential(ctx, userId, credId, { name: 'test key' }); // a name is no connection
+  assert.equal((await getTargetRow(ctx, docker01.id)).credentialId, credId, 'the machine keeps its key');
+  const end = await runToEnd(j.id);
+  assert.equal(end.status, 'succeeded', `${end.status}: ${end.summary}`);
 });
 
 test('63d: when the link changed under a job anyway, the rollback refuses instead of restoring over another guest', async () => {

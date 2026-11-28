@@ -164,6 +164,10 @@ REAL=/usr/bin/docker
 case "${RESTORE_HOOK:-}:$*" in
   "claim-before-stop:compose stop app")
     "$REAL" compose exec -T db psql -U liminal -d liminal -q -c "$RESTORE_HOOK_SQL" ;;
+  "claim-then-blip:compose stop app")
+    "$REAL" compose exec -T db psql -U liminal -d liminal -q -c "$RESTORE_HOOK_SQL"; : > /tmp/restore-hooks/blip ;;
+  "claim-then-blip:"*psql*)
+    if [ -e /tmp/restore-hooks/blip ]; then rm -f /tmp/restore-hooks/blip; echo "Error response from daemon: container is restarting (made to fail by the test)" >&2; exit 1; fi ;;
   "jobs-query-fails:"*"FROM jobs WHERE status IN ('running', 'waiting')"*)
     echo "psql: error: server closed the connection unexpectedly (made to fail by the test)" >&2; exit 2 ;;
   "slow-load:"*"pg_restore -U liminal -d liminal_restore"*)
@@ -263,6 +267,16 @@ cmd="$(grep -m1 "psql -U liminal -d postgres -1 -c 'ALTER DATABASE liminal RENAM
 [ -n "$cmd" ] || fail "it did not print the command that goes back"
 eval "$cmd" && docker compose start app > /dev/null && psql_q postgres "DROP DATABASE liminal_failed_restore WITH (FORCE)" > /dev/null || fail "the printed commands did not go back"
 expect_c "going back by hand as printed"
+[ "$f" = "$FAILURES" ] || recover
+
+echo "== 14. a job claimed before the stop, then the next query fails once (item 67, the session's review): refused"
+f=$FAILURES
+set_marker liminal state-C
+RESTORE_HOOK=claim-then-blip RESTORE_HOOK_SQL="$busy_sql" hooked ./deploy/restore.sh "$good" --yes > /tmp/blip.log 2>&1 && fail "a restore swapped over a claimed job after a failed query"
+cat /tmp/blip.log
+case "$(job_of)" in running*) ;; *) fail "the claimed job is now: $(job_of)" ;; esac
+expect_c "a failed query right after the stop"
+psql_q liminal "DELETE FROM targets WHERE name = 'restore-test';" > /dev/null || true
 [ "$f" = "$FAILURES" ] || recover
 set_marker liminal state-A
 

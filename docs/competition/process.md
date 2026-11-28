@@ -758,6 +758,11 @@ utanför sitt fönster, och ett jobb som har börjat får avsluta sin kedja.
    är avsiktligt, eftersom en ögonblicksbild av en domänkontrollant bredvid andra kan förstöra domänen (USN
    rollback). Jobbet stannar, ägaren får ett mejl direkt och väljer själv. Det är bara provat mot
    låtsasvärlden.
+6. **En återläsning som går tillbaka tar bort den återlästa kopian, även om ett jobb hann starta i den.** Hittat
+   av sessionens egen granskare, och så var det redan före. Det kräver att återläsningen misslyckas just när ett
+   fönster är öppet och appen hinner starta ett jobb under de minuter den kör på kopian, vilket är mycket
+   ovanligt. Råd: läs tillbaka när inget fönster är öppet, och titta efteråt i Proxmox efter en ögonblicksbild
+   `liminal_...` som appen inte känner till.
 
 ## Vad som fortfarande bara är provat mot låtsasvärlden
 

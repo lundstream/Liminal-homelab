@@ -146,6 +146,29 @@ test('a failed update: the VM comes back from its snapshot, and the old version 
   assert.ok(net.expiresAt.getTime() - ctx.clock.now().getTime() > 6 * 86400_000, 'kept 7 days after trouble');
 });
 
+test('item 67 (the review): a VM rolled back to the job\'s snapshot by hand does not hand the update over again', async () => {
+  ctx.cfg.build.commit = FROM;
+  answer('identity.json', { writtenAt: new Date().toISOString(), productUuid: UUID, origin: ORIGIN, commit: FROM, branch: 'main', version: '0.1.0', ips: [] });
+  answer('status.json', { at: new Date().toISOString(), state: 'idle' });
+  const job = await startSelfUpdate(ctx, userId, { tag: 'v0.1.1', commit: TO });
+  const waiting = await drainUntil(job.id, (j) => !!(j.memo as Record<string, unknown>).requestedAt);
+  const snapshot = String((waiting.memo as Record<string, unknown>).selfSnapshot);
+  fs.rmSync(path.join(inbox(), 'update.request')); // the updater took it
+  // The owner rolled the VM back by hand (docs/known-limitations.md, item 2): the database as it was while the snapshot
+  // was taken, and no reason written into the snapshot by the updater.
+  await ctx.db.update(jobs).set({ status: 'running', memo: { selfSnapshot: snapshot }, leaseOwner: null, leaseUntil: null }).where(eq(jobs.id, job.id));
+  await ctx.db.update(jobSteps).set({ status: 'running', attempt: 1, finishedAt: null }).where(and(eq(jobSteps.jobId, job.id), eq(jobSteps.key, 'safety_net')));
+  for (const key of ['hand_over', 'update', 'health', 'recheck']) await ctx.db.update(jobSteps).set({ status: 'pending', attempt: 0, finishedAt: null, error: null }).where(and(eq(jobSteps.jobId, job.id), eq(jobSteps.key, key)));
+  await ctx.db.delete(safetyNets).where(eq(safetyNets.jobId, job.id));
+  beat();
+  const done = await drainUntil(job.id, (j) => ['succeeded', 'failed', 'rolled_back', 'stopped'].includes(j.status));
+  assert.equal(fs.existsSync(path.join(inbox(), 'update.request')), false, 'the version rolled back from is not asked for again');
+  assert.equal(done.status, 'stopped', String(done.summary ?? done.error));
+  assert.match(String(done.summary), /rolled back to it by hand/);
+  const [net] = await ctx.db.select().from(safetyNets).where(eq(safetyNets.jobId, job.id));
+  assert.ok(net && net.expiresAt.getTime() - ctx.clock.now().getTime() > 6 * 86400_000, 'the snapshot is kept a week');
+});
+
 test('the rollback command refuses bad arguments and a VM that is not this machine', async () => {
   assert.equal(await selfRollbackWith(['--hypervisor', pve.id, '--node', 'pve', '--vmid', '9001', '--snapshot', 'nope', '--uuid', UUID]), 1);
   assert.equal(await selfRollbackWith(['--hypervisor', pve.id, '--node', 'pve', '--vmid', '9002', '--snapshot', 'liminal_self_000000000000', '--uuid', UUID, '--reason', 'x']), 1);

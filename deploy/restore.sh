@@ -77,7 +77,10 @@ disconnect() {
 # Jobs that are running or waiting for their next step in the app's database: a swap would cut them off halfway.
 # Item 64a: a query that fails is a reason to stop, never "none" (prints nothing and returns non-zero then).
 busy_jobs() {
-  exists "$DB" || { echo 0; return 0; }
+  # Item 67 (the session's review): "is there a database" is a query too, and one that fails is no "no".
+  local n
+  n="$(value postgres "SELECT count(*) FROM pg_database WHERE datname = '$DB'")" || return 1
+  [ "$n" = 1 ] || { echo 0; return 0; }
   value "$DB" "SELECT count(*) FROM jobs WHERE status IN ('running', 'waiting')"
 }
 

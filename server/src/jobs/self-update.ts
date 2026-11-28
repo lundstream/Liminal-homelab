@@ -84,12 +84,12 @@ const safetyNet: StepDef = {
         return { kind: 'done', output: { safetyNet: `Proxmox snapshot ${name} (rolled back to it)` } };
       }
       if (mine) {
-        await s.io.log(`Snapshot ${name} is there already (the app was restarted while it was taken)`);
-        // Item 63a: the hand-over runs only with the net in the memo; found by listing, it is a verified one.
-        s.io.memo.safetyNet = { kind: 'snapshot', description: `Proxmox snapshot ${name}`, ref: { name, node: p.node, vmid: p.vmid, type: 'qemu' } };
-        await s.io.saveMemo();
-        await record(retention);
-        return { kind: 'done', output: { safetyNet: `Proxmox snapshot ${name}` } };
+        // Item 67 (the session's review): the snapshot is there but the job never recorded finishing it. Either the app
+        // restarted while it was taken, or the owner rolled the VM back to it by hand (docs/known-limitations.md, item 2):
+        // going on would hand the version just rolled back from over to the updater again. So the job stops here, with
+        // its snapshot kept for a week; the owner starts the update again if they want it.
+        await record(7 * 24);
+        throw new StopJob(`This VM has the job's snapshot ${name}, but the job never recorded that it finished taking it: the app was restarted while it was taken, or the VM was rolled back to it by hand. Nothing more was done and the update was not handed over; start it again if you want it. The snapshot is kept for a week.`, 'job_stopped');
       }
     }
     // The name is stored before Proxmox is asked, so the snapshot itself holds it: after a rollback the job knows it.

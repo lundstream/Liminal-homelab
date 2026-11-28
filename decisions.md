@@ -3485,3 +3485,36 @@ one change item 66a allowed.
   net first ...; a domain controller with other domain controllers is stopped and left for you instead"), the software
   module's permission text, and the entry draft (item 67). The website is not in this repository and was not changed:
   the final report lists its sentences to change.
+
+**D-230 Item 67: what the separate review of the session found, the gate, and the close.** A separate Claude Opus 5.5
+read everything on `next` since b7083fc against the six promises, without the reasoning behind it, ran single test
+files and proved its findings with throwaway tests (deleted afterwards) and a shell snippet. It found three defects and
+one smaller point; each defect is fixed with a test that fails without the fix.
+- *A hand rollback of the self-update would install the failed version again* (promises 1 and 3). docs/known-limitations.md
+  (item 2) tells the owner to roll the VM back to the job's snapshot by hand. The VM then comes back with the job in its
+  safety-net step and no mark from the updater; the old version resumed it, found its snapshot, and, since item 63 made
+  that path record the net, went on to hand the same version over to the updater again (on b7083fc it handed it over
+  too, with no guard at all). Now a job that finds its snapshot without having recorded finishing it stops there
+  ("... or the VM was rolled back to it by hand. Nothing more was done and the update was not handed over"), its
+  snapshot kept for a week; a restart in the middle of taking the snapshot also ends so, which is the cautious end.
+  Test: `self-update.test.ts`, "item 67 (the review)".
+- *A credential moved or replaced under an active job* (promise 1). Moving a credential to another zone emptied the
+  credential of every machine that used it, with no look at their jobs; a patch waiting for its reboot then failed its
+  reboot and its rollback ("This target has no credential"). Replacing the key or token, or its user name, did the same
+  in a quieter way. Now both are refused while a machine using the credential has an active job, with the row locks of
+  `lockWithoutActiveJob`; a new name is still allowed. Test: `safety-window.test.ts`, "item 67 (the review)".
+- *A failed query still read as "no jobs" in the restore's last look* (promises 3 and 5). `busy_jobs` asked first whether
+  the database exists, and `exists` is false when the query fails, so a passing failure of the database container right
+  after the stop read as "none running". Now that question is a counted query whose failure stops the restore. Test:
+  restore case 14 (a job claimed just before the stop, then the next query fails once).
+- *The smaller point, written down instead* (docs/known-limitations.md, item 6): a restore that goes back drops the
+  restored copy even if the app, in the minutes it ran on it, had started a job there. It needs a failed restore inside an
+  open window with a due machine; it was so before; a fix would add more to the restore at the last moment.
+- *Checked and found sound by the reviewer*: every job type that changes a machine marks its step, and `needsSafetyNet`
+  agrees with the `when` of the safety-net and change steps; the guard and the window check run on every attempt and
+  resume, after the dry-run and `when` skips; `held` and `finish(..., { first })` never write a failure without its
+  consequence and undo everything when the job is held by another; `LostJob` passes the step's catch;
+  `lockWithoutActiveJob` closes the gap with the foreign key's lock and has no lock-order cycle with making, claiming or
+  linking; the container window branch; the sign-in re-read against `confirmSetup`'s lock; `safeAddress` everywhere a
+  check is shown; the CLI and the setup token; the restore's phases, one-transaction renames on Postgres 18 and its lock;
+  update.sh's acceptance; the updater's states with their job.

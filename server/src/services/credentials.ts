@@ -11,6 +11,7 @@ import { parsePrivateKey } from '../lib/sshkeys';
 import { audit } from '../lib/audit';
 import { badRequest, conflict, notFound } from '../http/errors';
 import { defaultZoneId } from './zones';
+import { lockWithoutActiveJob, type Tx } from './targets';
 
 export interface CredentialInput {
   name: string;
@@ -164,7 +165,12 @@ export async function updateCredential(ctx: AppContext, userId: string, id: stri
     set.secretHolder = built.holder;
     set.publicInfo = built.publicInfo;
   }
-  await ctx.db.update(credentials).set(set).where(eq(credentials.id, id));
+  // Item 67 (the session's review): a new user name, key or token is a new connection for every machine that uses it,
+  // so not while one of them has an active job (its next steps, safety net and rollback use it). A name may change.
+  await ctx.db.transaction(async (tx) => {
+    if (patch.username !== undefined || replacesSecret) await lockUsersWithoutActiveJob(tx, id, 'change this credential');
+    await tx.update(credentials).set(set).where(eq(credentials.id, id));
+  });
   await audit(ctx, { userId, action: 'credential.update', subjectType: 'credential', subjectId: id, zoneId: row.zoneId, details: { fields: Object.keys(patch).filter((k) => !['privateKey', 'passphrase', 'tokenSecret'].includes(k)), replacedSecret: replacesSecret } });
   return view(ctx, id);
 }
@@ -189,6 +195,8 @@ export async function moveCredential(ctx: AppContext, userId: string, id: string
   await zoneExists(ctx, zoneId);
   if (row.zoneId === zoneId) return view(ctx, id);
   const broken = await ctx.db.transaction(async (tx) => {
+    // Item 67 (the session's review): the machines lose this credential, so not while one of them has an active job.
+    await lockUsersWithoutActiveJob(tx, id, 'move this credential to another zone');
     const a = await tx.update(targets).set({ credentialId: null, status: 'unknown', statusMessage: `Credential "${row.name}" moved to another zone; choose a credential`, lastOkAt: null })
       .where(eq(targets.credentialId, id)).returning({ id: targets.id, name: targets.name });
     const b = await tx.update(targets).set({ sshCredentialId: null, status: 'unknown', statusMessage: `SSH key "${row.name}" moved to another zone; choose a key`, lastOkAt: null })
@@ -201,6 +209,12 @@ export async function moveCredential(ctx: AppContext, userId: string, id: string
     details: { from: row.zoneId, to: zoneId, unboundTargets: broken.map((t) => t.name) },
   });
   return view(ctx, id);
+}
+
+/** Every machine that uses the credential, locked and checked for an active job (item 63d's rule, D-226). */
+async function lockUsersWithoutActiveJob(tx: Tx, credentialId: string, what: string) {
+  const users = await tx.select({ id: targets.id }).from(targets).where(or(eq(targets.credentialId, credentialId), eq(targets.sshCredentialId, credentialId)));
+  for (const t of users) await lockWithoutActiveJob(tx, t.id, what);
 }
 
 /** Checks that a credential may be bound to a target in `zoneId` (used when saving a target). */

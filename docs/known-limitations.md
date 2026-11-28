@@ -70,7 +70,9 @@ qm rollback <vmid> liminal_self_<id>
 qm start <vmid>
 ```
 
-The snapshot holds the whole VM, database included, so the app is back exactly as it was before the update. If you
+The snapshot holds the whole VM, database included, so the app is back exactly as it was before the update. When it
+starts again, the update's job finds itself at its snapshot and stops ("... or the VM was rolled back to it by hand.
+Nothing more was done and the update was not handed over"): it does not try the version again. If you
 would rather go forward, update by hand on the VM instead (`cd /opt/liminal-homelab && sudo ./deploy/update.sh`, which
 now accepts an update only when the app runs the new commit and its own check says ok).
 
@@ -124,3 +126,22 @@ fix forward, or roll back with the snapshot (...)". The snapshot is kept for a w
 
 **What to do.** Decide: fix the failing service on the domain controller, or roll it back to the snapshot named in the
 job and then follow Microsoft's guidance for a restored domain controller.
+
+## 6. A restore that goes back drops the restored copy, even if a job started in it
+
+**What can happen.** A restore swaps the backup in and starts the app on it, then waits up to four minutes for the
+app's own check. If the check fails (or the restore is interrupted) the script goes back to the database from before and
+drops the restored copy. If the app, running on the restored copy in those minutes, had already started a job that
+changed a machine, that job's record goes with the copy.
+
+**When.** Only when a restore fails its check, or is interrupted, while a maintenance window is open and a machine is
+due, and the app got as far as starting a job on the restored data in those few minutes.
+
+**How likely in a home.** Very unlikely: a restore is rare, a failed one rarer, and the planner looks every five
+minutes. Found by the review of this session; it was so before as well.
+
+**What you see.** The restore says it went back. The job is not in the app's job list; its snapshot (`liminal_...`) is
+on the machine in Proxmox and is not deleted by the app.
+
+**What to do.** Restore when no window is open, or switch the machines' rings off for the time of the restore. After a
+restore that went back, look in Proxmox for a `liminal_...` snapshot the app does not list, and check that machine.
