@@ -23,13 +23,20 @@ const steps: StepDef[] = [
       const st = (await s.executor.maintenance(s.ref, 'helper-status', {}, s.io)) as HelperStatus;
       s.io.memo.before = st;
       await s.io.log(`Before: ${describe(st)}; this version of the app bundles ${st.bundled}`);
-      await s.setPlan({ before: st, bundled: st.bundled });
+      // Item 66c (the second outside review): the one job that changes a machine without a safety net, said before it does.
+      await s.setPlan({
+        before: st, bundled: st.bundled,
+        apply: `Write the helper ${st.bundled} to C:\\ProgramData\\LiminalHelper and register its scheduled task (SYSTEM, on demand only)`,
+        safetyNet: 'None: installing the helper takes no snapshot or backup, and nothing is rolled back if it fails (a known exception, docs/known-limitations.md). It changes only its own folder and task; the uninstall script removes both',
+        onFailure: 'The job fails and says what ran; the machine keeps whatever part of the helper was written. Run the install again, or the uninstall script',
+      });
       return { kind: 'done', output: { ...st } };
     },
   },
   {
     key: 'install',
     title: 'Install the helper',
+    changesMachine: true,
     async run(s) {
       const r = await s.executor.maintenance(s.ref, 'install-helper', {}, s.io);
       s.io.memo.installed = r.version;

@@ -16,6 +16,7 @@ import { installedOverview, type MachineInventory } from './installed';
 import { listScheduleViews } from './schedules';
 import { getSetting } from './settings';
 import { errorMessage } from '../lib/log';
+import { safeAddress } from '../lib/redact';
 
 const DAY = 86400_000;
 
@@ -140,7 +141,8 @@ export async function machinePage(ctx: AppContext, id: string): Promise<MachineP
   const safetyNet = await part(() => safetyNetFor(ctx, t, guest));
 
   const checks = await part(async () => (await ctx.db.select().from(healthChecks).where(eq(healthChecks.targetId, id)))
-    .map((c) => ({ id: c.id, kind: c.kind, subject: c.subject, config: c.config as Record<string, unknown> })));
+    // Item 65b: an HTTP check's address without its user part and query values.
+    .map((c) => ({ id: c.id, kind: c.kind, subject: c.subject, config: c.kind === 'http' ? { ...(c.config as Record<string, unknown>), url: safeAddress(String((c.config as { url?: unknown }).url ?? '')) } : c.config as Record<string, unknown> })));
 
   const backup = await part(async () => {
     const o = await backupOverview(ctx);

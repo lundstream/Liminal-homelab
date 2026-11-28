@@ -84,9 +84,12 @@ const safetyNet: StepDef = {
         return { kind: 'done', output: { safetyNet: `Proxmox snapshot ${name} (rolled back to it)` } };
       }
       if (mine) {
-        await s.io.log(`Snapshot ${name} is there already (the app was restarted while it was taken)`);
-        await record(retention);
-        return { kind: 'done', output: { safetyNet: `Proxmox snapshot ${name}` } };
+        // Item 67 (the session's review): the snapshot is there but the job never recorded finishing it. Either the app
+        // restarted while it was taken, or the owner rolled the VM back to it by hand (docs/known-limitations.md, item 2):
+        // going on would hand the version just rolled back from over to the updater again. So the job stops here, with
+        // its snapshot kept for a week; the owner starts the update again if they want it.
+        await record(7 * 24);
+        throw new StopJob(`This VM has the job's snapshot ${name}, but the job never recorded that it finished taking it: the app was restarted while it was taken, or the VM was rolled back to it by hand. Nothing more was done and the update was not handed over; start it again if you want it. The snapshot is kept for a week.`, 'job_stopped');
       }
     }
     // The name is stored before Proxmox is asked, so the snapshot itself holds it: after a rollback the job knows it.
@@ -108,6 +111,7 @@ const handOver: StepDef = {
   key: 'hand_over',
   title: 'Hand over to the updater',
   when: notRolledBack,
+  changesMachine: true,
   async run(s) {
     const p = params(s);
     if (!s.io.memo.requestedAt) {
@@ -148,10 +152,13 @@ const health: StepDef = {
   async run(s) {
     const p = params(s);
     const c = await selfCheck(s.ctx);
-    if (s.ctx.cfg.build.commit !== p.commit) throw new Error(`The app runs ${commit(s.ctx.cfg.build.commit ?? 'an unknown commit')}, not ${commit(p.commit)}`);
+    // Item 66b (written down in docs/known-limitations.md, not changed): when this check fails after the updater's check
+    // from outside passed, nothing asks for the rollback. The failure says where the way back is.
+    const back = `Nothing asked for a rollback: the snapshot ${String(s.io.memo.selfSnapshot ?? '')} is kept for a week. To go back, roll VM ${p.vmid} back to it in Proxmox (docs/known-limitations.md)`;
+    if (s.ctx.cfg.build.commit !== p.commit) throw new Error(`The app runs ${commit(s.ctx.cfg.build.commit ?? 'an unknown commit')}, not ${commit(p.commit)}. ${back}`);
     if (c !== 'ok') {
       if (s.attempt < 6) return { kind: 'wait', ms: 20_000, reason: `its own check: ${c}` };
-      throw new Error(`Its own check: ${c}`);
+      throw new Error(`Its own check: ${c}. ${back}`);
     }
     await s.io.log(`ok: runs ${p.tag} at ${commit(p.commit)}; every migration applied; the background work runs`);
     return { kind: 'done' };
@@ -181,6 +188,8 @@ registerJobType({
   steps: [preflight, safetyNet, handOver, update, health, afterRollback],
   // Its rollback brings back the database of its snapshot: nothing else may run beside it (item 58).
   exclusive: true,
+  // Its own snapshot first, always (item 63a: checked again right before the hand-over).
+  needsSafetyNet: () => true,
   finish(memo, job) {
     const p = job.params as unknown as P;
     if (memo.rolledBack) {

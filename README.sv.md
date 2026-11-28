@@ -3,10 +3,14 @@
 [English](README.md)
 
 Liminal Homelab håller maskinerna i ditt hemmalabb uppdaterade utan att du behöver vakta dem:
-virtuella maskiner och LXC-containrar i Proxmox, Linux- och Windowsgäster, Dockercontainrar. Före
-varje ändring tar appen en ögonblicksbild eller en kontrollerad säkerhetskopia, kontrollerar maskinen
-efteråt, och om kontrollen misslyckas rullar den själv tillbaka maskinen och håller inne
-uppdateringen som förstörde den.
+virtuella maskiner och LXC-containrar i Proxmox, Linux- och Windowsgäster, Dockercontainrar.
+Uppdateringar ändrar aldrig en maskin utan ett kontrollerat skyddsnät: först en ögonblicksbild eller
+en kontrollerad säkerhetskopia, sedan en kontroll av maskinen efteråt, och om kontrollen misslyckas
+rullar appen själv tillbaka maskinen och håller inne de versioner som ingick i körningen som
+misslyckades. Ett skript eller en installation på en maskin som inte kan få något skyddsnät körs bara
+efter att du har godkänt att det körs utan, och en domänkontrollant som har andra domänkontrollanter
+bredvid sig rullas inte tillbaka av sig själv. Det appen inte lovar:
+[docs/known-limitations.md](docs/known-limitations.md) (på engelska).
 
 ![En riktig återställning på en Proxmoxnod i labbet: 126 uppdateringar installeras, hälsokontrollen fallerar, den virtuella maskinen rullas tillbaka till sin ögonblicksbild och kontrolleras igen](docs/competition/screens/real/B7-rollback-night.gif)
 
@@ -91,7 +95,7 @@ söka efter en maskin, ett paket, en CVE, ett jobb eller en inställning. Mer:
 | Dockercontainer | den förra avbildningen och containerns inställningar sparas | den förra avbildningen och inställningarna läggs tillbaka; data i volymer rullas inte tillbaka |
 | En maskin som inte är en gäst i Proxmox | inget | ett uppdateringsjobb stannar innan det ändrar något |
 | Själva Proxmoxnoden | | inte i den här versionen: dess uppdateringar visas men installeras inte |
-| Appen själv, i en virtuell maskin i Proxmox som den når med sin egen token | en ögonblicksbild av sin egen maskin | Proxmox rullar tillbaka maskinen på begäran av den version som fungerade ([docs/self-update.md](docs/self-update.md)) |
+| Appen själv, i en virtuell maskin i Proxmox som den når med sin egen token (på försök) | en ögonblicksbild av sin egen maskin | Proxmox rullar tillbaka maskinen på begäran av den version som fungerade ([docs/self-update.md](docs/self-update.md)); i två fall måste du rulla tillbaka för hand ([docs/known-limitations.md](docs/known-limitations.md)) |
 
 Efter en återställning hålls de versioner inne som ingick i körningen som misslyckades, så nästa körning
 försöker inte med dem igen; nyare versioner erbjuds som vanligt. Appen vet inte vilket paket som orsakade
@@ -120,7 +124,12 @@ uträknade som en autentiseringsapp gör, och felaktiga lösenord från en annan
 ägaren; att appen uppdaterar sig själv från en versionstagg, och en version som fallerade sin kontroll och
 rullades tillbaka av Proxmox; återläsning av appens egen databas från en säkerhetskopia, där en avklippt
 kopia, en kopia från en nyare version, en kopia som appen inte kan starta på och en återläsning som avbröts
-halvvägs alla lämnade appen på sin fungerande databas.
+halvvägs alla lämnade appen på sin fungerande databas. Sedan den andra granskningen utifrån: en uppdatering
+vars ögonblicksbild Proxmox vägrade (maskinen var låst), som slutade innan något ändrats; ett jobb godkänt
+för ett fönster som stängde före dess första ändring (appen frystes i samma ögonblick som den startade
+jobbet och tinades efter fönstret), som slutade utan att ändra maskinen; och återläsningens nya skydd (ett
+jobb som tas strax före stoppet, en fråga som misslyckas, två återläsningar samtidigt, maskinen som dör
+mellan namnbytena, vägen tillbaka som misslyckas), varje ögonblick framkallat på labbets appmaskin.
 
 Hittills bara mot attrapper: kluster och migrering, Fedora och RHEL själva (dnf kördes på AlmaLinux),
 Windows Server 2019 och 2022, en domän med flera domänkontrollanter, e-post genom en publik leverantör,
@@ -129,9 +138,10 @@ svar), en Proxmoxnod vars API inte svarar, logganalysen av en virtuell maskins j
 Windows eller en riktig nods misslyckade uppgifter (modellen var riktig, loggarna påhittade), QR koden
 skannad av en telefon, en självuppdatering när Proxmox inte svarar, med databasen utanför den virtuella
 maskinen eller i en installation som inte är en gäst i Proxmox, signerade versionstaggar, den publika
-demovarianten på en riktig server (den kördes bara på en arbetsdator), och jobbmotorns skydd mot att starta
-utanför det planerade fönstret och mot att två ändrar ett jobb samtidigt (visade i tester, med
-kapplöpningarna framkallade med flit). Varje kontroll, med datum och
+demovarianten på en riktig server (den kördes bara på en arbetsdator), och jobbmotorns skydd mot att vänta
+på fel rings fönster, mot att två ändrar ett jobb samtidigt, mot en motor som dör mellan två skrivningar och
+mot en maskin som länkas om, flyttas eller tas bort under sitt jobb, och en inloggning som började innan den
+andra faktorn slogs på (visade i tester, med kapplöpningarna framkallade med flit). Varje kontroll, med datum och
 skärmbilder: [docs/verification-log.md](docs/verification-log.md). Appen märker själv på sin översikt
 det som är byggt men inte provat.
 

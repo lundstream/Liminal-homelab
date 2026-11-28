@@ -3,9 +3,13 @@
 [Svenska](README.sv.md)
 
 Liminal Homelab keeps the machines in your homelab patched without you watching: Proxmox VMs and
-LXC containers, Linux and Windows guests, Docker containers. Before every change it takes a
-snapshot or a verified backup, checks the machine afterwards, and if the check fails it rolls the
-machine back by itself and holds back the update that broke it.
+LXC containers, Linux and Windows guests, Docker containers. Patching never changes a machine
+without a verified safety net: a snapshot or a verified backup first, a check of the machine
+afterwards, and if the check fails it rolls the machine back by itself and holds back the versions
+that were part of the failed run. A script or an install on a machine that cannot have a safety net
+runs only after you approved running it without one, and a domain controller with other domain
+controllers is not rolled back automatically. What it does not promise:
+[docs/known-limitations.md](docs/known-limitations.md).
 
 ![A real rollback on a lab Proxmox node: 126 updates installed, the health check fails, the VM is rolled back to its snapshot and checked again](docs/competition/screens/real/B7-rollback-night.gif)
 
@@ -86,7 +90,7 @@ findings), *Patching* (the plan for the next 14 days, the jobs, schedules and ri
 | Docker container | the previous image and the container's configuration are kept | the previous image and configuration are put back; data in volumes is not rolled back |
 | A machine that is not a Proxmox guest | none | a patch job stops before changing anything |
 | The Proxmox node itself | | not in this version: its updates are shown, not applied |
-| The app itself, in a Proxmox VM it reaches with its own token | a snapshot of its own VM | Proxmox rolls the VM back, at the request of the version that worked ([docs/self-update.md](docs/self-update.md)) |
+| The app itself, in a Proxmox VM it reaches with its own token (experimental) | a snapshot of its own VM | Proxmox rolls the VM back, at the request of the version that worked ([docs/self-update.md](docs/self-update.md)); two ways back still need you to roll back by hand ([docs/known-limitations.md](docs/known-limitations.md)) |
 
 After a rollback, the versions that were part of the failed run are held back, so the next run does not
 try them again; newer versions are offered as usual. The app does not know which package caused the
@@ -112,7 +116,12 @@ maintenance window that did what it showed; a second factor with codes computed 
 does, and wrong passwords from another address that did not keep the owner out; the app updating
 itself from a version tag, and a version that failed its check rolled back by Proxmox; restoring the app's
 own database from a backup, where a cut backup, one from a newer version, one the app cannot start on and
-a restore stopped halfway each left the app on its working database.
+a restore stopped halfway each left the app on its working database. Since the second outside review: a
+patch whose snapshot Proxmox refused (the VM locked), which ended before anything changed; a job approved
+for a window that closed before its first change (the app frozen the moment it started the job, thawed
+after the window), which ended without changing the machine; and the restore's new guards (a job claimed
+just before the stop, a failing query, two restores at once, the machine dying between the renames, going
+back that fails), each moment made to happen on the lab's app VM.
 
 Only against fakes so far: clusters and migration, Fedora and RHEL themselves (dnf ran on AlmaLinux),
 Windows Server 2019 and 2022, a domain with several domain controllers, mail through a public
@@ -121,8 +130,10 @@ recorded answers), a Proxmox node whose API is down, the log analysis on a VM's 
 logs or a real node's task failures (the model was real, the logs were made up), the QR code scanned by a
 phone, a self-update when Proxmox does not answer, with the database outside the VM or in an installation
 that is not a Proxmox guest, signed version tags, the public demo variant on a real server (it ran only on
-a workstation), and the job engine's guards against starting outside the planned window and against two
-writers changing a job at once (shown in tests, with the races made on purpose). Every check, with dates
+a workstation), and the job engine's guards against waiting for the wrong ring's window, against two
+writers changing a job at once, against a runner that dies between two writes, and against a machine
+relinked, moved or deleted under its job, and a sign-in that began before the second factor went on
+(shown in tests, with the races made on purpose). Every check, with dates
 and screenshots:
 [docs/verification-log.md](docs/verification-log.md). The app labels what is built but untried on its
 own overview.

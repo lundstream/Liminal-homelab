@@ -3308,3 +3308,222 @@ test that fails without the fix.
   system refused to let it delete; it asserts the double run and fails now that it is fixed. It is not committed, and
   the session's test runs left it out. The final report has the command.
 
+
+**D-226 Item 63: jobs, the safety net and the window; all seven claims were true.** The second outside review (ChatGPT,
+reading main b7083fc without running it) made seven claims about jobs against promises 1 to 3. Each was made to happen
+in `jobs/safety-window.test.ts` before anything changed, and each test failed on b7083fc for the reason given; two
+further tests there state correct behaviour and passed on both (an approved script without a net still runs; a job
+whose change has begun finishes after its window). A runner that "dies" is a context whose database calls all fail from
+the moment the test names (after the step was saved as failed, after the preflight): what was written stays, as after a
+power cut, and a second runner takes the job over after the lease.
+- *a. A failed step and its consequence in one transaction (true, both splits).* On b7083fc a snapshot that failed was
+  saved as a failed step in one write and the job's stop in another: a runner that died between them left the job
+  running, and its successor went on to the first pending step, the install, with no safety net. An install that failed
+  was saved as failed before its error reached the memo, so a successor skipped the rollback, passed the health check
+  and called the job succeeded. Now `finish` takes a `first` part that runs in its transaction, conditional on this
+  runner holding the job: the step's failure, the memo, the safety net kept for a week, the event and the job's end are
+  one write; an `onError: 'continue'` failure and its recorded error are one write; and a step's end and its memo are one
+  write too. *The last guard*: a step that begins to change the machine is marked `changesMachine` (the install of a
+  patch, a container's update, a script's or package's run, the Windows helper's install, the self-update's hand-over),
+  and a job type that promises a safety net says so (`needsSafetyNet`: patching and container updates always, the chain
+  of scripts and installs unless its preflight recorded that it may run without one, the self-update always). Before such
+  a step the engine refuses unless the job's safety-net step succeeded and its memo holds the net; it stops the job
+  ("No verified safety net is recorded for this job ... nothing was changed"), mailed at once as `safety_net_failed`.
+  The self-update's resume, which found its snapshot already taken, now records the net in its memo too (it did not, and
+  the guard would have stopped it).
+- *b. A container "in the next window" (true).* The API's container branch ignored `when` entirely, so "window" made a
+  job with no bounds that the next tick ran, and a container in no ring passed too. Now every container's ring is found
+  before the first job of the batch, the job gets that ring and both bounds, and a container in no ring refuses the whole
+  request. Every other way a job is made was checked: "Patch in the next window" (already checked, D-220), the planner
+  for machines and containers (bounds from the open window, or the approval's), window schedules (the window's end and
+  ring), schedules at a set time and every "now" (no window by the owner's choice), a module's job and the self-update
+  and the helper (started by the owner, now), the demo's story (the demo only). None other skipped the window.
+- *c. The window checked again before the first change (true).* A job claimed a minute before its window closed ran its
+  preflight and installed after the window; a job resumed the next day did the same, since having started exempted it.
+  Now the engine checks the job's `notAfter` right before its safety-net step and its first `changesMachine` step, on
+  every resume too, as long as no change has begun: then the job ends `cancelled`, "The maintenance window closed at
+  HH:MM UTC before anything was changed on the machine; nothing was done", and the planner makes a new job in the next
+  window (a job the owner started: start it again). A snapshot already taken is deleted after its retention, as after a
+  success. Once the change has begun the job finishes its chain, rollback included, and says it ran past the window
+  (D-190). What is promised, in the ring form and docs/troubleshooting.md: no job begins to change a machine outside its
+  window, and a job that has begun is allowed to finish.
+- *d. The rollback acts on the guest the net was taken of (true, and worse).* With a backup as the net, a job whose
+  machine was linked to another guest while it waited for its health check restored the first guest's backup over the
+  other guest's VM (the test saw `restoreBackup` on VM 104 with VM 101's backup). The node, kind and VM ID were already
+  stored with the net (its `ref` and the `safety_nets` row); the Proxmox node's target is now stored with it too.
+  `guestRollback` compares them with the live link first and refuses with what to do by hand when they differ. And a
+  machine with an active job (queued, waiting for approval, running or waiting) can no longer be linked to another guest,
+  moved to another zone, or given another address, port, credential, SSH key or API port; discovery leaves its link
+  alone until the job has ended. A name or other setting may still change.
+- *e. No deletion under an active job (true).* Deleting a machine after its install and before its health check
+  cascaded through the job, its steps, logs and safety-net record; the machine kept the change. Now deleting a machine,
+  a Proxmox node with an active job on a machine in one of its guests or holding a job's safety net, or forgetting a
+  vanished guest or container whose job is active, is refused with what to do. `lockWithoutActiveJob` locks the
+  machine's row (and for a node the rows of the machines in its guests) `FOR UPDATE` before it looks, in the transaction
+  that deletes or changes; making a job takes a key-share lock on its machine's row through its foreign key, so the two
+  wait for each other and no job can be made between the check and the deletion. The test holds a job's insert open
+  while the deletion starts: on b7083fc the deletion waited, then removed the new job with the machine. Deleting a ring
+  is not refused: it removes no job or record, and a waiting job's approval then says the ring is gone (D-220).
+- *f. A command check on a container (true).* The container health check runs from the app's side and leaves command
+  checks out, and the API accepted one (the UI's dialog never set a container). The smaller fix: such a check is refused
+  when it is made (for a Docker host and its containers), the dialog no longer offers it for a Docker host, and a
+  container job that finds one saved earlier stops at its preflight, before anything changes, saying to remove it and
+  add an HTTP or TCP check.
+- *g. Approval of a job whose ring is not known (true).* A waiting job without the ring it was planned in (made before
+  item 59, main 4d22fac and earlier, or by a schedule at a set time) was approved for the ring its machine is in today.
+  Now "Approve for next window" is refused for it, with what to do: approve it to run now, or cancel it and let it be
+  planned again. (The reviewer's "created before b7083fc" means before item 59's change; b88e523 already stored it.)
+- *Item 66a's one change was made in the same edit of the engine*: a runner whose memo or plan write finds that it no
+  longer holds the job throws `LostJob` and stops driving it (D-229 has the limitation it belongs to). Test:
+  `transitions.test.ts`, "item 66a", which failed on b7083fc's engine.
+- Tests: 581, 564 passed, 17 skipped.
+
+**D-227 Item 64: restoring and updating the app itself; all four claims were true.** The review's claims against
+promises 3 and 5, each shown first against the scripts of b7083fc. The restore cases need a real Docker and Postgres,
+so they are new cases 9 to 13 of `deploy/dev/install-test/restore-checks.sh`, run in the install test (`RESTORE_SH_FROM`
+runs it with another restore.sh: b7083fc's passed cases 1 to 8 and failed 9 to 12; case 13 was not reached, because the
+test's capture of a printed command stopped the run when nothing was printed, fixed since). A stand-in `docker` on the PATH
+runs the real one and, at the moment a case names, does what happens there: the job runner claims a job just before
+the app stops, the query for running jobs fails, a load is slow, the machine dies in the middle of the swap (`kill -9`
+of the script right after the first rename it sends), a rename fails while going back. The update path has a test of
+its own with stubs for docker, git and curl (`deploy/dev/update-check/run.sh`), and the updater's inbox test got a case.
+- *a. The last look at the jobs (true).* The final check ran while the app was running, so its runner could claim a
+  job after it and before the stop; and a failing query counted as "none" (`|| echo 0`). Now the app is stopped
+  first and the jobs are read again: one running or waiting, or a query that fails, starts the app again on its own
+  database, drops the loaded copy and refuses. The check before loading stays, so this is rare. A step cut off by the
+  stop resumes when the app starts again, as after any restart. The property of D-221 holds: nothing is renamed or
+  dropped before the copy has loaded and the app's own check passed on it.
+- *b. The swap (true).* The live database was renamed away in one psql call and the copy given its name in the next;
+  a crash between left no database named `liminal`, and the next run only knew "a database named liminal_before_restore
+  is left". Now each pair of renames (the swap, and going back) is one transaction (`psql -1`); one restore runs at a
+  time (`flock` on `/run/lock/liminal-homelab-restore.lock`, a second one is refused); when going back fails nothing is
+  dropped, both copies are named and the commands to go back by hand are printed (the test runs them); the copy of a
+  restore whose check failed is dropped only after the app passed its check on its own database again. (Read in the
+  old script, for case 13: when its first rename back failed it ran the second one anyway, which failed too, then
+  started the app on the restored copy whose check had failed and said the database it had did not pass either; both
+  copies happened to be kept, but nothing said which was which.) Every database
+  the script makes or renames carries a note (`COMMENT ON DATABASE`: "Loaded by deploy/restore.sh from <file> at
+  <time>", "The database the app had before a restore of ..."), so a run after an interruption says exactly what it
+  found, whether the app is running, and how to go on (go back, or keep the restored data). A swap that fails changes
+  nothing and starts the app again; an interruption right after it is treated as a swapped state. On lab-app the cases
+  ran again for real under a snapshot, as in item 59: `next` c82a63e deployed to lab-app with the new update.sh (accepted: commit and own check), a snapshot `before-64`, then all fifteen cases on the lab's real database (28 November, 03:21 to 03:27 Swedish time), `ALL RESTORE CHECKS PASSED`, the app's own check ok after it and only `liminal` left; lab-app rolled back to `before-64` and the snapshot deleted.
+- *c. The manual update's acceptance (true).* `update.sh` read only the version from the health route, so a version
+  whose own check failed ("failing: 41 of 42 migrations applied") or an old container still answering was reported as
+  updated, exit 0. Now it waits (up to `UPDATE_WAIT`, 240 s, since a new start says "starting" for 90 s) for the commit
+  it built and `selfCheck` "ok"; otherwise it exits 1, says why, and prints the commands that go back: `git checkout`
+  of the commit that ran before (read from the health route before the update), `./deploy/update.sh`, and, if the old
+  version then finds the database newer, `./deploy/restore.sh` with the backup made first. No automatic rollback.
+  The self-update's host script calls `update.sh` and so now also waits for the app's own check before its own checks.
+- *d. The updater's states (true).* Refusals before the update started (address, tag, history, version, signature),
+  "rolling back" and "rollback failed" were written without the job's id; the job only reads states with its id, so
+  it waited an hour and reported a timeout. Every state written for an update request now names its job (a request
+  that cannot be read at all still has none, since nothing in it can be trusted). On b7083fc the new inbox case failed.
+- Not changed: the backup that `update.sh` takes is not taken under the restore's lock (a backup during a restore fails
+  on its own, when its connection is cut, and says so).
+
+**D-228 Item 65: sign-in, secrets and the demo; all five claims were true.** The review's claims against promises 4
+and 6, each made to happen in `http/promises-c10.test.ts`; each test failed on b7083fc.
+- *a. The setup token in the log (true).* Before the first owner exists, the start wrote "use this setup token: <the
+  token>" into the container's log, which a log collector or anyone with `docker logs` reads. Now the log says only how
+  to print it on the machine (`docker compose exec app node server/dist/cli.js setup-token`) and which file holds it.
+  The test starts the real server against an empty database and reads its whole output: no token, no secret key, no
+  database address with its password. The other lines at start were read: the demo prints its own account, which is
+  public by design (its sign-in page shows it); nothing else names a credential.
+- *b. An HTTP check's address (true, and in two more places).* The whole check config went into the audit log, the
+  check was named by its whole address in the job log, the step's output and the text export, and the API's list of
+  checks (and the machine page) returned it as stored. Now `safeAddress` (lib/redact.ts) gives the address without its
+  user part and with every query value replaced ("?sig=…&expires=…"), then through the existing redaction; it names the
+  check (`httpCheck`), is all the audit records (with the kind and the expected status), and is what the API shows. The
+  stored check keeps the whole address, so it still works. The redaction got a rule for "user:password@" in any
+  address, for text that reaches a log some other way.
+- *c. The step-up table (true).* `POST /api/v1/targets/:id/health-checks` was missing; a command check runs on the
+  machine after every job, and an HTTP check is an address the app calls, so it is on the table now, without a
+  condition. Every route that stores something was gone through: everything that adds or changes a connection, a
+  secret, code that runs on machines, an address the app sends to or the app itself was already on it. Left off, with
+  why, now in the table's comment: a schedule without a secret (it runs only scripts and packages whose code went
+  through the table, on the machines its preview showed), a certificate address (a TLS handshake that only reads), a
+  portal (a link, never fetched), the log collection (the app's own read-only commands), a ring or its members (they
+  decide when, not what).
+- *d. A sign-in from a stale copy (true).* The test lets the sign-in's read of the account through, then turns the
+  second factor on and ends the sessions, as the owner's other browser would, while the password is checked: on
+  b7083fc the sign-in then made a session with the password alone. Now the session is made in a transaction that reads
+  the account again with `FOR UPDATE` and refuses ("The account changed while you were signing in ... sign in again")
+  when its password hash or its second factor differs from what the sign-in began with; a sign-in waiting for its code
+  carries what it began with too. Turning the factor on and ending the other sessions are one transaction, whose update
+  takes the same row lock, so one of the two always sees the other.
+- *e. The demo's command line (true).* `cli.js` in the demo image ran migrations and could reset a password or remove
+  a second factor on any database it was pointed at. Now, with `LIMINAL_DEMO=1` (built into the demo image), every
+  command is refused before a configuration is read or a database opened.
+
+**D-229 Item 66: four claims written down as known limitations, not fixed; all four were true.** docs/known-limitations.md
+(English, linked from both READMEs and SECURITY.md, mirrored in Swedish in docs/competition/process.md) says for each
+what can happen, when, how likely it is in a home, what the owner sees and what to do. No behaviour changed except the
+one change item 66a allowed.
+- *a. A remote action and a lost lease (true).* Shown by a test (`safety-window.test.ts`, "66a, written down"): a runner
+  that dies right after sending a reboot, before its notes say so, is followed by a runner that reboots again; the
+  machine is rebooted twice. More generally a lease that runs out cannot take back what was already sent. The one
+  change, judged safe because it only stops a runner earlier and never makes one go on: a memo or plan write that finds
+  another runner holding the job throws `LostJob`, and the runner stops driving it (made in item 63's edit of the engine,
+  test in `transitions.test.ts`, which failed on b7083fc). Left: an operation id before each remote action and a check
+  of the machine on takeover.
+- *b. The self-update's ways back (true, by reading).* `self-rollback.ts` runs the previous version's code, which reads
+  the Proxmox node's row and its credential through its own schema: a migration that renames or removes what it reads
+  makes it fail, and the rollback is not asked for. And `jobs/self-update.ts` ends a job whose own health check fails
+  after the updater's check passed as failed, with no request for a rollback. Written down with the commands for a
+  rollback by hand (`qm rollback <vmid> liminal_self_<id>`, `qm start <vmid>`, or the Proxmox web interface); the
+  self-update is marked experimental in the interface (a badge and a note on Settings, This app), both READMEs' table and
+  docs/self-update.md; the failed job's message now names its snapshot and where the commands are (a message, not
+  behaviour).
+- *c. The Windows helper's install (true, by reading).* It writes the helper and its scheduled task with no snapshot,
+  backup or rollback step, and its plan said nothing about a safety net. Written down as an exception; the job's plan
+  now says *Safety net: None ...* before the install step, and the install dialog says so before it is started.
+- *d. The two deliberate exceptions (true).* An approved script or install on a machine with no safety net runs with no
+  net (a test in `safety-window.test.ts` keeps it so), and a patch on a domain controller with other domain controllers
+  stops after a failed check without a rollback. Neither changed. The texts that promised a safety net without exception
+  now say what is true: README.md and README.sv.md (the opening paragraph: "Patching never changes a machine without a
+  verified safety net", the two exceptions, a link to the limitations), the patch dialog ("Every patch job takes a safety
+  net first ...; a domain controller with other domain controllers is stopped and left for you instead"), the software
+  module's permission text, and the entry draft (item 67). The website is not in this repository and was not changed:
+  the final report lists its sentences to change.
+
+**D-230 Item 67: what the separate review of the session found, the gate, and the close.** A separate Claude Opus 5.5
+read everything on `next` since b7083fc against the six promises, without the reasoning behind it, ran single test
+files and proved its findings with throwaway tests (deleted afterwards) and a shell snippet. It found three defects and
+one smaller point; each defect is fixed with a test that fails without the fix.
+- *A hand rollback of the self-update would install the failed version again* (promises 1 and 3). docs/known-limitations.md
+  (item 2) tells the owner to roll the VM back to the job's snapshot by hand. The VM then comes back with the job in its
+  safety-net step and no mark from the updater; the old version resumed it, found its snapshot, and, since item 63 made
+  that path record the net, went on to hand the same version over to the updater again (on b7083fc it handed it over
+  too, with no guard at all). Now a job that finds its snapshot without having recorded finishing it stops there
+  ("... or the VM was rolled back to it by hand. Nothing more was done and the update was not handed over"), its
+  snapshot kept for a week; a restart in the middle of taking the snapshot also ends so, which is the cautious end.
+  Test: `self-update.test.ts`, "item 67 (the review)".
+- *A credential moved or replaced under an active job* (promise 1). Moving a credential to another zone emptied the
+  credential of every machine that used it, with no look at their jobs; a patch waiting for its reboot then failed its
+  reboot and its rollback ("This target has no credential"). Replacing the key or token, or its user name, did the same
+  in a quieter way. Now both are refused while a machine using the credential has an active job, with the row locks of
+  `lockWithoutActiveJob`; a new name is still allowed. Test: `safety-window.test.ts`, "item 67 (the review)".
+- *A failed query still read as "no jobs" in the restore's last look* (promises 3 and 5). `busy_jobs` asked first whether
+  the database exists, and `exists` is false when the query fails, so a passing failure of the database container right
+  after the stop read as "none running". Now that question is a counted query whose failure stops the restore. Test:
+  restore case 14 (a job claimed just before the stop, then the next query fails once).
+- *The smaller point, written down instead* (docs/known-limitations.md, item 6): a restore that goes back drops the
+  restored copy even if the app, in the minutes it ran on it, had started a job there. It needs a failed restore inside an
+  open window with a due machine; it was so before; a fix would add more to the restore at the last moment.
+- *Checked and found sound by the reviewer*: every job type that changes a machine marks its step, and `needsSafetyNet`
+  agrees with the `when` of the safety-net and change steps; the guard and the window check run on every attempt and
+  resume, after the dry-run and `when` skips; `held` and `finish(..., { first })` never write a failure without its
+  consequence and undo everything when the job is held by another; `LostJob` passes the step's catch;
+  `lockWithoutActiveJob` closes the gap with the foreign key's lock and has no lock-order cycle with making, claiming or
+  linking; the container window branch; the sign-in re-read against `confirmSetup`'s lock; `safeAddress` everywhere a
+  check is shown; the CLI and the setup token; the restore's phases, one-transaction renames on Postgres 18 and its lock;
+  update.sh's acceptance; the updater's states with their job.
+- *The gate and two more real runs (28 November, 03:45 to 04:08 Swedish time)*: the gate `c10-close` passed on c03da7b, its
+  deploy accepted by update.sh's new check; a patch whose snapshot Proxmox refused (lab-linux locked by root) ended at
+  its safety-net step with nothing changed, checked from outside; a job approved for a window that closed before its first
+  change ended cancelled with nothing changed (the app's container frozen with `docker pause` the moment it claimed the
+  job, thawed after the window: `scripts/lab-c10.mjs`); restore case 14 failed with the restore.sh before the review's
+  fix and all sixteen cases passed with the fixed one, on lab-app's database under a snapshot that lab-app was rolled
+  back to. The demo from a fresh clone of `next` rolled its failing job back in 26 seconds, and its command line refused
+  every administrative command. The first window run stopped on a closed keep-alive connection after a minute's wait;
+  the script now sends such a request once more (`again`).

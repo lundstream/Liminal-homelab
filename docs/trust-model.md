@@ -47,6 +47,11 @@ A credential is only ever used against targets in its own zone.
   against it.
 - Moving a credential to another zone is an explicit, audited action. Every target
   in the old zone that used it loses the binding.
+- None of this happens under an active job (item 63 and the review of item 67):
+  a machine's address, port, credential, SSH key, zone or guest link, and a
+  credential's key, token, user name or zone, stay as they are while a job for a
+  machine that uses them is queued, waiting for approval or running, because its
+  safety net and rollback depend on them.
 
 ## Executors
 
@@ -132,7 +137,11 @@ layers. All of it uses Node's own cryptography; no library was added.
   `X-Liminal: 1` header, which a form on another site cannot send. Settings,
   Account and segmentation lists the signed-in sessions (when, from which address,
   which browser, which one is this one): end one, or every other one. Changing the
-  password, or turning the second factor on, ends every other session.
+  password, or turning the second factor on, ends every other session; turning it
+  on does so in the same transaction, and a sign-in makes its session only after
+  reading the account again, locked, in the transaction that makes it: a sign-in
+  that began before the password changed or the second factor went on is refused
+  and starts again (item 65).
 - **The second factor.** Optional, and recommended. Time-based one-time codes
   (RFC 6238: HMAC-SHA1, six digits, 30-second steps), so any authenticator app
   works. It is set up from Settings, Account and segmentation, after the password
@@ -156,7 +165,8 @@ layers. All of it uses Node's own cryptography; no library was added.
   on), every setting that stores a secret (mail, notification channels, the
   language model, the backup server, module addresses, secret parameters of
   schedules), new code that runs on the machines (a new script or script version, a
-  new software package or package version: item 58), updating the app itself and
+  new software package or package version: item 58; a health check, which runs a
+  command on the machine after every job or calls an address: item 65), updating the app itself and
   the address it updates from, new recovery codes, and turning the second factor
   off. Running what is already there (Patch now, a script's Run now, a schedule) is
   daily work and asks for nothing more than the session. A
@@ -198,7 +208,14 @@ layers. All of it uses Node's own cryptography; no library was added.
 - **In the demo** every visitor shares one account: the second factor and ending
   other sessions are switched off, there is no delay per user name (the password
   is public), and other visitors' addresses, browsers and typed user names are
-  hidden in the sessions, the sign-in log and the audit log.
+  hidden in the sessions, the sign-in log and the audit log. The administration
+  command line in the demo image refuses every command before it opens a database
+  (item 65).
+- **Secrets in what the app writes.** The setup token is never written to the log:
+  the start says where to print it on the machine. An address that can carry a user
+  name and password or a signature (an HTTP health check) is shown, audited, named
+  in job logs and exported without its user part and with its query values replaced;
+  only the stored check keeps it whole (item 65).
 
 What it does not cover: there is one admin account and no roles; a code phished
 in real time (someone who relays the password and the code at once) is not

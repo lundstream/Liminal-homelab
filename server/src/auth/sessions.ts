@@ -26,7 +26,7 @@ export interface SessionInfo {
 
 const hashToken = (token: string) => crypto.createHash('sha256').update(token).digest('hex');
 
-export async function createSession(db: Db, userId: string, meta: { ip?: string; userAgent?: string }, now = new Date()) {
+export async function createSession(db: Pick<Db, 'insert'>, userId: string, meta: { ip?: string; userAgent?: string }, now = new Date()) {
   const token = crypto.randomBytes(32).toString('base64url');
   const [row] = await db.insert(sessions).values({
     id: hashToken(token),
@@ -91,7 +91,7 @@ export async function endSession(db: Db, userId: string, publicId: string): Prom
 }
 
 /** Ends every session of the user but the one given (by its row id); how many ended. */
-export async function endOtherSessions(db: Db, userId: string, keepId: string): Promise<number> {
+export async function endOtherSessions(db: Pick<Db, 'delete'>, userId: string, keepId: string): Promise<number> {
   const gone = await db.delete(sessions).where(and(eq(sessions.userId, userId), ne(sessions.id, keepId))).returning({ id: sessions.id });
   return gone.length;
 }

@@ -132,6 +132,8 @@ export interface FakeGuest {
   uuid?: string;
   /** Set: deleting a snapshot fails with this message (Proxmox's "VM is locked", item 29). */
   deleteFails?: string;
+  /** Set: taking a snapshot fails with this message (item 63: a locked VM, as made on the lab with `qm set --lock`). */
+  createFails?: string;
   /** Set: a snapshot rollback or a restore fails with this message (item 29). */
   rollbackFails?: string;
   /** Set: the rollback succeeds, but the guest's host never answers again afterwards. */

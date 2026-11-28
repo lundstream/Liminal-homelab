@@ -1,0 +1,14 @@
+Release gate "c10-close", branch next (c03da7b), 2026-11-28T02:50:19.450Z
+Job bbe187c6-4eba-446c-b824-c4241564eb09: rolled_back: Rolled back after a failed health check; healthy again
+Proxmox task qmrollback by root@pam: OK
+Proxmox task qmstart by root@pam: OK
+Proxmox task qmsnapshot by liminal@pve: OK
+Proxmox task qmrollback by liminal@pve: OK
+Proxmox task qmstart by liminal@pve: OK
+lab-linux: 6.12.41+deb13-cloud-amd64
+lab-linux: libc6 2.41-12
+lab-linux: openssh-server 1:10.0p1-7
+lab-linux: 125
+lab-linux: marker check 0
+In the app: 126 pending, 126 held back
+GATE PASSED

@@ -226,6 +226,18 @@ No guest, storage or package was added to the host.
 | Item 62: the console of lab-win read once (`screendump /tmp/lab-screen.png` through `qm monitor`, as `scripts/lab.mjs console` does) and Enter sent to its recovery screen (`qm sendkey 9003 ret`) | 28 November, 01:40 local | `/tmp/lab-screen.png` removed from the host, 01:47 |
 | Item 62: new `before-test` of 9001, 9002 and 9003, replacing those of the close of item 58 | 28 November, 01:43 local | kept: the lab's starting point |
 
+### Added in items 63 to 67 (brief continuation 10, 28 November)
+
+No guest, storage or package was added to the host.
+
+| What | Made | Removed or kept |
+| --- | --- | --- |
+| Item 64: a snapshot `before-64` of lab-app (`qm snapshot 9001 before-64`), then `next` c82a63e deployed and the fifteen restore checks run on the lab's database | 28 November, 03:20 to 03:27 local | lab-app rolled back to `before-64` (main b88e523 again) and the snapshot deleted (`qm delsnapshot 9001 before-64`), 03:28 |
+| Item 67: the gate `c10-close` (scenario B on lab-linux, the app's `liminal_…` snapshot of its job) | 28 November, 03:45 to 03:50 local | the app deletes its snapshot when its time is up; lab-linux rolled back to `before-test` at the close |
+| Item 67: lab-linux locked by root for a patch whose snapshot fails (`qm set 9002 --lock backup`) | 03:50 local | unlocked at once after the job (`qm unlock 9002`), 03:51 |
+| Item 67: the ring "Lab c10 window" (approve mode, a window every day, last set to 03:41 for 15 minutes) with lab-linux in it; the app's container frozen with `docker pause` for a minute and thawed (`docker unpause`) | 03:51 to 03:56 local | lab-linux taken out of the ring at once; the ring kept without members, like the rings of earlier items |
+| Item 67: a snapshot `before-67` of lab-app, then the restore checks with the restore.sh before the review's fix and with the fixed one | 03:56 to 04:08 local | lab-app rolled back to `before-67` and the snapshot deleted (`qm delsnapshot 9001 before-67`), 04:08 |
+
 ## 3. Reaching the lab from the workstation
 
 Everything below runs on the owner's workstation from the repository folder, with the files in

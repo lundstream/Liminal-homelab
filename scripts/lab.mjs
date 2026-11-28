@@ -1203,7 +1203,11 @@ export async function deploy() {
   // The README's update is `git pull` on the branch the clone follows; switching branches is
   // the owner's `git checkout <branch>` once, before it.
   say(ssh('lab-app', `cd /opt/liminal-homelab && sudo git fetch -q && (sudo git checkout -q ${branch} 2>/dev/null || sudo git checkout -q -b ${branch} origin/${branch}) && sudo git pull -q && sudo git log --oneline -1`));
-  say(ssh('lab-app', 'cd /opt/liminal-homelab && sudo ./deploy/update.sh > /tmp/update.log 2>&1; echo "update.sh exit $?"; tail -2 /tmp/update.log'));
+  const out = ssh('lab-app', 'cd /opt/liminal-homelab && sudo ./deploy/update.sh > /tmp/update.log 2>&1; echo "update.sh exit $?"; tail -2 /tmp/update.log');
+  say(out);
+  // Item 64c: update.sh accepts an update only when the new commit runs and its own check says ok; anything else
+  // means the lab would go on testing the version before (the gate must not pass on it).
+  if (!/update\.sh exit 0/.test(out)) throw new Error(`deploy/update.sh did not accept the update on lab-app:\n${ssh('lab-app', 'tail -20 /tmp/update.log')}`);
 }
 
 export const currentBranch = () => execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: REPO, encoding: 'utf8' }).trim();

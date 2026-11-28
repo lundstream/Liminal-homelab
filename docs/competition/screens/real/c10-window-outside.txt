@@ -1,0 +1,8 @@
+Item 67, a job approved for a window that closes before its first change, 2026-11-28T02:56:27.695Z
+Job b4b8e105-d154-4957-88ad-3bb588a664f1 on lab-linux: cancelled: The maintenance window closed at 02:56 UTC before anything was changed on the machine; nothing was done, and the next window gets a new job
+Window end (not_after): 2026-11-28T02:56:00.000Z; the app frozen at the claim: paused at 02:54:19 with the job running
+Steps: preflight succeeded, safety_net skipped, apply skipped, reboot skipped, health skipped, rollback skipped, recheck skipped, cleanup skipped
+lab-linux before: 125 upgradable; snapshots before-test, liminal_014fb10e70bd, liminal_2c3507828345, liminal_42c705a1780a, liminal_4d1b1358aafa, liminal_59ac91669d66, liminal_5f3de2ba969e, liminal_70807b18e68a, liminal_714bac60d627, liminal_8337948ae4db, liminal_8628b03bcdfa, liminal_89393596393b, liminal_91aa704845ea, liminal_96dadce173bd, liminal_9f895dd0e70d, liminal_a3a0b35e1805, liminal_acf08eb79145, liminal_bbe187c64eba, liminal_bfdb14206f8d, liminal_d71aaf650a16, liminal_d9d450326252, liminal_fa6eb5b8c9ce
+lab-linux after:  125 upgradable; snapshots before-test, liminal_014fb10e70bd, liminal_2c3507828345, liminal_42c705a1780a, liminal_4d1b1358aafa, liminal_59ac91669d66, liminal_5f3de2ba969e, liminal_70807b18e68a, liminal_714bac60d627, liminal_8337948ae4db, liminal_8628b03bcdfa, liminal_89393596393b, liminal_91aa704845ea, liminal_96dadce173bd, liminal_9f895dd0e70d, liminal_a3a0b35e1805, liminal_acf08eb79145, liminal_bbe187c64eba, liminal_bfdb14206f8d, liminal_d71aaf650a16, liminal_d9d450326252, liminal_fa6eb5b8c9ce
+packages the same: true
+PASSED

@@ -19,6 +19,84 @@ How to repeat it: `scripts/verify-dev.mjs` drives the running dev API over HTTP
 (`linux`, `docker`, `compose`, `stop`, `mail`, `logs-on`, `logs`, `log <job id>`),
 and `scripts/read-mailpit.mjs <since>` prints the mails mailpit received.
 
+## 2026-11-28, brief continuation 10: items 63 to 67 (branch next)
+
+A second outside review (ChatGPT, reading main b7083fc without running it) made claims against six promises. Each was
+shown by a test, or by reading, before anything changed (D-226 to D-229).
+
+### Items 63 and 65: jobs, the window, sign-in and secrets
+
+- **Only against fakes** (`jobs/safety-window.test.ts`, `http/promises-c10.test.ts`, one test in
+  `jobs/transitions.test.ts`; every test that shows a fault failed on b7083fc): a runner made to die right after it saved
+  a failed snapshot (or a failed install) as a failed step, and a second runner after the lease, on the fake world; the
+  last guard for patching, the chain of scripts and installs and a container update; a container "in the next window"
+  through the API; a job claimed a minute before its window closed (a preflight made slow with the fake clock) and one
+  resumed the next day; a machine linked to another guest under a job (on b7083fc VM 101's backup was restored over VM
+  104); a deletion that waits on a job's insert held open in a second connection (real Postgres locks); a command check
+  for a container; the approval of a job with no stored ring; a stale sign-in made with a database read let through and
+  then changed under it; a second reboot after a runner died (the written-down limitation, docs/known-limitations.md).
+- **Real, on the workstation**: the setup token test starts the real server (`src/index.ts`) on an empty test database
+  and reads all it prints; the demo's command line refused with `LIMINAL_DEMO=1` (a real child process against the test
+  database); an HTTP check named by `httpCheck` against a real local HTTP server.
+
+### Item 64: restoring and updating the app itself
+
+- **Real, in Docker on the workstation** (the install test, 28 November about 02:40 to 03:15 Swedish time): restore cases
+  9 to 13 with a stand-in `docker` on the PATH that runs the real one and makes the moment happen: a job claimed just
+  before the app stops, a failing query for the jobs, two restores at once, the script killed between the renames, a
+  rename that fails while going back. With the restore.sh of b7083fc mounted over it (`RESTORE_SH_FROM`, `KEEP_GOING=1`)
+  cases 1 to 8 passed and 9 to 12 failed: the restore swapped over the claimed job, went on when the query failed, ran
+  beside a second one, and after the kill there was no database named `liminal`. With the new script all fifteen
+  passed, and the rest of the install test (install, idempotent run, backup, restore, the update with the new
+  acceptance).
+- **Real, in a Debian container with stubs**: `deploy/dev/update-check/run.sh` (docker, git and curl stubbed): the
+  update.sh of b7083fc printed "updated" and exited 0 with a failing own check; the new one refuses it and an old commit
+  still answering, prints the commands that go back, and accepts "starting" then ok. `deploy/dev/self-update-test/run.sh`:
+  the self-update.sh of b7083fc wrote a refusal without the job's id; the new one names it.
+- **Real, on the lab**: `next` c82a63e deployed to lab-app with the README's update, whose new acceptance passed
+  ("updated ... (commit c82a63e...); its own check says ok", checked from outside on `/api/v1/health`); then, after a
+  snapshot `before-64` of VM 9001, all fifteen cases of `restore-checks.sh` on the lab's real database (03:21 to 03:27
+  Swedish time), `ALL RESTORE CHECKS PASSED`; after it, from outside: `selfCheck` ok and only the database `liminal`.
+  lab-app rolled back to `before-64` and the snapshot deleted.
+
+### Item 67: the review's findings, the gate, two more real runs, the demo from a fresh clone
+
+- **Only against fakes**: the three findings of the session's own review, each with a test that failed before its fix
+  (`self-update.test.ts`, "item 67": a hand rollback to the job's snapshot no longer hands the update over again;
+  `safety-window.test.ts`, "item 67": a credential is not moved or replaced under an active job). Restore case 14 (a job
+  claimed just before the stop, then one failing query) in `restore-checks.sh`.
+- **Real, on the lab: the release gate** `c10-close` on c03da7b (28 November 03:45 to 03:50 Swedish time): the deploy
+  through the README's update, accepted by its new check (commit and own check); scenario B on lab-linux exactly as
+  the guide says, "Rolled back after a failed health check; healthy again", **checked from outside**: `qmsnapshot`,
+  `qmrollback`, `qmstart` by `liminal@pve` OK; kernel 6.12.41, libc6 2.41-12, openssh-server 1:10.0p1-7 as before, 125
+  upgradable, marker check 0; 126 held in the app, then offered again. The apt timers stayed off (D-195). Pictures
+  `gate-c10-close-*` in docs/competition/screens/real/.
+- **Real, on the lab: a patch whose snapshot fails** (`node scripts/lab-c10.mjs snapfail c10-snapfail`, 03:50 to 03:51):
+  lab-linux locked by root (`qm set 9002 --lock backup`), then *Patch now* in the browser. The preflight passed (Proxmox's
+  feature query does not look at locks), the snapshot was refused: "Snapshot liminal_048f48ae684c failed: task ...
+  ended with exit status "VM is locked (backup)"", and the job ended *failed* at its safety-net step with every later
+  step skipped. **Checked from outside**: the same packages (kernel, libc6, openssh-server, systemd), 125 upgradable
+  before and after, no new snapshot. The lock removed (`qm unlock 9002`), checked with `qm config`.
+- **Real, on the lab: a job approved for a window that closes before its first change** (`node scripts/lab-c10.mjs
+  window c10-window <job>`, 03:51 to 03:56): a ring "Lab c10 window" in approve mode with lab-linux in it; the planner
+  made its job (waiting for approval); the ring's window moved so it ended at 03:56:00; *Approve for next window*
+  through the API. A watcher on lab-app froze the app's container (`docker pause`) the moment the job was claimed
+  (03:54:19), and thawed it at 03:56:15, after the window. The job's next step came after the window: "cancelled: The
+  maintenance window closed at 02:56 UTC before anything was changed on the machine; nothing was done". **Checked from
+  outside**: no snapshot, the same packages, 125 upgradable. lab-linux left the ring afterwards. (The first try stopped
+  before the approval: a request after a minute's wait met a connection the app had closed; the script now sends such a
+  request once more.)
+- **Real, in Docker on the workstation**: the demo from a fresh clone of `next` (c03da7b) from GitHub, with its own
+  project name, image tag and port (8094): *Patch now* on web-lab failed its health check and rolled back in 26
+  seconds ("Rolled back: web-lab is back in its earlier state and healthy"). In its container, `node server/dist/cli.js
+  reset-password demo` and `disable-2fa demo` were refused ("This is the demo: its administration commands are switched
+  off"), exit 1. Its containers, network and image removed afterwards.
+- **Real, on the lab: restore case 14** on lab-app (c03da7b, after a snapshot `before-67` of VM 9001; 03:56 to 04:08):
+  with the restore.sh of c82a63e (before the review's fix) put in its place, cases 1 to 13 passed and 14 failed ("a
+  restore swapped over a claimed job after a failed query": the claimed job was gone and the app ran on the backup's
+  data); with the fixed restore.sh all sixteen cases passed, `ALL RESTORE CHECKS PASSED`, `selfCheck` ok afterwards from
+  outside. lab-app rolled back to `before-67` and the snapshot deleted.
+
 ## 2026-11-27 and 28, brief continuation 9: items 59 to 62 (branch next)
 
 An outside review (ChatGPT, reading main 4d22fac without running it) reported three defects. Each was shown by a test

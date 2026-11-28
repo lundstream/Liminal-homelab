@@ -33,7 +33,21 @@ interface Challenge {
   expiresAt: number;
   wrong: number;
   logId: number | null;
+  began: Began;
 }
+
+/**
+ * Item 65d (the second outside review): the account as a sign-in found it when it began. The session is made only if
+ * the account is still so, read again inside the transaction that makes it: a password changed, or a second factor
+ * switched on or off, while the password was being checked ends the sign-in instead of making a session from a stale
+ * copy (one that would skip the second factor the owner had just turned on).
+ */
+interface Began {
+  passwordHash: string;
+  totpEnabledAt: number | null;
+}
+const beganOf = (u: { passwordHash: string; totpEnabledAt: Date | null }): Began => ({ passwordHash: u.passwordHash, totpEnabledAt: u.totpEnabledAt?.getTime() ?? null });
+export const ACCOUNT_CHANGED = 'The account changed while you were signing in (its password or its second factor): sign in again.';
 const CHALLENGE_TTL_MS = 5 * 60_000;
 const CHALLENGE_TRIES = 5;
 
@@ -75,10 +89,21 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
   };
 
   /** A full sign-in: the session, the device cookie, the log and the audit entry. */
-  const signedIn = async (req: FastifyRequest, reply: FastifyReply, user: { id: string; username: string }, how: { typed: string; keys: ThrottleKeys; result: 'success' | 'recovery_code'; logId?: number | null }) => {
+  const signedIn = async (req: FastifyRequest, reply: FastifyReply, user: { id: string; username: string }, how: { typed: string; keys: ThrottleKeys; result: 'success' | 'recovery_code'; logId?: number | null; began: Began }) => {
+    // Item 65d: read again, locked, in the transaction that makes the session; the second factor's switch-on takes the
+    // same row lock and ends the other sessions in its own transaction, so one of the two always sees the other.
+    const s = await ctx.db.transaction(async (tx) => {
+      const [now] = await tx.select({ passwordHash: users.passwordHash, totpEnabledAt: users.totpEnabledAt }).from(users).where(eq(users.id, user.id)).for('update');
+      const is = now ? beganOf(now) : null;
+      if (!is || is.passwordHash !== how.began.passwordHash || is.totpEnabledAt !== how.began.totpEnabledAt) return null;
+      await tx.update(users).set({ lastLoginAt: ctx.clock.now() }).where(eq(users.id, user.id));
+      return createSession(tx, user.id, { ip: req.ip, userAgent: req.headers['user-agent'] }, ctx.clock.now());
+    });
+    if (!s) {
+      await audit(ctx, { userId: user.id, action: 'auth.login_account_changed', ip: req.ip });
+      throw new HttpError(401, ACCOUNT_CHANGED, { restart: true });
+    }
     throttle.succeed(how.keys);
-    await ctx.db.update(users).set({ lastLoginAt: ctx.clock.now() }).where(eq(users.id, user.id));
-    const s = await createSession(ctx.db, user.id, { ip: req.ip, userAgent: req.headers['user-agent'] }, ctx.clock.now());
     if (how.logId) await finishSignIn(ctx, how.logId, how.result, s.publicId);
     else await log(req, how.typed, user.id, how.result, s.publicId);
     await audit(ctx, { userId: user.id, action: 'auth.login', details: how.result === 'recovery_code' ? { secondFactor: 'recovery code' } : undefined, ip: req.ip });
@@ -181,10 +206,10 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
       for (const [k, c] of challenges) if (c.expiresAt <= now) challenges.delete(k);
       const challenge = crypto.randomBytes(32).toString('base64url');
       const logId = await log(req, typed, user.id, 'code_asked');
-      challenges.set(challenge, { userId: user.id, username: user.username, typed, keys, ip: req.ip, expiresAt: now + CHALLENGE_TTL_MS, wrong: 0, logId });
+      challenges.set(challenge, { userId: user.id, username: user.username, typed, keys, ip: req.ip, expiresAt: now + CHALLENGE_TTL_MS, wrong: 0, logId, began: beganOf(user) });
       return { secondFactor: true, challenge };
     }
-    await signedIn(req, reply, user, { typed, keys, result: 'success' });
+    await signedIn(req, reply, user, { typed, keys, result: 'success', began: beganOf(user) });
     return { user: { id: user.id, username: user.username } };
   });
 
@@ -222,7 +247,7 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
       throw new HttpError(401, 'Wrong code. Type the code your authenticator app shows now, or a recovery code.');
     }
     challenges.delete(req.body.challenge);
-    await signedIn(req, reply, { id: c.userId, username: c.username }, { typed: c.typed, keys: c.keys, result: how === 'recovery' ? 'recovery_code' : 'success', logId: c.logId });
+    await signedIn(req, reply, { id: c.userId, username: c.username }, { typed: c.typed, keys: c.keys, result: how === 'recovery' ? 'recovery_code' : 'success', logId: c.logId, began: c.began });
     const state = await secondFactorState(ctx, c.userId);
     return { user: { id: c.userId, username: c.username }, recoveryCodesLeft: how === 'recovery' ? state.recoveryCodesLeft : undefined };
   });

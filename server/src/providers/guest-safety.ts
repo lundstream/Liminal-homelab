@@ -33,7 +33,7 @@ export async function guestSafetyNet(a: Access, io: JobIO, opts: GuestNetOptions
     const snaps = await ops.listSnapshots(node, type, vmid);
     if (!snaps.some((s) => s.name === name)) throw new StopJob(`Snapshot ${name} was not found after creating it`, 'safety_net_failed');
     await io.log(`Snapshot ${name} verified`);
-    return { kind: 'snapshot', description: `Proxmox snapshot ${name}`, ref: { name, node, vmid, type } };
+    return { kind: 'snapshot', description: `Proxmox snapshot ${name}`, ref: { name, node, vmid, type, hypervisorTargetId: a.guest.hypervisorTargetId } };
   }
 
   await io.log(`Snapshots are not possible: ${cap.reason}`);
@@ -53,7 +53,7 @@ export async function guestSafetyNet(a: Access, io: JobIO, opts: GuestNetOptions
     throw new StopJob(`The backup to ${storage.id} did not complete${b.ok ? ' (the task ended OK but no backup was found on the storage)' : ''}. vzdump log (last lines):\n${b.log.split('\n').slice(-40).join('\n')}`, 'safety_net_failed');
   }
   await io.log(`Backup ${b.volid} completed and found on ${storage.id}`);
-  return { kind: 'backup', description: `Backup ${b.volid}`, ref: { volid: b.volid, storage: storage.id, node, vmid, type } };
+  return { kind: 'backup', description: `Backup ${b.volid}`, ref: { volid: b.volid, storage: storage.id, node, vmid, type, hypervisorTargetId: a.guest.hypervisorTargetId } };
 }
 
 /** Preflight line: can a safety net be made, and which kind? Changes nothing. */
@@ -84,8 +84,27 @@ export function restoreBlockedText(storage: string, blockers: string[]): string 
     `Add it to the role (as root on the node: pveum role modify LiminalPatch -append 1 -privs "${privs.join(' ')}") and run the job again`;
 }
 
+/**
+ * Item 63d (brief continuation 10): the rollback acts on the guest the safety net was taken of, which is stored with it
+ * (node, kind of guest, VM ID, and since then the Proxmox node's target). When the machine is linked to another guest
+ * now, nothing is rolled back: the other guest's disk would be overwritten with this one's snapshot or backup.
+ */
+export function netGuestMismatch(a: Access, net: SafetyNet): string | null {
+  if (!a.guest) return null;
+  const r = net.ref;
+  const was = { node: String(r.node ?? a.guest.node), vmid: Number(r.vmid ?? a.guest.vmid), type: String(r.type ?? a.guest.type) };
+  const word = (t: string) => (t === 'lxc' ? 'container' : 'VM');
+  const otherNode = typeof r.hypervisorTargetId === 'string' && r.hypervisorTargetId !== a.guest.hypervisorTargetId;
+  if (!otherNode && was.node === a.guest.node && was.vmid === a.guest.vmid && was.type === a.guest.type) return null;
+  const how = net.kind === 'snapshot' ? `Snapshots, ${String(r.name)}, Rollback` : `Backup, ${String(r.volid)}, Restore`;
+  return `The safety net was taken of ${word(was.type)} ${was.vmid} on ${was.node}${otherNode ? ' (another Proxmox node of the app)' : ''}, but the machine is now linked to ${word(a.guest.type)} ${a.guest.vmid} on ${a.guest.node}: nothing was rolled back, so that the other guest is not overwritten. ` +
+    `Put it back by hand in Proxmox (${word(was.type)} ${was.vmid}, ${how}), or link the machine to its guest again and check it.`;
+}
+
 export async function guestRollback(a: Access, net: SafetyNet, io: JobIO): Promise<void> {
   if (!a.guest) throw new Error('No Proxmox guest to roll back');
+  const mismatch = netGuestMismatch(a, net);
+  if (mismatch) throw new Error(mismatch);
   const { ops, node, vmid, type } = a.guest;
   ops.setTrace?.((line) => io.log(line));
   if (net.kind === 'snapshot') {

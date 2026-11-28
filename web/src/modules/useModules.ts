@@ -34,7 +34,7 @@ export const PERMISSION_TEXT: Record<ModulePermission, string> = {
   'net.endpoints': 'Send data to addresses you configure for it (and nowhere else)',
   'ui.overview': 'Show one card on the overview',
   'ui.status': 'Show a section on the Status page and its wall view',
-  'targets.act': 'Install and remove software on targets as root or SYSTEM, always through the schedules, the dry run first and the safety net, health check and rollback',
+  'targets.act': 'Install and remove software on targets as root or SYSTEM, always through the schedules and the dry run first, with the safety net, health check and rollback (without a net only when you approved that, or switched it off)',
   'files.store': 'Accept uploaded files (zip packages), stored by the app with their checksum; a size limit applies',
   'findings.read': 'Read the findings the app already has (CVE or update, package, which machine, severity, fix); read only',
   'findings.rate': 'Attach a public rating (severity, score, one line, and who rated it) to the CVEs the app already knows; the scanner\'s own rating is kept',

@@ -2,14 +2,14 @@
 // and vanished items, links guests to targets, and builds the tree for the UI.
 import { and, eq, inArray, isNull } from 'drizzle-orm';
 import type { AppContext } from '../context';
-import { inventoryItems, targets } from '../db/schema';
+import { inventoryItems, jobs, targets } from '../db/schema';
 import type { DiscoveredItem } from '../providers/types';
-import { executorFor, type TargetRow } from './targets';
+import { executorFor, lockWithoutActiveJob, targetsWithActiveJobs, type TargetRow } from './targets';
 import { matchGuest, type GuestCandidate, type MatchResult } from './matching';
 import { audit } from '../lib/audit';
 import { errorMessage } from '../lib/log';
 import { Semaphore } from '../lib/semaphore';
-import { notFound, badRequest } from '../http/errors';
+import { notFound, badRequest, conflict } from '../http/errors';
 
 export type ItemRow = typeof inventoryItems.$inferSelect;
 
@@ -114,8 +114,10 @@ export async function matchTargets(ctx: AppContext): Promise<void> {
   const items = await ctx.db.select().from(inventoryItems);
   const guests = guestCandidates(items);
   const all = await ctx.db.select().from(targets);
+  // Item 63d: a machine with an active job keeps the guest its safety net was taken of; it is matched again after.
+  const busy = await targetsWithActiveJobs(ctx);
   for (const t of all) {
-    if (t.kind === 'proxmox' || t.guestLinkManual) continue;
+    if (t.kind === 'proxmox' || t.guestLinkManual || busy.has(t.id)) continue;
     const m = matchGuest(subjectFor(t), guests);
     if (m.guestId !== t.guestItemId) {
       await ctx.db.update(targets).set({ guestItemId: m.guestId }).where(eq(targets.id, t.id));
@@ -182,6 +184,13 @@ export async function forgetItem(ctx: AppContext, userId: string, id: string) {
   const [row] = await ctx.db.select().from(inventoryItems).where(eq(inventoryItems.id, id));
   if (!row) throw notFound('Item not found');
   if (!row.vanishedAt) throw badRequest('Only vanished items can be removed; this one is still being discovered');
+  // Item 63e: a guest whose machine has an active job, or a container with one, stays until the job has ended.
+  const machines = await ctx.db.select({ id: targets.id }).from(targets).where(eq(targets.guestItemId, id));
+  const busy = await targetsWithActiveJobs(ctx);
+  const [cjob] = row.kind === 'container'
+    ? await ctx.db.select({ id: jobs.id }).from(jobs).where(and(eq(jobs.targetId, row.targetId), eq(jobs.subject, row.name), inArray(jobs.status, ['queued', 'awaiting_approval', 'running', 'waiting']))).limit(1)
+    : [];
+  if (cjob || machines.some((m) => busy.has(m.id))) throw conflict(`${row.name} has an active job: remove it from the inventory when the job has finished`);
   await ctx.db.delete(inventoryItems).where(eq(inventoryItems.id, id));
   await audit(ctx, { userId, action: 'inventory.forget', subjectType: 'inventory_item', subjectId: id, details: { name: row.name } });
 }
@@ -191,8 +200,12 @@ export async function linkTargetToGuest(ctx: AppContext, userId: string, targetI
     const [g] = await ctx.db.select().from(inventoryItems).where(and(eq(inventoryItems.id, guestItemId), inArray(inventoryItems.kind, ['vm', 'lxc'])));
     if (!g) throw badRequest('That is not a known guest');
   }
-  // null = back to automatic matching.
-  await ctx.db.update(targets).set({ guestItemId, guestLinkManual: guestItemId !== null }).where(eq(targets.id, targetId));
+  // null = back to automatic matching. Item 63d: never under an active job, whose snapshot or backup is of the guest
+  // it is linked to now.
+  await ctx.db.transaction(async (tx) => {
+    await lockWithoutActiveJob(tx, targetId, 'link it to another guest');
+    await tx.update(targets).set({ guestItemId, guestLinkManual: guestItemId !== null }).where(eq(targets.id, targetId));
+  });
   if (guestItemId === null) await matchTargets(ctx);
   await audit(ctx, { userId, action: 'target.link_guest', subjectType: 'target', subjectId: targetId, details: { guestItemId } });
 }

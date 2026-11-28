@@ -10,7 +10,10 @@
 // test "every box.seal in the code is accounted for" (http/signin.test.ts) fails when a `box.seal` call
 // appears that the table does not account for. Removing a secret (DELETE) and ending a connection are left
 // out: they cannot send a secret anywhere. Running what the owner already wrote (Patch now, Run now) is
-// daily work and is left out too.
+// daily work and is left out too, and so is a schedule without a secret: it runs only scripts and packages whose code
+// went through this table, on the machines its preview showed. Item 65c: a health check is on the table (a command it
+// runs later on the machine, or an address it calls). Reading a certificate (a TLS handshake), a portal (a link, never
+// fetched) and the log collection (the app's own read-only commands) store nothing that runs or is sent elsewhere.
 import { AsyncLocalStorage } from 'node:async_hooks';
 
 export const STEP_UP_WINDOW_MS = 5 * 60_000;
@@ -57,6 +60,8 @@ export const STEP_UP_ROUTES: StepUpRoute[] = [
   { method: 'POST', url: '/api/v1/scripts/:id/versions', what: "a new version of a script's code" },
   { method: 'POST', url: '/api/v1/modules/software/packages', what: 'a new software package and how it installs' },
   { method: 'POST', url: '/api/v1/modules/software/packages/:id/versions', what: 'a new version of how a package installs' },
+  // Item 65c (the second review): a health check is a command the app later runs on the machine, or an address it calls.
+  { method: 'POST', url: '/api/v1/targets/:id/health-checks', what: 'a health check: a command run on the machine after each job, or an address the app calls' },
   // Item 56: the app updates itself, and the address it fetches its versions from.
   { method: 'POST', url: '/api/v1/self/update', what: 'updates the app itself to another version' },
   { method: 'PUT', url: '/api/v1/self/update/remote', what: 'confirms the address the app fetches its own versions from' },

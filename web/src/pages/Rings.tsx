@@ -283,6 +283,10 @@ function RingForm({ ring, onClose, onSaved }: { ring: Ring | null; onClose: () =
           <div className="field"><label>Starts at</label><input type="time" value={start} onChange={(e) => setStart(e.target.value)} /></div>
           <div className="field"><label>Length (hours)</label><input value={hours} onChange={(e) => setHours(e.target.value)} inputMode="decimal" /></div>
         </div>
+        <p className="small muted" style={{ margin: '6px 0 0' }}>
+          No job begins to change a machine outside this window. A job that has begun is allowed to finish, with its health check and
+          rollback, even after the window has closed.
+        </p>
       </div>
     </Modal>
   );

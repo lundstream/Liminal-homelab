@@ -85,6 +85,11 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 59 | 60 | The interface: health apart from the last job, short reasons, night contrast, wider updates dialog, the plan, certificates | done (D-223) |
 | 60 | 61 | What the texts say: what is held back after a rollback, what a container rollback restores, the entry text, the reviews | done (D-224) |
 | 61 | 62 | Close: review, gate, merge, stills, docs, tokens, lab left ready, final report | done (main b88e523, D-225) |
+| 62 | 63 | Jobs, the safety net and the window: seven reported defects, each proven before it is fixed (brief continuation 10) | done (all seven true; D-226) |
+| 63 | 64 | Restoring and updating the app itself: four reported defects | done (all four true; D-227) |
+| 64 | 65 | Sign-in, secrets and the demo: five reported defects | done (all five true; D-228) |
+| 65 | 66 | Limitations written down, not fixed: docs/known-limitations.md, and the promises made true | done (all four true; D-229) |
+| 66 | 67 | Close: review, gate with two more real runs, merge, gitleaks, docs, tokens, lab left ready, final report | not started |
 | – | 10 | Proxmox host patching | on hold, waiting for real-machine test |
 
 ## 1. Skeleton and continuity files: done
@@ -779,6 +784,53 @@ main only through the gate in item 62. Stability first: what is not clearly safe
   failing job back. `next` merged into main (b88e523); gitleaks over all branches: 58 findings, the 56 known harmless
   ones and the two new gates' host key fingerprints; no lab secret in any version. Stills E-01 to E-07 and E-09 taken
   again (E-08 kept). 563 tests, 546 passed, 17 skipped.
+
+### 63 to 67. The last fixes before the entry is handed in (brief continuation 10)
+The last session that changes code; no new features. An outside reviewer (ChatGPT, reading main b7083fc without running
+it) reported defects against six promises the product makes. Each claim is shown by a test on b7083fc before anything
+changes; items 63 to 65 fix the true ones with the smallest change (refusing rather than adding a mechanism), item 66
+writes its claims down as known limitations instead. Work on `next` (fast-forwarded to main b7083fc), reaching main only
+through the gate in item 67. Stability first: a fix that is not clearly safe is left, written down and said.
+
+- **63. Jobs, the safety net and the window: done (D-226).** All seven claims were true; each shown by a test in
+  `jobs/safety-window.test.ts` that fails on b7083fc. a. A failed step and its consequence are one transaction, and a
+  last guard refuses the first change of a job that promises a net unless its safety-net step succeeded (a runner made
+  to die between the two writes let its successor install with no net, or skip the rollback). b. A container "in the
+  next window" gets its own ring's window or the request is refused; no other path skipped the window. c. The window is
+  checked again right before the safety net and the first change, on resume too: a job that has not changed anything
+  ends "cancelled" with why. d. The rollback compares the net's guest with the live link and refuses when they differ (a
+  backup of VM 101 was restored over VM 104 on b7083fc); no relink, move or connection change under an active job. e.
+  No machine, node or vanished guest removed under an active job, with row locks so none can be made in between. f. A
+  command check is refused for containers, and a saved one stops the preflight. g. "Approve for next window" is refused
+  for a job without its planned ring. Item 66a's one change (a runner that lost its job stops driving it) went in with
+  the same engine edit. 581 tests, 564 passed, 17 skipped.
+- **64. Restoring and updating the app itself: done (D-227).** All four claims were true. a. The restore stops the app
+  before its last look at the jobs, and a failing query stops it. b. Each pair of renames is one transaction, one
+  restore runs at a time, going back that fails keeps both copies and prints the commands, and every database carries a
+  note so a run after a crash says what it found. c. update.sh accepts an update only with the built commit and a
+  passing own check, else exits 1 with the commands that go back. d. Every state the host updater writes for an update
+  names its job. Shown by restore cases 9 to 13 (a stand-in docker; b7083fc's restore.sh failed 9 to 12), the update
+  check with stubs and a case of the updater's inbox test; the install test passed in full; all fifteen restore cases
+  passed for real on lab-app's database under a snapshot, and lab-app was rolled back after.
+- **65. Sign-in, secrets and the demo: done (D-228).** All five claims were true; each shown by a test in
+  `http/promises-c10.test.ts` that fails on the old code. a. The start logs where to find the setup token, never the
+  token (the test reads the real server's whole output). b. An HTTP check's address is shown, audited and named without
+  its user part and query values (`safeAddress`); the redaction also hides "user:password@". c. A health check needs a
+  fresh code; every route that stores something was gone through, the rest left off with why. d. A sign-in that read
+  the account before the second factor went on makes no session (re-read `FOR UPDATE` in the session's transaction);
+  turning it on ends the other sessions in the same transaction. e. The admin command line refuses everything in demo
+  mode before a database is opened. 588 tests, 571 passed, 17 skipped.
+- **66. Limitations written down: done (D-229).** All four claims were true. docs/known-limitations.md (English,
+  linked from both READMEs and SECURITY.md; mirrored in Swedish in process.md) says for each what can happen, when, how
+  likely it is, what the owner sees and what to do: a remote action that a lost lease cannot take back (a test shows the
+  second reboot; the one change: a runner that finds it lost its job stops driving it); the self-update's two ways back
+  that need the owner (now marked experimental in the interface, the READMEs and its doc, its failure naming the
+  snapshot); the Windows helper's install without a safety net (its plan and dialog say so now); and the two deliberate
+  exceptions. The opening of both READMEs, the patch dialog and the software module's permission text now say exactly
+  what is promised.
+- **67. Close: not started.** A separate reviewer against the six promises; the gate with the real scenario B, a patch
+  whose snapshot fails for real and a job whose window closes before its first change; the demo from a fresh clone;
+  merge, gitleaks over all branches, the Swedish texts, tokens, the lab left in its normal state, the final report.
 
 ### 9. Notifications and the weekly report: done
 - Mail settings under Settings: SMTP host, port, security (TLS, STARTTLS, none),

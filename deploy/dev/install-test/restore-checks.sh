@@ -152,6 +152,134 @@ wait_ok || fail "no database: the app's own check is not ok"
 [ "$(dbs)" = "liminal" ] || fail "no database: databases left: $(dbs)"
 [ "$f" = "$FAILURES" ] && echo "ok: restored with no database before it"
 
+# ---- Item 64 (brief continuation 10, the second outside review): cases 9 to 13 ------------------------------------
+# A stand-in for docker on the PATH runs the real one, and at the moment a case names does what happens there: the job
+# runner claims a job just before the app stops, the jobs query fails, a load is slow, the machine dies in the middle
+# of the swap, a rename fails while going back. RESTORE_HOOK names the case; nothing else changes for the script.
+HOOKS=/tmp/restore-hooks
+mkdir -p "$HOOKS"
+cat > "$HOOKS/docker" <<'EOF'
+#!/bin/sh
+REAL=/usr/bin/docker
+case "${RESTORE_HOOK:-}:$*" in
+  "claim-before-stop:compose stop app")
+    "$REAL" compose exec -T db psql -U liminal -d liminal -q -c "$RESTORE_HOOK_SQL" ;;
+  "claim-then-blip:compose stop app")
+    "$REAL" compose exec -T db psql -U liminal -d liminal -q -c "$RESTORE_HOOK_SQL"; : > /tmp/restore-hooks/blip ;;
+  "claim-then-blip:"*psql*)
+    if [ -e /tmp/restore-hooks/blip ]; then rm -f /tmp/restore-hooks/blip; echo "Error response from daemon: container is restarting (made to fail by the test)" >&2; exit 1; fi ;;
+  "jobs-query-fails:"*"FROM jobs WHERE status IN ('running', 'waiting')"*)
+    echo "psql: error: server closed the connection unexpectedly (made to fail by the test)" >&2; exit 2 ;;
+  "slow-load:"*"pg_restore -U liminal -d liminal_restore"*)
+    sleep 12 ;;
+  "crash-in-swap:"*"RENAME TO liminal_before_restore"*)
+    "$REAL" "$@"; rc=$?; kill -KILL "$PPID"; exit "$rc" ;;
+  "goback-fails:"*"RENAME TO liminal_failed_restore"*)
+    echo "ERROR: could not rename the database (made to fail by the test)" >&2; exit 1 ;;
+esac
+exec "$REAL" "$@"
+EOF
+chmod +x "$HOOKS/docker"
+hooked() { PATH="$HOOKS:$PATH" "$@"; }
+# After a case that failed on an older restore.sh: back to one database named liminal and a running app, whatever it
+# left, so the next case starts from a known state (KEEP_GOING=1).
+recover() {
+  docker compose stop app > /dev/null 2>&1 || true
+  if [ -z "$(psql_q postgres "SELECT 1 FROM pg_database WHERE datname = 'liminal'")" ] && [ -n "$(psql_q postgres "SELECT 1 FROM pg_database WHERE datname = 'liminal_before_restore'")" ]; then
+    psql_q postgres "ALTER DATABASE liminal_before_restore RENAME TO liminal" > /dev/null
+  fi
+  for d in liminal_before_restore liminal_restore liminal_failed_restore; do psql_q postgres "DROP DATABASE IF EXISTS $d WITH (FORCE)" > /dev/null; done
+  docker compose start app > /dev/null 2>&1 || true
+  wait_ok || true
+}
+expect_c() { # the app runs on state-C (the data before the case), its own check ok, only liminal left
+  local f=$FAILURES
+  [ "$(marker)" = '"state-C"' ] || fail "$1: the app's data is $(marker), not state-C"
+  wait_ok || fail "$1: the app's own check is not ok"
+  [ "$(dbs)" = "liminal" ] || fail "$1: databases left: $(dbs)"
+  [ "$f" = "$FAILURES" ] && echo "ok: $1: the app runs on the data it had (state-C), its own check says ok, no other database left"
+  return 0
+}
+
+echo "== 9. the runner claims a job in the moment before the app stops (64a): refused, the job and its data stay"
+f=$FAILURES
+set_marker liminal state-C
+RESTORE_HOOK=claim-before-stop RESTORE_HOOK_SQL="$busy_sql" hooked ./deploy/restore.sh "$good" --yes > /tmp/claim.log 2>&1 && fail "a restore swapped over a job claimed just before the stop"
+cat /tmp/claim.log
+case "$(job_of)" in running*) ;; *) fail "the claimed job is now: $(job_of)" ;; esac
+grep -q 'were running when the app stopped' /tmp/claim.log || fail "the refusal did not say why"
+expect_c "a job claimed before the stop"
+psql_q liminal "DELETE FROM targets WHERE name = 'restore-test';" > /dev/null || true
+[ "$f" = "$FAILURES" ] || recover
+
+echo "== 10. the query for running jobs fails (64a): a reason to stop, never \"none\""
+f=$FAILURES
+set_marker liminal state-C
+RESTORE_HOOK=jobs-query-fails hooked ./deploy/restore.sh "$good" --yes > /tmp/queryfails.log 2>&1 && fail "a restore went on when it could not read the jobs"
+cat /tmp/queryfails.log
+grep -q 'could not read which jobs are running' /tmp/queryfails.log || fail "the refusal did not say why"
+expect_c "a failing jobs query"
+[ "$f" = "$FAILURES" ] || recover
+
+echo "== 11. two restores at once (64b): the second one is refused, the first one finishes"
+f=$FAILURES
+set_marker liminal state-C
+RESTORE_HOOK=slow-load hooked ./deploy/restore.sh "$good" --yes > /tmp/first.log 2>&1 &
+pid=$!
+for _ in $(seq 1 100); do grep -q 'Loading' /tmp/first.log && break; sleep 0.2; done
+if ./deploy/restore.sh "$good" --yes > /tmp/second.log 2>&1; then fail "a second restore ran beside the first"; fi
+cat /tmp/second.log
+grep -q 'another restore is running' /tmp/second.log || fail "the second restore did not say why"
+wait "$pid" || { cat /tmp/first.log; fail "the first restore did not finish"; }
+[ "$(marker)" = '"state-A"' ] || fail "two restores: the app's data is $(marker), not state-A"
+wait_ok || fail "two restores: the app's own check is not ok"
+[ "$(dbs)" = "liminal" ] || fail "two restores: databases left: $(dbs)"
+[ "$f" = "$FAILURES" ] && echo "ok: the second restore was refused, the first one restored state-A" || recover
+
+echo "== 12. the machine dies in the middle of the swap (64b): a database named liminal is always there, and the next run says what it found"
+f=$FAILURES
+set_marker liminal state-C
+RESTORE_HOOK=crash-in-swap hooked ./deploy/restore.sh "$good" --yes > /tmp/crash.log 2>&1 && fail "the restore was not killed"
+cat /tmp/crash.log
+[ -n "$(psql_q postgres "SELECT 1 FROM pg_database WHERE datname = 'liminal'")" ] || fail "after a crash in the swap there is no database named liminal"
+echo "databases after the crash: $(dbs)"
+if ./deploy/restore.sh "$good" --yes > /tmp/after-crash.log 2>&1; then fail "a restore ran over what a crashed one left"; fi
+cat /tmp/after-crash.log
+grep -q 'an earlier restore did not finish' /tmp/after-crash.log || fail "the next run did not say what it found"
+grep -q 'liminal_before_restore: The database the app had before a restore' /tmp/after-crash.log || fail "the next run did not say what liminal_before_restore is"
+grep -q 'The app is stopped' /tmp/after-crash.log || fail "the next run did not say the app is stopped"
+# The owner follows what it printed, here going back to the data from before.
+cmd="$(grep -m1 "psql -U liminal -d postgres -1 -c 'ALTER DATABASE liminal RENAME TO liminal_failed_restore'" /tmp/after-crash.log | sed -e 's/^ *//' -e 's/compose exec db/compose exec -T db/' || true)"
+[ -n "$cmd" ] || fail "the next run did not print the command that goes back"
+eval "$cmd" && docker compose start app > /dev/null && psql_q postgres "DROP DATABASE liminal_failed_restore WITH (FORCE)" > /dev/null || fail "the printed commands did not go back"
+expect_c "after a crash in the swap, going back as printed"
+[ "$f" = "$FAILURES" ] || recover
+
+echo "== 13. going back fails (64b): both copies are kept, nothing is dropped, and it says how to go on"
+f=$FAILURES
+set_marker liminal state-C
+RESTORE_HOOK=goback-fails HEALTH_WAIT=60 hooked ./deploy/restore.sh backups/broken.dump --yes > /tmp/goback-fails.log 2>&1 && fail "a restore whose going back failed said it succeeded"
+cat /tmp/goback-fails.log
+grep -q 'going back failed' /tmp/goback-fails.log || fail "it did not say that going back failed"
+[ "$(dbs)" = "liminal,liminal_before_restore" ] || fail "going back failed: databases left: $(dbs)"
+[ "$(psql_q liminal_before_restore "SELECT value FROM settings WHERE key = 'test.marker'")" = '"state-C"' ] || fail "the copy from before is not state-C"
+cmd="$(grep -m1 "psql -U liminal -d postgres -1 -c 'ALTER DATABASE liminal RENAME TO liminal_failed_restore'" /tmp/goback-fails.log | sed -e 's/^ *//' -e 's/compose exec db/compose exec -T db/' || true)"
+[ -n "$cmd" ] || fail "it did not print the command that goes back"
+eval "$cmd" && docker compose start app > /dev/null && psql_q postgres "DROP DATABASE liminal_failed_restore WITH (FORCE)" > /dev/null || fail "the printed commands did not go back"
+expect_c "going back by hand as printed"
+[ "$f" = "$FAILURES" ] || recover
+
+echo "== 14. a job claimed before the stop, then the next query fails once (item 67, the session's review): refused"
+f=$FAILURES
+set_marker liminal state-C
+RESTORE_HOOK=claim-then-blip RESTORE_HOOK_SQL="$busy_sql" hooked ./deploy/restore.sh "$good" --yes > /tmp/blip.log 2>&1 && fail "a restore swapped over a claimed job after a failed query"
+cat /tmp/blip.log
+case "$(job_of)" in running*) ;; *) fail "the claimed job is now: $(job_of)" ;; esac
+expect_c "a failed query right after the stop"
+psql_q liminal "DELETE FROM targets WHERE name = 'restore-test';" > /dev/null || true
+[ "$f" = "$FAILURES" ] || recover
+set_marker liminal state-A
+
 rm -f backups/truncated.dump backups/newer.dump backups/broken.dump backups/busy.dump
 psql_q liminal "DELETE FROM settings WHERE key IN ('test.padding', 'test.marker');" > /dev/null || true
 if [ "$FAILURES" != 0 ]; then echo "RESTORE CHECKS: $FAILURES FAILED"; exit 1; fi

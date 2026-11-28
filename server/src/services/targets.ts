@@ -65,6 +65,38 @@ export async function refWithGuest(ctx: AppContext, row: TargetRow, executorId: 
   return { ref, guestProblem: null };
 }
 
+/** A transaction of the app's database. */
+export type Tx = Parameters<Parameters<AppContext['db']['transaction']>[0]>[0];
+
+/**
+ * Item 63d/e (brief continuation 10): a machine's link, connection or existence is what a job's safety net and rollback
+ * act on, so none of them changes while a job that depends on it is active (queued, waiting for approval, running or
+ * waiting). This locks the machine's row, and for a Proxmox node the rows of the machines in its guests, then names any
+ * such job, all in `tx`, the transaction that then makes the change. Making a job takes a lock on its machine's row
+ * (its foreign key), so no job can be made, and so none can start, between this check and the change.
+ */
+export async function lockWithoutActiveJob(tx: Tx, targetId: string, what: string): Promise<void> {
+  await tx.execute(sql`SELECT t.id FROM targets t WHERE t.id = ${targetId} FOR UPDATE`);
+  await tx.execute(sql`SELECT g.id FROM targets g JOIN inventory_items i ON i.id = g.guest_item_id WHERE i.target_id = ${targetId} FOR UPDATE OF g`);
+  const res = await tx.execute(sql`
+    SELECT j.status AS status, t.name AS name FROM jobs j JOIN targets t ON t.id = j.target_id
+    WHERE j.status IN ('queued', 'awaiting_approval', 'running', 'waiting')
+      AND (j.target_id = ${targetId}
+        OR j.target_id IN (SELECT g.id FROM targets g JOIN inventory_items i ON i.id = g.guest_item_id WHERE i.target_id = ${targetId})
+        OR j.id IN (SELECT s.job_id FROM safety_nets s WHERE s.hypervisor_target_id = ${targetId} AND s.deleted_at IS NULL))
+    ORDER BY j.created_at LIMIT 1`);
+  const busy = res.rows[0] as { status: string; name: string } | undefined;
+  if (!busy) return;
+  const state = busy.status.replace('_', ' ');
+  throw conflict(`${busy.name} has an active job (${state}), and its safety net and rollback depend on this machine as it is: ${what} when the job has finished${busy.status === 'queued' || busy.status === 'awaiting_approval' ? ', or cancel the job first' : ''}`);
+}
+
+/** The ids of the machines that have an active job (item 63d: discovery leaves their guest link alone). */
+export async function targetsWithActiveJobs(ctx: AppContext): Promise<Set<string>> {
+  const res = await ctx.db.execute(sql`SELECT DISTINCT j.target_id AS id FROM jobs j WHERE j.status IN ('queued', 'awaiting_approval', 'running', 'waiting')`);
+  return new Set((res.rows as Array<{ id: string }>).map((r) => r.id));
+}
+
 export async function getTargetRow(ctx: AppContext, id: string): Promise<TargetRow> {
   const [row] = await ctx.db.select().from(targets).where(eq(targets.id, id));
   if (!row) throw notFound('Target not found');
@@ -161,14 +193,26 @@ export async function updateTarget(ctx: AppContext, userId: string, id: string, 
     set.status = 'unknown';
     set.statusMessage = 'Changed since the last connection test';
   }
-  const [updated] = await ctx.db.update(targets).set(set).where(eq(targets.id, id)).returning();
+  // Item 63d: the connection a job's steps, safety net and rollback use does not change under an active job.
+  const differs = <T>(v: T | undefined, now: T) => v !== undefined && v !== now;
+  const connection = differs(set.address, row.address) || differs(set.port, row.port) || differs(set.credentialId, row.credentialId)
+    || differs(set.sshCredentialId, row.sshCredentialId) || differs(patch.settings?.apiPort, row.settings?.apiPort);
+  const [updated] = await ctx.db.transaction(async (tx) => {
+    if (connection) await lockWithoutActiveJob(tx, id, 'change its connection');
+    return tx.update(targets).set(set).where(eq(targets.id, id)).returning();
+  });
   await audit(ctx, { userId, action: 'target.update', subjectType: 'target', subjectId: id, zoneId: row.zoneId, details: { fields: Object.keys(patch) } });
   return updated;
 }
 
 export async function deleteTarget(ctx: AppContext, userId: string, id: string) {
   const row = await getTargetRow(ctx, id);
-  await ctx.db.delete(targets).where(eq(targets.id, id));
+  // Item 63e: deleting a machine takes its jobs, their steps, logs and safety-net records with it, so never while a
+  // job for it (or, for a Proxmox node, for a machine in one of its guests) is active.
+  await ctx.db.transaction(async (tx) => {
+    await lockWithoutActiveJob(tx, id, 'remove it');
+    await tx.delete(targets).where(eq(targets.id, id));
+  });
   await audit(ctx, { userId, action: 'target.delete', subjectType: 'target', subjectId: id, zoneId: row.zoneId, details: { name: row.name } });
   // The key generated for this target alone goes with it when nothing else uses it: a private
   // key to a machine the app no longer manages is better gone (D-167). Shared keys stay.
