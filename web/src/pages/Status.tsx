@@ -217,7 +217,8 @@ export function WallPage({ extra }: { extra?: ReactNode }) {
           )}
           {fine.length > 0 && (
             <section aria-label="Healthy">
-              <h2 className="wall-h2">Healthy</h2>
+              {/* A guest that is only listed is not known to be healthy: the heading says so when there is one (grey dot). */}
+              <h2 className="wall-h2">{fine.some((r) => r.state === 'listed') ? 'Healthy, and listed only' : 'Healthy'}</h2>
               <ul className="wall-fine">
                 {fine.map((r) => {
                   // Item 60a: healthy first; what the last job did (a rollback, versions held back) after it.

@@ -256,6 +256,9 @@ machines. Put it in a repo-root `.env` file or the environment.
   write that finds nothing means another writer won: stop, never overwrite. `deploy/restore.sh` loads into
   `liminal_restore`, swaps names and drops the old database only after `selfCheck` says ok; its test is
   `deploy/dev/install-test/restore-checks.sh` (in the install test). `selfCheck` fails on a database newer than the code.
+  Item 62 (D-225, the review): the restore refuses while a job runs or waits, stops in the restored copy every job the
+  backup caught in progress, disconnects only the databases it renames or drops, and never lets a signal cut off its
+  going back; the runner's claim leaves out the jobs this runner is still driving (`this.active`).
 - Item 60 (D-223): a status reason with `about: 'last-job'` is what the last job did (a rollback that passed its check
   again, the versions it held back): told after the health now, never deciding the row. Anything that leaves a machine
   not healthy (a check failing after a rollback, a failed or stopped job) stays a reason of the health now. Give a

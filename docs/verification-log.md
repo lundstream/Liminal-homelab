@@ -63,6 +63,25 @@ that fails on 4d22fac before anything was changed (D-220 to D-222).
   a cancel read before the runner's claim and written after it cancelled a job that had taken its snapshot and installed
   its updates; its health check and rollback were skipped. 8 of 9 tests failed on 4d22fac and pass now.
 
+### Item 62: the review's findings, the gate, the demo from a fresh clone
+
+- **Real, in Docker on the workstation** (the install test, 28 November about 00:45 to 01:10 Swedish time): the five
+  restore cases the separate review asked for (D-225), on the script after the fixes: a leftover copy dropped while a
+  connection to the app's database stays open; TERM twice while it goes back; a restore refused while a job runs; a
+  backup that caught a job in the middle restored with that job stopped ("Stopped by a restore of the database"), its
+  running step failed and the next skipped; a restore with no database at all. All passed, with the earlier cases and
+  the rest of the install test. With the restore.sh of 3c09c90 (before the review) mounted over it and `KEEP_GOING=1`:
+  the kept connection was cut, and after TERM twice while going back the app was left on the broken copy with
+  `liminal_before_restore` beside it; the cases after it then failed one after another from that leftover, as the
+  script warns in that mode.
+- **Only against fakes**: the runner no longer claims again a job it is still driving after its lease ran out
+  (`jobs/transitions.test.ts`; on 4d22fac and on 3c09c90 the step ran twice).
+- **Real, in Docker on the workstation**: the demo from a fresh clone of `next` (82b480a) from GitHub, with the
+  documented command plus its own project name, image tag and port (8093), since the owner's own demo was running on
+  8080 under the documented project name: it started, signed in as demo, and *Patch now* on web-lab failed its health
+  check and rolled back in 26 seconds ("Rolled back: web-lab is back in its earlier state and healthy"). Still E-09 was
+  taken from it. Its containers and image removed afterwards.
+
 ## 2026-11-27 and 28, brief continuation 8: items 52 to 58 (branch next)
 
 ### Item 52: the recording of scenario B

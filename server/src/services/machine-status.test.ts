@@ -193,6 +193,14 @@ test('answers, but a named health check still fails after the rollback', async (
   assert.equal(bad.severity, 'critical');
   assert.match(bad.title, /^1 machine not healthy after a rollback$/);
   assert.match(bad.detail, /^app01\. /);
+  // Item 62: a script that failed and was rolled back did not "fail to install" (found on the lab's wall view).
+  await ctx.db.insert(jobs).values({
+    type: 'script', status: 'rolled_back', targetId: docker01.id, zoneId: docker01.zoneId, executor: 'core', trigger: 'schedule',
+    summary: 'Rolled back: it exited with 1, expected 0', createdAt: at, startedAt: at, finishedAt: at,
+    memo: { applyError: 'It exited with 1, expected 0', rolledBack: true, recheck: { ok: true, checks: [] } },
+  });
+  const scripted = (await row('docker01')).reasons.find((r) => r.about === 'last-job' && /script/i.test(r.short ?? ''))!;
+  assert.equal(scripted.short, 'A script was rolled back after it failed; it passed its check again');
   // Older than a week, it is history.
   ctx.clock.advance(8 * 86400_000);
   await collectAllStates(ctx);

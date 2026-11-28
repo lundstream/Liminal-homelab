@@ -129,7 +129,9 @@ function jobReasons(finished: JobRow[], targetName: string, now: Date): StatusRe
       const why = o.cause === 'apply' ? `the install failed (${firstLine(String(m.applyError ?? ''))})`
         : o.cause === 'reboot' ? `the reboot failed (${firstLine(String(m.rebootError ?? ''))})`
           : o.failedChecks.length ? `the health check failed: ${o.failedChecks.join('; ')}` : 'the health check failed';
-      const shortWhy = o.cause === 'apply' ? 'it failed to install' : o.cause === 'reboot' ? 'the reboot failed' : 'the health check failed';
+      // A script that failed did not "fail to install": only updates and packages install.
+      const installs = j.type === 'patch' || j.type === 'container_update' || j.type === 'software.package';
+      const shortWhy = o.cause === 'apply' ? (installs ? 'it failed to install' : 'it failed') : o.cause === 'reboot' ? 'the reboot failed' : 'the health check failed';
       const change = CHANGE[j.type] ?? 'A job';
       if (o.kind === 'rolled_back_unhealthy') {
         // Not healthy now: said first, as the machine's state (item 60a).

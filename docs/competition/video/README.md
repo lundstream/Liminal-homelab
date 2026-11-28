@@ -7,6 +7,8 @@ installerats, så att appen måste rulla tillbaka (docs/first-real-test.md, scen
 redigerat för att se bättre ut eller hämtat från en annan körning. Bilderna är vad webbläsaren visade; texten står i ett
 band under bilden, så att inget i bilden täcks eller ändras.
 
+Sedan filmerna spelades in har väggvyn och texterna på statussidan kortats (punkt 60, 28 november): filmerna visar dem som de såg ut den 27 november.
+
 | Fil | Längd | Storlek | Vad |
 | --- | --- | --- | --- |
 | `scenario-b-kort.mp4` | 86,6 s | 3,1 MB | Hela körningen utan klipp, men med väntan uppsnabbad (från verklig hastighet upp till 16 gånger), en svensk bildtext per steg med klockslaget, och en klocka som visar när varje bild togs |

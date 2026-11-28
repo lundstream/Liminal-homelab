@@ -3300,6 +3300,10 @@ test that fails without the fix.
   and the expiry leave no gap; windows past midnight; the restore's happy path, truncated and newer dumps, leftovers and
   a single signal; every job and step write conditional; no job hangs, and the self-update resumes after its rollback;
   item 60 presentation only (the reports module's filter covers the new titles); the texts of item 61.
+- *Found in the lab's stills after the first gate (c9-close)*: the short sentence said a script that failed "failed to
+  install" (only updates and packages install; a script now "failed"), and the wall's heading "Healthy" also held a guest
+  that is only listed (now "Healthy, and listed only" when there is one). Both fixed, the first with a test; the gate
+  ran again on the result.
 - *Left for the owner*: the reviewer's throwaway test `server/src/jobs/review-reclaim.test.ts`, which the permission
   system refused to let it delete; it asserts the double run and fails now that it is fixed. It is not committed, and
   the session's test runs left it out. The final report has the command.

@@ -204,6 +204,23 @@ egna grenar i egna arbetskataloger med egna databaser, medan huvudsessionen kör
 | 10.51 till 11.01 | ee37965, ba358ff | Grinden på `next`: scenario B i labbet återställt och friskt, kontrollerat utifrån, apt-tidtagarna kvar avstängda. Den andra faktorn prövades i labbet med lösenordet först, och stillbilderna togs om. `next` slogs ihop med `main` med en merge-commit. gitleaks över alla grenar: 56 fynd, alla av kända ofarliga slag; inget värde ur labbets hemliga filer i någon commit. |
 | 11.05 till 11.07 | | Labbet lämnades i sitt vanliga läge: `main` på `lab-app`, `lab-linux` och `lab-win` återställda och insamlade, inga ringar med medlemmar, modulerna som hämtar från internet avstängda, den andra faktorn och morgonbrevet avstängda, ögonblicksbilden `before-56` borttagen, och färska ögonblicksbilder `before-test` på alla tre maskinerna. |
 
+### Session 9: 27 november 2026 från kl. 23.14: två granskningar utifrån, det sista före inlämningen
+
+Uppdraget (`docs/brief-continuation-9.md`) innehöll inga nya funktioner. Ägaren hade låtit ChatGPT granska
+gränssnittet utifrån skärmbilderna i repot och koden på `main` vid 4d22fac utan att köra den. Varje
+påstående prövades med ett test innan något ändrades, och bara det som stämde rättades. Ägaren sov och kunde
+inte svara, så varje oklarhet fick ett beslut i `decisions.md` (D-220 och framåt). Allt gjordes på grenen
+`next`.
+
+| Tid | Commit | Vad som hände |
+| --- | --- | --- |
+| 23.14 till 23.38 | f193332 | Uppdraget sparas. Punkt 59 a och c: två av de rapporterade felen visas med tester som fallerar på 4d22fac. Ett godkänt containerjobb körde genast, eftersom appen letade upp Docker-värdens ring, och en Docker-värd har aldrig någon (D-220). En avbrytning som lästes före motorns övertagande och skrevs efter det avbröt ett jobb som redan tagit sin ögonblicksbild och installerat uppdateringarna (D-222). Båda rättade. |
+| 23.38 till 23.55 | 3c09c90, 28e1f83 | Punkt 59 b: återläsningen tog bort databasen innan kopian lästs in. Visat i installationstestet med det gamla skriptet, rättat, och sedan prövat på riktigt på labbets appmaskin med fem fall efter en ögonblicksbild som maskinen återställdes till (D-221). |
+| 23.55 till 00.18 | c236854 | Punkt 60: slutsatsen först överallt. En maskin som rullats tillbaka och klarat kontrollen igen är frisk och sägs så först; korta skäl med hela texten ett klick bort; väggvyn bara korta meningar; lite mer kontrast i nattemat; en bredare dialog; planens tomma dagar på en rad; certifikatens detaljer under en rubrik. Varje sida i demon prövad i båda temana vid 1360 och 390 pixlar (D-223). |
+| 00.18 till 00.26 | 3135494 | Punkt 61: texterna i appen, README, dokumenten och bidraget säger nu att versionerna i den misslyckade körningen spärras och att appen inte vet vilket paket som var felet, och att data i volymer inte rullas tillbaka (D-224). |
+| 00.26 till 00.55 | 82b480a | Punkt 62: en separat granskare läste allt sessionen gjort utan resonemanget bakom. Den hittade fem saker, de flesta i återläsningen; alla rättades med tester (D-225). |
+| 00.55 till 01.02 | | Grinden c9-close på `next`: scenario B i labbet återställt och friskt, kontrollerat utifrån. Demon från en ny klon rullade tillbaka sitt fallerande jobb på 26 sekunder. Stillbilderna togs om och visade två formuleringar som inte stämde; de rättades och grinden kördes igen. |
+
 ## Det som gick fel
 
 Riktiga problem, hur de upptäcktes och hur de löstes. Inget här är påhittat; varje
@@ -682,6 +699,22 @@ ett klick bort, och väggvyn visar bara korta meningar med större text. Nattema
 mellan bakgrund, paneler och den svagare texten, dialogen med väntande uppdateringar blev nästan lika
 bred som sidan, planen samlar dagar utan något planerat på en rad, och certifikatsidan visar
 utgångsdatum, namn och utfärdare först med de tekniska detaljerna under en rubrik man öppnar.
+
+### Under avslutet (punkt 62, session 9)
+
+* **Den egna granskaren hittade fem saker (D-225).** Att gå tillbaka i återläsningen kunde avbrytas av ett
+  andra Ctrl-C eller en tappad SSH session, så att appen stod stoppad; en återläsning gick aldrig att göra när
+  databasen saknades helt, vilket är just vad det gamla skriptet lämnade efter sig; skriptet kapade appens egna
+  anslutningar när det tog bort en gammal kopia; ett jobb som pågick när säkerhetskopian togs fortsatte genast
+  efter en återläsning, och en återläsning kunde kapa ett jobb som körde; och jobbmotorn kunde ta över ett jobb
+  som den själv fortfarande körde om dess lån hade gått ut, så att samma steg kördes två gånger. Det sista fanns
+  på `main` sedan länge. Alla fem rättades med tester, och installationstestet visade att skriptet före
+  granskningen fallerar på dem.
+* **Granskaren kunde inte ta bort sin egen provfil.** Behörighetskontrollen stoppade den. Filen ligger kvar
+  utanför git och togs inte med i någon commit eller testkörning; ägaren tar bort den.
+* **Stillbilderna visade två formuleringar som inte stämde.** Ett skript som fallerat sades ha "failed to
+  install", och rubriken "Healthy" på väggvyn gällde också en maskin som bara är listad. Båda rättades, och
+  grinden kördes igen.
 
 ## Vad som fortfarande bara är provat mot låtsasvärlden
 
