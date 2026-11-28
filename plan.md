@@ -87,7 +87,7 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 61 | 62 | Close: review, gate, merge, stills, docs, tokens, lab left ready, final report | done (main b88e523, D-225) |
 | 62 | 63 | Jobs, the safety net and the window: seven reported defects, each proven before it is fixed (brief continuation 10) | done (all seven true; D-226) |
 | 63 | 64 | Restoring and updating the app itself: four reported defects | in progress (fixed and tested; the restore cases on lab-app follow) |
-| 64 | 65 | Sign-in, secrets and the demo: five reported defects | not started |
+| 64 | 65 | Sign-in, secrets and the demo: five reported defects | done (all five true; D-228) |
 | 65 | 66 | Limitations written down, not fixed: docs/known-limitations.md, and the promises made true | not started |
 | 66 | 67 | Close: review, gate with two more real runs, merge, gitleaks, docs, tokens, lab left ready, final report | not started |
 | – | 10 | Proxmox host patching | on hold, waiting for real-machine test |
@@ -809,11 +809,14 @@ through the gate in item 67. Stability first: a fix that is not clearly safe is 
   copies kept when going back fails, a restart that says what it found; the restore cases again on lab-app under a
   snapshot. c. update.sh accepts only the expected commit with a passing self-check, else exits with the commands that
   go back. d. Every state the host updater writes for an update carries the job's id.
-- **65. Sign-in, secrets and the demo: not started.** a. The setup token never in the log. b. An HTTP check's address
-  without its user part and query values wherever a check is named, logged, mailed or exported. c. Creating a health
-  check needs a fresh code; every route that stores something run on a machine or sent to an address checked against the
-  table. d. A sign-in re-reads the user in the transaction that makes the session; turning the second factor on ends the
-  other sessions in the same transaction. e. The admin command line refuses every command in demo mode.
+- **65. Sign-in, secrets and the demo: done (D-228).** All five claims were true; each shown by a test in
+  `http/promises-c10.test.ts` that fails on the old code. a. The start logs where to find the setup token, never the
+  token (the test reads the real server's whole output). b. An HTTP check's address is shown, audited and named without
+  its user part and query values (`safeAddress`); the redaction also hides "user:password@". c. A health check needs a
+  fresh code; every route that stores something was gone through, the rest left off with why. d. A sign-in that read
+  the account before the second factor went on makes no session (re-read `FOR UPDATE` in the session's transaction);
+  turning it on ends the other sessions in the same transaction. e. The admin command line refuses everything in demo
+  mode before a database is opened. 588 tests, 571 passed, 17 skipped.
 - **66. Limitations written down: not started.** docs/known-limitations.md (English, linked from both READMEs and
   SECURITY.md) and its Swedish mirror in process.md: a remote action cannot be taken back by a lost lease (and a runner
   that no longer owns its job stops driving it, if safe); the self-update's two ways back that do not work (marked

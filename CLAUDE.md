@@ -100,8 +100,8 @@ docker-compose.dev.yml  dev Postgres only (port 5435)
 | Items 29 to 33 on the lab | `node scripts/lab-promises.mjs <command>`: `ring <name> <automatic\|approve> <delay> <deadline> <HH:MM> <hours>` (add or edit a ring), `member <target> <ring\|none>`, `policy-wait <target> <since ISO time> [minutes]` (until the planner made a job; the second argument is a time, not a name), `approve`, `overview <shot>`, `setting <label> <value>` (Settings, Patching), `add-guest` (address and host key of a new guest through the guest agent), `app-user`, `docker-target`, `collect-any <target>`, `container-update`, `backup-run` / `rollback-run` (scenario B's check on any guest, checked from inside), `helper-timing`, `follow <job id> <shot>`, `log`, `first-seen <target>`, `at <minutes>`, `forget-vanished [shot]` (the inventory's *Remove* on every vanished guest); the modules: `modules-on`, `module-off <name>`, `vuln-confirm`, `vuln-stop`, `llm-set`, `report-now`, `report-last <shot>`, `report-schedule <off\|daily\|weekly> <hour>`; the look: `identity-check <dir> <job ids>`, `identity-set <prefix> <job ids>`, `pages-shot <prefix> "<path>\|<landmark>\|<name>[\|<row text>]"...` (both themes; run with `MSYS_NO_PATHCONV=1` in Git Bash, and pick a landmark that is not uppercased by CSS) |
 | Adding a package in the browser (item 16) | `node scripts/check-software-ui.mjs <out dir>` (software module on): a winget and a zip package (real upload) through the form, then the schedule form; prints how long each took |
 
-First run in dev: the API prints a setup token (also in `.dev/data/setup-token`);
-the UI asks for it to create the admin. Dev secrets live in `.dev/` (git-ignored):
+First run in dev: the setup token is in `.dev/data/setup-token` (the API's log says where,
+never the token itself, D-228); the UI asks for it to create the admin. Dev secrets live in `.dev/` (git-ignored):
 `secret.key` is generated on first start.
 
 `LIMINAL_DEV_FAKES=1` (dev only; refused in production) lets target addresses that
@@ -279,6 +279,11 @@ machines. Put it in a repo-root `.env` file or the environment.
   only with the built commit and `selfCheck` ok (`UPDATE_WAIT`), else exits 1 with the commands that go back; its test is
   `deploy/dev/update-check/run.sh` (stubs, `UPDATE_SH` for another script). Every state `self-update.sh` writes for an
   update names its job. `scripts/lab.mjs deploy` throws when update.sh does not accept the update.
+- Item 65 (D-228): an address that may hold a user part or a signature is shown, logged, audited and exported only
+  through `safeAddress` (lib/redact.ts); the stored value keeps it. The setup token never goes into a log. A health
+  check is on `STEP_UP_ROUTES`. A session is made only in a transaction that re-reads the user `FOR UPDATE` and finds
+  its password hash and second-factor state as the sign-in began (`Began`); turning the factor on ends the other
+  sessions in the same transaction. `cli.js` refuses every command when `LIMINAL_DEMO=1`, before any config or database.
 - Item 60 (D-223): a status reason with `about: 'last-job'` is what the last job did (a rollback that passed its check
   again, the versions it held back): told after the health now, never deciding the row. Anything that leaves a machine
   not healthy (a check failing after a rollback, a failed or stopped job) stays a reason of the health now. Give a

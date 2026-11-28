@@ -4,6 +4,7 @@ import net from 'node:net';
 import http from 'node:http';
 import https from 'node:https';
 import type { CheckLine, HealthCheckDef } from './types';
+import { redactSecrets, safeAddress } from '../lib/redact';
 
 export function tcpCheck(host: string, port: number, timeoutMs = 5000): Promise<CheckLine> {
   return new Promise((resolve) => {
@@ -19,22 +20,25 @@ export function tcpCheck(host: string, port: number, timeoutMs = 5000): Promise<
 }
 
 export function httpCheck(url: string, expectStatus: number, opts: { timeoutMs?: number; insecureTls?: boolean } = {}): Promise<CheckLine> {
+  // Item 65b: the check is named by its address without a user part or query values, wherever the name goes (the job
+  // log, the step's output, the text export, a mail).
+  const name = `HTTP ${safeAddress(url)}`;
   return new Promise((resolve) => {
     let u: URL;
     try {
       u = new URL(url);
     } catch {
-      resolve({ name: `HTTP ${url}`, ok: false, detail: 'invalid URL' });
+      resolve({ name, ok: false, detail: 'invalid URL' });
       return;
     }
     const mod = u.protocol === 'https:' ? https : http;
     const req = mod.request(u, { method: 'GET', timeout: opts.timeoutMs ?? 10_000, rejectUnauthorized: !opts.insecureTls }, (res) => {
       res.resume();
       const ok = res.statusCode === expectStatus;
-      resolve({ name: `HTTP ${url}`, ok, detail: `status ${res.statusCode}${ok ? '' : `, expected ${expectStatus}`}` });
+      resolve({ name, ok, detail: `status ${res.statusCode}${ok ? '' : `, expected ${expectStatus}`}` });
     });
     req.on('timeout', () => req.destroy(new Error('timed out')));
-    req.on('error', (e) => resolve({ name: `HTTP ${url}`, ok: false, detail: e.message }));
+    req.on('error', (e) => resolve({ name, ok: false, detail: redactSecrets(e.message) }));
     req.end();
   });
 }

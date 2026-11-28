@@ -13,6 +13,14 @@ import { selfRollback } from './self-rollback';
 
 async function main() {
   const [cmd, ...args] = process.argv.slice(2);
+  // Item 65e (the second outside review): the demo image carries this command line too. In the demo every command is
+  // refused before a database is opened: it would run migrations, reset a password or remove a second factor on
+  // whatever database it is pointed at, without the refusals the web start has in demo mode.
+  if (process.env.LIMINAL_DEMO === '1') {
+    console.error('This is the demo: its administration commands are switched off. Install the app on a VM of your own to use them (README.md).');
+    process.exitCode = 1;
+    return;
+  }
   // Item 56: before anything else, and without migrations: a newer version may have migrated the database.
   if (cmd === 'self-rollback') {
     process.exitCode = await selfRollback(args);

@@ -3420,3 +3420,37 @@ its own with stubs for docker, git and curl (`deploy/dev/update-check/run.sh`), 
   that cannot be read at all still has none, since nothing in it can be trusted). On b7083fc the new inbox case failed.
 - Not changed: the backup that `update.sh` takes is not taken under the restore's lock (a backup during a restore fails
   on its own, when its connection is cut, and says so).
+
+**D-228 Item 65: sign-in, secrets and the demo; all five claims were true.** The review's claims against promises 4
+and 6, each made to happen in `http/promises-c10.test.ts`; each test failed on b7083fc.
+- *a. The setup token in the log (true).* Before the first owner exists, the start wrote "use this setup token: <the
+  token>" into the container's log, which a log collector or anyone with `docker logs` reads. Now the log says only how
+  to print it on the machine (`docker compose exec app node server/dist/cli.js setup-token`) and which file holds it.
+  The test starts the real server against an empty database and reads its whole output: no token, no secret key, no
+  database address with its password. The other lines at start were read: the demo prints its own account, which is
+  public by design (its sign-in page shows it); nothing else names a credential.
+- *b. An HTTP check's address (true, and in two more places).* The whole check config went into the audit log, the
+  check was named by its whole address in the job log, the step's output and the text export, and the API's list of
+  checks (and the machine page) returned it as stored. Now `safeAddress` (lib/redact.ts) gives the address without its
+  user part and with every query value replaced ("?sig=…&expires=…"), then through the existing redaction; it names the
+  check (`httpCheck`), is all the audit records (with the kind and the expected status), and is what the API shows. The
+  stored check keeps the whole address, so it still works. The redaction got a rule for "user:password@" in any
+  address, for text that reaches a log some other way.
+- *c. The step-up table (true).* `POST /api/v1/targets/:id/health-checks` was missing; a command check runs on the
+  machine after every job, and an HTTP check is an address the app calls, so it is on the table now, without a
+  condition. Every route that stores something was gone through: everything that adds or changes a connection, a
+  secret, code that runs on machines, an address the app sends to or the app itself was already on it. Left off, with
+  why, now in the table's comment: a schedule without a secret (it runs only scripts and packages whose code went
+  through the table, on the machines its preview showed), a certificate address (a TLS handshake that only reads), a
+  portal (a link, never fetched), the log collection (the app's own read-only commands), a ring or its members (they
+  decide when, not what).
+- *d. A sign-in from a stale copy (true).* The test lets the sign-in's read of the account through, then turns the
+  second factor on and ends the sessions, as the owner's other browser would, while the password is checked: on
+  b7083fc the sign-in then made a session with the password alone. Now the session is made in a transaction that reads
+  the account again with `FOR UPDATE` and refuses ("The account changed while you were signing in ... sign in again")
+  when its password hash or its second factor differs from what the sign-in began with; a sign-in waiting for its code
+  carries what it began with too. Turning the factor on and ending the other sessions are one transaction, whose update
+  takes the same row lock, so one of the two always sees the other.
+- *e. The demo's command line (true).* `cli.js` in the demo image ran migrations and could reset a password or remove
+  a second factor on any database it was pointed at. Now, with `LIMINAL_DEMO=1` (built into the demo image), every
+  command is refused before a configuration is read or a database opened.

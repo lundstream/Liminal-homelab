@@ -6,7 +6,7 @@ import { ACTIVE, cancelJob, createJob, jobType } from '../../jobs/engine';
 import { PATCH } from '../../jobs/patch';
 import { CONTAINER_UPDATE } from '../../jobs/container';
 import { WINDOWS_HELPER } from '../../jobs/helper';
-import { redactSecrets } from '../../lib/redact';
+import { redactSecrets, safeAddress } from '../../lib/redact';
 import { BRAND } from '../../brand';
 import { approveJob, hasActiveJob, needsFirstDryRun, nodeKeyFor, WINDOW_RING } from '../../jobs/planner';
 import { nextWindowStart } from '../../policy/policy';
@@ -183,7 +183,7 @@ export async function jobRoutes(app: FastifyInstance, ctx: AppContext) {
 
   // ---- health checks per target -------------------------------------------
   app.get<{ Params: { id: string } }>('/api/v1/targets/:id/health-checks', { schema: { params: idParam } }, async (req) => ({
-    checks: await ctx.db.select().from(healthChecks).where(eq(healthChecks.targetId, req.params.id)),
+    checks: (await ctx.db.select().from(healthChecks).where(eq(healthChecks.targetId, req.params.id))).map((c) => ({ ...c, config: shownConfig(c.kind, c.config) })),
   }));
 
   app.post<{ Params: { id: string }; Body: { kind: 'tcp' | 'http' | 'command'; config: Record<string, unknown>; subject?: string } }>('/api/v1/targets/:id/health-checks', {
@@ -214,8 +214,9 @@ export async function jobRoutes(app: FastifyInstance, ctx: AppContext) {
       : req.body.kind === 'http' ? { url: String(c.url), expectStatus: Number(c.expectStatus), insecureTls: !!c.insecureTls }
       : { command: String(c.command), expectExit: Number(c.expectExit) };
     const [row] = await ctx.db.insert(healthChecks).values({ targetId: t.id, subject: req.body.subject ?? '', kind: req.body.kind, config, createdBy: req.user!.id }).returning();
-    await audit(ctx, { userId: req.user!.id, action: 'health_check.create', subjectType: 'target', subjectId: t.id, zoneId: t.zoneId, details: { kind: row.kind, config } });
-    return { check: row };
+    // Item 65b: the audit log gets the kind and an address without its user part and query values, never the whole config.
+    await audit(ctx, { userId: req.user!.id, action: 'health_check.create', subjectType: 'target', subjectId: t.id, zoneId: t.zoneId, details: { kind: row.kind, ...checkSummary(row.kind, config) } });
+    return { check: { ...row, config: shownConfig(row.kind, row.config) } };
   });
 
   app.delete<{ Params: { id: string } }>('/api/v1/health-checks/:id', { schema: { params: idParam } }, async (req) => {
@@ -260,6 +261,18 @@ export async function jobRoutes(app: FastifyInstance, ctx: AppContext) {
     // Secret parameter values are replaced again here, whatever was stored (item 16.2).
     return redactValues(jobLogText({ ...job, params: publicParams(job.params) }, target ?? null, steps, logs), Object.values(openJobSecrets(ctx, job)));
   });
+}
+
+/** Item 65b: what is recorded about a health check: no user part or query values of an address, a command redacted. */
+export function checkSummary(kind: string, config: Record<string, unknown>): Record<string, unknown> {
+  if (kind === 'http') return { address: safeAddress(String(config.url ?? '')), expectStatus: config.expectStatus };
+  if (kind === 'tcp') return { port: config.port, ...(config.host ? { host: config.host } : {}) };
+  return { command: redactSecrets(String(config.command ?? '')), expectExit: config.expectExit };
+}
+
+/** A check's config as the API shows it: the stored address keeps its secrets, the one shown does not (item 65b). */
+export function shownConfig(kind: string, config: Record<string, unknown>): Record<string, unknown> {
+  return kind === 'http' ? { ...config, url: safeAddress(String(config.url ?? '')) } : config;
 }
 
 /** Job parameters as the API shows them: secret values (sealed) are replaced by their names (item 16.2). */

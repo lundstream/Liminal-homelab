@@ -72,14 +72,15 @@ export async function accountRoutes(app: FastifyInstance, ctx: AppContext) {
   app.post<{ Body: { code: string } }>('/api/v1/auth/second-factor/enable', { schema: { body: codeBody } }, async (req, reply) => {
     const me = req.user!;
     takeTry(me.id, reply);
-    const codes = await confirmSetup(ctx, me.id, req.body.code);
-    if (!codes) {
+    // Every other session was opened with the password alone: they end, as at a password change, in the same
+    // transaction that turns the factor on (item 65d).
+    const done = await confirmSetup(ctx, me.id, req.body.code, req.authSession!.id);
+    if (!done) {
       await audit(ctx, { userId: me.id, action: 'auth.second_factor_enable_failed', ip: req.ip });
       throw new HttpError(403, 'Wrong code. Type the six digits your authenticator app shows now for this account.');
     }
     codeLimit.succeed({ user: me.id });
-    // Every other session was opened with the password alone: they end, as at a password change.
-    const ended = await endOtherSessions(ctx.db, me.id, req.authSession!.id);
+    const { codes, otherSessionsEnded: ended } = done;
     // The code just typed counts as the step-up for the next minutes, on this session.
     await markStepUp(ctx.db, req.authSession!.id, ctx.clock.now());
     await audit(ctx, { userId: me.id, action: 'auth.second_factor_enabled', subjectType: 'user', subjectId: me.id, details: { otherSessionsEnded: ended }, ip: req.ip });

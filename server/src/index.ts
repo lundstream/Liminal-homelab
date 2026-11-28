@@ -6,7 +6,7 @@ import { SecretBox } from './lib/secretbox';
 import { createLogger, errorMessage } from './lib/log';
 import { systemClock, type AppContext } from './context';
 import { buildApp } from './http/app';
-import { ensureSetupToken, userCount, pruneSessions } from './auth/sessions';
+import { ensureSetupToken, setupTokenPath, userCount, pruneSessions } from './auth/sessions';
 import { startBackground } from './background';
 import { createProviderRegistry } from './providers/registry';
 import { seedDemoTrouble, seedDemoWorld } from './providers/fake/world';
@@ -93,8 +93,10 @@ async function main() {
 
   await seedDefaultRings(ctx);
   if ((await userCount(db)) === 0) {
-    const token = ensureSetupToken(cfg.dataDir);
-    log.warn(`No admin user yet. Open the web UI and use this setup token: ${token}`);
+    ensureSetupToken(cfg.dataDir);
+    // Item 65a (the second outside review): the token itself never goes into a log, which more than the owner may read
+    // (docker logs, a log collector). Only where to fetch it on this machine.
+    log.warn(`No admin user yet. Open the web UI and enter the setup token; on this machine, print it with: docker compose exec app node server/dist/cli.js setup-token (it is also in ${setupTokenPath(cfg.dataDir)})`);
   }
   await pruneSessions(db);
 

@@ -11,6 +11,7 @@ import { HttpError } from '../http/errors';
 import { BRAND } from '../brand';
 import { base32Decode, base32Encode, matchTotp, newTotpSecret, normaliseCode, otpauthUri } from './totp';
 import { encodeQr, qrRows } from '../lib/qr';
+import { endOtherSessions } from './sessions';
 
 export const RECOVERY_CODE_COUNT = 10;
 /** Crockford's base32: no I, L, O or U, so a code read aloud or from paper is not mistaken. */
@@ -58,18 +59,24 @@ export async function beginSetup(ctx: Ctx, user: { id: string; username: string 
  * Switches the second factor on when the code is right for the secret being set up, and returns the ten
  * recovery codes (shown once). Null when the code is wrong.
  */
-export async function confirmSetup(ctx: Ctx, userId: string, code: string): Promise<string[] | null> {
+export async function confirmSetup(ctx: Ctx, userId: string, code: string, keepSessionId?: string): Promise<{ codes: string[]; otherSessionsEnded: number } | null> {
   const [u] = await ctx.db.select({ secret: users.totpSecret, enabledAt: users.totpEnabledAt }).from(users).where(eq(users.id, userId));
   if (!u) throw new HttpError(404, 'No such user');
   if (u.enabledAt) throw new HttpError(409, 'The second factor is already on');
   if (!u.secret) throw new HttpError(409, 'Start the setup first: there is no secret to confirm');
   const step = matchTotp(base32Decode(ctx.box.open(u.secret, sealContext(userId))), normaliseCode(code), ctx.clock.now().getTime());
   if (step === null) return null;
-  // Only if the secret is still the one the code was checked against (a second setup in between).
-  const on = await ctx.db.update(users).set({ totpEnabledAt: ctx.clock.now(), totpLastStep: step })
-    .where(and(eq(users.id, userId), isNull(users.totpEnabledAt), eq(users.totpSecret, u.secret))).returning({ id: users.id });
-  if (!on.length) throw new HttpError(409, 'The setup changed meanwhile: start it again');
-  return replaceRecoveryCodes(ctx, userId);
+  // Only if the secret is still the one the code was checked against (a second setup in between). Item 65d (the second
+  // outside review): the factor goes on and every other session (opened with the password alone) ends in one
+  // transaction, and the update locks the user's row, which a sign-in reads again before it makes its session.
+  const ended = await ctx.db.transaction(async (tx) => {
+    const on = await tx.update(users).set({ totpEnabledAt: ctx.clock.now(), totpLastStep: step })
+      .where(and(eq(users.id, userId), isNull(users.totpEnabledAt), eq(users.totpSecret, u.secret!))).returning({ id: users.id });
+    if (!on.length) return null;
+    return keepSessionId ? endOtherSessions(tx, userId, keepSessionId) : 0;
+  });
+  if (ended === null) throw new HttpError(409, 'The setup changed meanwhile: start it again');
+  return { codes: await replaceRecoveryCodes(ctx, userId), otherSessionsEnded: ended };
 }
 
 /** A code from the app or a recovery code; each step and each recovery code is accepted only once. */
