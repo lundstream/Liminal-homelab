@@ -84,7 +84,7 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 58 | 59 | Three reported defects, each proven before it is fixed (brief continuation 9) | done (all three true; D-220 to D-222) |
 | 59 | 60 | The interface: health apart from the last job, short reasons, night contrast, wider updates dialog, the plan, certificates | done (D-223) |
 | 60 | 61 | What the texts say: what is held back after a rollback, what a container rollback restores, the entry text, the reviews | done (D-224) |
-| 61 | 62 | Close: review, gate, merge, stills, docs, tokens, lab left ready, final report | not started |
+| 61 | 62 | Close: review, gate, merge, stills, docs, tokens, lab left ready, final report | done (main b88e523, D-225) |
 | – | 10 | Proxmox host patching | on hold, waiting for real-machine test |
 
 ## 1. Skeleton and continuity files: done
@@ -770,7 +770,15 @@ main only through the gate in item 62. Stability first: what is not clearly safe
   restores the previous image and its configuration, not the data in volumes: now in the READMEs' table and the entry
   text too. The entry draft without editing notes or placeholder, with both films linked, 397 words. The two outside
   reviews in process.md and verktyg.md, with what each of the three defects turned out to be.
-- **62. Close: not started.**
+- **62. Close: done.** A separate reviewer found five things, four in the restore script (going back could be cut off
+  by a second signal; no restore was possible with no database; it cut the running app's connections; jobs in progress
+  were cut off by a swap or carried on from a backup) and one older one in the runner (a job claimed twice by the same
+  runner after its lease ran out); each fixed with a test, and the restore cases fail on the script before the review
+  (D-225). The gate passed twice: c9-close on 82b480a, and after two wordings the stills showed were fixed, c9-close2
+  on df61d4b; the ten restore cases ran on lab-app's database under a snapshot. The demo from a fresh clone rolled its
+  failing job back. `next` merged into main (b88e523); gitleaks over all branches: 58 findings, the 56 known harmless
+  ones and the two new gates' host key fingerprints; no lab secret in any version. Stills E-01 to E-07 and E-09 taken
+  again (E-08 kept). 563 tests, 546 passed, 17 skipped.
 
 ### 9. Notifications and the weekly report: done
 - Mail settings under Settings: SMTP host, port, security (TLS, STARTTLS, none),
