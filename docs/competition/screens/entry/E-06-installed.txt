@@ -2,6 +2,6 @@ E-06-installed.png
 
 Programinventariet: ett paket (libssl3t64) på varje maskin som har det, versionerna sida vid sida, den väntande uppdateringen och de CVE:er den rättar. Läst vid tillståndsinsamlingen (dpkg, rpm, Windows register), bara läsning.
 
-Tagen 2026-11-28T00:02:12.892Z (UTC), nattema, 1360 px bred, med koden från incheckningen 82b480a.
+Tagen 2026-11-28T00:16:27.554Z (UTC), nattema, 1360 px bred, med koden från incheckningen df61d4b.
 Det riktiga labbet: appen på lab-app (VM 9001 på den lånade Proxmox VE noden pve-p1), riktiga maskiner, inget låtsat.
 Inga fel i webbläsarens konsol medan den togs.

@@ -1,7 +1,7 @@
 E-04-wall.png
 
-Väggvyn: statussidan för en skärm på väggen, i helskärm, med stor text i nattutseende, som uppdaterar sig själv. Bara korta meningar och klockslag, inga kommandon och inga jobbnummer; en frisk maskin vars senaste jobb rullades tillbaka står bland de friska med det och klockslaget bredvid namnet.
+Väggvyn: statussidan för en skärm på väggen, i helskärm, med stor text i nattutseende, som uppdaterar sig själv. Bara korta meningar och klockslag, inga kommandon och inga jobbnummer: på varje kort först hur maskinen mår nu, under det vad dess senaste jobb gjorde. Här behöver lab-linux och lab-win en titt för att en väntande uppdatering rättar sårbarheter som utnyttjas, och deras senaste jobb rullades tillbaka och klarade kontrollen igen.
 
-Tagen 2026-11-28T00:02:07.583Z (UTC), nattema, 1360 px bred, med koden från incheckningen 82b480a.
+Tagen 2026-11-28T00:16:22.010Z (UTC), nattema, 1360 px bred, med koden från incheckningen df61d4b.
 Det riktiga labbet: appen på lab-app (VM 9001 på den lånade Proxmox VE noden pve-p1), riktiga maskiner, inget låtsat.
 Inga fel i webbläsarens konsol medan den togs.

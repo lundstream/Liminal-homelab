@@ -2,6 +2,6 @@ E-05-updates-cves.png
 
 De väntande uppdateringarna för lab-linux och de CVE:er de rättar: de som utnyttjas enligt CISA:s katalog först, varje uppgift med sin källa (Debians säkerhetsspårare) och när den hämtades. Sårbarhetsbevakningen läste dem i labbet i punkt 47 från adresser som ägaren godkänt; den är avstängd igen, och uppgifterna står kvar med sin hämtningstid.
 
-Tagen 2026-11-28T00:02:10.089Z (UTC), nattema, 1360 px bred, med koden från incheckningen 82b480a.
+Tagen 2026-11-28T00:16:24.558Z (UTC), nattema, 1360 px bred, med koden från incheckningen df61d4b.
 Det riktiga labbet: appen på lab-app (VM 9001 på den lånade Proxmox VE noden pve-p1), riktiga maskiner, inget låtsat.
 Inga fel i webbläsarens konsol medan den togs.

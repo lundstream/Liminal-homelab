@@ -81,6 +81,18 @@ that fails on 4d22fac before anything was changed (D-220 to D-222).
   8080 under the documented project name: it started, signed in as demo, and *Patch now* on web-lab failed its health
   check and rolled back in 26 seconds ("Rolled back: web-lab is back in its earlier state and healthy"). Still E-09 was
   taken from it. Its containers and image removed afterwards.
+- **Real, on the lab: the release gate**, twice. `c9-close` on 82b480a (28 November 00:56 to 01:01 Swedish time) and,
+  after two wordings were fixed, `c9-close2` on df61d4b (01:10 to 01:16): scenario B on lab-linux exactly as the guide
+  says, "Rolled back after a failed health check; healthy again", **checked from outside** each time: `qmsnapshot`,
+  `qmrollback`, `qmstart` by `liminal@pve` OK; kernel 6.12.41, libc6 2.41-12, openssh-server 1:10.0p1-7 as before, 125
+  upgradable, marker check 0; 126 held in the app, then offered again. The apt timers stayed off (D-195). Pictures
+  `gate-c9-close-*` and `gate-c9-close2-*` in docs/competition/screens/real/.
+- **Real, on the lab: the extended restore checks** on lab-app (df61d4b, after a snapshot `before-62` of VM 9001; 01:16:45
+  to 01:20:00): all ten cases of `restore-checks.sh` on the lab's real database, `ALL RESTORE CHECKS PASSED`. **Checked
+  from outside** after it: `selfCheck` ok, and signed in, lab-linux with its 126 pending updates. lab-app rolled back to
+  `before-62` and the snapshot deleted.
+- **Stills** E-01 to E-07 taken again from the lab after `c9-close2` (job 59ac9166), E-09 from the fresh demo; E-08 (the
+  plan) kept, since the lab has no ring members.
 
 ## 2026-11-27 and 28, brief continuation 8: items 52 to 58 (branch next)
 
