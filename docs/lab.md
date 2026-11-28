@@ -119,9 +119,9 @@ check free memory and free space on `local-lvm` before creating.
 
 | VM | Snapshot | When |
 | --- | --- | --- |
-| 9002 `lab-linux` | `before-test` | taken again at the close of item 58 (27 November, 11:06), after rolling back to the one of item 51 (06:38), itself taken after rolling back to the one of item 43, itself taken after rolling back to the one of item 34, itself taken (D-195) right after rolling back to the first one (scenario A step 3, 2026-11-25 21:55), so the same starting point: the `liminal` user, its sudo rule and the app's key in place, 125 upgradable packages (126 updates in the app: the new kernel adds one package), the apt timers off, no RAM state |
-| 9003 `lab-win` | `before-test` | taken again at the close of item 58 (27 November, 11:06), after rolling back to the one of item 51 (06:38), itself taken after rolling back to the one of item 43, itself taken after rolling back to the one of item 34, itself taken right after rolling back to the first one (after scenario C step 2, D-168, 2026-11-25 23:25): OpenSSH limited to lab-app, the app's key in place, updates pending (5 in the app at the close), no helper yet, no RAM state. Taken at 22:49 (Swedish time), lab-linux's at 22:49 too, lab-app's right after |
-| 9001 `lab-app` | `before-test` | taken last at the close of item 58 (27 November, 11:07): the app on `main` (ba358ff, the merge of `next` after its gate c8-close), tidied as section 4 says, lab-linux and lab-win at their new `before-test` and collected; file systems frozen by the guest agent, no RAM state. The first one (end of item 28, the code of `item-16`) was replaced |
+| 9002 `lab-linux` | `before-test` | taken again at the close of item 67 (28 November, 04:14) after rolling back to the one of item 62 (01:43), itself taken again at the close of item 58 (27 November, 11:06), after rolling back to the one of item 51 (06:38), itself taken after rolling back to the one of item 43, itself taken after rolling back to the one of item 34, itself taken (D-195) right after rolling back to the first one (scenario A step 3, 2026-11-25 21:55), so the same starting point: the `liminal` user, its sudo rule and the app's key in place, 125 upgradable packages (126 updates in the app: the new kernel adds one package), the apt timers off, no RAM state |
+| 9003 `lab-win` | `before-test` | taken again at the close of item 67 (28 November, 04:14) after rolling back to the one of item 62 (01:43), itself taken again at the close of item 58 (27 November, 11:06), after rolling back to the one of item 51 (06:38), itself taken after rolling back to the one of item 43, itself taken after rolling back to the one of item 34, itself taken right after rolling back to the first one (after scenario C step 2, D-168, 2026-11-25 23:25): OpenSSH limited to lab-app, the app's key in place, updates pending (5 in the app at the close), no helper yet, no RAM state. Taken at 22:49 (Swedish time), lab-linux's at 22:49 too, lab-app's right after |
+| 9001 `lab-app` | `before-test` | taken last at the close of item 67 (28 November, 04:14): the app on `main` f2fd8ea, tidied as section 4 says; before that at the close of item 58 (27 November, 11:07): the app on `main` (ba358ff, the merge of `next` after its gate c8-close), tidied as section 4 says, lab-linux and lab-win at their new `before-test` and collected; file systems frozen by the guest agent, no RAM state. The first one (end of item 28, the code of `item-16`) was replaced |
 
 The app's own `liminal_…` snapshots come and go with its jobs (kept 24 hours after success,
 7 days after trouble, then deleted by the app).
@@ -254,24 +254,29 @@ Everything below runs on the owner's workstation from the repository folder, wit
 
 ## 4. Resetting a scenario
 
-### How the lab was left (2026-11-28, close of item 62)
+### How the lab was left (2026-11-28, close of item 67)
 
-All three VMs are running, each at a `before-test` taken at the very end (28 November, 01:43:37 to 01:43:50
-Swedish time). lab-linux and lab-win were rolled back to their earlier `before-test` first (lab-win started in
-the Windows recovery screen and was sent on with *Continue*, section 4), collected through the app on `main`
-(b88e523, the merge of `next` after its gate c9-close2), and left there. lab-app was rolled back twice to a
-snapshot of its own during items 59 and 62 (`before-59b`, `before-62`, both deleted), then given `main` with the
-README's update. Items 59 to 62 added nothing to the host itself (section 2, *Added in items 59 to 62*). The
-table below is as checked through the app's API at the end: every ring without members, *Software installation*
-and *Reports* on, the three modules that fetch from the internet off, the second factor off, the morning
-message off. The rest of this section, written at the close of item 58, still holds. Earlier, at the close of item 51:
+All three VMs are running, each at a `before-test` taken at the very end (28 November, 04:14:30 to 04:14:34
+Swedish time). lab-linux and lab-win were rolled back to their earlier `before-test` first (lab-win started
+normally this time: its guest agent answered within seconds), collected through the app on `main` (f2fd8ea, the
+merge of `next` after its gate c10-close: lab-linux 126 pending, 47 security, none held; lab-win 5 pending, none
+held), and left there; lab-linux's apt timers are off, it has no marker and no lock. lab-app was rolled back twice
+to a snapshot of its own during items 64 and 67 (`before-64`, `before-67`, both deleted), then given `main` with the
+README's update, whose new check accepted it (the commit runs, its own check ok). Items 63 to 67 added nothing to
+the host itself (section 2, *Added in items 63 to 67*). As checked through the app's API at the end: every machine
+in no ring (the rings "Lab nightly", "Lab windows" and the new "Lab c10 window" without members), *Software
+installation* and *Reports* on, the three modules that fetch from the internet off, the second factor off, the
+morning message off, no active job. The app's `liminal_…` snapshots of earlier sessions are still on 9002 (20) and
+9003 (11), as the paragraph after the table says; the one of this session's gate (on 9002) is known to the app and
+deleted when its time is up. The rest of this section, written at the close of item 62, still holds. At the close of
+item 62: all three at a `before-test` of 01:43, lab-app on `main` b88e523. Earlier, at the close of item 51:
 everything items 46 and 48 added to the host (lab-fresh,
 lab-ubuntu, lab-dnf, lab-nosnap, lab-pbs, the storages `lab-pbs` and `lab-nosnap`, their seeds and
 images) was removed before (section 2); nothing else that this session made remains on the host.
 
 | VM | State | In the app |
 | --- | --- | --- |
-| 9001 `lab-app` | `main` (b88e523, the merge of `next` after its gate c9-close2), deployed with the README's update, which also installs the updater of item 56; modules *Software installation* and *Reports* on, *Vulnerability watch*, *Log analysis* and *Outside services* off, no module address confirmed; the second factor off, the morning message off, no address confirmed for the app's own updates; `before-test` taken right after (section 2) | targets `pve-p1` (inventory only, D-179), `lab-linux`, `lab-win`, none in a ring, so nothing is patched by itself (the rings "Lab nightly" and "Lab windows" are there without members); no backup server (Settings, Backups empty), no ntfy or Discord channel, Portals: the node and the app's own address, not on the wall view; the script `scenario-d` (its schedule pinned to v1, which passed last), the packages `Scenario E` and `7-Zip` and the five schedules of item 28, all *Only when you click Run now*; Reports: schedule off, and Settings, Language model names the owner's model behind the relay of item 33, which is closed; Settings, This app: the last scan of its own image, 52 high and none with a fix |
+| 9001 `lab-app` | `main` (f2fd8ea, the merge of `next` after its gate c10-close), deployed with the README's update, which also installs the updater of item 56; modules *Software installation* and *Reports* on, *Vulnerability watch*, *Log analysis* and *Outside services* off, no module address confirmed; the second factor off, the morning message off, no address confirmed for the app's own updates; `before-test` taken right after (section 2) | targets `pve-p1` (inventory only, D-179), `lab-linux`, `lab-win`, none in a ring, so nothing is patched by itself (the rings "Lab nightly", "Lab windows" and "Lab c10 window" are there without members); no backup server (Settings, Backups empty), no ntfy or Discord channel, Portals: the node and the app's own address, not on the wall view; the script `scenario-d` (its schedule pinned to v1, which passed last), the packages `Scenario E` and `7-Zip` and the five schedules of item 28, all *Only when you click Run now*; Reports: schedule off, and Settings, Language model names the owner's model behind the relay of item 33, which is closed; Settings, This app: the last scan of its own image, 52 high and none with a fix |
 | 9002 `lab-linux` | at `before-test`: 125 upgradable packages, the apt timers off, no marker | 126 updates pending (47 security), none held, no health check; its installed list read from dpkg (item 49) |
 | 9003 `lab-win` | at `before-test`: OpenSSH and the app's key, no helper | 5 updates pending (2 security), none held: KB890830, held since item 27, was offered again during item 36. Windows Update's list changes on its own between collections; its installed list read from the registry (item 49) |
 

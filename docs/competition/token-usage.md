@@ -1,7 +1,7 @@
 # Tokenanvändning, uppmätt
 
 Den här filen skrivs av `scripts/token-usage.ps1` och ska inte redigeras för hand.
-Senast skapad: 2026-11-28 01:45. Källa: Claude Codes egna sessionsloggar på
+Senast skapad: 2026-11-28 04:16. Källa: Claude Codes egna sessionsloggar på
 arbetsstationen. Räknat från 2026-11-20, för sessioner som nämner `Liminal-homelab`,
 och för underagenter (subagents) som de sessionerna startade. Varje svar från modellen räknas
 en gång. Planering i chatt utanför Claude Code ingår inte.
@@ -33,8 +33,10 @@ som startade den.
 | `agent-a49402aa9acfbd88a` | `59b4f97d` | Item 57: public demo variant | 2026-11-27 07:47 | 2026-11-27 09:12 | claude-opus-5-5 | 211 | 430 | 269 490 | 646 702 | 74 380 112 | 75 296 734 |
 | `agent-acd2c79322dac7241` | `59b4f97d` | Item 58a: security review of next | 2026-11-27 09:49 | 2026-11-27 10:14 | claude-opus-5-5 | 69 | 142 | 66 875 | 308 580 | 12 032 486 | 12 408 083 |
 | `agent-a9a734e1831474a2d` | `59b4f97d` | Verify README and video caption claims | 2026-11-27 09:49 | 2026-11-27 09:58 | claude-opus-5-5 | 63 | 128 | 43 572 | 229 293 | 10 533 045 | 10 806 038 |
-| `afd8beab` |  |  | 2026-11-27 23:13 | 2026-11-28 01:45 | claude-opus-5-5 | 515 | 1 050 | 372 039 | 768 924 | 257 315 681 | 258 457 694 |
+| `afd8beab` |  |  | 2026-11-27 23:13 | 2026-11-28 01:48 | claude-opus-5-5 | 533 | 1 086 | 388 233 | 786 683 | 271 805 941 | 272 981 943 |
 | `agent-a4fb5b9a2ba6aa8be` | `afd8beab` | Review session 9 changes | 2026-11-28 00:21 | 2026-11-28 00:37 | claude-opus-5-5 | 74 | 150 | 76 124 | 264 089 | 13 700 429 | 14 040 792 |
+| `db8e39b2` |  |  | 2026-11-28 02:31 | 2026-11-28 04:15 | claude-opus-5-5 | 370 | 756 | 361 906 | 734 380 | 186 923 133 | 188 020 175 |
+| `agent-aae3cfa5f0af20c23` | `db8e39b2` | Review session changes vs promises | 2026-11-28 03:22 | 2026-11-28 03:35 | claude-opus-5-5 | 62 | 124 | 75 849 | 284 981 | 11 599 273 | 11 960 227 |
 
 ## Per session med dess underagenter
 
@@ -49,7 +51,8 @@ Så räknar ccusage en session; summan ska stämma med `npx ccusage@latest sessi
 | `8ee733ee` | 2 | 2026-11-26 23:15 | 2026-11-27 01:47 | 640 | 1 294 | 535 791 | 1 170 859 | 311 422 509 | 313 130 453 |
 | `6dc5f002` | 3 | 2026-11-27 02:01 | 2026-11-27 06:48 | 1 483 | 2 996 | 1 207 077 | 2 702 529 | 620 731 247 | 624 643 849 |
 | `59b4f97d` | 4 | 2026-11-27 07:32 | 2026-11-27 11:11 | 1 314 | 2 664 | 1 278 336 | 3 054 942 | 547 246 756 | 551 582 698 |
-| `afd8beab` | 1 | 2026-11-27 23:13 | 2026-11-28 01:45 | 589 | 1 200 | 448 163 | 1 033 013 | 271 016 110 | 272 498 486 |
+| `afd8beab` | 1 | 2026-11-27 23:13 | 2026-11-28 01:48 | 607 | 1 236 | 464 357 | 1 050 772 | 285 506 370 | 287 022 735 |
+| `db8e39b2` | 1 | 2026-11-28 02:31 | 2026-11-28 04:15 | 432 | 880 | 437 755 | 1 019 361 | 198 522 406 | 199 980 402 |
 
 ## Per dag
 
@@ -61,8 +64,8 @@ Så räknar ccusage en session; summan ska stämma med `npx ccusage@latest sessi
 | 2026-11-25 | 1 446 | 843 672 | 1 630 308 | 378 074 243 | 380 549 669 |
 | 2026-11-26 | 3 914 | 1 409 179 | 3 194 108 | 758 954 408 | 763 561 609 |
 | 2026-11-27 | 6 906 | 3 035 199 | 6 956 472 | 1 479 689 679 | 1 489 688 256 |
-| 2026-11-28 | 730 | 246 046 | 566 856 | 197 958 524 | 198 772 156 |
-| **Totalt** | **15 128** | **7 122 200** | **14 914 957** | **3 319 575 598** | **3 341 627 883** |
+| 2026-11-28 | 1 646 | 699 995 | 1 603 976 | 410 971 190 | 413 276 807 |
+| **Totalt** | **16 044** | **7 576 149** | **15 952 077** | **3 532 588 264** | **3 556 132 534** |
 
-Nytt arbete (indata, utdata och skrivning till cache): 22 052 285 token.
+Nytt arbete (indata, utdata och skrivning till cache): 23 544 270 token.
 Förklaringen av cacheläsningar finns i `tokens.md`.

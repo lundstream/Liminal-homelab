@@ -224,6 +224,28 @@ inte svara, så varje oklarhet fick ett beslut i `decisions.md` (D-220 och fram�
 | 01.20 | b88e523 | `next` gick in i `main` med en sammanslagning. Gitleaks över alla grenar: 58 fynd, de 56 kända ofarliga och de två nya grindarnas fingeravtryck för värdnycklar; inget värde ur labbets hemliga filer i någon version. |
 | 01.34 till 01.44 | | Labbet lämnades i sitt vanliga läge: `main` på `lab-app`, `lab-linux` och `lab-win` återställda och insamlade, inga ringar med medlemmar, modulerna som hämtar från internet avstängda, den andra faktorn och morgonbrevet av, nya ögonblicksbilder `before-test` på alla tre. `lab-win` startade i Windows återställningsskärm och fick fortsätta med Enter. |
 
+### Session 10: 28 november 2026 från kl. 02.31: den andra granskningen utifrån, det sista som ändrar koden
+
+Uppdraget (`docs/brief-continuation-10.md`) innehöll inga nya funktioner. Ägaren hade låtit ChatGPT granska koden på
+`main` vid b7083fc igen, utan att köra den, mot sex löften som produkten ger. Varje påstående prövades med ett test, eller
+genom att läsa koden, innan något ändrades. De som stämde i punkt 63 till 65 rättades med den minsta ändring som räckte,
+och hellre en vägran än en ny mekanism; de i punkt 66 skrevs ner som kända begränsningar. Ägaren sov och kunde inte
+svara, så varje oklarhet fick ett beslut i `decisions.md` (D-226 och framåt). Allt gjordes på grenen `next`.
+
+| Tid | Commit | Vad som hände |
+| --- | --- | --- |
+| 02.31 till 02.39 | fca19fb | Uppdraget sparas ordagrant och punkterna läggs in i planen. |
+| 02.39 till 02.58 | a1261ca | Punkt 63: sju påståenden om jobb, skyddsnät och fönster, alla sanna, visade med tester som fallerar på b7083fc. Värst: när en maskin länkades om under ett jobb lästes en annan gästs säkerhetskopia tillbaka över fel maskin. Rättat med transaktioner, en sista vakt före varje ändring, en ny kontroll av fönstret och radlås (D-226). |
+| 02.58 till 03.18 | 0b50d16 | Punkt 64: återläsningen och uppdateringen av appen själv, fyra sanna påståenden. Installationstestet kördes med det gamla och det nya skriptet; det gamla föll i de nya fallen, det nya klarade alla (D-227). |
+| 03.18 till 03.20 | bd95c35, c82a63e | Punkt 65: inloggning, hemligheter och demon, fem sanna påståenden, alla rättade (D-228). Punkt 66: `docs/known-limitations.md`, och löftet om skyddsnät säger nu exakt vad som gäller (D-229). |
+| 03.20 till 03.28 | d1148b3 | De femton fallen för återläsningen kördes på labbets appmaskin under en ögonblicksbild, som maskinen sedan återställdes till. |
+| 03.22 till 03.44 | c03da7b | Punkt 67: en separat granskare hittade tre fel till, alla rättade med tester, och en mycket ovanlig sak skrevs ner som begränsning 6 (D-230). |
+| 03.45 till 03.50 | | Grinden c10-close på `next`: scenario B i labbet återställt och friskt, kontrollerat utifrån, apt-tidtagarna kvar avstängda. Demon från en ny klon rullade tillbaka sitt fallerande jobb på 26 sekunder, och dess kommandorad vägrade allt. |
+| 03.50 till 03.56 | | Två körningar till i labbet: en uppdatering vars ögonblicksbild Proxmox vägrade slutade innan något ändrats, och ett jobb vars fönster stängde före dess första ändring avbröts utan att röra maskinen. |
+| 03.56 till 04.08 | cc5b9bb | Fall 14 för återläsningen på labbets appmaskin: det föll med skriptet från före granskarens rättelse och klarades med det nya. Appmaskinen återställdes efteråt. |
+| 04.10 | f2fd8ea | `next` gick in i `main` med en sammanslagning. Gitleaks över alla grenar: 59 fynd, de 58 kända ofarliga och den nya grindens fingeravtryck för en värdnyckel; inget värde ur labbets hemliga filer i någon version. |
+| 04.11 till 04.15 | | Labbet lämnades i sitt vanliga läge: `main` på `lab-app`, `lab-linux` och `lab-win` återställda och insamlade, inga ringar med medlemmar, modulerna som hämtar från internet avstängda, den andra faktorn och morgonbrevet av, nya ögonblicksbilder `before-test` på alla tre. |
+
 ## Det som gick fel
 
 Riktiga problem, hur de upptäcktes och hur de löstes. Inget här är påhittat; varje

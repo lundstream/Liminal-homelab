@@ -3527,3 +3527,11 @@ one smaller point; each defect is fixed with a test that fails without the fix.
   back to. The demo from a fresh clone of `next` rolled its failing job back in 26 seconds, and its command line refused
   every administrative command. The first window run stopped on a closed keep-alive connection after a minute's wait;
   the script now sends such a request once more (`again`).
+- *The close*: `next` merged into main with a merge commit (f2fd8ea) after the gate; the pinned gitleaks over all branches:
+  59 findings, the 58 known harmless ones (public host-key fingerprints in the lab's transcripts, made-up test values, the
+  test TLS fixtures and a private-key stub) and one new of the same class, the gate's preflight transcript with lab-linux's
+  host-key fingerprint; a search of every commit and the tree for each secret value of `.dev/lab/` (passwords, the token
+  secret, the private keys, the app's key) found none. The lab left in its normal state (docs/lab.md, section 4). Tokens of
+  this session, measured at 04.15:47: 199 980 402 by the script and by ccusage alike, 55,76 USD list price. Left for the
+  owner, since the permission system refused their removal: the Docker volumes `liminal-install-test-c10old` and
+  `-c10new` and the folder `.dev/fresh-c10` (the final report has the commands).
