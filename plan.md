@@ -88,7 +88,7 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 62 | 63 | Jobs, the safety net and the window: seven reported defects, each proven before it is fixed (brief continuation 10) | done (all seven true; D-226) |
 | 63 | 64 | Restoring and updating the app itself: four reported defects | in progress (fixed and tested; the restore cases on lab-app follow) |
 | 64 | 65 | Sign-in, secrets and the demo: five reported defects | done (all five true; D-228) |
-| 65 | 66 | Limitations written down, not fixed: docs/known-limitations.md, and the promises made true | not started |
+| 65 | 66 | Limitations written down, not fixed: docs/known-limitations.md, and the promises made true | done (all four true; D-229) |
 | 66 | 67 | Close: review, gate with two more real runs, merge, gitleaks, docs, tokens, lab left ready, final report | not started |
 | – | 10 | Proxmox host patching | on hold, waiting for real-machine test |
 
@@ -817,11 +817,14 @@ through the gate in item 67. Stability first: a fix that is not clearly safe is 
   the account before the second factor went on makes no session (re-read `FOR UPDATE` in the session's transaction);
   turning it on ends the other sessions in the same transaction. e. The admin command line refuses everything in demo
   mode before a database is opened. 588 tests, 571 passed, 17 skipped.
-- **66. Limitations written down: not started.** docs/known-limitations.md (English, linked from both READMEs and
-  SECURITY.md) and its Swedish mirror in process.md: a remote action cannot be taken back by a lost lease (and a runner
-  that no longer owns its job stops driving it, if safe); the self-update's two ways back that do not work (marked
-  experimental); the Windows helper's install without a safety net; the two deliberate exceptions to the safety net, and
-  every text that promises it without exception made true.
+- **66. Limitations written down: done (D-229).** All four claims were true. docs/known-limitations.md (English,
+  linked from both READMEs and SECURITY.md; mirrored in Swedish in process.md) says for each what can happen, when, how
+  likely it is, what the owner sees and what to do: a remote action that a lost lease cannot take back (a test shows the
+  second reboot; the one change: a runner that finds it lost its job stops driving it); the self-update's two ways back
+  that need the owner (now marked experimental in the interface, the READMEs and its doc, its failure naming the
+  snapshot); the Windows helper's install without a safety net (its plan and dialog say so now); and the two deliberate
+  exceptions. The opening of both READMEs, the patch dialog and the software module's permission text now say exactly
+  what is promised.
 - **67. Close: not started.** A separate reviewer against the six promises; the gate with the real scenario B, a patch
   whose snapshot fails for real and a job whose window closes before its first change; the demo from a fresh clone;
   merge, gitleaks over all branches, the Swedish texts, tokens, the lab left in its normal state, the final report.

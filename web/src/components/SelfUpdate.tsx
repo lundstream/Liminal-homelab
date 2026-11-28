@@ -32,13 +32,19 @@ export function SelfUpdateCard() {
   const notOffered = (u.tags?.tags ?? []).filter((t) => !t.offered);
   return (
     <div className="card pad">
-      <h2 style={{ marginTop: 0 }}>Update this app</h2>
+      <h2 style={{ marginTop: 0 }}>Update this app <Badge kind="warn">experimental</Badge></h2>
       <p className="small muted">
         Like your machines: a snapshot of the app&apos;s own VM in Proxmox first, then the update, a check from outside, and a rollback of its own
         VM when the check fails. Only for an installation that runs in a Proxmox guest the app reaches with its own token, and only to a version
         tag of the repository it was cloned from, fetched and verified by this machine after you confirm that address. How it works and what can
         go wrong: docs/self-update.md.
       </p>
+      <div className="alert warn small">
+        Experimental. Two ways back do not work by themselves yet: when the new version leaves the database unreadable for the previous one, the
+        rollback cannot be asked for; and when the app&apos;s own check fails only after the updater&apos;s check passed, nobody asks for it. The
+        snapshot is still there in both cases, and the job says so: roll the VM back to it in Proxmox (docs/known-limitations.md has the commands).
+        The update by hand (deploy/update.sh) keeps working beside it.
+      </div>
       <ErrorNote error={act.error} />
       <dl className="kv small section">
         <dt>Runs</dt><dd>{u.running.version}{u.running.commit ? ` · commit ${u.running.commit.slice(0, 12)}` : ''}</dd>

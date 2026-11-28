@@ -170,7 +170,7 @@ function dyingWhen(base: TestContext, diesWhen: () => Promise<boolean>) {
       return Reflect.get(t, p, recv);
     },
   });
-  return { ctx: { ...base, db } as TestContext, isDead: () => dead };
+  return { ctx: { ...base, db } as TestContext, isDead: () => dead, kill: () => { dead = true; } };
 }
 
 /** Runs a first runner until it dies, then a second one after the first one's lease ran out; the job's end. */
@@ -241,6 +241,29 @@ test('63a: a script approved to run without a safety net still runs (the deliber
   const end = await runToEnd(j.id);
   assert.equal(end.status, 'succeeded', `${end.status}: ${end.summary}`);
   assert.equal(ctx.world.calls.filter((c) => c.startsWith('linux:runAction:docker01')).length > 0, true);
+});
+
+test('66a, written down (docs/known-limitations.md 1): a runner that dies after issuing a reboot is followed by a second reboot', async () => {
+  ctx.world.host('docker01').rebootAfterApply = true;
+  const j = await patchJob();
+  const dying = dyingWhen(ctx, async () => false);
+  const { executor } = await ctx.executors.forZone(docker01.zoneId);
+  const original = executor.reboot.bind(executor);
+  // The process dies right after the reboot was sent, before the step's notes say so.
+  executor.reboot = async (...a: Parameters<typeof executor.reboot>) => {
+    await original(...a);
+    dying.kill();
+  };
+  try {
+    await new JobRunner(dying.ctx, { pollScale: 0 }).drain().catch(() => undefined);
+  } finally {
+    executor.reboot = original;
+  }
+  assert.ok(dying.isDead());
+  ctx.clock.advance(6 * 60_000);
+  const end = await runToEnd(j.id, new JobRunner(ctx, { pollScale: 0 }));
+  assert.equal(end.status, 'succeeded', `${end.status}: ${end.summary}`);
+  assert.equal(ctx.world.calls.filter((c) => c === 'linux:reboot:docker01').length, 2, 'the machine was rebooted twice: this is the limitation');
 });
 
 // ---- b. a manual container update "in the next window" --------------------------------------------------------------

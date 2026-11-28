@@ -81,8 +81,8 @@ export function PatchDialog({ target, onClose }: { target: Target; onClose: () =
     <Modal title={`Patch ${target.name}`} onClose={onClose} footer={<button onClick={onClose}>Cancel</button>}>
       <ErrorNote error={error} />
       <p className="small muted">
-        Every job takes a safety net first (a Proxmox snapshot, or a verified backup), and rolls back by itself if the health check fails
-        afterwards. A dry run only checks and prints the plan.
+        Every patch job takes a safety net first (a Proxmox snapshot, or a verified backup), and rolls back by itself if the health check fails
+        afterwards; a domain controller with other domain controllers is stopped and left for you instead. A dry run only checks and prints the plan.
       </p>
       <div className="stack">
         <button onClick={() => start(true, 'now')} disabled={busy}>Dry run now: check and show the plan</button>
@@ -187,6 +187,7 @@ export function HelperDialog({ target, onClose }: { target: Target; onClose: () 
         </dl>
       )}
       <p className="small muted">Anyone who can write to its job folders can run code as SYSTEM; that is why only SYSTEM and Administrators can. To remove it, run uninstall.ps1 from deploy/windows/helper.</p>
+      <div className="alert info small">No safety net for this one: installing the helper takes no snapshot or backup and is not rolled back if it fails. It writes only its own folder and scheduled task, and the uninstall script removes both.</div>
       {info.data && (
         <>
           <details><summary className="small">Runner script</summary><pre className="log">{info.data.runner}</pre></details>

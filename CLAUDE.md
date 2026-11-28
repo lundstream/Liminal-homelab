@@ -284,6 +284,9 @@ machines. Put it in a repo-root `.env` file or the environment.
   check is on `STEP_UP_ROUTES`. A session is made only in a transaction that re-reads the user `FOR UPDATE` and finds
   its password hash and second-factor state as the sign-in began (`Began`); turning the factor on ends the other
   sessions in the same transaction. `cli.js` refuses every command when `LIMINAL_DEMO=1`, before any config or database.
+- Item 66 (D-229): what the app does not promise is in docs/known-limitations.md (linked from both READMEs and
+  SECURITY.md); a text that promises a safety net says "patching never changes a machine without a verified safety
+  net" and names the two deliberate exceptions, never "nothing changes without one". The self-update is experimental.
 - Item 60 (D-223): a status reason with `about: 'last-job'` is what the last job did (a rollback that passed its check
   again, the versions it held back): told after the health now, never deciding the row. Anything that leaves a machine
   not healthy (a check failing after a rollback, a failed or stopped job) stays a reason of the health now. Give a

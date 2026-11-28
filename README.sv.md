@@ -3,10 +3,14 @@
 [English](README.md)
 
 Liminal Homelab håller maskinerna i ditt hemmalabb uppdaterade utan att du behöver vakta dem:
-virtuella maskiner och LXC-containrar i Proxmox, Linux- och Windowsgäster, Dockercontainrar. Före
-varje ändring tar appen en ögonblicksbild eller en kontrollerad säkerhetskopia, kontrollerar maskinen
-efteråt, och om kontrollen misslyckas rullar den själv tillbaka maskinen och håller inne
-uppdateringen som förstörde den.
+virtuella maskiner och LXC-containrar i Proxmox, Linux- och Windowsgäster, Dockercontainrar.
+Uppdateringar ändrar aldrig en maskin utan ett kontrollerat skyddsnät: först en ögonblicksbild eller
+en kontrollerad säkerhetskopia, sedan en kontroll av maskinen efteråt, och om kontrollen misslyckas
+rullar appen själv tillbaka maskinen och håller inne de versioner som ingick i körningen som
+misslyckades. Ett skript eller en installation på en maskin som inte kan få något skyddsnät körs bara
+efter att du har godkänt att det körs utan, och en domänkontrollant som har andra domänkontrollanter
+bredvid sig rullas inte tillbaka av sig själv. Det appen inte lovar:
+[docs/known-limitations.md](docs/known-limitations.md) (på engelska).
 
 ![En riktig återställning på en Proxmoxnod i labbet: 126 uppdateringar installeras, hälsokontrollen fallerar, den virtuella maskinen rullas tillbaka till sin ögonblicksbild och kontrolleras igen](docs/competition/screens/real/B7-rollback-night.gif)
 
@@ -91,7 +95,7 @@ söka efter en maskin, ett paket, en CVE, ett jobb eller en inställning. Mer:
 | Dockercontainer | den förra avbildningen och containerns inställningar sparas | den förra avbildningen och inställningarna läggs tillbaka; data i volymer rullas inte tillbaka |
 | En maskin som inte är en gäst i Proxmox | inget | ett uppdateringsjobb stannar innan det ändrar något |
 | Själva Proxmoxnoden | | inte i den här versionen: dess uppdateringar visas men installeras inte |
-| Appen själv, i en virtuell maskin i Proxmox som den når med sin egen token | en ögonblicksbild av sin egen maskin | Proxmox rullar tillbaka maskinen på begäran av den version som fungerade ([docs/self-update.md](docs/self-update.md)) |
+| Appen själv, i en virtuell maskin i Proxmox som den når med sin egen token (på försök) | en ögonblicksbild av sin egen maskin | Proxmox rullar tillbaka maskinen på begäran av den version som fungerade ([docs/self-update.md](docs/self-update.md)); i två fall måste du rulla tillbaka för hand ([docs/known-limitations.md](docs/known-limitations.md)) |
 
 Efter en återställning hålls de versioner inne som ingick i körningen som misslyckades, så nästa körning
 försöker inte med dem igen; nyare versioner erbjuds som vanligt. Appen vet inte vilket paket som orsakade

@@ -152,10 +152,13 @@ const health: StepDef = {
   async run(s) {
     const p = params(s);
     const c = await selfCheck(s.ctx);
-    if (s.ctx.cfg.build.commit !== p.commit) throw new Error(`The app runs ${commit(s.ctx.cfg.build.commit ?? 'an unknown commit')}, not ${commit(p.commit)}`);
+    // Item 66b (written down in docs/known-limitations.md, not changed): when this check fails after the updater's check
+    // from outside passed, nothing asks for the rollback. The failure says where the way back is.
+    const back = `Nothing asked for a rollback: the snapshot ${String(s.io.memo.selfSnapshot ?? '')} is kept for a week. To go back, roll VM ${p.vmid} back to it in Proxmox (docs/known-limitations.md)`;
+    if (s.ctx.cfg.build.commit !== p.commit) throw new Error(`The app runs ${commit(s.ctx.cfg.build.commit ?? 'an unknown commit')}, not ${commit(p.commit)}. ${back}`);
     if (c !== 'ok') {
       if (s.attempt < 6) return { kind: 'wait', ms: 20_000, reason: `its own check: ${c}` };
-      throw new Error(`Its own check: ${c}`);
+      throw new Error(`Its own check: ${c}. ${back}`);
     }
     await s.io.log(`ok: runs ${p.tag} at ${commit(p.commit)}; every migration applied; the background work runs`);
     return { kind: 'done' };

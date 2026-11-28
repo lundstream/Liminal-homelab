@@ -3,9 +3,13 @@
 [Svenska](README.sv.md)
 
 Liminal Homelab keeps the machines in your homelab patched without you watching: Proxmox VMs and
-LXC containers, Linux and Windows guests, Docker containers. Before every change it takes a
-snapshot or a verified backup, checks the machine afterwards, and if the check fails it rolls the
-machine back by itself and holds back the update that broke it.
+LXC containers, Linux and Windows guests, Docker containers. Patching never changes a machine
+without a verified safety net: a snapshot or a verified backup first, a check of the machine
+afterwards, and if the check fails it rolls the machine back by itself and holds back the versions
+that were part of the failed run. A script or an install on a machine that cannot have a safety net
+runs only after you approved running it without one, and a domain controller with other domain
+controllers is not rolled back automatically. What it does not promise:
+[docs/known-limitations.md](docs/known-limitations.md).
 
 ![A real rollback on a lab Proxmox node: 126 updates installed, the health check fails, the VM is rolled back to its snapshot and checked again](docs/competition/screens/real/B7-rollback-night.gif)
 
@@ -86,7 +90,7 @@ findings), *Patching* (the plan for the next 14 days, the jobs, schedules and ri
 | Docker container | the previous image and the container's configuration are kept | the previous image and configuration are put back; data in volumes is not rolled back |
 | A machine that is not a Proxmox guest | none | a patch job stops before changing anything |
 | The Proxmox node itself | | not in this version: its updates are shown, not applied |
-| The app itself, in a Proxmox VM it reaches with its own token | a snapshot of its own VM | Proxmox rolls the VM back, at the request of the version that worked ([docs/self-update.md](docs/self-update.md)) |
+| The app itself, in a Proxmox VM it reaches with its own token (experimental) | a snapshot of its own VM | Proxmox rolls the VM back, at the request of the version that worked ([docs/self-update.md](docs/self-update.md)); two ways back still need you to roll back by hand ([docs/known-limitations.md](docs/known-limitations.md)) |
 
 After a rollback, the versions that were part of the failed run are held back, so the next run does not
 try them again; newer versions are offered as usual. The app does not know which package caused the

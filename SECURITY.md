@@ -59,6 +59,9 @@ Signing in.
   Getting past the second factor's step-up from a signed-in session is in scope.
 - Denial of service by flooding the app from your own network.
 - Findings from automated scanners without a way to exploit them.
+- What [docs/known-limitations.md](docs/known-limitations.md) already describes (a remote action that a lost lease
+  cannot take back, the self-update's two ways back that need you, the Windows helper's install without a safety net,
+  and the two deliberate exceptions to the safety net), unless you find a way through it that the page does not name.
 
 ## Supported versions
 

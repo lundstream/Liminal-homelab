@@ -727,6 +727,38 @@ utgångsdatum, namn och utfärdare först med de tekniska detaljerna under en ru
   de andra maskinerna, så de ligger kvar. Det gäller bara labbet, och `docs/lab.md` säger nu hur de tas
   bort för hand.
 
+### Kända begränsningar (punkt 66, session 10)
+
+Den andra granskningen utifrån pekade också på fem saker som skrevs ner i stället för att rättas, eftersom en
+riktig rättelse är en större ändring än vad som är säkert så nära inlämningen. Listan på engelska, med vad som
+syns och vad man gör, finns i `docs/known-limitations.md`. Löftet om skyddsnät lyder nu exakt så här:
+uppdateringar ändrar aldrig en maskin utan ett kontrollerat skyddsnät, och en hälsokontroll som fallerar
+efteråt leder till en återställning och en ny kontroll. Löftet om fönster: inget jobb börjar ändra en maskin
+utanför sitt fönster, och ett jobb som har börjat får avsluta sin kedja.
+
+1. **En handling som redan skickats till en maskin går inte att ta tillbaka.** Om appen dör efter att den
+   skickat en omstart, en installation eller en ögonblicksbild men innan den sparat att den gjort det, tar
+   nästa körning om steget, och maskinen kan startas om två gånger. Ovanligt i ett hem: fönstret är några
+   sekunder per jobb. Jobbets sida säger då "continuing (attempt 2)". Ett test visar att det blir två
+   omstarter. Den enda ändringen som gjordes: en motor som märker att en annan har tagit över jobbet slutar
+   driva det direkt. En riktig rättelse kräver ett id för varje handling och en kontroll vid övertagandet.
+2. **Självuppdateringen har två vägar tillbaka som inte fungerar av sig själva, och är märkt som ett försök.**
+   Om en ny version gör databasen oläslig för den förra versionen kan den förra versionen inte läsa
+   anslutningen till Proxmox och kan inte be om återställningen. Och om uppdaterarens kontroll utifrån klarar
+   sig men jobbets egen kontroll en stund senare fallerar, ber ingen om återställningen. I båda fallen finns
+   ögonblicksbilden kvar i en vecka, jobbet säger vad den heter, och man rullar tillbaka för hand i Proxmox
+   (`qm rollback <vmid> liminal_self_<id>` och `qm start <vmid>`). Uppdateringen för hand påverkas inte.
+3. **Installationen av Windowshjälparen har inget skyddsnät.** Den skriver hjälparens mapp och dess schemalagda
+   uppgift utan ögonblicksbild, säkerhetskopia eller återställning. Dialogen och jobbets plan säger det nu
+   innan den körs. Om något går fel installerar man igen eller kör `uninstall.ps1`.
+4. **Ett skript eller en installation på en maskin som inte kan få något skyddsnät körs utan, när ägaren har
+   tillåtit det.** Bara efter att ägaren godkänt just det jobbet, eller tillåtit det i schemat, med en text som
+   säger att inget skyddsnät finns. Uppdateringar gör aldrig så.
+5. **En domänkontrollant som har andra domänkontrollanter bredvid sig rullas inte tillbaka av sig själv.** Det
+   är avsiktligt, eftersom en ögonblicksbild av en domänkontrollant bredvid andra kan förstöra domänen (USN
+   rollback). Jobbet stannar, ägaren får ett mejl direkt och väljer själv. Det är bara provat mot
+   låtsasvärlden.
+
 ## Vad som fortfarande bara är provat mot låtsasvärlden
 
 Den fullständiga och ärliga listan finns i `docs/verification-log.md`. Efter session 4 hade alla

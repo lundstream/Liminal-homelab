@@ -3454,3 +3454,34 @@ and 6, each made to happen in `http/promises-c10.test.ts`; each test failed on b
 - *e. The demo's command line (true).* `cli.js` in the demo image ran migrations and could reset a password or remove
   a second factor on any database it was pointed at. Now, with `LIMINAL_DEMO=1` (built into the demo image), every
   command is refused before a configuration is read or a database opened.
+
+**D-229 Item 66: four claims written down as known limitations, not fixed; all four were true.** docs/known-limitations.md
+(English, linked from both READMEs and SECURITY.md, mirrored in Swedish in docs/competition/process.md) says for each
+what can happen, when, how likely it is in a home, what the owner sees and what to do. No behaviour changed except the
+one change item 66a allowed.
+- *a. A remote action and a lost lease (true).* Shown by a test (`safety-window.test.ts`, "66a, written down"): a runner
+  that dies right after sending a reboot, before its notes say so, is followed by a runner that reboots again; the
+  machine is rebooted twice. More generally a lease that runs out cannot take back what was already sent. The one
+  change, judged safe because it only stops a runner earlier and never makes one go on: a memo or plan write that finds
+  another runner holding the job throws `LostJob`, and the runner stops driving it (made in item 63's edit of the engine,
+  test in `transitions.test.ts`, which failed on b7083fc). Left: an operation id before each remote action and a check
+  of the machine on takeover.
+- *b. The self-update's ways back (true, by reading).* `self-rollback.ts` runs the previous version's code, which reads
+  the Proxmox node's row and its credential through its own schema: a migration that renames or removes what it reads
+  makes it fail, and the rollback is not asked for. And `jobs/self-update.ts` ends a job whose own health check fails
+  after the updater's check passed as failed, with no request for a rollback. Written down with the commands for a
+  rollback by hand (`qm rollback <vmid> liminal_self_<id>`, `qm start <vmid>`, or the Proxmox web interface); the
+  self-update is marked experimental in the interface (a badge and a note on Settings, This app), both READMEs' table and
+  docs/self-update.md; the failed job's message now names its snapshot and where the commands are (a message, not
+  behaviour).
+- *c. The Windows helper's install (true, by reading).* It writes the helper and its scheduled task with no snapshot,
+  backup or rollback step, and its plan said nothing about a safety net. Written down as an exception; the job's plan
+  now says *Safety net: None ...* before the install step, and the install dialog says so before it is started.
+- *d. The two deliberate exceptions (true).* An approved script or install on a machine with no safety net runs with no
+  net (a test in `safety-window.test.ts` keeps it so), and a patch on a domain controller with other domain controllers
+  stops after a failed check without a rollback. Neither changed. The texts that promised a safety net without exception
+  now say what is true: README.md and README.sv.md (the opening paragraph: "Patching never changes a machine without a
+  verified safety net", the two exceptions, a link to the limitations), the patch dialog ("Every patch job takes a safety
+  net first ...; a domain controller with other domain controllers is stopped and left for you instead"), the software
+  module's permission text, and the entry draft (item 67). The website is not in this repository and was not changed:
+  the final report lists its sentences to change.

@@ -1,5 +1,10 @@
 # Updating the app itself
 
+**Experimental.** Two ways back do not work by themselves yet: when a new version leaves the database unreadable for
+the previous one, the rollback cannot be asked for; and when the job's own check fails after the updater's check from
+outside passed, nobody asks for it. In both the snapshot is there and the job names it: roll the VM back to it in
+Proxmox ([known-limitations.md](known-limitations.md), item 2, has the commands). The update by hand is not affected.
+
 The app updates the machines it looks after behind a safety net: a snapshot first, the update, a health check, and a
 rollback when the check fails. Since item 56 it can update itself the same way, when it runs in a Proxmox guest that
 it can reach with its own least-privilege token. Everywhere else it says so and offers no automatic update; the update
