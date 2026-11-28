@@ -152,7 +152,7 @@ health_ok() {
 
 rollback() { # reason
   local reason="$1" pw tries=0 rc
-  status rolling_back "reason=$reason" "snapshot=${REQ[snapshot]}" "tag=${REQ[tag]}"
+  status rolling_back "job=${REQ[job]:-}" "reason=$reason" "snapshot=${REQ[snapshot]}" "tag=${REQ[tag]}"
   pw="$(sed -n 's/^POSTGRES_PASSWORD=//p' .env | head -1)"
   # The previous version's own command line: the code that was known to work asks Proxmox to roll this VM back to the
   # job's snapshot and start it. It checks the VM's SMBIOS UUID against this machine's before it asks.
@@ -173,20 +173,20 @@ rollback() { # reason
     [ "$rc" = 3 ] || break
     sleep 60
   done
-  status rollback_failed "reason=$reason" "snapshot=${REQ[snapshot]}" "what=Roll the VM back by hand in Proxmox to snapshot ${REQ[snapshot]}, then start it"
+  status rollback_failed "job=${REQ[job]:-}" "reason=$reason" "snapshot=${REQ[snapshot]}" "what=Roll the VM back by hand in Proxmox to snapshot ${REQ[snapshot]}, then start it"
   return 1
 }
 
 do_update() {
   local remote="${REQ[remote]:-}" tag="${REQ[tag]:-}" commit="${REQ[commit]:-}" from
-  for k in remote tag commit job snapshot hypervisor node vmid; do [ -n "${REQ[$k]:-}" ] || { status refused "reason=the request has no $k"; return; }; done
+  for k in remote tag commit job snapshot hypervisor node vmid; do [ -n "${REQ[$k]:-}" ] || { status refused "job=${REQ[job]:-}" "reason=the request has no $k"; return; }; done
   from="$(git rev-parse HEAD)"
-  [ "$remote" = "$(origin)" ] || { status refused "reason=the confirmed address is not this installation's origin"; return; }
-  fetch_tags || { status refused "reason=fetching the tags failed: $FETCH_WHY"; return; }
-  [ "$(git rev-parse -q --verify "refs/tags/$tag^{commit}" || true)" = "$commit" ] || { status refused "reason=the tag $tag does not point at the commit the owner was shown"; return; }
-  [ "$commit" != "$from" ] && git merge-base --is-ancestor "$from" "$commit" || { status refused "reason=$tag does not continue the history of the running commit"; return; }
-  newer "${tag#v}" "$(version_at HEAD)" || { status refused "reason=$tag is not newer than the running version"; return; }
-  if [ -n "$(git config --get gpg.ssh.allowedSignersFile || true)" ]; then git verify-tag "$tag" >/dev/null 2>&1 || { status refused "reason=the signature of $tag is not good"; return; }; fi
+  [ "$remote" = "$(origin)" ] || { status refused "job=${REQ[job]:-}" "reason=the confirmed address is not this installation's origin"; return; }
+  fetch_tags || { status refused "job=${REQ[job]:-}" "reason=fetching the tags failed: $FETCH_WHY"; return; }
+  [ "$(git rev-parse -q --verify "refs/tags/$tag^{commit}" || true)" = "$commit" ] || { status refused "job=${REQ[job]:-}" "reason=the tag $tag does not point at the commit the owner was shown"; return; }
+  [ "$commit" != "$from" ] && git merge-base --is-ancestor "$from" "$commit" || { status refused "job=${REQ[job]:-}" "reason=$tag does not continue the history of the running commit"; return; }
+  newer "${tag#v}" "$(version_at HEAD)" || { status refused "job=${REQ[job]:-}" "reason=$tag is not newer than the running version"; return; }
+  if [ -n "$(git config --get gpg.ssh.allowedSignersFile || true)" ]; then git verify-tag "$tag" >/dev/null 2>&1 || { status refused "job=${REQ[job]:-}" "reason=the signature of $tag is not good"; return; }; fi
 
   status updating "job=${REQ[job]}" "tag=$tag" "from=$from" "to=$commit"
   docker tag liminal-homelab:local liminal-homelab:previous

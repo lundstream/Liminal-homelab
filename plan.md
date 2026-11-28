@@ -86,7 +86,7 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 60 | 61 | What the texts say: what is held back after a rollback, what a container rollback restores, the entry text, the reviews | done (D-224) |
 | 61 | 62 | Close: review, gate, merge, stills, docs, tokens, lab left ready, final report | done (main b88e523, D-225) |
 | 62 | 63 | Jobs, the safety net and the window: seven reported defects, each proven before it is fixed (brief continuation 10) | done (all seven true; D-226) |
-| 63 | 64 | Restoring and updating the app itself: four reported defects | not started |
+| 63 | 64 | Restoring and updating the app itself: four reported defects | in progress (fixed and tested; the restore cases on lab-app follow) |
 | 64 | 65 | Sign-in, secrets and the demo: five reported defects | not started |
 | 65 | 66 | Limitations written down, not fixed: docs/known-limitations.md, and the promises made true | not started |
 | 66 | 67 | Close: review, gate with two more real runs, merge, gitleaks, docs, tokens, lab left ready, final report | not started |

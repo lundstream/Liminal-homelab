@@ -3377,3 +3377,46 @@ power cut, and a second runner takes the job over after the lease.
   longer holds the job throws `LostJob` and stops driving it (D-229 has the limitation it belongs to). Test:
   `transitions.test.ts`, "item 66a", which failed on b7083fc's engine.
 - Tests: 581, 564 passed, 17 skipped.
+
+**D-227 Item 64: restoring and updating the app itself; all four claims were true.** The review's claims against
+promises 3 and 5, each shown first against the scripts of b7083fc. The restore cases need a real Docker and Postgres,
+so they are new cases 9 to 13 of `deploy/dev/install-test/restore-checks.sh`, run in the install test (`RESTORE_SH_FROM`
+runs it with another restore.sh: b7083fc's passed cases 1 to 8 and failed 9 to 12; case 13 was not reached, because the
+test's capture of a printed command stopped the run when nothing was printed, fixed since). A stand-in `docker` on the PATH
+runs the real one and, at the moment a case names, does what happens there: the job runner claims a job just before
+the app stops, the query for running jobs fails, a load is slow, the machine dies in the middle of the swap (`kill -9`
+of the script right after the first rename it sends), a rename fails while going back. The update path has a test of
+its own with stubs for docker, git and curl (`deploy/dev/update-check/run.sh`), and the updater's inbox test got a case.
+- *a. The last look at the jobs (true).* The final check ran while the app was running, so its runner could claim a
+  job after it and before the stop; and a failing query counted as "none" (`|| echo 0`). Now the app is stopped
+  first and the jobs are read again: one running or waiting, or a query that fails, starts the app again on its own
+  database, drops the loaded copy and refuses. The check before loading stays, so this is rare. A step cut off by the
+  stop resumes when the app starts again, as after any restart. The property of D-221 holds: nothing is renamed or
+  dropped before the copy has loaded and the app's own check passed on it.
+- *b. The swap (true).* The live database was renamed away in one psql call and the copy given its name in the next;
+  a crash between left no database named `liminal`, and the next run only knew "a database named liminal_before_restore
+  is left". Now each pair of renames (the swap, and going back) is one transaction (`psql -1`); one restore runs at a
+  time (`flock` on `/run/lock/liminal-homelab-restore.lock`, a second one is refused); when going back fails nothing is
+  dropped, both copies are named and the commands to go back by hand are printed (the test runs them); the copy of a
+  restore whose check failed is dropped only after the app passed its check on its own database again. (Read in the
+  old script, for case 13: when its first rename back failed it ran the second one anyway, which failed too, then
+  started the app on the restored copy whose check had failed and said the database it had did not pass either; both
+  copies happened to be kept, but nothing said which was which.) Every database
+  the script makes or renames carries a note (`COMMENT ON DATABASE`: "Loaded by deploy/restore.sh from <file> at
+  <time>", "The database the app had before a restore of ..."), so a run after an interruption says exactly what it
+  found, whether the app is running, and how to go on (go back, or keep the restored data). A swap that fails changes
+  nothing and starts the app again; an interruption right after it is treated as a swapped state. On lab-app the cases
+  ran again for real under a snapshot, as in item 59 (the result is added below when it has run).
+- *c. The manual update's acceptance (true).* `update.sh` read only the version from the health route, so a version
+  whose own check failed ("failing: 41 of 42 migrations applied") or an old container still answering was reported as
+  updated, exit 0. Now it waits (up to `UPDATE_WAIT`, 240 s, since a new start says "starting" for 90 s) for the commit
+  it built and `selfCheck` "ok"; otherwise it exits 1, says why, and prints the commands that go back: `git checkout`
+  of the commit that ran before (read from the health route before the update), `./deploy/update.sh`, and, if the old
+  version then finds the database newer, `./deploy/restore.sh` with the backup made first. No automatic rollback.
+  The self-update's host script calls `update.sh` and so now also waits for the app's own check before its own checks.
+- *d. The updater's states (true).* Refusals before the update started (address, tag, history, version, signature),
+  "rolling back" and "rollback failed" were written without the job's id; the job only reads states with its id, so
+  it waited an hour and reported a timeout. Every state written for an update request now names its job (a request
+  that cannot be read at all still has none, since nothing in it can be trusted). On b7083fc the new inbox case failed.
+- Not changed: the backup that `update.sh` takes is not taken under the restore's lock (a backup during a restore fails
+  on its own, when its connection is cut, and says so).

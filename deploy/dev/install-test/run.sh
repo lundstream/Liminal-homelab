@@ -14,6 +14,9 @@ tar -C /src --exclude=./node_modules --exclude=./server/node_modules --exclude=.
   --exclude=./.dev --exclude=./.git --exclude=./.env --exclude=./server/dist --exclude=./web/dist --exclude=./backups \
   -cf - . | tar -C /opt/liminal-homelab -xf -
 cd /opt/liminal-homelab
+# Item 64: RESTORE_SH_FROM=<file> runs everything with another restore.sh (an older one, to see which cases it fails;
+# with KEEP_GOING=1 the restore checks go on after a failure).
+if [ -n "${RESTORE_SH_FROM:-}" ]; then cp "$RESTORE_SH_FROM" deploy/restore.sh; echo "restore.sh replaced by $RESTORE_SH_FROM"; fi
 
 log "first run: installs Docker, then stops because nothing starts it here"
 if ./deploy/install.sh; then echo "UNEXPECTED: first run succeeded without a running dockerd"; fi

@@ -88,7 +88,8 @@ docker-compose.dev.yml  dev Postgres only (port 5435)
 | Real model test (log analysis) | `LIMINAL_IT_OLLAMA=http://<server>:11434 LIMINAL_IT_OLLAMA_MODEL=<a model already on it> npm test` (one analysis of a synthetic digest; never pulls a model). The owner's LAN Ollama is at 192.168.1.100 |
 | Log analysis in the dev UI | Settings, Modules, switch on, restart `npm run dev`; Logs, set the backend, switch a demo machine on, *Collect now*. Switch the module off again afterwards so a dev run does not call the backend on its own |
 | Install test (fresh Debian 12 or 13) | `docker volume create liminal-install-test-docker` then `docker run --rm --privileged -v liminal-install-test-docker:/var/lib/docker -v <repo>:/src:ro debian:trixie bash /src/deploy/dev/install-test/run.sh` (`debian:bookworm` for Debian 12; installs Docker, the app, re-runs, backup, restore, update; ends with `ALL INSTALL CHECKS PASSED`; use a new volume each time and remove it afterwards: one left by a failed run restarts its containers) |
-| The updater's inbox (item 58) | `docker run --rm -v <repo>:/src:ro debian:trixie bash /src/deploy/dev/self-update-test/run.sh` (from PowerShell): a link, a named pipe and a huge file as requests, each refused without being followed or read past 4 KiB; ends with `ALL SELF-UPDATE INBOX CHECKS PASSED` |
+| The updater's inbox (item 58) | `docker run --rm -v <repo>:/src:ro debian:trixie bash /src/deploy/dev/self-update-test/run.sh` (from PowerShell): a link, a named pipe and a huge file as requests, each refused without being followed or read past 4 KiB, and (item 64d) a refusal that names its job; ends with `ALL SELF-UPDATE INBOX CHECKS PASSED` |
+| The update's acceptance (item 64c) | `docker run --rm -v <repo>:/src:ro debian:trixie bash /src/deploy/dev/update-check/run.sh`: update.sh with stubs for docker, git and curl; a good update, a failing own check, the old commit still answering, "starting" then ok; ends with `ALL UPDATE CHECKS PASSED` |
 | Windows helper functions on this workstation (read only, no elevation) | `powershell -NoProfile -ExecutionPolicy Bypass -File deploy\dev\helper-check.ps1` (and with `pwsh`): dot-sources runner.ps1 and runs its checksum, safe extraction and winget lookup in a temp folder; installs nothing, creates no task, runs nothing as SYSTEM |
 | Shell lint | `docker run --rm -v <repo>:/mnt -w /mnt koalaman/shellcheck:v0.10.0 -x deploy/*.sh` |
 | UI check in a real browser | `scripts/lib/cdp.mjs` (headless Edge driver: `launch()`, `goto`, `fill(label, value)`, `click(text)`, `screenshot`) |
@@ -270,6 +271,14 @@ machines. Put it in a repo-root `.env` file or the environment.
   transaction as the change (it locks the row, so no job is made in between); discovery leaves such a link alone. The
   rollback compares the net's guest (`ref.node`, `vmid`, `type`, `hypervisorTargetId`) with the live link
   (`netGuestMismatch`). A container takes no command check. "Approve for next window" needs `params.windowRingId`.
+- Item 64 (D-227): `deploy/restore.sh` holds `/run/lock/liminal-homelab-restore.lock`, stops the app before its last
+  look at the jobs (a failed query stops it too), renames in pairs inside one transaction (`sql_tx`, `psql -1`), keeps
+  both copies when going back fails, and notes on every database it makes or renames what it is (`COMMENT ON
+  DATABASE`), so a run after a crash says what it found. Its cases 9 to 13 use a stand-in `docker` on the PATH
+  (`RESTORE_HOOK`); `RESTORE_SH_FROM` runs the install test with another restore.sh. `deploy/update.sh` accepts an update
+  only with the built commit and `selfCheck` ok (`UPDATE_WAIT`), else exits 1 with the commands that go back; its test is
+  `deploy/dev/update-check/run.sh` (stubs, `UPDATE_SH` for another script). Every state `self-update.sh` writes for an
+  update names its job. `scripts/lab.mjs deploy` throws when update.sh does not accept the update.
 - Item 60 (D-223): a status reason with `about: 'last-job'` is what the last job did (a rollback that passed its check
   again, the versions it held back): told after the health now, never deciding the row. Anything that leaves a machine
   not healthy (a check failing after a rollback, a failed or stopped job) stays a reason of the health now. Give a
