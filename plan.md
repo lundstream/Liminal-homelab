@@ -89,7 +89,7 @@ is in execution order. Status values: **done**, **in progress**, **not started**
 | 63 | 64 | Restoring and updating the app itself: four reported defects | done (all four true; D-227) |
 | 64 | 65 | Sign-in, secrets and the demo: five reported defects | done (all five true; D-228) |
 | 65 | 66 | Limitations written down, not fixed: docs/known-limitations.md, and the promises made true | done (all four true; D-229) |
-| 66 | 67 | Close: review, gate with two more real runs, merge, gitleaks, docs, tokens, lab left ready, final report | not started |
+| 66 | 67 | Close: review, gate with two more real runs, merge, gitleaks, docs, tokens, lab left ready, final report | done (main f2fd8ea, D-230) |
 | – | 10 | Proxmox host patching | on hold, waiting for real-machine test |
 
 ## 1. Skeleton and continuity files: done
@@ -828,9 +828,17 @@ through the gate in item 67. Stability first: a fix that is not clearly safe is 
   snapshot); the Windows helper's install without a safety net (its plan and dialog say so now); and the two deliberate
   exceptions. The opening of both READMEs, the patch dialog and the software module's permission text now say exactly
   what is promised.
-- **67. Close: not started.** A separate reviewer against the six promises; the gate with the real scenario B, a patch
-  whose snapshot fails for real and a job whose window closes before its first change; the demo from a fresh clone;
-  merge, gitleaks over all branches, the Swedish texts, tokens, the lab left in its normal state, the final report.
+- **67. Close: done (D-230).** A separate reviewer found three more defects (a hand rollback of the self-update handed
+  the update over again; a credential moved or replaced under an active job; a failed query in the restore's last look
+  read as "no jobs"), each fixed with a test that fails without the fix, and a fourth, very rare point written down as
+  limitation 6. The gate c10-close passed on c03da7b; on the lab, a patch whose snapshot Proxmox refused ended with
+  nothing changed, and a job approved for a window that closed before its first change was cancelled with nothing
+  changed, both checked from outside; restore case 14 failed with the script before the fix and passed after, on
+  lab-app under a snapshot. The demo from a fresh clone rolled back in 26 s. `next` merged into main (f2fd8ea); gitleaks
+  over all branches: 59 findings, the 58 known harmless ones and the new gate's host-key fingerprint; no lab secret in
+  any version. The Swedish texts, both READMEs, the guides and tokens (session `db8e39b2`, 199 980 402 at 04.15, the
+  script and ccusage the same) updated; the lab left in its normal state with fresh `before-test`. 590 tests, 573
+  passed, 17 skipped.
 
 ### 9. Notifications and the weekly report: done
 - Mail settings under Settings: SMTP host, port, security (TLS, STARTTLS, none),
