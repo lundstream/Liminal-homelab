@@ -1,7 +1,7 @@
 # Tokenanvändning, uppmätt
 
 Den här filen skrivs av `scripts/token-usage.ps1` och ska inte redigeras för hand.
-Senast skapad: 2026-11-27 11:09. Källa: Claude Codes egna sessionsloggar på
+Senast skapad: 2026-11-28 01:45. Källa: Claude Codes egna sessionsloggar på
 arbetsstationen. Räknat från 2026-11-20, för sessioner som nämner `Liminal-homelab`,
 och för underagenter (subagents) som de sessionerna startade. Varje svar från modellen räknas
 en gång. Planering i chatt utanför Claude Code ingår inte.
@@ -28,11 +28,13 @@ som startade den.
 | `agent-a590cb96da01e1493` | `6dc5f002` | Build item 50: certificate expiry watch | 2026-11-27 02:40 | 2026-11-27 03:31 | claude-opus-5-5 | 214 | 434 | 186 416 | 450 725 | 67 187 497 | 67 825 072 |
 | `agent-aabf3ff3abbb4c58e` | `6dc5f002` | Build item 49: software inventory | 2026-11-27 03:59 | 2026-11-27 04:54 | claude-opus-5-5 | 203 | 412 | 214 471 | 488 286 | 66 185 378 | 66 888 547 |
 | `agent-af2d6374a69e9db15` | `6dc5f002` | Independent review of next | 2026-11-27 05:46 | 2026-11-27 06:01 | claude-opus-5-5 | 77 | 156 | 76 111 | 305 584 | 14 423 587 | 14 805 438 |
-| `59b4f97d` |  |  | 2026-11-27 07:32 | 2026-11-27 11:08 | claude-opus-5-5 | 794 | 1 604 | 635 111 | 1 382 883 | 392 024 011 | 394 043 609 |
+| `59b4f97d` |  |  | 2026-11-27 07:32 | 2026-11-27 11:11 | claude-opus-5-5 | 812 | 1 640 | 653 096 | 1 404 812 | 400 873 865 | 402 933 413 |
 | `agent-a9226dde2ae036b10` | `59b4f97d` | Item 55: sign-in hardening | 2026-11-27 07:47 | 2026-11-27 08:37 | claude-opus-5-5 | 159 | 324 | 245 303 | 465 555 | 49 427 248 | 50 138 430 |
 | `agent-a49402aa9acfbd88a` | `59b4f97d` | Item 57: public demo variant | 2026-11-27 07:47 | 2026-11-27 09:12 | claude-opus-5-5 | 211 | 430 | 269 490 | 646 702 | 74 380 112 | 75 296 734 |
 | `agent-acd2c79322dac7241` | `59b4f97d` | Item 58a: security review of next | 2026-11-27 09:49 | 2026-11-27 10:14 | claude-opus-5-5 | 69 | 142 | 66 875 | 308 580 | 12 032 486 | 12 408 083 |
 | `agent-a9a734e1831474a2d` | `59b4f97d` | Verify README and video caption claims | 2026-11-27 09:49 | 2026-11-27 09:58 | claude-opus-5-5 | 63 | 128 | 43 572 | 229 293 | 10 533 045 | 10 806 038 |
+| `afd8beab` |  |  | 2026-11-27 23:13 | 2026-11-28 01:45 | claude-opus-5-5 | 515 | 1 050 | 372 039 | 768 924 | 257 315 681 | 258 457 694 |
+| `agent-a4fb5b9a2ba6aa8be` | `afd8beab` | Review session 9 changes | 2026-11-28 00:21 | 2026-11-28 00:37 | claude-opus-5-5 | 74 | 150 | 76 124 | 264 089 | 13 700 429 | 14 040 792 |
 
 ## Per session med dess underagenter
 
@@ -46,7 +48,8 @@ Så räknar ccusage en session; summan ska stämma med `npx ccusage@latest sessi
 | `5efa9355` | 3 | 2026-11-26 07:33 | 2026-11-26 22:57 | 1 397 | 2 850 | 1 015 016 | 2 389 707 | 543 217 865 | 546 625 438 |
 | `8ee733ee` | 2 | 2026-11-26 23:15 | 2026-11-27 01:47 | 640 | 1 294 | 535 791 | 1 170 859 | 311 422 509 | 313 130 453 |
 | `6dc5f002` | 3 | 2026-11-27 02:01 | 2026-11-27 06:48 | 1 483 | 2 996 | 1 207 077 | 2 702 529 | 620 731 247 | 624 643 849 |
-| `59b4f97d` | 4 | 2026-11-27 07:32 | 2026-11-27 11:08 | 1 296 | 2 628 | 1 260 351 | 3 033 013 | 538 396 902 | 542 692 894 |
+| `59b4f97d` | 4 | 2026-11-27 07:32 | 2026-11-27 11:11 | 1 314 | 2 664 | 1 278 336 | 3 054 942 | 547 246 756 | 551 582 698 |
+| `afd8beab` | 1 | 2026-11-27 23:13 | 2026-11-28 01:45 | 589 | 1 200 | 448 163 | 1 033 013 | 271 016 110 | 272 498 486 |
 
 ## Per dag
 
@@ -57,8 +60,9 @@ Så räknar ccusage en session; summan ska stämma med `npx ccusage@latest sessi
 | 2026-11-24 | 654 | 366 778 | 786 818 | 155 477 104 | 156 631 354 |
 | 2026-11-25 | 1 446 | 843 672 | 1 630 308 | 378 074 243 | 380 549 669 |
 | 2026-11-26 | 3 914 | 1 409 179 | 3 194 108 | 758 954 408 | 763 561 609 |
-| 2026-11-27 | 6 400 | 2 815 097 | 6 468 386 | 1 397 782 239 | 1 407 072 122 |
-| **Totalt** | **13 892** | **6 656 052** | **13 860 015** | **3 039 709 634** | **3 060 239 593** |
+| 2026-11-27 | 6 906 | 3 035 199 | 6 956 472 | 1 479 689 679 | 1 489 688 256 |
+| 2026-11-28 | 730 | 246 046 | 566 856 | 197 958 524 | 198 772 156 |
+| **Totalt** | **15 128** | **7 122 200** | **14 914 957** | **3 319 575 598** | **3 341 627 883** |
 
-Nytt arbete (indata, utdata och skrivning till cache): 20 529 959 token.
+Nytt arbete (indata, utdata och skrivning till cache): 22 052 285 token.
 Förklaringen av cacheläsningar finns i `tokens.md`.

@@ -21,17 +21,21 @@ en avgränsad uppgift, till exempel en granskning. Varje svar från modellen rä
 | `5efa9355` | Fortsättning 5: webbplatsens löften, licensen, utseendet, två moduler | 26 nov 07.33 till 22.57 | 3 | 2 850 | 1 015 016 | 2 389 707 | 543 217 865 | 546 625 438 | 146,53 USD |
 | `8ee733ee` | Fortsättning 6: tokens, status, egen patchstatus, säkerhetskopior, tjänster utanför, portaler, kanaler | 26 nov 23.15 till 27 nov 01.47 | 2 | 1 294 | 535 791 | 1 170 859 | 311 422 509 | 313 130 453 | 78,92 USD (till kl. 01.45) |
 | `6dc5f002` | Fortsättning 7: demon, README, installationsguiden, CVE i väntande uppdateringar, det låtsade gjort riktigt, inventering, certifikat, avslut | 27 nov 02.01 till 06.48 | 3 | 2 996 | 1 207 077 | 2 702 529 | 620 731 247 | 624 643 849 | 166,19 USD |
-| `59b4f97d` | Fortsättning 8: inspelningen, appen vid första ögonkastet, planen, inloggningen, självuppdateringen, en publik demo, avslut | 27 nov 07.32 till 11.08 (mätt) | 4 | 2 628 | 1 260 351 | 3 033 013 | 538 396 902 | 542 692 894 | 152,21 USD (till kl. 11.08) |
+| `59b4f97d` | Fortsättning 8: inspelningen, appen vid första ögonkastet, planen, inloggningen, självuppdateringen, en publik demo, avslut | 27 nov 07.32 till 11.11 | 4 | 2 664 | 1 278 336 | 3 054 942 | 547 246 756 | 551 582 698 | 154,52 USD |
+| `afd8beab` | Fortsättning 9: två granskningar utifrån, de tre felen, gränssnittet, texterna, avslut | 27 nov 23.13 till 28 nov 01.45 (mätt) | 1 | 1 200 | 448 163 | 1 033 013 | 271 016 110 | 272 498 486 | 70,64 USD (till kl. 01.45) |
 | **De fyra första** | | | | **6 974** | **3 652 833** | **6 953 614** | **1 569 158 976** | **1 579 772 397** | **440,80 USD** |
-| **Alla sju** | | | | **13 892** | **6 656 052** | **13 860 015** | **3 039 709 634** | **3 060 239 593** | **838,12 USD: de fem första till 27 nov kl. 01.45, den sjätte hela, den sjunde till kl. 11.08** |
+| **Alla åtta** | | | | **15 128** | **7 122 200** | **14 914 957** | **3 319 575 598** | **3 341 627 883** | **911,07 USD: de fem första till 27 nov kl. 01.45, den sjätte och sjunde hela, den åttonde till 28 nov kl. 01.45** |
 
 Sessionen `8ee733ee` är nu räknad till sitt slut kl. 01.47, med slutrapporten; kl. 01.45 gav skriptet och
 ccusage samma tal, 304 944 626, och listpriset gäller det läget. Sessionen `6dc5f002` är nu räknad till sitt slut kl. 06.48 den
 27 november, med slutrapporten; i session 8 kunde ccusage köras, och det gav samma tal som skriptet, 624 643 849, och
-listpriset 166,19 USD. Sessionen `59b4f97d` är mätt kl. 11.08 den 27 november, efter punkt 58:s granskning,
-rättelser, grind, sammanslagning och labbets städning; skriptet och ccusage gav då samma tal, 542 692 894. Det som
-skrevs därefter, de sista dokumenten och slutrapporten, är inte med. Fyra underagenter räknas till den: två som
-byggde punkt 55 och 57, granskaren i punkt 58 och en som prövade påståendena i README och bildtexterna åt granskningen.
+listpriset 166,19 USD. Sessionen `59b4f97d` är nu räknad till sitt slut kl. 11.11 den 27 november, med slutrapporten;
+i session 9 gav skriptet och ccusage samma tal för den, 551 582 698, och listpriset 154,52 USD. Fyra underagenter räknas
+till den: två som byggde punkt 55 och 57, granskaren i punkt 58 och en som prövade påståendena i README och
+bildtexterna åt granskningen. Sessionen `afd8beab` är mätt kl. 01.45 den 28 november, efter punkt 62:s granskning,
+rättelser, två grindar, sammanslagning och labbets städning; skriptet (`-Until '2026-11-28 01:45:22'`) och ccusage gav
+då samma tal, 272 498 486. Det som skrevs därefter, de sista dokumenten och slutrapporten, är inte med. En underagent
+räknas till den: granskaren i punkt 62.
 
 Listpriset är vad samma token skulle ha kostat genom API:t till ordinarie pris, enligt ccusage.
 Alla sessioner kördes inom ett abonnemang, så den kostnaden betalades aldrig.
@@ -105,7 +109,7 @@ Session 8 gjorde inga anrop till den lokala modellen: inget av det som byggdes d
 
 Jämfört med molnet är det litet. Lokalt blev det sammanlagt 89 630 token: 71 656 i prompter och
 17 974 i svar, de 35 återfunna anropen och de tre som appen själv räknade i den riktiga körningen.
-I molnet blev det drygt 3 miljarder för alla sju sessionerna, varav drygt 6,6 miljoner skrivna av
+I molnet blev det drygt 3,3 miljarder för alla åtta sessionerna, varav drygt 7,1 miljoner skrivna av
 modellen. Den lokala modellen gör ett avgränsat jobb i den färdiga appen; det stora arbetet var att
 bygga den.
 

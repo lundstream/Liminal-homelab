@@ -219,7 +219,10 @@ inte svara, så varje oklarhet fick ett beslut i `decisions.md` (D-220 och fram�
 | 23.55 till 00.18 | c236854 | Punkt 60: slutsatsen först överallt. En maskin som rullats tillbaka och klarat kontrollen igen är frisk och sägs så först; korta skäl med hela texten ett klick bort; väggvyn bara korta meningar; lite mer kontrast i nattemat; en bredare dialog; planens tomma dagar på en rad; certifikatens detaljer under en rubrik. Varje sida i demon prövad i båda temana vid 1360 och 390 pixlar (D-223). |
 | 00.18 till 00.26 | 3135494 | Punkt 61: texterna i appen, README, dokumenten och bidraget säger nu att versionerna i den misslyckade körningen spärras och att appen inte vet vilket paket som var felet, och att data i volymer inte rullas tillbaka (D-224). |
 | 00.26 till 00.55 | 82b480a | Punkt 62: en separat granskare läste allt sessionen gjort utan resonemanget bakom. Den hittade fem saker, de flesta i återläsningen; alla rättades med tester (D-225). |
-| 00.55 till 01.02 | | Grinden c9-close på `next`: scenario B i labbet återställt och friskt, kontrollerat utifrån. Demon från en ny klon rullade tillbaka sitt fallerande jobb på 26 sekunder. Stillbilderna togs om och visade två formuleringar som inte stämde; de rättades och grinden kördes igen. |
+| 00.55 till 01.02 | | Grinden c9-close på `next`: scenario B i labbet återställt och friskt, kontrollerat utifrån. Demon från en ny klon rullade tillbaka sitt fallerande jobb på 26 sekunder. Stillbilderna togs om och visade två formuleringar som inte stämde. |
+| 01.02 till 01.20 | df61d4b, 591f669 | De två formuleringarna rättades, med ett test, och grinden c9-close2 klarades på df61d4b. Stillbilderna E-01 till E-07 togs om. De tio fallen för återläsningen kördes på labbets appmaskin under en ögonblicksbild, som maskinen sedan återställdes till. |
+| 01.20 | b88e523 | `next` gick in i `main` med en sammanslagning. Gitleaks över alla grenar: 58 fynd, de 56 kända ofarliga och de två nya grindarnas fingeravtryck för värdnycklar; inget värde ur labbets hemliga filer i någon version. |
+| 01.34 till 01.44 | | Labbet lämnades i sitt vanliga läge: `main` på `lab-app`, `lab-linux` och `lab-win` återställda och insamlade, inga ringar med medlemmar, modulerna som hämtar från internet avstängda, den andra faktorn och morgonbrevet av, nya ögonblicksbilder `before-test` på alla tre. `lab-win` startade i Windows återställningsskärm och fick fortsätta med Enter. |
 
 ## Det som gick fel
 
@@ -715,6 +718,14 @@ utgångsdatum, namn och utfärdare först med de tekniska detaljerna under en ru
 * **Stillbilderna visade två formuleringar som inte stämde.** Ett skript som fallerat sades ha "failed to
   install", och rubriken "Healthy" på väggvyn gällde också en maskin som bara är listad. Båda rättades, och
   grinden kördes igen.
+* **lab-win startade i Windows återställningsskärm.** Ögonblicksbilden har inget minnesinnehåll, så för
+  Windows ser starten ut som efter en krasch. Tidigare återställningar hade startat som vanligt. Skärmen
+  lästes genom Proxmox och "Continue" valdes med Enter; sedan startade Windows. Det står nu i
+  `docs/lab.md`.
+* **Appen glömmer sina egna ögonblicksbilder när labbets appmaskin återställs.** Varje gång `lab-app`
+  rullades tillbaka till sin `before-test` försvann uppgiften om de ögonblicksbilder som jobben tagit på
+  de andra maskinerna, så de ligger kvar. Det gäller bara labbet, och `docs/lab.md` säger nu hur de tas
+  bort för hand.
 
 ## Vad som fortfarande bara är provat mot låtsasvärlden
 

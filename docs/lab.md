@@ -221,6 +221,10 @@ No guest, storage or package was added to the host.
 | What | Made | Removed or kept |
 | --- | --- | --- |
 | Item 59b: a snapshot `before-59b` of lab-app (`qm snapshot 9001 before-59b`), then `next` 3c09c90 deployed and the restore checks run on the lab's database (a truncated dump, one from a newer version, one the app cannot start on, an interrupted restore, a good backup) | 27 November, 23:52 to 23:55 local | lab-app rolled back to `before-59b` (main ba358ff again) and the snapshot deleted (`qm delsnapshot 9001 before-59b`), 23:55 |
+| Item 62: the gates c9-close and c9-close2 (scenario B on lab-linux, the app's `liminal_…` snapshots of its jobs) | 28 November, 00:56 to 01:16 local | the app deletes its snapshots when their time is up; lab-linux rolled back to `before-test` at the close |
+| Item 62: a snapshot `before-62` of lab-app after the second gate, then the ten restore checks on its database | 28 November, 01:16 to 01:20 local | lab-app rolled back to `before-62` and the snapshot deleted, 01:20 |
+| Item 62: the console of lab-win read once (`screendump /tmp/lab-screen.png` through `qm monitor`, as `scripts/lab.mjs console` does) and Enter sent to its recovery screen (`qm sendkey 9003 ret`) | 28 November, 01:40 local | `/tmp/lab-screen.png` removed from the host, 01:47 |
+| Item 62: new `before-test` of 9001, 9002 and 9003, replacing those of the close of item 58 | 28 November, 01:43 local | kept: the lab's starting point |
 
 ## 3. Reaching the lab from the workstation
 
@@ -238,24 +242,30 @@ Everything below runs on the owner's workstation from the repository folder, wit
 
 ## 4. Resetting a scenario
 
-### How the lab was left (2026-11-27, close of item 58)
+### How the lab was left (2026-11-28, close of item 62)
 
-All three VMs are running, each at a `before-test` taken at the very end (section 2, 11:06 to 11:07
-Swedish time). lab-linux and lab-win were rolled back to their earlier `before-test` first, collected
-through the app on `main` (ba358ff), and left there; lab-app's `before-56` was deleted. Items 52 to 58
-added nothing to the host itself (section 2, *Added in items 52 to 58*). Earlier, at the close of item 51:
+All three VMs are running, each at a `before-test` taken at the very end (28 November, 01:43:37 to 01:43:50
+Swedish time). lab-linux and lab-win were rolled back to their earlier `before-test` first (lab-win started in
+the Windows recovery screen and was sent on with *Continue*, section 4), collected through the app on `main`
+(b88e523, the merge of `next` after its gate c9-close2), and left there. lab-app was rolled back twice to a
+snapshot of its own during items 59 and 62 (`before-59b`, `before-62`, both deleted), then given `main` with the
+README's update. Items 59 to 62 added nothing to the host itself (section 2, *Added in items 59 to 62*). The
+table below is as checked through the app's API at the end: every ring without members, *Software installation*
+and *Reports* on, the three modules that fetch from the internet off, the second factor off, the morning
+message off. The rest of this section, written at the close of item 58, still holds. Earlier, at the close of item 51:
 everything items 46 and 48 added to the host (lab-fresh,
 lab-ubuntu, lab-dnf, lab-nosnap, lab-pbs, the storages `lab-pbs` and `lab-nosnap`, their seeds and
 images) was removed before (section 2); nothing else that this session made remains on the host.
 
 | VM | State | In the app |
 | --- | --- | --- |
-| 9001 `lab-app` | `main` (ba358ff, the merge of `next` after its gate c8-close), deployed with the README's update, which also installs the updater of item 56; modules *Software installation* and *Reports* on, *Vulnerability watch*, *Log analysis* and *Outside services* off, no module address confirmed; the second factor off, the morning message off, no address confirmed for the app's own updates; `before-test` taken right after (section 2) | targets `pve-p1` (inventory only, D-179), `lab-linux`, `lab-win`, none in a ring, so nothing is patched by itself (the rings "Lab nightly" and "Lab windows" are there without members); no backup server (Settings, Backups empty), no ntfy or Discord channel, Portals: the node and the app's own address, not on the wall view; the script `scenario-d` (its schedule pinned to v1, which passed last), the packages `Scenario E` and `7-Zip` and the five schedules of item 28, all *Only when you click Run now*; Reports: schedule off, and Settings, Language model names the owner's model behind the relay of item 33, which is closed; Settings, This app: the last scan of its own image, 52 high and none with a fix |
+| 9001 `lab-app` | `main` (b88e523, the merge of `next` after its gate c9-close2), deployed with the README's update, which also installs the updater of item 56; modules *Software installation* and *Reports* on, *Vulnerability watch*, *Log analysis* and *Outside services* off, no module address confirmed; the second factor off, the morning message off, no address confirmed for the app's own updates; `before-test` taken right after (section 2) | targets `pve-p1` (inventory only, D-179), `lab-linux`, `lab-win`, none in a ring, so nothing is patched by itself (the rings "Lab nightly" and "Lab windows" are there without members); no backup server (Settings, Backups empty), no ntfy or Discord channel, Portals: the node and the app's own address, not on the wall view; the script `scenario-d` (its schedule pinned to v1, which passed last), the packages `Scenario E` and `7-Zip` and the five schedules of item 28, all *Only when you click Run now*; Reports: schedule off, and Settings, Language model names the owner's model behind the relay of item 33, which is closed; Settings, This app: the last scan of its own image, 52 high and none with a fix |
 | 9002 `lab-linux` | at `before-test`: 125 upgradable packages, the apt timers off, no marker | 126 updates pending (47 security), none held, no health check; its installed list read from dpkg (item 49) |
 | 9003 `lab-win` | at `before-test`: OpenSSH and the app's key, no helper | 5 updates pending (2 security), none held: KB890830, held since item 27, was offered again during item 36. Windows Update's list changes on its own between collections; its installed list read from the registry (item 49) |
 
-The overview says what the tests left: "2 updates rolled back this week" (lab-linux: the closing
-gate's scenario B; lab-win: item 48's failing PowerShell script), "2 machines without a ring", and "2
+The overview says what the tests left (at the close of item 62, as warnings): "2 machines healthy again after
+4 updates were rolled back this week" (lab-linux: the closing gates' scenario B; lab-win: item 48's failing
+PowerShell script), "2 machines without a ring", and "2
 machines have a known exploited vulnerability waiting": the fixes the vulnerability watch stored in
 item 47 stay on the pending updates after the module was switched off (source and fetch time shown).
 Item 48's script and packages are archived, its schedules deleted. The app's
@@ -282,6 +292,11 @@ qm stop 9001; qm rollback 9001 before-test && qm start 9001   # lab-app: the app
 
 Rolling back lab-app forgets what the app did since (jobs, holds, deleted snapshots); it is
 only needed to reset the app itself. lab-linux and lab-win need no app rollback.
+
+lab-win may start in the Windows recovery screen ("Choose an option") after a rollback: the snapshot has
+no RAM state, so to Windows the start looks like one after a crash (found at the close of item 62, after
+earlier rollbacks had started normally). *Continue* is selected; press Enter in the Proxmox console, or as
+root on the host `qm sendkey 9003 ret`. Windows then starts normally.
 
 Then in the app:
 
