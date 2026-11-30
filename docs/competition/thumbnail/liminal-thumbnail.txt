@@ -1,0 +1,7 @@
+liminal-thumbnail.png
+
+Bidragets första bild, den som blir miniatyr i tävlingens lista. 1600 × 1000 bildpunkter (korten i listan är ungefär 16:10 och 335 bildpunkter breda).
+
+Det här är en ritad bild, inte en skärmbild. De tre raderna till höger är en förenklad återgivning av en riktig körning i labbet den 26 november 2026 (lab-nosnap, VM 9004): steg 5 Health check, failed; steg 6 Roll back, done, 8 s; steg 7 Health check after rollback, done. Stegnumren är borttagna och steg 7 heter bara "Health check" för att texten ska gå att läsa i litet format. Skärmbilden av samma körning finns på produktsidan (postliminalsystems.com, images/rollback.png).
+
+Gjord den 30 november 2026 i arkitektchatten (Claude), med produktsidans typsnitt och färger, renderad från HTML i headless Chrome.
